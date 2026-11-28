@@ -409,7 +409,7 @@ test('Issue #42: v2.33 免 CDP 时通过 daemon hub 发现运行中 origin、不
     (err) => {
       assert.equal(err.code, 'CDP_NOT_ENABLED');
       assert.match(err.message, /不会自动结束您的客户端进程/);
-      assert.match(err.message, /open -a Antigravity --args --remote-debugging-port=58321/);
+      assert.match(err.message, /open -a Antigravity --args --remote-debugging-port=0/);
       return true;
     }
   );
@@ -559,7 +559,7 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
     execPath: "D:\\测试 目录 'A [v2.34]\\Antigravity.exe"
   };
 
-  // 1. 客户端未运行且含中文/空格/单引号/方括号路径：自动带空闲 CDP 端口启动并多窗口注入
+  // 1. 客户端未运行且含中文/空格/单引号/方括号路径：默认以随机 CDP 端口 0 启动并通过 DevToolsActivePort 发现多窗口注入
   {
     let hostRunning = false;
     let launched = null;
@@ -570,7 +570,6 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
       launchTimeoutMs: 500,
       _hostTarget: specialTarget,
       _isHostRunning: async () => hostRunning,
-      _isPortFree: async (p) => p !== 58321, // 58321 被占用，顺延选 58322
       _launchHost: async (target, port) => {
         launched = { target, port };
         hostRunning = true;
@@ -585,7 +584,8 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
     });
     assert.equal(res.ok, true);
     assert.equal(res.action, 'launched');
-    assert.equal(launched.port, 58322, '端口占用时必须自动跳过被占端口 58321 选择 58322');
+    assert.equal(launched.port, 0, '未显式指定端口时默认使用 --remote-debugging-port=0 随机端口');
+    assert.equal(res.port, 58322, '通过 DevToolsActivePort 发现系统分配的实际随机端口');
     assert.equal(launched.target.execPath, specialTarget.execPath);
     assert.equal(res.injectedCount, 2, '应完整复用多窗口目标');
   }
@@ -684,8 +684,8 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
       _hotInject: async () => ({ ok: true, injectedCount: 1, windowCount: 1 })
     });
     assert.equal(res.action, 'relaunched');
-    assert.deepEqual(seq, ['quit', 'launch:58321']);
-    assert.equal(res.port, 58321, '最终连接端口必须与启动目标端口一致');
+    assert.deepEqual(seq, ['quit', 'launch:0']);
+    assert.equal(res.port, 58321, '最终连接端口应为 DevToolsActivePort 探测到的实际端口');
   }
 
   // 6b. 优雅退出受阻超时 (relaunch_quit_timeout)：绝不强杀运行进程，绝不启动第二实例，保留原始现场
@@ -777,5 +777,75 @@ test('PR #43: live/watch 自动启动(含特殊路径与多窗口)、已有 CDP 
     });
     assert.equal(res.action, 'launched');
     assert.equal(launchedTarget?.execPath, specialTarget.execPath);
+    assert.equal(launchedTarget?.port, 0);
   }
+});
+
+test('默认 CDP 端口为 0（随机端口）：DevToolsActivePort 优先发现与 checkAndInjectCdpWindow 检查并注入', async (t) => {
+  assert.equal(cli.DEFAULT_MANUAL_CDP_PORT, 0);
+  assert.equal(cli.DEFAULT_LAUNCH_CDP_PORT, 0);
+  assert.equal(await cli.pickAvailableCdpPort(), 0);
+  assert.equal(await cli.pickAvailableCdpPort(0), 0);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cdp-port0-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  const portFile = path.join(tmpDir, 'DevToolsActivePort');
+  fs.writeFileSync(portFile, '61234\n/devtools/browser/test\n', 'utf8');
+  const candidates = getCandidateCdpPorts({ portFile, includeCandidatePorts: true });
+  assert.equal(candidates[0], 61234, 'DevToolsActivePort 应优先于固定候选端口列表');
+
+  let injectCalls = 0;
+  const injected = await cli.checkAndInjectCdpWindow({}, {
+    silent: true,
+    timeoutMs: 1000,
+    pollMs: 5,
+    _queryLiveWindow: async () => ({
+      running: true,
+      cdpEnabled: true,
+      cdpPort: 61234,
+      pageFound: true,
+      active: false,
+      hasIpcBridge: false,
+      origin: 'https://127.0.0.1:60123'
+    }),
+    _isBridgeAlive: () => false,
+    _ensureBridge: async () => ({ ready: true }),
+    _hotInject: async () => { injectCalls++; return true; },
+    deps: {
+      getBundleStamp: () => 'stamp-v1',
+      readInjectedBundleStamp: () => null,
+      writeInjectedBundleStamp: () => {},
+      isChineseEnabled: () => false
+    }
+  });
+  assert.equal(injected.ok, true);
+  assert.equal(injected.action, 'injected');
+  assert.equal(injectCalls, 1);
+
+  const alreadyActive = await cli.checkAndInjectCdpWindow({}, {
+    silent: true,
+    timeoutMs: 1000,
+    pollMs: 5,
+    _queryLiveWindow: async () => ({
+      running: true,
+      cdpEnabled: true,
+      cdpPort: 61234,
+      pageFound: true,
+      active: true,
+      injectedStamp: 'stamp-v1',
+      hasIpcBridge: false,
+      origin: 'https://127.0.0.1:60123'
+    }),
+    _isBridgeAlive: () => true,
+    _ensureBridge: async () => { throw new Error('already active should not restart bridge'); },
+    _hotInject: async () => { throw new Error('already active should not re-inject'); },
+    deps: {
+      getBundleStamp: () => 'stamp-v1',
+      readInjectedBundleStamp: () => 'stamp-v1',
+      writeInjectedBundleStamp: () => {},
+      isChineseEnabled: () => false
+    }
+  });
+  assert.equal(alreadyActive.ok, true);
+  assert.equal(alreadyActive.action, 'noop');
 });

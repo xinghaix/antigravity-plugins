@@ -864,6 +864,15 @@ function isProxyLaunchHostRunning(exePath, { platform = process.platform, run = 
   }
 }
 
+function normalizeOptionalCdpPort(rawPort) {
+  if (rawPort === undefined || rawPort === null || rawPort === false || rawPort === '') return null;
+  const n = Number(rawPort);
+  if (!Number.isInteger(n) || n < 0 || n > 65535) {
+    throw new Error(`无效的 CDP 调试端口: ${rawPort}（允许 0-65535，0 表示随机端口）`);
+  }
+  return n;
+}
+
 /**
  * 构造免改盘（不修改 app.asar）启动 Antigravity 所需的独立进程代理环境与 Chromium 参数。
  */
@@ -882,6 +891,7 @@ function buildHostProxyLaunchSpec(options = {}) {
     ? String(options.noProxy).trim()
     : (detected.noProxy !== undefined && detected.noProxy !== null ? String(detected.noProxy).trim() : DEFAULT_NO_PROXY);
   const noProxy = assertSingleLineSafe(rawBypass, 'noProxy');
+  const cdpPort = normalizeOptionalCdpPort(options.cdpPort);
 
   const env = Object.assign({}, options.baseEnv || process.env);
   delete env.ELECTRON_RUN_AS_NODE;
@@ -900,13 +910,18 @@ function buildHostProxyLaunchSpec(options = {}) {
 
   const args = [`--proxy-server=${chromiumProxyUrl}`];
   if (noProxy) args.push(`--proxy-bypass-list=${noProxy}`);
-  if (Array.isArray(options.extraArgs)) {
-    for (const a of options.extraArgs) {
-      if (typeof a === 'string' && a.length > 0) args.push(a);
-    }
+  const extraArgs = Array.isArray(options.extraArgs)
+    ? options.extraArgs.filter(a => typeof a === 'string' && a.length > 0)
+    : [];
+  const hasExplicitCdpInExtra = extraArgs.some(a => a === '--remote-debugging-port' || a.startsWith('--remote-debugging-port='));
+  if (cdpPort !== null && !hasExplicitCdpInExtra) {
+    args.push(`--remote-debugging-port=${cdpPort}`);
+  }
+  for (const a of extraArgs) {
+    args.push(a);
   }
 
-  return { proxyUrl, chromiumProxyUrl, noProxy, env, args };
+  return { proxyUrl, chromiumProxyUrl, noProxy, cdpPort, env, args };
 }
 
 function vbsString(val) {
@@ -923,12 +938,13 @@ function escapePosixSingleQuote(val) {
 /**
  * 生成纯 ASCII 的 Windows 无黑窗免 TUN 启动器 (.vbs)，仅作用于子进程，不污染系统环境变量。
  */
-function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = null }) {
+function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = null, cdpPort = null, injectScriptPath = null }) {
   const checked = parseAndValidateProxyUrl(proxyUrl);
   if (!checked.ok) throw new Error(checked.error || '无效的代理地址');
   if (!exePath || typeof exePath !== 'string' || !exePath.trim()) {
     throw new Error('缺少 Antigravity.exe 路径');
   }
+  const resolvedCdpPort = normalizeOptionalCdpPort(cdpPort);
   const safeExe = vbsString(exePath.trim());
   const safeProxy = vbsString(checked.value);
   const safeChromium = vbsString(checked.value.replace(/^socks5h:\/\//i, 'socks5://'));
@@ -936,6 +952,9 @@ function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = 
   const safeBypass = vbsString(bypass);
   const safeRecoverCli = (typeof recoverCliPath === 'string' && recoverCliPath.trim())
     ? vbsString(recoverCliPath.trim())
+    : '';
+  const safeInjectScript = (typeof injectScriptPath === 'string' && injectScriptPath.trim())
+    ? vbsString(injectScriptPath.trim())
     : '';
   const recoverBlock = safeRecoverCli
     ? [
@@ -947,12 +966,26 @@ function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = 
       'End If'
     ]
     : [];
+  const injectBlock = safeInjectScript
+    ? [
+      `injectScript = ${safeInjectScript}`,
+      'If fso.FileExists(injectScript) Then',
+      '  On Error Resume Next',
+      '  shell.Run "node """ & injectScript & """ --once --timeout-ms 30000", 0, False',
+      '  On Error GoTo 0',
+      'End If'
+    ]
+    : [];
+
+  const dimVars = ['proxyUrl', 'chromiumProxy', 'noProxy', 'exePath'];
+  if (safeRecoverCli) dimVars.push('recoverCli');
+  if (safeInjectScript) dimVars.push('injectScript');
+  dimVars.push('fso', 'shell', 'env', 'cmd', 'i', 'arg', 'delayMs', 'extraArgs');
+  if (resolvedCdpPort !== null) dimVars.push('hasCdpArg');
 
   return [
     'Option Explicit',
-    safeRecoverCli
-      ? 'Dim proxyUrl, chromiumProxy, noProxy, exePath, recoverCli, fso, shell, env, cmd, i, arg, delayMs, extraArgs'
-      : 'Dim proxyUrl, chromiumProxy, noProxy, exePath, fso, shell, env, cmd, i, arg, delayMs, extraArgs',
+    `Dim ${dimVars.join(', ')}`,
     'Dim wmi, appProcess',
     `proxyUrl = ${safeProxy}`,
     `chromiumProxy = ${safeChromium}`,
@@ -962,6 +995,7 @@ function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = 
     'Set shell = CreateObject("WScript.Shell")',
     'delayMs = 0',
     'extraArgs = ""',
+    ...(resolvedCdpPort !== null ? ['hasCdpArg = False'] : []),
     'i = 0',
     'Do While i < WScript.Arguments.Count',
     '  arg = WScript.Arguments(i)',
@@ -969,6 +1003,9 @@ function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = 
     '    If IsNumeric(WScript.Arguments(i + 1)) Then delayMs = CLng(WScript.Arguments(i + 1))',
     '    i = i + 2',
     '  Else',
+    ...(resolvedCdpPort !== null
+      ? ['    If LCase(arg) = "--remote-debugging-port" Or Left(LCase(arg), 24) = "--remote-debugging-port=" Then hasCdpArg = True']
+      : []),
     '    extraArgs = extraArgs & " """ & Replace(arg, """", """""") & """"',
     '    i = i + 1',
     '  End If',
@@ -1002,8 +1039,10 @@ function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = 
     'env.Remove("ELECTRON_RUN_AS_NODE")',
     'cmd = """" & exePath & """ --proxy-server=""" & chromiumProxy & """"',
     ...(bypass ? ['cmd = cmd & " --proxy-bypass-list=""" & noProxy & """"'] : []),
+    ...(resolvedCdpPort !== null ? [`If Not hasCdpArg Then cmd = cmd & " --remote-debugging-port=${resolvedCdpPort}"`] : []),
     'cmd = cmd & extraArgs',
     'shell.Run cmd, 1, False',
+    ...injectBlock,
     ''
   ].join('\r\n');
 }
@@ -1011,17 +1050,48 @@ function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = 
 /**
  * 生成 macOS / Linux 免改盘独立免 TUN 启动脚本 (.sh)。
  */
-function generatePosixNoTunLauncher({ exePath, proxyUrl, noProxy, recoverCliPath = null }) {
+function generatePosixNoTunLauncher({ exePath, proxyUrl, noProxy, recoverCliPath = null, cdpPort = null, injectScriptPath = null, nodeBinPath = null }) {
   const checked = parseAndValidateProxyUrl(proxyUrl);
   if (!checked.ok) throw new Error(checked.error || '无效的代理地址');
   if (!exePath || typeof exePath !== 'string' || !exePath.trim()) {
     throw new Error('缺少 Antigravity 可执行文件路径');
   }
+  const resolvedCdpPort = normalizeOptionalCdpPort(cdpPort);
   const chromiumProxy = checked.value.replace(/^socks5h:\/\//i, 'socks5://');
   const bypass = noProxy !== undefined && noProxy !== null ? String(noProxy).trim() : DEFAULT_NO_PROXY;
   const recoverLine = (typeof recoverCliPath === 'string' && recoverCliPath.trim())
     ? `if command -v node >/dev/null 2>&1 && [ -f ${escapePosixSingleQuote(recoverCliPath.trim())} ]; then node ${escapePosixSingleQuote(recoverCliPath.trim())} recover --silent >/dev/null 2>&1 || true; fi`
     : null;
+  const injectLines = (typeof injectScriptPath === 'string' && injectScriptPath.trim())
+    ? [
+      'AG_NODE_BIN=""',
+      ...(typeof nodeBinPath === 'string' && nodeBinPath.trim()
+        ? [`if [ -x ${escapePosixSingleQuote(nodeBinPath.trim())} ]; then AG_NODE_BIN=${escapePosixSingleQuote(nodeBinPath.trim())}; fi`]
+        : []),
+      'if [ -z "$AG_NODE_BIN" ] && command -v node >/dev/null 2>&1; then AG_NODE_BIN="$(command -v node)"; fi',
+      `if [ -n "$AG_NODE_BIN" ] && [ -f ${escapePosixSingleQuote(injectScriptPath.trim())} ]; then nohup "$AG_NODE_BIN" ${escapePosixSingleQuote(injectScriptPath.trim())} --once --timeout-ms 30000 >/dev/null 2>&1 & fi`
+    ]
+    : [];
+  const baseExec = bypass
+    ? `exec ${escapePosixSingleQuote(exePath.trim())} --proxy-server=${escapePosixSingleQuote(chromiumProxy)} --proxy-bypass-list=${escapePosixSingleQuote(bypass)}`
+    : `exec ${escapePosixSingleQuote(exePath.trim())} --proxy-server=${escapePosixSingleQuote(chromiumProxy)}`;
+  const execLines = resolvedCdpPort !== null
+    ? [
+      'AG_HAS_CDP_PORT=0',
+      'if [ "$#" -gt 0 ]; then',
+      '  for _ag_arg in "$@"; do',
+      '    case "$_ag_arg" in',
+      '      --remote-debugging-port|--remote-debugging-port=*) AG_HAS_CDP_PORT=1; break ;;',
+      '    esac',
+      '  done',
+      'fi',
+      'if [ "$AG_HAS_CDP_PORT" -eq 1 ]; then',
+      `  ${baseExec} "$@"`,
+      'else',
+      `  ${baseExec} --remote-debugging-port=${resolvedCdpPort} "$@"`,
+      'fi'
+    ]
+    : [`${baseExec} "$@"`];
   const lines = [
     '#!/bin/sh',
     'set -eu',
@@ -1044,9 +1114,8 @@ function generatePosixNoTunLauncher({ exePath, proxyUrl, noProxy, recoverCliPath
     bypass ? `export no_proxy=${escapePosixSingleQuote(bypass)}` : 'unset no_proxy',
     'export NODE_USE_ENV_PROXY=1',
     'export AG_METER_NO_TUN_LAUNCH=1',
-    bypass
-      ? `exec ${escapePosixSingleQuote(exePath.trim())} --proxy-server=${escapePosixSingleQuote(chromiumProxy)} --proxy-bypass-list=${escapePosixSingleQuote(bypass)} "$@"`
-      : `exec ${escapePosixSingleQuote(exePath.trim())} --proxy-server=${escapePosixSingleQuote(chromiumProxy)} "$@"`,
+    ...injectLines,
+    ...execLines,
     ''
   ];
   return lines.join('\n');
@@ -1062,16 +1131,19 @@ function createStandaloneNoTunLauncher(options = {}) {
   if (!exePath) {
     throw new Error('未检测到 Antigravity 可执行文件，请通过 --path 指定 app.asar 或安装路径');
   }
-  const spec = buildHostProxyLaunchSpec(options);
+  const cdpPort = options.cdpPort === undefined ? 0 : normalizeOptionalCdpPort(options.cdpPort);
+  const spec = buildHostProxyLaunchSpec({ ...options, cdpPort });
   const { getStateDir } = require('./asar-engine');
   const outDir = options.outDir ? path.resolve(options.outDir) : (options.stateDir ? path.resolve(options.stateDir) : getStateDir());
   fsImpl.mkdirSync(outDir, { recursive: true });
 
   const scriptName = platform === 'win32' ? 'launch-antigravity-no-tun.vbs' : 'launch-antigravity-no-tun.sh';
   const launcherPath = path.join(outDir, scriptName);
+  const injectScriptPath = options.injectScriptPath || null;
+  const nodeBinPath = options.nodeBinPath || null;
   const content = platform === 'win32'
-    ? generateWindowsNoTunVbs({ exePath, proxyUrl: spec.proxyUrl, noProxy: spec.noProxy, recoverCliPath: options.recoverCliPath || null })
-    : generatePosixNoTunLauncher({ exePath, proxyUrl: spec.proxyUrl, noProxy: spec.noProxy, recoverCliPath: options.recoverCliPath || null });
+    ? generateWindowsNoTunVbs({ exePath, proxyUrl: spec.proxyUrl, noProxy: spec.noProxy, recoverCliPath: options.recoverCliPath || null, cdpPort: spec.cdpPort, injectScriptPath })
+    : generatePosixNoTunLauncher({ exePath, proxyUrl: spec.proxyUrl, noProxy: spec.noProxy, recoverCliPath: options.recoverCliPath || null, cdpPort: spec.cdpPort, injectScriptPath, nodeBinPath });
 
   const tmpPath = `${launcherPath}.${process.pid}.${Date.now()}.tmp`;
   fsImpl.writeFileSync(tmpPath, content, 'utf8');
@@ -1123,7 +1195,9 @@ function createStandaloneNoTunLauncher(options = {}) {
     shortcutPath,
     proxyUrl: spec.proxyUrl,
     chromiumProxyUrl: spec.chromiumProxyUrl,
-    noProxy: spec.noProxy
+    noProxy: spec.noProxy,
+    cdpPort: spec.cdpPort,
+    injectScriptPath
   };
 }
 

@@ -229,8 +229,8 @@ function readDaemonEntries(options = {}) {
 /**
  * 按优先级生成候选 CDP 端口列表：
  * 1. 显式传入的 options.port 或环境变量 AG_CDP_PORT
- * 2. 候选回环端口 (58321..58325，仅在非隔离生产环境启用)
- * 3. DevToolsActivePort 文件记录的端口
+ * 2. DevToolsActivePort 文件记录的端口（兼容默认 --remote-debugging-port=0 随机端口）
+ * 3. 候选回环端口 (58321..58325，仅在非隔离生产环境启用)
  */
 function getCandidateCdpPorts(options = {}) {
   const ports = [];
@@ -251,12 +251,12 @@ function getCandidateCdpPorts(options = {}) {
     isIsolatedTestPath(process.env.APPDATA) ||
     isIsolatedTestPath(process.env.AG_METER_STATE_DIR);
 
+  const activePort = getDevToolsActivePort(options);
+  if (activePort) add(activePort);
+
   if (!inIsolatedTest && options.includeCandidatePorts !== false) {
     for (const p of HANS_CANDIDATE_PORTS) add(p);
   }
-
-  const activePort = getDevToolsActivePort(options);
-  if (activePort) add(activePort);
 
   return ports;
 }

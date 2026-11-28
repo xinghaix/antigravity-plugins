@@ -1126,20 +1126,43 @@ test('免改盘独立免 TUN 启动器: 环境变量/Chromium 参数构造、防
       exePath: fakeExe,
       proxyUrl: 'http://127.0.0.1:7897',
       noProxy: 'localhost',
+      injectScriptPath: '/tmp/sidecar-live.js',
       outDir: path.join(tempDir, 'out-mac')
     });
     assert.equal(macRes.ok, true);
     assert.equal(macRes.launcherPath.endsWith('launch-antigravity-no-tun.sh'), true);
     assert.equal(macRes.shortcutPath, null);
+    assert.equal(macRes.cdpPort, 0, '独立免 TUN 启动器默认启用 --remote-debugging-port=0');
     assert.equal(fs.existsSync(macRes.launcherPath), true);
+    const macScript = fs.readFileSync(macRes.launcherPath, 'utf8');
+    assert.match(macScript, /--remote-debugging-port=0/);
+    assert.match(macScript, /sidecar-live\.js' --once --timeout-ms 30000/);
+
+    const winScript = fs.readFileSync(winRes.launcherPath, 'utf8');
+    assert.equal(winRes.cdpPort, 0);
+    assert.match(winScript, /--remote-debugging-port=0/);
+
+    const noCdpRes = createStandaloneNoTunLauncher({
+      platform: 'darwin',
+      exePath: fakeExe,
+      proxyUrl: 'http://127.0.0.1:7897',
+      cdpPort: null,
+      outDir: path.join(tempDir, 'out-mac-nocdp')
+    });
+    assert.equal(noCdpRes.cdpPort, null);
+    assert.doesNotMatch(fs.readFileSync(noCdpRes.launcherPath, 'utf8'), /--remote-debugging-port/);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 
-  // 6. cli.js parseCliArgs 正确接受 proxy:launch 与 proxy:launcher 及其参数
+  // 6. cli.js parseCliArgs 正确接受 proxy:launch / proxy:launcher / check / launch 及 --port 0 / --inject / --no-cdp / --no-inject
   const { parseCliArgs } = require('./cli');
-  assert.deepEqual(parseCliArgs(['proxy:launch', 'http://127.0.0.1:7897', '--bypass', 'localhost']).cmd, 'proxy:launch');
-  assert.equal(parseCliArgs(['proxy:launch', 'http://127.0.0.1:7897', '--bypass', 'localhost']).showHelp, false);
-  assert.equal(parseCliArgs(['proxy:launcher', 'http://127.0.0.1:7897', '--no-shortcut', '--out', '/tmp/x', '--name', 'AG']).cmd, 'proxy:launcher');
-  assert.equal(parseCliArgs(['proxy:launcher', '--no-shortcut']).showHelp, false);
+  assert.deepEqual(parseCliArgs(['proxy:launch', 'http://127.0.0.1:7897', '--bypass', 'localhost', '--port', '0']).cmd, 'proxy:launch');
+  assert.equal(parseCliArgs(['proxy:launch', 'http://127.0.0.1:7897', '--bypass', 'localhost', '--no-cdp', '--no-inject']).showHelp, false);
+  assert.equal(parseCliArgs(['proxy:launcher', 'http://127.0.0.1:7897', '--port', '0', '--no-shortcut', '--out', '/tmp/x', '--name', 'AG']).cmd, 'proxy:launcher');
+  assert.equal(parseCliArgs(['proxy:launcher', '--no-shortcut', '--no-cdp', '--no-inject']).showHelp, false);
+  assert.equal(parseCliArgs(['check', '--inject']).cmd, 'check');
+  assert.equal(parseCliArgs(['check', '--inject']).showHelp, false);
+  assert.equal(parseCliArgs(['launch', '--port', '0', '--no-inject']).cmd, 'launch');
+  assert.equal(parseCliArgs(['launch', '--port', '0', '--no-inject']).showHelp, false);
 });

@@ -430,7 +430,7 @@ async function stopLiveBridge(options = {}) {
   return { stopped, pid: stoppedPid };
 }
 
-const DEFAULT_MANUAL_CDP_PORT = (Array.isArray(HANS_CANDIDATE_PORTS) && HANS_CANDIDATE_PORTS[0]) || 58321;
+const DEFAULT_MANUAL_CDP_PORT = 0;
 
 function resolveAntigravityHostTarget(customPath = null, options = {}) {
   if (options && options._hostTarget) return options._hostTarget;
@@ -493,7 +493,10 @@ function formatManualCdpLaunchCommand(target = null, port = DEFAULT_MANUAL_CDP_P
 }
 
 function buildManualCdpRestartGuidance(customPath = null, options = {}) {
-  const port = parseExplicitPort(options.port ?? process.env.AG_CDP_PORT) || DEFAULT_MANUAL_CDP_PORT;
+  const rawPort = options.port ?? process.env.AG_CDP_PORT;
+  const port = (rawPort !== undefined && rawPort !== null && String(rawPort) === '0')
+    ? 0
+    : (parseExplicitPort(rawPort) ?? DEFAULT_MANUAL_CDP_PORT);
   const target = resolveAntigravityHostTarget(customPath, options);
   const cmd = formatManualCdpLaunchCommand(target, port);
   return {
@@ -591,7 +594,11 @@ async function pickAvailableCdpPort(preferredPort = null, options = {}) {
   const isPortFreeFn = (options && typeof options._isPortFree === 'function')
     ? options._isPortFree
     : isLoopbackPortFree;
-  const explicit = parseExplicitPort(preferredPort ?? options?.port ?? process.env.AG_CDP_PORT);
+  const rawExplicit = preferredPort ?? options?.port ?? process.env.AG_CDP_PORT;
+  if (rawExplicit !== undefined && rawExplicit !== null && String(rawExplicit) === '0') {
+    return 0;
+  }
+  const explicit = parseExplicitPort(rawExplicit);
   if (explicit) {
     if (options.checkPortOccupied) {
       const free = await isPortFreeFn(explicit);
@@ -605,30 +612,8 @@ async function pickAvailableCdpPort(preferredPort = null, options = {}) {
     return explicit;
   }
   if (options && typeof options._pickPort === 'function') {
-    return Number(await options._pickPort()) || DEFAULT_LAUNCH_CDP_PORT;
-  }
-  if ((process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') && !options._isPortFree) {
-    return DEFAULT_LAUNCH_CDP_PORT;
-  }
-  const pool = Array.isArray(HANS_CANDIDATE_PORTS) && HANS_CANDIDATE_PORTS.length
-    ? HANS_CANDIDATE_PORTS
-    : [DEFAULT_LAUNCH_CDP_PORT];
-  for (const candidate of pool) {
-    if (await isPortFreeFn(candidate)) return candidate;
-  }
-  // 候选池均被占时尝试向系统申请一个临时可用回环端口
-  if (!options._isPortFree) {
-    const dynamicPort = await new Promise(resolve => {
-      const srv = net.createServer();
-      srv.unref();
-      srv.once('error', () => resolve(null));
-      srv.listen(0, '127.0.0.1', () => {
-        const addr = srv.address();
-        const p = addr && typeof addr === 'object' ? addr.port : null;
-        srv.close(() => resolve(p));
-      });
-    });
-    if (parseExplicitPort(dynamicPort)) return dynamicPort;
+    const picked = Number(await options._pickPort());
+    return Number.isInteger(picked) && picked >= 0 && picked <= 65535 ? picked : DEFAULT_LAUNCH_CDP_PORT;
   }
   return DEFAULT_LAUNCH_CDP_PORT;
 }
@@ -849,9 +834,10 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
   const manualCmd = formatManualCdpLaunchCommand(target, launchPort);
   const probeOpts = {
     ...cdpOptions,
-    port: cdpOptions.port || launchPort,
+    ...(cdpOptions.port ? { port: cdpOptions.port } : (launchPort > 0 ? { port: launchPort } : {})),
     strictPort: Boolean(cdpOptions.strictPort)
   };
+  const portDesc = launchPort === 0 ? '随机端口 0' : String(launchPort);
 
   if (!hostRunning) {
     if (options.autoLaunch === false) {
@@ -861,7 +847,7 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
       return { ok: false, reason: 'host_not_found', manualCmd, port: launchPort };
     }
     if (!options.silent) {
-      console.log(`🚀 未检测到运行中的 Antigravity，正在带调试端口 (${launchPort}) 启动客户端...`);
+      console.log(`🚀 未检测到运行中的 Antigravity，正在带调试端口 (${portDesc}) 启动客户端...`);
     }
     await launchAntigravityHostWithCdp(target, launchPort, options);
     const readyLive = await waitForLiveWindowReady(probeOpts, options);
@@ -885,7 +871,7 @@ async function ensureLiveWindowAvailable(customPath = null, cdpOptions = {}, opt
     return { ok: false, reason: 'host_not_found', manualCmd, port: launchPort };
   }
   if (!options.silent) {
-    console.log(`🔄 正在优雅退出 Antigravity 并带调试端口 (${launchPort}) 重新启动...`);
+    console.log(`🔄 正在优雅退出 Antigravity 并带调试端口 (${portDesc}) 重新启动...`);
   }
   const quitOk = await quitAntigravityHostGracefully(target, customPath, options);
   if (!quitOk) {
@@ -1771,7 +1757,7 @@ async function runWatchDaemon(options = {}) {
               if (!options.silent) {
                 let target = null;
                 try { target = resolveAntigravityHostTarget(options.customPath || null, options); } catch {}
-                const portHint = options.port || DEFAULT_LAUNCH_CDP_PORT;
+                const portHint = options.port ?? DEFAULT_LAUNCH_CDP_PORT;
                 const portArg = options.port ? ` --port ${options.port}` : '';
                 const manualCmd = formatManualCdpLaunchCommand(target, portHint);
                 console.warn('⚠️ [Watch] 检测到 Antigravity 正在运行但未开启 CDP 调试端口（v2.33.0+ 默认关闭）。');
@@ -2012,7 +1998,39 @@ async function cmdStatus(customPath, cdpOptions = {}) {
   return report;
 }
 
-async function cmdCheck(customPath, cdpOptions = {}) {
+async function checkAndInjectCdpWindow(cdpOptions = {}, options = {}) {
+  const { runOnceWithTimeout } = require('./sidecar-live');
+  const queryFn = typeof options._queryLiveWindow === 'function'
+    ? () => options._queryLiveWindow(cdpOptions)
+    : () => queryLiveWindow(cdpOptions);
+  const ensureBridgeFn = typeof options._ensureBridge === 'function'
+    ? (origin, opts) => options._ensureBridge(origin, opts)
+    : () => ensureLiveBridgeIfNeeded(null, cdpOptions);
+  const hotInjectFn = typeof options._hotInject === 'function'
+    ? (opts) => options._hotInject({ ...cdpOptions, ...opts })
+    : (opts) => require('./install').tryHotInject({ ...cdpOptions, ...opts });
+  const isBridgeAliveFn = typeof options._isBridgeAlive === 'function'
+    ? options._isBridgeAlive
+    : (origin => isLiveBridgeAlive(origin));
+  const res = await runOnceWithTimeout({
+    timeoutMs: options.timeoutMs ?? 20000,
+    pollMs: options.pollMs ?? 800,
+    logger: options.silent ? () => {} : (options.logger || console.log),
+    deps: {
+      queryWindow: queryFn,
+      isBridgeAlive: isBridgeAliveFn,
+      ensureBridge: ensureBridgeFn,
+      hotInject: hotInjectFn,
+      ...(options.deps || {})
+    }
+  });
+  return {
+    ok: res.action === 'injected' || res.action === 'noop',
+    ...res
+  };
+}
+
+async function cmdCheck(customPath, cdpOptions = {}, options = {}) {
   let pluginVersion = 'unknown';
   try {
     pluginVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version || 'unknown';
@@ -2060,13 +2078,22 @@ async function cmdCheck(customPath, cdpOptions = {}) {
   const live = await queryFn(cdpOptions);
   if (live.running && live.cdpEnabled !== false) {
     console.log(`  - 运行中窗口 CDP 状态: 已连接 (端口 ${live.cdpPort})`);
+    console.log(`  - 顶栏热注入状态: ${live.active ? `✅ 已注入 (v${live.version || pluginVersion})` : '⚪ 未注入（可执行 node cli.js check --inject 或 node cli.js live 立即注入）'}`);
+    if (options.inject) {
+      const inj = await checkAndInjectCdpWindow(cdpOptions, { timeoutMs: options.timeoutMs ?? 15000, silent: true });
+      if (inj.ok) {
+        console.log(`  - 自动检查并注入: ${inj.action === 'noop' ? '✅ 已处于最新激活状态' : `✅ 已完成热注入 (${inj.reason})`}`);
+      } else {
+        console.log(`  - 自动检查并注入: ⚠️ 未能完成注入 (${inj.reason})`);
+      }
+    }
   } else {
     const procRunning = await isAntigravityHostRunning(customPath, cdpOptions);
     const hostRunning = procRunning || Boolean(live.running && live.cdpEnabled === false && live.discoverySource !== 'daemon_hub');
     if (hostRunning || (live.running && live.cdpEnabled === false)) {
       let target = null;
       try { target = resolveAntigravityHostTarget(customPath, cdpOptions); } catch {}
-      const portHint = cdpOptions.port || DEFAULT_LAUNCH_CDP_PORT;
+      const portHint = cdpOptions.port ?? DEFAULT_LAUNCH_CDP_PORT;
       const portArg = cdpOptions.port ? ` --port ${cdpOptions.port}` : '';
       const manualCmd = formatManualCdpLaunchCommand(target, portHint);
       console.log(`  - 运行中窗口状态: 客户端正在运行，但未开启 CDP 调试端口（可使用 Aux Pane 原生面板 sidecar://antigravity-context-viewer/live-loader/，运行 node cli.js live${portArg} --relaunch，或手动执行: ${manualCmd}）`);
@@ -2216,7 +2243,7 @@ const CLI_BOOLEAN_FLAGS = new Set([
   '--force', '--all', '--restart', '--cli', '--no-cli-sync', '--no-sync', '--previous', '--in-place', '--no-shortcut',
   '--today', '--week', '--month', '--json', '--compact', '--once', '--dry-run',
   '--clear', '--sync-cli-settings', '--no-open', '--relaunch', '--no-launch', '--force-mac-asar', '--disk-only',
-  '--check-only', '--beta', '--silent'
+  '--check-only', '--beta', '--silent', '--no-cdp', '--no-inject', '--inject'
 ]);
 
 const CLI_KNOWN_COMMANDS = new Set([
@@ -2258,8 +2285,8 @@ function printUsage() {
   node cli.js autostart-status              查看登录自启状态 · macOS LaunchAgent 与 Windows Run 键
   node cli.js autostart:enable [--port <port>]   写入登录自启项，登录后自动执行 watch 免改盘挂载
   node cli.js autostart:disable             移除登录自启项 · 不影响当前正在运行的 watch
-  node cli.js live [--port <port>] [--relaunch] [--no-launch]   免改盘 CDP 热挂载（未开启调试端口时支持自动拉起/重开）
-  node cli.js launch [--port N] [--restart] 带 CDP 调试端口启动/优雅重启以恢复顶栏热挂载
+  node cli.js live [--port <port>] [--relaunch] [--no-launch]   免改盘 CDP 热挂载（默认 --remote-debugging-port=0，未开启时支持自动拉起/重开）
+  node cli.js launch [--port 0|N] [--restart] [--no-inject]     带 CDP 调试端口（默认 0 随机端口）启动/优雅重启并自动检查注入
   node cli.js sidecar:install               配置 Antigravity 原生后台 Sidecar 自动挂载
   node cli.js sidecar:status                查看 Sidecar 配置与运行日志状态
   node cli.js sidecar:once                  执行单次 Sidecar 探测与热注入
@@ -2268,10 +2295,10 @@ function printUsage() {
   node cli.js install [--path <app.asar>] [--force-mac-asar]    一键持久化安装并热注入当前运行窗口
   node cli.js recover [--path <app.asar>] [--check-only] [--json]  检测并在宿主更新覆盖后自动备份恢复插件配置
   node cli.js status [--port <port>]        查看安装状态与当前对话实时上下文用量
-  node cli.js check [--port <port>]         执行前置环境健康检查
+  node cli.js check [--port <port>] [--inject] 执行前置环境健康检查（--inject 可在 CDP 就绪时自动检查并热注入）
   node cli.js restore [--all]               一键无损卸载并恢复备份 (--all 含还原内核增强)
-  node cli.js proxy:launch [url] [--bypass <list>] [--port <cdp>]  免改盘直接以本地代理启动 Antigravity（不改 app.asar，跨版本可用）
-  node cli.js proxy:launcher [url] [--no-shortcut]   生成独立免 TUN 启动器（Windows 默认附桌面快捷方式）
+  node cli.js proxy:launch [url] [--bypass <list>] [--port <0|cdp>] [--no-cdp] [--no-inject]  免改盘以本地代理+CDP(默认0)启动并自动检查注入
+  node cli.js proxy:launcher [url] [--port <0|cdp>] [--no-cdp] [--no-inject] [--no-shortcut]  生成独立免 TUN 启动器（默认带 CDP 0 与自动检查注入）
   node cli.js unlock-status [--cli] [--path <bin>]  检查桌面端与 agy CLI 上下文调整状态
   node cli.js unlock [--cli] --mode <default|fixed|dynamic> [--limit N]  调整上下文长度上限
   node cli.js unlock-restore [--cli] [--path <bin>] 恢复官方原版二进制
@@ -2358,14 +2385,20 @@ async function main() {
   const portIdx = args.indexOf('--port');
   const rawPortArg = portIdx >= 0 ? args[portIdx + 1] : undefined;
   const explicitPort = portIdx >= 0 ? parseExplicitPort(rawPortArg) : null;
-  if (portIdx >= 0 && !explicitPort && !(cmd === 'launch' && String(rawPortArg) === '0')) {
+  const isZeroPortArg = portIdx >= 0 && String(rawPortArg) === '0';
+  const ZERO_PORT_COMMANDS = new Set(['launch', 'live', 'watch', 'proxy:launch', 'proxy:launcher']);
+  if (portIdx >= 0 && !explicitPort && !(isZeroPortArg && ZERO_PORT_COMMANDS.has(cmd))) {
     throw new Error(`无效的 --port 参数: ${rawPortArg}`);
   }
+  const launchPortArg = isZeroPortArg ? 0 : explicitPort;
   const cdpOptions = explicitPort ? { port: explicitPort, strictPort: true } : {};
   const isForce = args.includes('--force');
   const isRestart = args.includes('--restart');
   const isRelaunch = args.includes('--relaunch');
   const isNoLaunch = args.includes('--no-launch');
+  const isNoCdp = args.includes('--no-cdp');
+  const isNoInject = args.includes('--no-inject');
+  const isInject = args.includes('--inject');
   const isForceMacAsar = args.includes('--force-mac-asar');
   const isCliTarget = args.includes('--cli');
 
@@ -2543,7 +2576,7 @@ async function main() {
   } else if (cmd === 'launch') {
     const res = await launchAntigravityWithCdp({
       customPath,
-      port: rawPortArg !== undefined ? Number(rawPortArg) : 0,
+      port: launchPortArg ?? 0,
       restart: isRestart
     });
     if (res.alreadyCdpEnabled) {
@@ -2551,9 +2584,24 @@ async function main() {
     } else {
       console.log(`🚀 已${res.restarted ? '优雅重启并' : ''}启动 Antigravity (--remote-debugging-port=${res.requestedPort})`);
       if (res.cdpPort) {
-        console.log(`✅ 已检测到 DevToolsActivePort: ${res.cdpPort}，可执行 node cli.js live 或等待 Sidecar 自动挂载顶栏。`);
+        console.log(`✅ 已检测到 DevToolsActivePort: ${res.cdpPort}`);
       } else {
-        console.log('⏳ 客户端正在启动中，稍后可执行 node cli.js check 确认 CDP 端口就绪。');
+        console.log('⏳ 客户端正在启动中，正在等待 DevToolsActivePort 就绪...');
+      }
+    }
+    if (!isNoInject) {
+      const probeCdp = explicitPort
+        ? cdpOptions
+        : (res.cdpPort ? { port: res.cdpPort } : {});
+      const inj = await checkAndInjectCdpWindow(probeCdp, { timeoutMs: 25000, silent: true });
+      if (inj.ok) {
+        console.log(
+          inj.action === 'noop'
+            ? `✅ 顶栏已处于激活状态 (${inj.reason})`
+            : `✅ 已自动完成 CDP 顶栏热注入 (${inj.reason}, 端口 ${inj.live?.cdpPort || res.cdpPort || 'auto'})`
+        );
+      } else {
+        console.log('⏳ 尚未检测到就绪窗口，稍后可执行 node cli.js check --inject 或等待 Sidecar 自动挂载顶栏。');
       }
     }
   } else if (cmd === 'sidecar:install') {
@@ -2928,16 +2976,15 @@ async function main() {
     const bypassFlag = getFlagVal('--bypass');
     const noProxy = bypassFlag !== undefined ? bypassFlag : cfg?.modules?.proxy?.bypassList;
 
+    const targetCdpPort = isNoCdp ? null : (launchPortArg ?? DEFAULT_LAUNCH_CDP_PORT);
+
     if (cmd === 'proxy:launch') {
       const exePath = resolveAntigravityExecutable({ asarPath: customPath });
       if (!exePath) throw new Error('未检测到 Antigravity 可执行文件，请通过 --path 指定 app.asar 路径');
       if (isProxyLaunchHostRunning(exePath)) throw new Error('请先完整退出 Antigravity，再使用免 TUN 启动器打开');
       await tryAutoRecoverBeforeLaunch(customPath, cdpOptions, 'proxy:launch');
-      const spec = buildHostProxyLaunchSpec({ proxyUrl, noProxy });
-      const proxyLaunchArgs = explicitPort
-        ? [...spec.args, `--remote-debugging-port=${explicitPort}`]
-        : spec.args;
-      const child = spawn(exePath, proxyLaunchArgs, {
+      const spec = buildHostProxyLaunchSpec({ proxyUrl, noProxy, cdpPort: targetCdpPort });
+      const child = spawn(exePath, spec.args, {
         detached: true,
         stdio: 'ignore',
         env: spec.env,
@@ -2947,12 +2994,31 @@ async function main() {
       console.log(`✅ 已免改盘启动 Antigravity (PID: ${child.pid || 'unknown'})`);
       console.log(`   - 可执行文件: ${exePath}`);
       console.log(`   - 本地代理: ${redactProxyUrl(spec.proxyUrl)}`);
+      if (spec.cdpPort !== null) {
+        console.log(`   - CDP 调试端口: ${spec.cdpPort === 0 ? '0 (随机端口，自动写入 DevToolsActivePort)' : spec.cdpPort}`);
+      }
       console.log('   - 说明: 不修改 app.asar，Antigravity 自动升级后依然可用。');
+      if (spec.cdpPort !== null && !isNoInject) {
+        const probeCdp = spec.cdpPort > 0 ? { port: spec.cdpPort, strictPort: true } : {};
+        const inj = await checkAndInjectCdpWindow(probeCdp, { timeoutMs: 25000, silent: true });
+        if (inj.ok) {
+          console.log(
+            inj.action === 'noop'
+              ? `   - 顶栏热注入: ✅ 已激活 (${inj.reason}, 端口 ${inj.live?.cdpPort || spec.cdpPort})`
+              : `   - 顶栏热注入: ✅ 已自动检查并注入 (${inj.reason}, 端口 ${inj.live?.cdpPort || spec.cdpPort})`
+          );
+        } else {
+          console.log('   - 顶栏热注入: ⏳ 客户端加载中，稍后由 Sidecar 自动挂载或执行 node cli.js check --inject');
+        }
+      }
     } else {
       const res = createStandaloneNoTunLauncher({
         asarPath: customPath,
         proxyUrl,
         noProxy,
+        cdpPort: targetCdpPort,
+        injectScriptPath: (targetCdpPort !== null && !isNoInject) ? path.join(__dirname, 'sidecar-live.js') : null,
+        nodeBinPath: process.execPath,
         outDir: getFlagVal('--out'),
         shortcutName: getFlagVal('--name'),
         createShortcut: !args.includes('--no-shortcut'),
@@ -2963,6 +3029,9 @@ async function main() {
       if (res.shortcutPath) console.log(`   - 桌面快捷方式: ${res.shortcutPath}`);
       console.log(`   - 目标程序: ${res.exePath}`);
       console.log(`   - 本地代理: ${redactProxyUrl(res.proxyUrl)}`);
+      if (res.cdpPort !== null) {
+        console.log(`   - CDP 调试端口: ${res.cdpPort === 0 ? '0 (随机端口)' : res.cdpPort}${res.injectScriptPath ? ' + 启动后自动检查并注入' : ''}`);
+      }
     }
   } else if (cmd === 'usage') {
     const { queryCliUsage, formatCliUsageText } = require('./meter-cli-monitor');
@@ -3279,7 +3348,7 @@ async function main() {
   } else if (cmd === 'status') {
     await cmdStatus(customPath, cdpOptions);
   } else if (cmd === 'check') {
-    await cmdCheck(customPath, cdpOptions);
+    await cmdCheck(customPath, cdpOptions, { inject: isInject });
   } else {
     printUsage();
     process.exitCode = 1;
@@ -3294,9 +3363,12 @@ if (require.main === module) {
 }
 
 module.exports = {
+  DEFAULT_MANUAL_CDP_PORT,
+  DEFAULT_LAUNCH_CDP_PORT,
   parseCliArgs,
   cmdStatus,
   cmdCheck,
+  checkAndInjectCdpWindow,
   queryLiveWindow,
   detectRunningAntigravity,
   resolveAntigravityLaunchTarget,

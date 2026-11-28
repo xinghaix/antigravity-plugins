@@ -37,7 +37,7 @@ node scripts/cli.mjs install antigravity-context-viewer
 ### Antigravity `2.34.0` 与 macOS 完整性边界
 
 - **`2.34.0` 窗口加载锚点 (`loadHubWindowUrl`) 与鉴权 (`authBootstrap`)**：已同步适配并集成进无 CDP 直连、Sidecar UI 与安装包升级恢复流程（`host-recovery.js`）。
-- **macOS `ElectronAsarIntegrity` 与免改盘模式**：macOS 签名版 `Antigravity.app` (`2.34.0`) 启用了 `Info.plist` 中的 `ElectronAsarIntegrity` 校验与 Hardened Runtime。直接修改磁盘 `app.asar` 可能导致启动完整性校验失败或破坏原有权限；因此 `node cli.js check` 会先预检完整性，`node cli.js install` 默认拦截受保护的 macOS 包，建议直接使用**原生 Sidecar 面板（`sidecar://antigravity-context-viewer/live-loader/`）**或免改盘 **`node cli.js watch`**（`open -a Antigravity --args --remote-debugging-port=58321`），仅自签场景可通过 `--force-mac-asar` 显式覆盖。
+- **macOS `ElectronAsarIntegrity` 与免改盘模式**：macOS 签名版 `Antigravity.app` (`2.34.0`) 启用了 `Info.plist` 中的 `ElectronAsarIntegrity` 校验与 Hardened Runtime。直接修改磁盘 `app.asar` 可能导致启动完整性校验失败或破坏原有权限；因此 `node cli.js check` 会先预检完整性，`node cli.js install` 默认拦截受保护的 macOS 包，建议直接使用**原生 Sidecar 面板（`sidecar://antigravity-context-viewer/live-loader/`）**或免改盘 **`node cli.js watch`**（`open -a Antigravity --args --remote-debugging-port=0`），仅自签场景可通过 `--force-mac-asar` 显式覆盖。
 
 ## 界面语言
 
