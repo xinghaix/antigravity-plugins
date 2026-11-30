@@ -23670,8 +23670,23 @@ const PANEL_I18N = {
   'mod.zh.liveBtnOff': { 'zh-CN': '关闭客户端汉化', 'zh-TW': '關閉用戶端中文化', en: 'Disable Client zh-CN' },
   'mod.zh.liveBtnOn': { 'zh-CN': '开启客户端汉化', 'zh-TW': '開啟用戶端中文化', en: 'Enable Client zh-CN' },
   'mod.proxy.liveBadgeOff': { 'zh-CN': '⚪ 免改盘未启用', 'zh-TW': '⚪ 免改磁碟未啟用', en: '⚪ Patchless Disabled' },
+  'mod.proxy.liveBadgeActive': { 'zh-CN': '🟢 免改盘代理生效中', 'zh-TW': '🟢 免改磁碟代理生效中', en: '🟢 Patchless Proxy Active' },
+  'mod.proxy.liveBadgePendingRestart': { 'zh-CN': '⏳ 启动器已更新 · 待重启', 'zh-TW': '⏳ 啟動器已更新 · 待重啟', en: '⏳ Launcher Updated · Restart Needed' },
+  'mod.proxy.liveBadgeReady': { 'zh-CN': '⏳ 免改盘启动器已就绪', 'zh-TW': '⏳ 免改磁碟啟動器已就緒', en: '⏳ Patchless Launcher Ready' },
   'mod.proxy.liveDescOff': { 'zh-CN': '当前为 Sidecar 免侵入运行模式，未向 app.asar 注入代理模块，网络请求跟随系统默认设置。', 'zh-TW': '目前為 Sidecar 免侵入執行模式，未向 app.asar 注入代理模組，網路請求跟隨系統預設設定。', en: 'Running in patchless Sidecar mode; app.asar proxy hook not injected.' },
+  'mod.proxy.liveDescOffLauncher': { 'zh-CN': '当前为 Sidecar 免改盘模式（未修改 app.asar），网络请求跟随系统默认设置；填写本地代理后可一键保存并生成独立免 TUN 启动器。', 'zh-TW': '目前為 Sidecar 免改磁碟模式（未修改 app.asar），網路請求跟隨系統預設設定；填寫本機代理後可一鍵儲存並產生獨立免 TUN 啟動器。', en: 'Running in patchless Sidecar mode (app.asar untouched). Enter your local proxy below to save and generate a standalone No-TUN launcher.' },
+  'mod.proxy.liveDescActive': { 'zh-CN': '当前窗口已通过免改盘本地代理运行（代理: {url}，未修改 app.asar）；填写新地址后可保存并生成独立免 TUN 启动器。', 'zh-TW': '目前視窗已透過免改磁碟本機代理執行（代理: {url}，未修改 app.asar）；填寫新位址後可儲存並產生獨立免 TUN 啟動器。', en: 'Patchless local proxy is active in this window ({url}, app.asar untouched). You can save and create a standalone No-TUN launcher below.' },
+  'mod.proxy.liveDescActiveLauncher': { 'zh-CN': '免改盘免 TUN 代理运行中（代理: {url}，启动器: {path}，未修改 app.asar）；修改地址后可一键更新启动器。', 'zh-TW': '免改磁碟免 TUN 代理執行中（代理: {url}，啟動器: {path}，未修改 app.asar）；修改位址後可一鍵更新啟動器。', en: 'Patchless No-TUN proxy is active ({url}; launcher: {path}, app.asar untouched). Update the launcher below after changing settings.' },
+  'mod.proxy.liveDescPendingRestart': { 'zh-CN': '免改盘启动器已更新为 {url}（路径: {path}），当前窗口仍沿用启动时的代理（{currentUrl}）；完全退出并通过启动器重新打开后生效。', 'zh-TW': '免改磁碟啟動器已更新為 {url}（路徑: {path}），目前視窗仍沿用啟動時的代理（{currentUrl}）；完全結束並透過啟動器重新開啟後生效。', en: 'Patchless launcher updated to {url} ({path}); this window still uses {currentUrl}. Quit and reopen via the launcher to apply.' },
+  'mod.proxy.liveDescReady': { 'zh-CN': '已检测到免改盘免 TUN 启动器（代理: {url}，路径: {path}），当前窗口未通过该启动器启动；完全退出并通过该启动器打开即可生效。', 'zh-TW': '已偵測到免改磁碟免 TUN 啟動器（代理: {url}，路徑: {path}），目前視窗未透過該啟動器啟動；完全結束並透過該啟動器開啟即可生效。', en: 'Patchless No-TUN launcher ready ({url}; {path}), but this window was not started with it. Quit and launch via the launcher to activate.' },
   'mod.proxy.liveBtnUnsupported': { 'zh-CN': '免改盘模式不支持', 'zh-TW': '免改磁碟模式不支援', en: 'Unavailable in Patchless Mode' },
+  'mod.proxy.liveBtnCreate': { 'zh-CN': '保存并生成免改盘启动器', 'zh-TW': '儲存並產生免改磁碟啟動器', en: 'Save & Create Launcher' },
+  'mod.proxy.liveBtnUpdate': { 'zh-CN': '保存并更新免改盘启动器', 'zh-TW': '儲存並更新免改磁碟啟動器', en: 'Save & Update Launcher' },
+  'mod.proxy.liveShortcutSuffix': { 'zh-CN': '（桌面快捷方式: {path}）', 'zh-TW': '（桌面捷徑: {path}）', en: ' (Desktop shortcut: {path})' },
+  'mod.proxy.liveSavedPendingRestart': { 'zh-CN': '✔ 已保存代理配置（{url}）并更新免改盘启动器：{path}{shortcut}。完全退出后通过该启动器重新打开 Antigravity 生效。', 'zh-TW': '✔ 已儲存代理設定（{url}）並更新免改磁碟啟動器：{path}{shortcut}。完全結束後透過該啟動器重新開啟 Antigravity 生效。', en: '✔ Proxy saved ({url}) and patchless launcher updated: {path}{shortcut}. Quit and reopen Antigravity via this launcher to apply.' },
+  'mod.proxy.liveSavedAlreadyActive': { 'zh-CN': '✔ 已保存代理配置（{url}）并同步免改盘启动器：{path}{shortcut}，当前窗口已处于对应代理运行状态。', 'zh-TW': '✔ 已儲存代理設定（{url}）並同步免改磁碟啟動器：{path}{shortcut}，目前視窗已處於對應代理執行狀態。', en: '✔ Proxy saved ({url}) and patchless launcher synced: {path}{shortcut}. This window is already using this proxy.' },
+  'mod.proxy.liveDisabledPendingRestart': { 'zh-CN': '✔ 已关闭免 TUN 代理配置；当前窗口仍沿用启动时的代理，完全退出后直接从系统应用图标打开 Antigravity 即可恢复系统默认网络。', 'zh-TW': '✔ 已關閉免 TUN 代理設定；目前視窗仍沿用啟動時的代理，完全結束後直接從系統應用圖示開啟 Antigravity 即可恢復系統預設網路。', en: '✔ Proxy config disabled. Quit and reopen Antigravity directly from its app icon (without the No-TUN launcher) to restore default networking.' },
+  'mod.proxy.liveDisabledSaved': { 'zh-CN': '✔ 已关闭免 TUN 代理配置。', 'zh-TW': '✔ 已關閉免 TUN 代理設定。', en: '✔ Proxy config disabled.' },
   'scan.failPrefix': { 'zh-CN': '读取会话失败：{err}', 'zh-TW': '讀取工作階段失敗：{err}', en: 'Failed to read session: {err}' },
   'scan.notLoadedPrefix': { 'zh-CN': '无法读取全量会话：{err}', 'zh-TW': '無法讀取全量工作階段：{err}', en: 'Failed to scan session: {err}' },
   'mod.proxy.emptyErr': { 'zh-CN': '请输入有效的代理地址', 'zh-TW': '請輸入有效的代理位址', en: 'Enter a valid proxy URL' },
@@ -46018,6 +46033,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   let isProxyExpanded = false;
   let currentProxyEnabled = false;
+  let isPatchlessProxyMode = false;
+  let runtimeProxyActive = false;
+  let patchlessLauncherExists = false;
+  let patchlessLauncherPath = '';
+  let hasLoadedLiveProxyStatus = false;
   let proxyInputDirty = false;
   let savedProxyUrl = '';
   let savedProxyBypass = '';
@@ -46035,6 +46055,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   function syncProxySaveButtonState() {
     if (!btnSaveProxyConfig) return;
+    if (isPatchlessProxyMode) {
+      btnSaveProxyConfig.hidden = true;
+      btnSaveProxyConfig.disabled = true;
+      return;
+    }
     const show = Boolean(currentProxyEnabled && (proxyInputDirty || proxyInputsDifferFromSaved()));
     btnSaveProxyConfig.hidden = !show;
     btnSaveProxyConfig.disabled = Boolean(isProxyBusy);
@@ -47579,6 +47604,86 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return false;
   }
 
+  function applyPatchlessProxyStatusUI(cfg, runtimeMeta, { forceProxySync = false } = {}) {
+    isPatchlessProxyMode = true;
+    hasLoadedLiveProxyStatus = true;
+    runtimeProxyActive = Boolean(runtimeMeta?.proxyActive);
+    patchlessLauncherExists = Boolean(runtimeMeta?.launcherExists);
+    patchlessLauncherPath = String(runtimeMeta?.launcherPath || '');
+
+    const cfgProxyUrl = String(cfg?.modules?.proxy?.proxyUrl || '');
+    const cfgProxyBypass = String(cfg?.modules?.proxy?.bypassList || '');
+    const effectiveProxyUrl = String(
+      (patchlessLauncherExists && runtimeMeta?.launcherProxyUrl)
+      || (runtimeProxyActive && runtimeMeta?.runtimeProxyUrl)
+      || cfgProxyUrl
+      || ''
+    );
+    const effectiveProxyBypass = String(
+      (patchlessLauncherExists && typeof runtimeMeta?.launcherBypassList === 'string' ? runtimeMeta.launcherBypassList : null)
+      ?? (runtimeProxyActive && typeof runtimeMeta?.runtimeBypassList === 'string' ? runtimeMeta.runtimeBypassList : null)
+      ?? cfgProxyBypass
+    );
+
+    savedProxyUrl = effectiveProxyUrl;
+    savedProxyBypass = effectiveProxyBypass;
+    currentProxyEnabled = Boolean(runtimeProxyActive || (cfg?.modules?.proxy?.enabled && patchlessLauncherExists));
+
+    if (inputProxyUrl && effectiveProxyUrl && (forceProxySync || (!proxyInputDirty && document?.activeElement !== inputProxyUrl))) {
+      inputProxyUrl.value = effectiveProxyUrl;
+    }
+    if (inputProxyBypass && (forceProxySync || (!proxyInputDirty && document?.activeElement !== inputProxyBypass))) {
+      inputProxyBypass.value = effectiveProxyBypass;
+    }
+
+    const activeRuntimeUrl = runtimeMeta?.runtimeProxyUrl || effectiveProxyUrl;
+    const launcherUrl = runtimeMeta?.launcherProxyUrl || effectiveProxyUrl;
+    if (proxyBadge) {
+      if (runtimeProxyActive && runtimeMeta?.proxyNeedsRestart && patchlessLauncherExists) {
+        proxyBadge.textContent = t('mod.proxy.liveBadgePendingRestart');
+        proxyBadge.className = 'key-pill pill-warn';
+      } else if (runtimeProxyActive) {
+        proxyBadge.textContent = t('mod.proxy.liveBadgeActive');
+        proxyBadge.className = 'key-pill pill-ok';
+      } else if (patchlessLauncherExists) {
+        proxyBadge.textContent = t('mod.proxy.liveBadgeReady');
+        proxyBadge.className = 'key-pill pill-warn';
+      } else {
+        proxyBadge.textContent = t('mod.proxy.liveBadgeOff');
+        proxyBadge.className = 'key-pill pill-muted';
+      }
+    }
+    if (proxyStatusDesc) {
+      if (runtimeProxyActive && runtimeMeta?.proxyNeedsRestart && patchlessLauncherExists) {
+        proxyStatusDesc.textContent = t('mod.proxy.liveDescPendingRestart', {
+          url: launcherUrl,
+          currentUrl: activeRuntimeUrl,
+          path: patchlessLauncherPath
+        });
+      } else if (runtimeProxyActive) {
+        proxyStatusDesc.textContent = patchlessLauncherPath
+          ? t('mod.proxy.liveDescActiveLauncher', { url: activeRuntimeUrl, path: patchlessLauncherPath })
+          : t('mod.proxy.liveDescActive', { url: activeRuntimeUrl });
+      } else if (patchlessLauncherExists) {
+        proxyStatusDesc.textContent = t('mod.proxy.liveDescReady', {
+          url: launcherUrl,
+          path: patchlessLauncherPath
+        });
+      } else {
+        proxyStatusDesc.textContent = t('mod.proxy.liveDescOffLauncher');
+      }
+    }
+    if (btnToggleProxyModule) {
+      btnToggleProxyModule.disabled = Boolean(isProxyBusy);
+      btnToggleProxyModule.textContent = patchlessLauncherExists
+        ? t('mod.proxy.liveBtnUpdate')
+        : t('mod.proxy.liveBtnCreate');
+      btnToggleProxyModule.setAttribute('aria-checked', String(currentProxyEnabled));
+    }
+    syncProxySaveButtonState();
+    syncHostSettingsUi();
+  }
+
   async function refreshModulesDisplay({ forceProxySync = false } = {}) {
     const seq = ++modulesStatusReqSeq;
     try {
@@ -47619,17 +47724,99 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         syncChineseCheckboxes(currentChineseEnabled);
         syncClientLanguageButtons();
 
+        const liveBridgeAvailable = hasLiveHttpBridge();
+        if (!hasLoadedLiveProxyStatus) {
+          isPatchlessProxyMode = true;
+          if (proxyBadge) {
+            proxyBadge.textContent = t('mod.proxy.liveBadgeOff');
+            proxyBadge.className = 'key-pill pill-muted';
+          }
+          if (proxyStatusDesc) {
+            proxyStatusDesc.textContent = liveBridgeAvailable ? t('mod.proxy.liveDescOffLauncher') : t('mod.proxy.liveDescOff');
+          }
+          if (btnToggleProxyModule) {
+            btnToggleProxyModule.disabled = !liveBridgeAvailable;
+            btnToggleProxyModule.textContent = liveBridgeAvailable ? t('mod.proxy.liveBtnCreate') : t('mod.proxy.liveBtnUnsupported');
+          }
+          syncProxySaveButtonState();
+        }
+        if (!liveBridgeAvailable) {
+          syncHostSettingsUi();
+          return;
+        }
+        const liveModRes = await invokeModulesApi('status');
+        if (seq !== modulesStatusReqSeq) return;
+        if (!liveModRes || !liveModRes.ok || !liveModRes.data) {
+          syncHostSettingsUi();
+          return;
+        }
+        const liveCfg = liveModRes.data;
+        const liveDisk = liveModRes.disk || {};
+        const liveRuntimeMeta = liveModRes.runtime && typeof liveModRes.runtime === 'object' ? liveModRes.runtime : null;
+        const liveProxyDiskReady = liveDisk.proxyReady !== undefined ? Boolean(liveDisk.proxyReady) : Boolean(liveDisk.proxy);
+        if (!liveProxyDiskReady) {
+          applyPatchlessProxyStatusUI(liveCfg, liveRuntimeMeta, { forceProxySync });
+          return;
+        }
+        // 即使在 Live 桥接模式下，如果磁盘 ASAR 已注入代理模块，则沿用标准 ASAR 代理状态与开关
+        isPatchlessProxyMode = false;
+        hasLoadedLiveProxyStatus = true;
+        runtimeProxyActive = Boolean(liveRuntimeMeta?.proxyActive);
+        patchlessLauncherExists = Boolean(liveRuntimeMeta?.launcherExists);
+        patchlessLauncherPath = String(liveRuntimeMeta?.launcherPath || '');
+        currentProxyEnabled = Boolean(liveCfg.modules?.proxy?.enabled);
+        const liveDiskProxyUrl = String(liveCfg.modules?.proxy?.proxyUrl || '');
+        const liveDiskProxyBypass = String(liveCfg.modules?.proxy?.bypassList || '');
+        savedProxyUrl = liveDiskProxyUrl;
+        savedProxyBypass = liveDiskProxyBypass;
+        if (inputProxyUrl && liveDiskProxyUrl && (forceProxySync || (!proxyInputDirty && document?.activeElement !== inputProxyUrl))) {
+          inputProxyUrl.value = liveDiskProxyUrl;
+        }
+        if (inputProxyBypass && (forceProxySync || (!proxyInputDirty && document?.activeElement !== inputProxyBypass))) {
+          inputProxyBypass.value = liveDiskProxyBypass;
+        }
         if (proxyBadge) {
-          proxyBadge.textContent = t('mod.proxy.liveBadgeOff');
-          proxyBadge.className = 'key-pill pill-muted';
+          if (currentProxyEnabled) {
+            if (liveRuntimeMeta?.proxyNeedsRestart) {
+              proxyBadge.textContent = t('mod.proxy.badgePendingRestart');
+              proxyBadge.className = 'key-pill pill-warn';
+            } else if (liveRuntimeMeta?.proxyActive) {
+              proxyBadge.textContent = t('mod.proxy.badgeActive');
+              proxyBadge.className = 'key-pill pill-ok';
+            } else {
+              proxyBadge.textContent = t('mod.proxy.badgeOk');
+              proxyBadge.className = 'key-pill pill-ok';
+            }
+          } else if (liveRuntimeMeta?.proxyNeedsRestart) {
+            proxyBadge.textContent = t('mod.proxy.badgePendingOff');
+            proxyBadge.className = 'key-pill pill-warn';
+          } else {
+            proxyBadge.textContent = t('mod.proxy.badgeOff');
+            proxyBadge.className = 'key-pill pill-muted';
+          }
         }
         if (proxyStatusDesc) {
-          proxyStatusDesc.textContent = t('mod.proxy.liveDescOff');
+          if (currentProxyEnabled) {
+            if (liveRuntimeMeta?.proxyNeedsRestart) {
+              proxyStatusDesc.textContent = t('mod.proxy.descPendingRestart', { url: liveDiskProxyUrl });
+            } else if (liveRuntimeMeta?.proxyActive) {
+              proxyStatusDesc.textContent = t('mod.proxy.descActive', { url: liveRuntimeMeta.runtimeProxyUrl || liveDiskProxyUrl });
+            } else {
+              proxyStatusDesc.textContent = t('mod.proxy.descOn', { url: liveDiskProxyUrl });
+            }
+          } else if (liveRuntimeMeta?.proxyNeedsRestart) {
+            proxyStatusDesc.textContent = t('mod.proxy.descPendingOff', { url: liveRuntimeMeta.runtimeProxyUrl || '' });
+          } else {
+            proxyStatusDesc.textContent = t('mod.proxy.descOff');
+          }
         }
         if (btnToggleProxyModule) {
-          btnToggleProxyModule.disabled = true;
-          btnToggleProxyModule.textContent = t('mod.proxy.liveBtnUnsupported');
+          btnToggleProxyModule.disabled = Boolean(isProxyBusy);
+          btnToggleProxyModule.textContent = currentProxyEnabled ? t('mod.proxy.btnDisable') : t('mod.proxy.btnEnable');
+          btnToggleProxyModule.setAttribute('aria-checked', String(currentProxyEnabled));
         }
+        syncProxySaveButtonState();
+        syncHostSettingsUi();
         return;
       }
       const res = await invokeModulesApi('status');
@@ -47734,6 +47921,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       syncChineseCheckboxes(currentChineseEnabled);
       syncClientLanguageButtons();
 
+      isPatchlessProxyMode = false;
+      runtimeProxyActive = Boolean(runtimeMeta?.proxyActive);
+      patchlessLauncherExists = Boolean(runtimeMeta?.launcherExists);
+      patchlessLauncherPath = String(runtimeMeta?.launcherPath || '');
       currentProxyEnabled = Boolean(cfg.modules?.proxy?.enabled);
       const diskProxyUrl = String(cfg.modules?.proxy?.proxyUrl || '');
       const diskProxyBypass = String(cfg.modules?.proxy?.bypassList || '');
@@ -47984,49 +48175,92 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   async function applyProxyModuleUpdate(enableTarget) {
     if (isProxyBusy) return;
     isProxyBusy = true;
+    const patchlessMode = Boolean(isPatchlessProxyMode);
     const rawUrl = String(inputProxyUrl?.value ?? '').trim();
     const rawBypass = String(inputProxyBypass?.value ?? '').trim();
+    const showProxyInlineResult = (ok, text) => {
+      if (!proxyTestResult) return;
+      lastProxyTestState = null;
+      proxyTestResult.style.display = 'block';
+      proxyTestResult.style.color = ok ? '#10b981' : '#ef4444';
+      proxyTestResult.textContent = text;
+    };
     if (btnToggleProxyModule) {
       btnToggleProxyModule.disabled = true;
       btnToggleProxyModule.setAttribute('aria-busy', 'true');
+      if (patchlessMode) {
+        btnToggleProxyModule.textContent = t('mod.proxy.btnSaving');
+      }
     }
     syncProxySaveButtonState();
     try {
       await yieldForSettingsPaint();
       const res = await invokeModulesApi('toggle', 'proxy', Boolean(enableTarget), {
         proxyUrl: rawUrl || undefined,
-        bypassList: rawBypass
+        bypassList: rawBypass,
+        ...(patchlessMode ? { patchlessLauncher: true } : {})
       });
       if (!res || !res.ok) {
         const errPayload = res;
-        showEnhanceResultBox(false, () => resolveSettingsErrorText(errPayload, 'mod.proxy.toggleFail'));
+        const resolveErr = () => resolveSettingsErrorText(errPayload, 'mod.proxy.toggleFail');
+        showEnhanceResultBox(false, resolveErr);
+        if (patchlessMode) showProxyInlineResult(false, resolveErr());
       } else {
         proxyInputDirty = false;
         const needRestart = Boolean(res.runtime?.proxyNeedsRestart ?? res.restartRequired);
         if (needRestart) needsRestartAfterApply = true;
-        const appliedUrl = res.data?.modules?.proxy?.proxyUrl || rawUrl;
-        if (enableTarget) {
-          const msgKey = needRestart ? 'mod.proxy.savedPendingRestart' : 'mod.proxy.savedAlreadyActive';
-          showEnhanceResultBox(true, () => t(msgKey, { url: appliedUrl }), { needsHostRestart: needRestart });
+        if (res.status === 'patchless_launcher_updated') {
+          const appliedUrl = res.launcher?.proxyUrl || res.data?.modules?.proxy?.proxyUrl || rawUrl;
+          const launcherPath = res.launcher?.launcherPath || res.runtime?.launcherPath || '';
+          const shortcutPath = res.launcher?.shortcutPath || '';
+          const resolveMsg = () => {
+            const shortcut = shortcutPath ? t('mod.proxy.liveShortcutSuffix', { path: shortcutPath }) : '';
+            const msgKey = needRestart ? 'mod.proxy.liveSavedPendingRestart' : 'mod.proxy.liveSavedAlreadyActive';
+            return t(msgKey, { url: appliedUrl, path: launcherPath, shortcut });
+          };
+          showEnhanceResultBox(true, resolveMsg, { needsHostRestart: needRestart });
+          showProxyInlineResult(true, resolveMsg());
+        } else if (res.status === 'patchless_proxy_disabled') {
+          const resolveMsg = () => t(needRestart ? 'mod.proxy.liveDisabledPendingRestart' : 'mod.proxy.liveDisabledSaved');
+          showEnhanceResultBox(true, resolveMsg, { needsHostRestart: needRestart });
+          showProxyInlineResult(true, resolveMsg());
         } else {
-          const msgKey = needRestart ? 'mod.proxy.disabledPendingRestart' : 'mod.proxy.disabledSaved';
-          showEnhanceResultBox(true, () => t(msgKey), { needsHostRestart: needRestart });
+          const appliedUrl = res.data?.modules?.proxy?.proxyUrl || rawUrl;
+          if (enableTarget) {
+            const msgKey = needRestart ? 'mod.proxy.savedPendingRestart' : 'mod.proxy.savedAlreadyActive';
+            showEnhanceResultBox(true, () => t(msgKey, { url: appliedUrl }), { needsHostRestart: needRestart });
+          } else {
+            const msgKey = needRestart ? 'mod.proxy.disabledPendingRestart' : 'mod.proxy.disabledSaved';
+            showEnhanceResultBox(true, () => t(msgKey), { needsHostRestart: needRestart });
+          }
         }
       }
+      isProxyBusy = false;
       await refreshModulesDisplay({ forceProxySync: true });
     } catch (e) {
-      showEnhanceResultBox(false, () => `${t('mod.proxy.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`);
+      const resolveErr = () => `${t('mod.proxy.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
+      showEnhanceResultBox(false, resolveErr);
+      if (patchlessMode) showProxyInlineResult(false, resolveErr());
     } finally {
       isProxyBusy = false;
       if (btnToggleProxyModule) {
         btnToggleProxyModule.disabled = false;
         btnToggleProxyModule.removeAttribute('aria-busy');
+        if (isPatchlessProxyMode) {
+          btnToggleProxyModule.textContent = patchlessLauncherExists
+            ? t('mod.proxy.liveBtnUpdate')
+            : t('mod.proxy.liveBtnCreate');
+        }
       }
       syncProxySaveButtonState();
     }
   }
 
   btnToggleProxyModule?.addEventListener('click', () => {
+    if (isPatchlessProxyMode) {
+      void applyProxyModuleUpdate(true);
+      return;
+    }
     void applyProxyModuleUpdate(!currentProxyEnabled);
   });
 
@@ -59180,7 +59414,7 @@ function createHostSettingsController(deps = {}) {
             panelLanguage: currentPanelLanguage,
             enhancePromptTier: String(enhTierNum),
             enhanceChineseTitle: Boolean(enhanceTitleDraft),
-            proxyEnabled: Boolean(currentProxyEnabled),
+            proxyEnabled: Boolean(currentProxyEnabled || runtimeProxyActive),
             proxyUrl: proxyInputDirty ? proxyInputElVal : (savedProxyUrl || proxyInputElVal || ''),
             planTier: curPlanTier,
             billingRegion: curBillingRegion,
@@ -59234,8 +59468,8 @@ function createHostSettingsController(deps = {}) {
             rehydrateDisableDisable: rhUnread || !rhEnabled,
             enhanceBadgeText: enhBadgeText,
             enhanceBadgeClass: enhBadgeClass,
-            proxyBadgeText: proxyBadge?.textContent || (currentProxyEnabled ? t('mod.proxy.badgeOk') : t('mod.proxy.badgeOff')),
-            proxyBadgeClass: currentProxyEnabled ? 'is-accent' : '',
+            proxyBadgeText: proxyBadge?.textContent || ((currentProxyEnabled || runtimeProxyActive) ? t('mod.proxy.badgeOk') : t('mod.proxy.badgeOff')),
+            proxyBadgeClass: (currentProxyEnabled || runtimeProxyActive) ? 'is-accent' : (patchlessLauncherExists ? 'is-warn' : ''),
             proxyDescText: proxyDescLive,
             billingHint,
             version: formatDisplayVersion(METER_RENDERER_VERSION),
@@ -72345,7 +72579,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '23d8f4b50e9af404',
+    buildId: '674ef41d44d05492',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {

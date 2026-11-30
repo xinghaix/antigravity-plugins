@@ -5135,6 +5135,133 @@ test('Sidecar/Live Chinese localization defaults to enabled, syncs drawer and se
   h.sandbox.__AGContextMeter.dispose();
 });
 
+test('Sidecar 免改盘模式识别运行中免 TUN 代理并支持从面板一键更新免改盘启动器', async () => {
+  const h = harness();
+  delete h.sandbox.window.contextMeterAPI;
+  h.sandbox.window.__AGContextMeterLive = { port: 45556, token: 'live-proxy-token' };
+
+  const proxyBadge = h.elements.get('proxy-badge');
+  const proxyDesc = h.elements.get('proxy-status-desc');
+  const inputUrl = h.elements.get('input-proxy-url');
+  const inputBypass = h.elements.get('input-proxy-bypass');
+  const btnToggleProxy = h.elements.get('btn-toggle-proxy-module');
+  const proxyTestResult = h.elements.get('proxy-test-result');
+
+  // 打开代理抽屉 -> 触发 POST /modules-status
+  h.elements.get('btn-toggle-proxy').click();
+  await h.flush();
+
+  const statusReqs = h.pending.filter(p => String(p.url).endsWith('/modules-status'));
+  assert.ok(statusReqs.length >= 1, 'Sidecar 模式打开代理抽屉应请求 /modules-status');
+  const statusReq = statusReqs[statusReqs.length - 1];
+  statusReq.resolve({
+    ok: true,
+    json: async () => ({
+      ok: true,
+      data: {
+        modules: {
+          chinese: { enabled: false, language: 'en' },
+          proxy: { enabled: false, proxyUrl: 'http://127.0.0.1:7897', bypassList: 'localhost' }
+        }
+      },
+      disk: { meterReady: false, chineseReady: false, proxyReady: false },
+      runtime: {
+        proxyMode: 'patchless',
+        proxySource: 'patchless-launcher',
+        proxyActive: true,
+        runtimeProxyUrl: 'http://127.0.0.1:6152',
+        runtimeBypassList: 'localhost,127.0.0.1,<local>',
+        launcherExists: true,
+        launcherPath: '/tmp/launch-antigravity-no-tun.sh',
+        launcherProxyUrl: 'http://127.0.0.1:6152',
+        launcherBypassList: 'localhost,127.0.0.1,<local>',
+        proxyNeedsRestart: false
+      }
+    })
+  });
+  await h.flush();
+
+  assert.equal(proxyBadge.textContent, '🟢 免改盘代理生效中');
+  assert.match(proxyDesc.textContent, /127\.0\.0\.1:6152/);
+  assert.equal(inputUrl.value, 'http://127.0.0.1:6152');
+  assert.equal(inputBypass.value, 'localhost,127.0.0.1,<local>');
+  assert.equal(btnToggleProxy.disabled, false);
+  assert.equal(btnToggleProxy.textContent, '保存并更新免改盘启动器');
+
+  // 修改代理地址并点击更新 -> 向 /toggle-module 发送 patchlessLauncher: true
+  inputUrl.value = 'http://127.0.0.1:7890';
+  inputUrl.trigger('input', { target: inputUrl });
+  btnToggleProxy.click();
+  await h.flush();
+
+  const toggleReq = h.pending.find(p => String(p.url).endsWith('/toggle-module'));
+  assert.ok(toggleReq, '点击免改盘启动器按钮应请求 /toggle-module');
+  const reqBody = JSON.parse(toggleReq.options.body);
+  assert.equal(reqBody.name, 'proxy');
+  assert.equal(reqBody.enable, true);
+  assert.equal(reqBody.opts.proxyUrl, 'http://127.0.0.1:7890');
+  assert.equal(reqBody.opts.patchlessLauncher, true);
+
+  toggleReq.resolve({
+    ok: true,
+    json: async () => ({
+      ok: true,
+      status: 'patchless_launcher_updated',
+      data: {
+        modules: {
+          proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:7890', bypassList: 'localhost,127.0.0.1,<local>' }
+        }
+      },
+      disk: { proxyReady: false },
+      launcher: {
+        launcherPath: '/tmp/launch-antigravity-no-tun.sh',
+        proxyUrl: 'http://127.0.0.1:7890'
+      },
+      runtime: {
+        proxyMode: 'patchless',
+        proxyActive: true,
+        runtimeProxyUrl: 'http://127.0.0.1:6152',
+        launcherExists: true,
+        launcherPath: '/tmp/launch-antigravity-no-tun.sh',
+        launcherProxyUrl: 'http://127.0.0.1:7890',
+        launcherBypassList: 'localhost,127.0.0.1,<local>',
+        proxyNeedsRestart: true
+      },
+      restartRequired: true
+    })
+  });
+  await h.flush();
+
+  assert.match(proxyTestResult.textContent, /127\.0\.0\.1:7890/);
+  assert.match(proxyTestResult.textContent, /launch-antigravity-no-tun\.sh/);
+
+  // 后续刷新返回待重启状态
+  const afterStatusReqs = h.pending.filter(p => String(p.url).endsWith('/modules-status'));
+  const latestStatusReq = afterStatusReqs[afterStatusReqs.length - 1];
+  latestStatusReq.resolve({
+    ok: true,
+    json: async () => ({
+      ok: true,
+      data: { modules: { proxy: { enabled: true, proxyUrl: 'http://127.0.0.1:7890', bypassList: 'localhost,127.0.0.1,<local>' } } },
+      disk: { proxyReady: false },
+      runtime: {
+        proxyMode: 'patchless',
+        proxyActive: true,
+        runtimeProxyUrl: 'http://127.0.0.1:6152',
+        launcherExists: true,
+        launcherPath: '/tmp/launch-antigravity-no-tun.sh',
+        launcherProxyUrl: 'http://127.0.0.1:7890',
+        launcherBypassList: 'localhost,127.0.0.1,<local>',
+        proxyNeedsRestart: true
+      }
+    })
+  });
+  await h.flush();
+  assert.equal(proxyBadge.textContent, '⏳ 启动器已更新 · 待重启');
+
+  h.sandbox.__AGContextMeter.dispose();
+});
+
 test('提示词与标题改写相关配置在默认初始化与渲染界面中严格保持关闭（未勾选/未启用）', () => {
   const { DEFAULT_CONFIG } = require('./modules-config');
   assert.equal(DEFAULT_CONFIG.modules.enhance.promptTier, 0);

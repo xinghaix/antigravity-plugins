@@ -2006,8 +2006,8 @@ function validateEnhanceApplyInputs(payload = {}, options = {}) {
       error: '处于测试或隔离调用但未显式指定 options.targets（或成对提供隔离 homeDir/localAppData），已拒绝写入日常客户端'
     };
   }
-  if (!Array.isArray(options.targets) && (platform !== 'win32' || arch !== 'x64')) {
-    return { ok: false, error: '当前操作系统或架构不支持 Windows PE64 内核原位补丁' };
+  if (!Array.isArray(options.targets) && !isSupportedEnhancePlatform(platform, arch)) {
+    return { ok: false, error: getUnsupportedEnhanceReason(platform, arch) };
   }
 
   const promptTier = normalizePromptTier(payload.promptTier);
@@ -2029,10 +2029,6 @@ function validateEnhanceApplyInputs(payload = {}, options = {}) {
 
   if (Array.isArray(options.targets) && options.targets.length === 0) {
     return { ok: false, code: 'MISSING_TARGETS', error: '未提供有效的目标二进制文件 (options.targets 为空)' };
-  }
-
-  if (!Array.isArray(options.targets) && !isSupportedEnhancePlatform(platform, arch)) {
-    return { ok: false, error: getUnsupportedEnhanceReason(platform, arch) };
   }
 
   const targets = resolveTargetBinaries(options).filter((t) => fs.existsSync(t.path));
@@ -2974,6 +2970,8 @@ module.exports = {
   TIER4_COMMUNICATION_STYLE,
   normalizePromptTier,
   normalizeChineseTitleMode,
+  isSupportedEnhancePlatform,
+  validateEnhanceApplyInputs,
   resolveTargetBinaries,
   parsePeEmbedTemplates,
   isSamePeBuild,

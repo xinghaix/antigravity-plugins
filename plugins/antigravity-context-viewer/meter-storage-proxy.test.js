@@ -1166,3 +1166,193 @@ test('免改盘独立免 TUN 启动器: 环境变量/Chromium 参数构造、防
   assert.equal(parseCliArgs(['launch', '--port', '0', '--no-inject']).cmd, 'launch');
   assert.equal(parseCliArgs(['launch', '--port', '0', '--no-inject']).showHelp, false);
 });
+
+test('免改盘代理运行态探测、启动器回读与 live-host /modules-status + /toggle-module patchlessLauncher 闭环', async () => {
+  const {
+    parseProxyFlagsFromCommandLine,
+    inspectRunningHostProxy,
+    inspectStandaloneNoTunLauncher,
+    createStandaloneNoTunLauncher
+  } = require('./meter-proxy');
+  const { createLiveRequestHandler } = require('./live-host');
+  const { EventEmitter } = require('node:events');
+
+  // 1. 命令行参数解析（macOS 无引号 + Windows 双引号 + 空格分隔 + 非法地址忽略）
+  assert.deepEqual(
+    parseProxyFlagsFromCommandLine('/Applications/Antigravity.app/Contents/MacOS/Antigravity --remote-debugging-port=0 --proxy-server=http://127.0.0.1:6152 --proxy-bypass-list=localhost,127.0.0.1,<local>'),
+    { proxyUrl: 'http://127.0.0.1:6152', bypassList: 'localhost,127.0.0.1,<local>' }
+  );
+  assert.deepEqual(
+    parseProxyFlagsFromCommandLine('"C:\\Program Files\\Antigravity\\Antigravity.exe" --proxy-server="socks5://127.0.0.1:1080" --proxy-bypass-list="localhost,::1"'),
+    { proxyUrl: 'socks5://127.0.0.1:1080', bypassList: 'localhost,::1' }
+  );
+  assert.deepEqual(
+    parseProxyFlagsFromCommandLine('/opt/antigravity --proxy-server http://127.0.0.1:7897 --proxy-bypass-list localhost'),
+    { proxyUrl: 'http://127.0.0.1:7897', bypassList: 'localhost' }
+  );
+  assert.deepEqual(
+    parseProxyFlagsFromCommandLine('/opt/antigravity --proxy-server=not-a-valid-proxy'),
+    { proxyUrl: null, bypassList: null }
+  );
+
+  // 2. 运行态主进程探测（忽略 --type=renderer 子进程，精准识别主进程 --proxy-server）
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-patchless-proxy-'));
+  const prevStateDir = process.env.AG_METER_STATE_DIR;
+  try {
+    const fakeExe = path.join(tempDir, 'Antigravity');
+    fs.writeFileSync(fakeExe, 'stub', 'utf8');
+    const hostMac = inspectRunningHostProxy({
+      platform: 'darwin',
+      exePath: fakeExe,
+      run: () => [
+        `${fakeExe} --type=renderer --proxy-server=http://127.0.0.1:9999`,
+        `${fakeExe} --remote-debugging-port=0 --proxy-server=http://127.0.0.1:6152 --proxy-bypass-list=localhost,127.0.0.1,<local>`
+      ].join('\n')
+    });
+    assert.equal(hostMac.running, true);
+    assert.equal(hostMac.proxyActive, true);
+    assert.equal(hostMac.proxyUrl, 'http://127.0.0.1:6152');
+    assert.equal(hostMac.bypassList, 'localhost,127.0.0.1,<local>');
+    assert.equal(hostMac.source, 'host-cli-flag');
+
+    // 3. 独立启动器生成与 inspectStandaloneNoTunLauncher 双向回读（POSIX .sh + Windows .vbs）
+    const outMac = path.join(tempDir, 'state-mac');
+    const createdMac = createStandaloneNoTunLauncher({
+      platform: 'darwin',
+      exePath: fakeExe,
+      proxyUrl: 'http://127.0.0.1:6152',
+      noProxy: 'localhost,127.0.0.1,<local>',
+      injectScriptPath: '/tmp/sidecar-live.js',
+      recoverCliPath: '/tmp/cli.js',
+      outDir: outMac
+    });
+    const parsedMac = inspectStandaloneNoTunLauncher({ platform: 'darwin', outDir: outMac });
+    assert.equal(parsedMac.exists, true);
+    assert.equal(parsedMac.launcherPath, createdMac.launcherPath);
+    assert.equal(parsedMac.proxyUrl, 'http://127.0.0.1:6152');
+    assert.equal(parsedMac.bypassList, 'localhost,127.0.0.1,<local>');
+    assert.equal(parsedMac.injectScriptPath, '/tmp/sidecar-live.js');
+    assert.equal(parsedMac.recoverCliPath, '/tmp/cli.js');
+
+    const outWin = path.join(tempDir, 'state-win');
+    const createdWin = createStandaloneNoTunLauncher({
+      platform: 'win32',
+      exePath: fakeExe,
+      proxyUrl: 'http://127.0.0.1:7897',
+      noProxy: 'localhost,127.0.0.1',
+      injectScriptPath: 'D:\\工具\\sidecar-live.js',
+      recoverCliPath: 'D:\\工具\\cli.js',
+      outDir: outWin,
+      createShortcut: false
+    });
+    const parsedWin = inspectStandaloneNoTunLauncher({ platform: 'win32', outDir: outWin });
+    assert.equal(parsedWin.exists, true);
+    assert.equal(parsedWin.launcherPath, createdWin.launcherPath);
+    assert.equal(parsedWin.proxyUrl, 'http://127.0.0.1:7897');
+    assert.equal(parsedWin.bypassList, 'localhost,127.0.0.1');
+    assert.equal(parsedWin.injectScriptPath, 'D:\\工具\\sidecar-live.js');
+    assert.equal(parsedWin.recoverCliPath, 'D:\\工具\\cli.js');
+
+    // 4. live-host /modules-status 与 /toggle-module (patchlessLauncher: true) 端到端验证
+    const stateDir = path.join(tempDir, 'live-state');
+    fs.mkdirSync(stateDir, { recursive: true });
+    process.env.AG_METER_STATE_DIR = stateDir;
+
+    const cleanAsar = path.join(tempDir, 'clean.asar');
+    fs.writeFileSync(cleanAsar, 'not-injected-asar', 'utf8');
+
+    const invokeLive = async (handler, route, body) => {
+      const req = new EventEmitter();
+      req.method = 'POST';
+      req.url = route;
+      req.headers = { origin: 'https://127.0.0.1:51879', 'x-ag-context-token': 'test-sec' };
+      req.destroy = () => {};
+      let raw = '';
+      const res = {
+        statusCode: 200,
+        setHeader() {},
+        writeHead(code) { this.statusCode = code; },
+        end(chunk) { if (chunk) raw += String(chunk); }
+      };
+      const p = handler(req, res);
+      req.emit('data', JSON.stringify(body || {}));
+      req.emit('end');
+      await p;
+      return JSON.parse(raw || '{}');
+    };
+
+    const handler = createLiveRequestHandler({
+      api: { origin: 'https://127.0.0.1:51879', origins: ['https://127.0.0.1:51879'] },
+      secret: 'test-sec',
+      _inspectRunningHostProxy: () => ({
+        running: true,
+        proxyActive: true,
+        proxyUrl: 'http://127.0.0.1:6152',
+        bypassList: 'localhost,127.0.0.1,<local>',
+        source: 'host-cli-flag'
+      }),
+      _inspectStandaloneNoTunLauncher: () => inspectStandaloneNoTunLauncher({ stateDir }),
+      _createStandaloneNoTunLauncher: (opts) => createStandaloneNoTunLauncher({
+        ...opts,
+        exePath: fakeExe,
+        outDir: stateDir,
+        createShortcut: false
+      })
+    });
+
+    const st1 = await invokeLive(handler, '/modules-status', { asarPath: cleanAsar });
+    assert.equal(st1.ok, true);
+    assert.equal(st1.runtime.proxyMode, 'patchless');
+    assert.equal(st1.runtime.proxyActive, true);
+    assert.equal(st1.runtime.proxySource, 'patchless-launcher');
+    assert.equal(st1.runtime.runtimeProxyUrl, 'http://127.0.0.1:6152');
+    assert.equal(st1.runtime.launcherExists, false);
+
+    // 通过 patchlessLauncher: true 保存新代理并生成免改盘启动器（与当前运行代理不同 -> proxyNeedsRestart: true）
+    const upd1 = await invokeLive(handler, '/toggle-module', {
+      name: 'proxy',
+      enable: true,
+      opts: {
+        asarPath: cleanAsar,
+        proxyUrl: 'http://127.0.0.1:7897',
+        bypassList: 'localhost,127.0.0.1',
+        patchlessLauncher: true
+      }
+    });
+    assert.equal(upd1.ok, true);
+    assert.equal(upd1.status, 'patchless_launcher_updated');
+    assert.equal(upd1.launcher.proxyUrl, 'http://127.0.0.1:7897');
+    assert.equal(fs.existsSync(upd1.launcher.launcherPath), true);
+    assert.equal(upd1.runtime.launcherExists, true);
+    assert.equal(upd1.runtime.launcherProxyUrl, 'http://127.0.0.1:7897');
+    assert.equal(upd1.runtime.proxyNeedsRestart, true);
+
+    // 同步为与当前运行代理一致 -> proxyNeedsRestart: false
+    const upd2 = await invokeLive(handler, '/toggle-module', {
+      name: 'proxy',
+      enable: true,
+      opts: {
+        asarPath: cleanAsar,
+        proxyUrl: 'http://127.0.0.1:6152',
+        bypassList: 'localhost,127.0.0.1,<local>',
+        patchlessLauncher: true
+      }
+    });
+    assert.equal(upd2.ok, true);
+    assert.equal(upd2.runtime.proxyNeedsRestart, false);
+    assert.equal(upd2.restartRequired, false);
+
+    // 未传 patchlessLauncher 时保持既有 ASAR 校验语义（install_failed）
+    const legacyFail = await invokeLive(handler, '/toggle-module', {
+      name: 'proxy',
+      enable: true,
+      opts: { asarPath: cleanAsar }
+    });
+    assert.equal(legacyFail.ok, false);
+    assert.equal(legacyFail.status, 'install_failed');
+  } finally {
+    if (prevStateDir === undefined) delete process.env.AG_METER_STATE_DIR;
+    else process.env.AG_METER_STATE_DIR = prevStateDir;
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

@@ -385,3 +385,159 @@ test('多目标部分失败时诚实返回 partialOk 与逐项目标错误信息
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+function buildMockEnhanceMachOArm64() {
+  const totalSize = 0x8000;
+  const buf = Buffer.alloc(totalSize, 0);
+  const vmBase = 0x100000000n;
+  const dataOffBase = 0x400;
+  const dataSize = totalSize - dataOffBase;
+
+  // Mach-O 64-bit header (arm64)
+  buf.writeUInt32LE(0xfeedfacf, 0); // MH_MAGIC_64
+  buf.writeUInt32LE(0x0100000c, 4); // CPU_TYPE_ARM64
+  buf.writeUInt32LE(0, 8); // cpusubtype
+  buf.writeUInt32LE(2, 12); // MH_EXECUTE
+  buf.writeUInt32LE(2, 16); // ncmds = 2 (LC_UUID + LC_SEGMENT_64)
+  const uuidCmdSize = 24;
+  const segCmdSize = 72 + 80; // 1 segment + 1 section (__rodata)
+  buf.writeUInt32LE(uuidCmdSize + segCmdSize, 20); // sizeofcmds
+
+  // Load command 1: LC_UUID
+  let off = 32;
+  buf.writeUInt32LE(0x1b, off); // LC_UUID
+  buf.writeUInt32LE(uuidCmdSize, off + 4);
+  Buffer.from('11223344556677889900aabbccddeeff', 'hex').copy(buf, off + 8);
+  off += uuidCmdSize;
+
+  // Load command 2: LC_SEGMENT_64 (__TEXT with __rodata section)
+  buf.writeUInt32LE(0x19, off); // LC_SEGMENT_64
+  buf.writeUInt32LE(segCmdSize, off + 4);
+  buf.write('__TEXT\0', off + 8, 'ascii');
+  buf.writeBigUInt64LE(vmBase, off + 24); // vmaddr
+  buf.writeBigUInt64LE(BigInt(totalSize), off + 32); // vmsize
+  buf.writeBigUInt64LE(0n, off + 40); // fileoff
+  buf.writeBigUInt64LE(BigInt(totalSize), off + 48); // filesize
+  buf.writeUInt32LE(1, off + 64); // nsects = 1
+
+  // Section 1: __rodata
+  const sectOff = off + 72;
+  buf.write('__rodata\0', sectOff, 'ascii');
+  buf.write('__TEXT\0', sectOff + 16, 'ascii');
+  buf.writeBigUInt64LE(vmBase + BigInt(dataOffBase), sectOff + 32); // addr
+  buf.writeBigUInt64LE(BigInt(dataSize), sectOff + 40); // size
+  buf.writeUInt32LE(dataOffBase, sectOff + 48); // offset
+  buf.writeUInt32LE(0, sectOff + 64); // flags
+
+  const fileOffToVa = (foff) => vmBase + BigInt(foff);
+  const prefix = 'google3/third_party/jetski/prompt/template_provider/templates/';
+  const longDummy = (label, minLen) => {
+    const base = `<!-- ${label} stock section -->\n` + 'Keep original helpful behavior. '.repeat(Math.ceil(minLen / 30));
+    return base.slice(0, minLen);
+  };
+  const slots = [
+    { shortName: 'system_prompts/identity.tmpl', content: 'You are Antigravity, an agentic AI coding assistant.\n' },
+    { shortName: 'system_prompts/guidelines.tmpl', content: longDummy('guidelines', 900) },
+    { shortName: 'system_prompts/function_call.tmpl', content: longDummy('function_call', 800) },
+    { shortName: 'system_prompts/communication_style.tmpl', content: longDummy('communication_style', 2400) },
+    { shortName: 'system_prompts/artifacts.tmpl', content: longDummy('artifacts', 120) },
+    { shortName: 'system_prompts/persistent_context.tmpl', content: longDummy('persistent_context', 120) },
+    { shortName: 'system_prompts/knowledge_items.tmpl', content: longDummy('knowledge_items', 120) },
+    { shortName: 'system_prompts/planning_mode_artifacts.tmpl', content: longDummy('planning_mode_artifacts', 120) },
+    { shortName: 'system_prompts/conversation_transcript.tmpl', content: longDummy('conversation_transcript', 120) },
+    { shortName: 'system_prompts/slash_commands.tmpl', content: longDummy('slash_commands', 120) },
+    { shortName: 'system_prompts/plugins.tmpl', content: longDummy('plugins', 120) }
+  ];
+
+  let strCursor = 0x500;
+  const tableBase = 0x4800;
+  slots.forEach((s, idx) => {
+    const fullName = prefix + s.shortName;
+    const nameOff = strCursor;
+    buf.write(fullName, nameOff, 'utf8');
+    strCursor += Buffer.byteLength(fullName, 'utf8') + 1;
+
+    const dataOff = strCursor;
+    buf.write(s.content, dataOff, 'utf8');
+    const dataLen = Buffer.byteLength(s.content, 'utf8');
+    strCursor += dataLen + 2;
+
+    const entryOff = tableBase + idx * 48;
+    buf.writeBigUInt64LE(fileOffToVa(nameOff), entryOff);
+    buf.writeBigUInt64LE(BigInt(Buffer.byteLength(fullName, 'utf8')), entryOff + 8);
+    buf.writeBigUInt64LE(fileOffToVa(dataOff), entryOff + 16);
+    buf.writeBigUInt64LE(BigInt(dataLen), entryOff + 24);
+  });
+
+  let titleCursor = 0x6200;
+  for (const rule of enhance.CHINESE_TITLE_RULES) {
+    buf.write(rule.oldText, titleCursor, 'ascii');
+    titleCursor += Buffer.byteLength(rule.oldText, 'ascii') + 16;
+  }
+
+  return buf;
+}
+
+test('macOS Apple Silicon (darwin/arm64) 放行内核增强校验，Intel Mac 与 Linux 正常拒绝，且 Mach-O 补丁可完整往返', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-enhance-darwin-'));
+  const bakDir = path.join(tmpDir, 'bak');
+  const stateDir = path.join(tmpDir, 'state');
+  try {
+    // 1. 平台校验：darwin/arm64 不应被残留的 Windows PE64 守卫误拦
+    const armEmpty = enhance.validateEnhanceApplyInputs({}, {
+      platform: 'darwin',
+      arch: 'arm64',
+      homeDir: tmpDir,
+      localAppData: tmpDir
+    });
+    assert.equal(armEmpty.ok, false);
+    assert.match(armEmpty.error, /未指定要应用的提示词档位/);
+    assert.doesNotMatch(armEmpty.error, /Windows PE64/);
+
+    // Intel Mac 给出明确提示
+    const intelRes = enhance.validateEnhanceApplyInputs({ chineseTitle: true }, {
+      platform: 'darwin',
+      arch: 'x64',
+      homeDir: tmpDir,
+      localAppData: tmpDir
+    });
+    assert.equal(intelRes.ok, false);
+    assert.match(intelRes.error, /Intel Mac/);
+
+    // Linux 给出明确提示
+    const linuxRes = enhance.validateEnhanceApplyInputs({ chineseTitle: true }, {
+      platform: 'linux',
+      arch: 'x64',
+      homeDir: tmpDir,
+      localAppData: tmpDir
+    });
+    assert.equal(linuxRes.ok, false);
+    assert.match(linuxRes.error, /Windows x64 与 Apple Silicon/);
+
+    // 2. Mach-O arm64 中文标题应用 + 4档提示词 + 一键还原完整闭环
+    const macBin = path.join(tmpDir, 'language_server');
+    fs.writeFileSync(macBin, buildMockEnhanceMachOArm64());
+    const opts = {
+      targets: [{ id: 'desktop', label: 'macOS language_server', path: macBin }],
+      backupDir: bakDir,
+      stateDir,
+      platform: 'darwin',
+      arch: 'arm64',
+      skipProcessCheck: true,
+      skipCodesign: true
+    };
+
+    const applied = await enhance.applyEnhancePatchAsync({ chineseTitle: true, promptTier: 4 }, opts);
+    assert.equal(applied.ok, true, applied.error);
+    assert.equal(applied.appliedChineseTitleEnabled, true);
+    assert.equal(applied.appliedPromptTier, 4);
+
+    const restored = await enhance.restoreAllEnhanceAsync(opts);
+    assert.equal(restored.ok, true, restored.error);
+    assert.equal(restored.appliedChineseTitleEnabled, false);
+    assert.equal(restored.appliedPromptTier, 0);
+  } finally {
+    enhance.invalidateBinaryCache();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

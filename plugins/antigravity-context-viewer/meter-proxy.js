@@ -1201,6 +1201,235 @@ function createStandaloneNoTunLauncher(options = {}) {
   };
 }
 
+function tokenizeCommandLine(cmdLine) {
+  const tokens = [];
+  const s = String(cmdLine || '');
+  let cur = '';
+  let quote = null;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quote) {
+      if (ch === quote) {
+        quote = null;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (/\s/.test(ch)) {
+      if (cur) {
+        tokens.push(cur);
+        cur = '';
+      }
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur) tokens.push(cur);
+  return tokens;
+}
+
+/**
+ * 从 Antigravity 主进程命令行提取 --proxy-server 与 --proxy-bypass-list 参数。
+ */
+function parseProxyFlagsFromCommandLine(commandLine) {
+  const tokens = tokenizeCommandLine(commandLine);
+  let rawProxy = '';
+  let rawBypass = null;
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok.startsWith('--proxy-server=')) {
+      rawProxy = tok.slice('--proxy-server='.length).trim();
+    } else if (tok === '--proxy-server' && i + 1 < tokens.length) {
+      rawProxy = String(tokens[++i] || '').trim();
+    } else if (tok.startsWith('--proxy-bypass-list=')) {
+      rawBypass = tok.slice('--proxy-bypass-list='.length).trim();
+    } else if (tok === '--proxy-bypass-list' && i + 1 < tokens.length) {
+      rawBypass = String(tokens[++i] || '').trim();
+    }
+  }
+  let proxyUrl = null;
+  if (rawProxy) {
+    const candidate = (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(rawProxy) && /^[^:/;=\s]+:\d+$/.test(rawProxy))
+      ? `http://${rawProxy}`
+      : rawProxy;
+    const checked = parseAndValidateProxyUrl(candidate);
+    if (checked.ok) {
+      proxyUrl = checked.value;
+    }
+  }
+  return {
+    proxyUrl,
+    bypassList: rawBypass !== null ? rawBypass : null
+  };
+}
+
+/**
+ * 探测当前运行中的 Antigravity 主进程是否带有免改盘 --proxy-server 启动参数。
+ * 在测试环境下除非显式注入 run 函数，否则默认跳过本机进程探测以保证隔离性。
+ */
+function inspectRunningHostProxy(options = {}) {
+  const hasMockRun = typeof options.run === 'function';
+  if (!hasMockRun && (process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_TEST_CONTEXT)) {
+    return { running: false, proxyActive: false, proxyUrl: null, bypassList: null, source: null };
+  }
+  const platform = options.platform || process.platform;
+  const run = hasMockRun ? options.run : require('child_process').execFileSync;
+  const targetExe = resolveAntigravityExecutable({
+    exePath: options.exePath,
+    asarPath: options.asarPath,
+    platform,
+    env: options.env,
+    fs: options.fs
+  });
+
+  let matchedCommands = [];
+  try {
+    if (platform === 'win32') {
+      const script = targetExe
+        ? [
+          "$target = $env:AG_METER_PROXY_TARGET",
+          "Get-CimInstance Win32_Process -Filter \"Name = 'Antigravity.exe'\" | Where-Object { $_.ExecutablePath -eq $target -and $_.CommandLine -notmatch '(^|\\s)--type=' } | ForEach-Object { $_.CommandLine }"
+        ].join('\n')
+        : "Get-CimInstance Win32_Process -Filter \"Name = 'Antigravity.exe'\" | Where-Object { $_.CommandLine -notmatch '(^|\\s)--type=' } | ForEach-Object { $_.CommandLine }";
+      const out = String(run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+        env: targetExe ? { ...process.env, AG_METER_PROXY_TARGET: path.win32.normalize(targetExe) } : process.env,
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 4000,
+        stdio: ['ignore', 'pipe', 'ignore']
+      }) || '');
+      matchedCommands = out.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    } else {
+      const uid = typeof process.getuid === 'function' ? String(process.getuid()) : '';
+      const psArgs = uid ? ['-ww', '-U', uid, '-o', 'command='] : ['-ww', '-e', '-o', 'command='];
+      const out = String(run('ps', psArgs, {
+        encoding: 'utf8',
+        timeout: 3000,
+        stdio: ['ignore', 'pipe', 'ignore']
+      }) || '');
+      const fallbackRe = platform === 'darwin'
+        ? /\/Antigravity\.app\/Contents\/MacOS\/Antigravity(\s|$)/
+        : /\/antigravity(\s|$)/i;
+      matchedCommands = out.split(/\r?\n/).map(s => s.trim()).filter(cmd => {
+        if (!cmd || /\s--type=/.test(cmd)) return false;
+        if (targetExe) {
+          return cmd === targetExe || cmd.startsWith(`${targetExe} `);
+        }
+        return fallbackRe.test(cmd);
+      });
+    }
+  } catch {
+    return { running: false, proxyActive: false, proxyUrl: null, bypassList: null, source: null };
+  }
+
+  for (const cmd of matchedCommands) {
+    const parsed = parseProxyFlagsFromCommandLine(cmd);
+    if (parsed.proxyUrl) {
+      return {
+        running: true,
+        proxyActive: true,
+        proxyUrl: parsed.proxyUrl,
+        bypassList: parsed.bypassList,
+        source: 'host-cli-flag'
+      };
+    }
+  }
+
+  return {
+    running: matchedCommands.length > 0,
+    proxyActive: false,
+    proxyUrl: null,
+    bypassList: null,
+    source: null
+  };
+}
+
+function unescapePosixSingleQuoted(raw) {
+  return String(raw || '').replace(/'\\''/g, "'");
+}
+
+function parseVbsStringExpr(expr) {
+  const s = String(expr || '').trim();
+  if (!s) return '';
+  let out = '';
+  const re = /"((?:[^"]|"")*)"|ChrW\(&H([0-9a-fA-F]+)\)/gi;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    if (m[1] !== undefined) {
+      out += m[1].replace(/""/g, '"');
+    } else if (m[2] !== undefined) {
+      out += String.fromCharCode(parseInt(m[2], 16));
+    }
+  }
+  return out;
+}
+
+/**
+ * 读取已生成的独立免改盘免 TUN 启动器（launch-antigravity-no-tun.sh / .vbs）中的代理与注入配置。
+ */
+function inspectStandaloneNoTunLauncher(options = {}) {
+  const platform = options.platform || process.platform;
+  const fsImpl = options.fs || fs;
+  const { getStateDir } = require('./asar-engine');
+  const dir = options.outDir
+    ? path.resolve(options.outDir)
+    : (options.stateDir ? path.resolve(options.stateDir) : getStateDir());
+  const scriptName = platform === 'win32' ? 'launch-antigravity-no-tun.vbs' : 'launch-antigravity-no-tun.sh';
+  const launcherPath = path.join(dir, scriptName);
+  const empty = {
+    exists: false,
+    launcherPath,
+    proxyUrl: null,
+    bypassList: null,
+    injectScriptPath: null,
+    recoverCliPath: null
+  };
+  try {
+    if (!fsImpl.existsSync(launcherPath)) return empty;
+    const content = fsImpl.readFileSync(launcherPath, 'utf8');
+    let rawProxy = '';
+    let bypassList = null;
+    let injectScriptPath = null;
+    let recoverCliPath = null;
+
+    if (platform === 'win32') {
+      const mProxy = content.match(/^proxyUrl\s*=\s*(.+)$/m);
+      const mBypass = content.match(/^noProxy\s*=\s*(.+)$/m);
+      const mInject = content.match(/^injectScript\s*=\s*(.+)$/m);
+      const mRecover = content.match(/^recoverCli\s*=\s*(.+)$/m);
+      if (mProxy) rawProxy = parseVbsStringExpr(mProxy[1]).trim();
+      if (mBypass) bypassList = parseVbsStringExpr(mBypass[1]).trim();
+      if (mInject) injectScriptPath = parseVbsStringExpr(mInject[1]).trim() || null;
+      if (mRecover) recoverCliPath = parseVbsStringExpr(mRecover[1]).trim() || null;
+    } else {
+      const sq = "'((?:[^']|'\\\\'')*)'";
+      const mProxy = content.match(new RegExp(`^export\\s+HTTP_PROXY=${sq}`, 'm'))
+        || content.match(new RegExp(`--proxy-server=${sq}`));
+      const mBypass = content.match(new RegExp(`^export\\s+NO_PROXY=${sq}`, 'm'))
+        || content.match(new RegExp(`--proxy-bypass-list=${sq}`));
+      const mInject = content.match(new RegExp(`nohup\\s+"\\$AG_NODE_BIN"\\s+${sq}\\s+--once`));
+      const mRecover = content.match(new RegExp(`\\bnode\\s+${sq}\\s+recover\\s+--silent`));
+      if (mProxy) rawProxy = unescapePosixSingleQuoted(mProxy[1]).trim();
+      if (mBypass) bypassList = unescapePosixSingleQuoted(mBypass[1]).trim();
+      if (mInject) injectScriptPath = unescapePosixSingleQuoted(mInject[1]).trim() || null;
+      if (mRecover) recoverCliPath = unescapePosixSingleQuoted(mRecover[1]).trim() || null;
+    }
+
+    const checked = rawProxy ? parseAndValidateProxyUrl(rawProxy) : { ok: false };
+    return {
+      exists: true,
+      launcherPath,
+      proxyUrl: checked.ok ? checked.value : null,
+      bypassList,
+      injectScriptPath,
+      recoverCliPath
+    };
+  } catch {
+    return empty;
+  }
+}
+
 module.exports = {
   DEFAULT_NO_PROXY,
   redactProxyUrl,
@@ -1220,6 +1449,9 @@ module.exports = {
   buildCliProxyEnv,
   resolveAntigravityExecutable,
   isProxyLaunchHostRunning,
+  parseProxyFlagsFromCommandLine,
+  inspectRunningHostProxy,
+  inspectStandaloneNoTunLauncher,
   buildHostProxyLaunchSpec,
   generateWindowsNoTunVbs,
   generatePosixNoTunLauncher,

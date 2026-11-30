@@ -1,6 +1,7 @@
 'use strict';
 // 本地开发与实时会话桥接服务。常规启动时由 Electron IPC 接管。
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
@@ -22,8 +23,17 @@ const {
   restoreContextUnlockAsync,
   syncPricingCatalogAsync
 } = require('./meter-collector');
-const { normalizeProxyUrl, normalizeBypassListForCompare, parseAndValidateProxyUrl, redactProxyUrl } = require('./meter-proxy');
-const { getStateDir, findAsarPath, builtinAsar } = require('./asar-engine');
+const {
+  DEFAULT_NO_PROXY,
+  normalizeProxyUrl,
+  normalizeBypassListForCompare,
+  parseAndValidateProxyUrl,
+  redactProxyUrl,
+  inspectRunningHostProxy,
+  inspectStandaloneNoTunLauncher,
+  createStandaloneNoTunLauncher
+} = require('./meter-proxy');
+const { getStateDir, findAsarPath, builtinAsar, isIsolatedTestPath } = require('./asar-engine');
 const { PROJECT_VERSION, getHostCoreBuildId } = require('./modules-config');
 const { compareVersions } = require('./meter-core');
 
@@ -103,24 +113,114 @@ function resolveLiveBootChineseSnapshot(customAsarPath = null) {
 }
 try { resolveLiveBootChineseSnapshot(); } catch { }
 
-function buildLiveRuntimeModulesMeta(cfg, customAsarPath = null) {
+function resolvePatchlessScriptPaths(existingLauncher = null) {
+  const home = os.homedir();
+  const pluginDir = path.join(home, '.gemini', 'config', 'plugins', 'antigravity-context-viewer');
+  const injectCandidates = [
+    existingLauncher?.injectScriptPath,
+    path.join(__dirname, 'sidecar-live.js'),
+    path.join(pluginDir, 'sidecar-live.js')
+  ].filter(Boolean);
+  const recoverCandidates = [
+    existingLauncher?.recoverCliPath,
+    path.join(pluginDir, 'cli.js'),
+    path.join(__dirname, 'cli.js')
+  ].filter(Boolean);
+  const injectScriptPath = injectCandidates.find(p => {
+    try { return fs.existsSync(p); } catch { return false; }
+  }) || null;
+  const recoverCliPath = recoverCandidates.find(p => {
+    try { return fs.existsSync(p); } catch { return false; }
+  }) || null;
+  return { injectScriptPath, recoverCliPath };
+}
+
+function buildLiveRuntimeModulesMeta(cfg, customAsarPath = null, opts = {}) {
+  const disk = opts.disk || null;
   const diskProxy = cfg?.modules?.proxy || {};
   const diskEnabled = Boolean(diskProxy.enabled);
   const diskUrl = normalizeProxyUrl(diskProxy.proxyUrl || '');
   const diskBypass = normalizeBypassListForCompare(diskProxy.bypassList || '');
-  const runtimeEnabled = Boolean(liveBootProxySnapshot.enabled);
-  const runtimeUrl = normalizeProxyUrl(liveBootProxySnapshot.proxyUrl || '');
-  const runtimeBypass = normalizeBypassListForCompare(liveBootProxySnapshot.bypassList || '');
-  const proxyNeedsRestart = runtimeEnabled !== diskEnabled ||
-    (diskEnabled && runtimeEnabled && (diskUrl !== runtimeUrl || diskBypass !== runtimeBypass));
+  const isAsarProxy = Boolean(liveBootProxySnapshot.injectedAtStartup || disk?.proxyReady);
+
+  let hostProxy = { running: false, proxyActive: false, proxyUrl: null, bypassList: null, source: null };
+  if (!liveBootProxySnapshot.injectedAtStartup) {
+    try {
+      hostProxy = typeof opts.inspectHostProxy === 'function'
+        ? (opts.inspectHostProxy({ asarPath: customAsarPath }) || hostProxy)
+        : inspectRunningHostProxy({ asarPath: customAsarPath });
+    } catch { }
+  }
+
+  let launcher = { exists: false, launcherPath: null, proxyUrl: null, bypassList: null, injectScriptPath: null, recoverCliPath: null };
+  try {
+    const inTestWithoutIsolation = Boolean(
+      (process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_TEST_CONTEXT)
+      && typeof opts.inspectLauncher !== 'function'
+      && !isIsolatedTestPath(getStateDir())
+    );
+    if (!inTestWithoutIsolation) {
+      launcher = typeof opts.inspectLauncher === 'function'
+        ? (opts.inspectLauncher() || launcher)
+        : inspectStandaloneNoTunLauncher();
+    }
+  } catch { }
+
+  let runtimeEnabled = false;
+  let runtimeUrl = '';
+  let rawRuntimeBypass = null;
+  let proxySource = 'none';
+
+  if (liveBootProxySnapshot.injectedAtStartup) {
+    runtimeEnabled = Boolean(liveBootProxySnapshot.enabled);
+    runtimeUrl = normalizeProxyUrl(liveBootProxySnapshot.proxyUrl || '');
+    rawRuntimeBypass = typeof liveBootProxySnapshot.bypassList === 'string' ? liveBootProxySnapshot.bypassList : null;
+    proxySource = runtimeEnabled ? 'asar-injected' : 'none';
+  } else if (hostProxy && hostProxy.proxyActive && hostProxy.proxyUrl) {
+    runtimeEnabled = true;
+    runtimeUrl = normalizeProxyUrl(hostProxy.proxyUrl);
+    rawRuntimeBypass = typeof hostProxy.bypassList === 'string'
+      ? hostProxy.bypassList
+      : (typeof liveBootProxySnapshot.bypassList === 'string' ? liveBootProxySnapshot.bypassList : null);
+    proxySource = 'patchless-launcher';
+  } else if (liveBootProxySnapshot.enabled && liveBootProxySnapshot.proxyUrl) {
+    runtimeEnabled = true;
+    runtimeUrl = normalizeProxyUrl(liveBootProxySnapshot.proxyUrl);
+    rawRuntimeBypass = typeof liveBootProxySnapshot.bypassList === 'string' ? liveBootProxySnapshot.bypassList : null;
+    proxySource = process.env.AG_METER_NO_TUN_LAUNCH === '1' ? 'patchless-launcher' : 'env-proxy';
+  }
+
+  const runtimeBypass = normalizeBypassListForCompare(rawRuntimeBypass || '');
+  const launcherUrl = normalizeProxyUrl(launcher?.proxyUrl || '');
+  const launcherBypass = normalizeBypassListForCompare(launcher?.bypassList || '');
+
+  let proxyNeedsRestart = false;
+  if (isAsarProxy) {
+    proxyNeedsRestart = runtimeEnabled !== diskEnabled ||
+      (diskEnabled && runtimeEnabled && (diskUrl !== runtimeUrl || diskBypass !== runtimeBypass));
+  } else if (runtimeEnabled && launcher?.exists && launcherUrl) {
+    proxyNeedsRestart = launcherUrl !== runtimeUrl ||
+      (typeof launcher.bypassList === 'string' && typeof rawRuntimeBypass === 'string' && launcherBypass !== runtimeBypass);
+  } else if (!runtimeEnabled && launcher?.exists && diskEnabled) {
+    proxyNeedsRestart = true;
+  } else if (runtimeEnabled && !diskEnabled && !launcher?.exists) {
+    proxyNeedsRestart = true;
+  }
+
   const bootZh = resolveLiveBootChineseSnapshot(customAsarPath);
   const diskCh = cfg?.modules?.chinese || {};
   const diskZhActive = Boolean(diskCh.enabled && String(diskCh.language || '').toLowerCase() !== 'en');
   return {
     injectedAtStartup: Boolean(liveBootProxySnapshot.injectedAtStartup),
+    proxyMode: isAsarProxy ? 'asar' : 'patchless',
+    proxySource,
     proxyActive: runtimeEnabled,
     runtimeProxyUrl: redactProxyUrl(runtimeUrl) || null,
-    runtimeBypassList: typeof liveBootProxySnapshot.bypassList === 'string' ? liveBootProxySnapshot.bypassList : null,
+    runtimeBypassList: typeof rawRuntimeBypass === 'string' ? rawRuntimeBypass : null,
+    launcherExists: Boolean(launcher?.exists),
+    launcherPath: launcher?.exists ? (launcher.launcherPath || null) : null,
+    launcherProxyUrl: launcher?.exists ? (redactProxyUrl(launcherUrl) || null) : null,
+    launcherBypassList: launcher?.exists && typeof launcher.bypassList === 'string' ? launcher.bypassList : null,
     proxyNeedsRestart,
     chineseActive: Boolean(bootZh.enabled),
     chineseBootLanguage: bootZh.language,
@@ -210,8 +310,16 @@ function createLiveRequestHandler(arg1, arg2) {
     getAllowedOrigins = null,
     onShutdown = null,
     startedAt = LIVE_HOST_STARTED_AT,
-    _applyUpdateAsync = applyUpdateAsync
+    _applyUpdateAsync = applyUpdateAsync,
+    _inspectRunningHostProxy = null,
+    _inspectStandaloneNoTunLauncher = null,
+    _createStandaloneNoTunLauncher = createStandaloneNoTunLauncher
   } = opts;
+  const runtimeMetaOpts = (disk) => ({
+    disk,
+    ...(_inspectRunningHostProxy ? { inspectHostProxy: _inspectRunningHostProxy } : {}),
+    ...(_inspectStandaloneNoTunLauncher ? { inspectLauncher: _inspectStandaloneNoTunLauncher } : {})
+  });
   const isManagedSidecar = opts.managed === true;
   let activeApplyUpdateCount = 0;
   let deferredShutdownRequested = false;
@@ -427,12 +535,13 @@ function createLiveRequestHandler(arg1, arg2) {
           const { loadModulesConfig, inspectDiskModules } = require('./modules-config');
           const cfg = loadModulesConfig();
           const customAsarPath = request?.asarPath || null;
+          const disk = inspectDiskModules(customAsarPath);
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({
             ok: true,
             data: cfg,
-            disk: inspectDiskModules(customAsarPath),
-            runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath),
+            disk,
+            runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk)),
             configCorrupted: Boolean(cfg.__configCorrupted),
             configError: cfg.__configError || null,
             corruptedConfigPath: cfg.__corruptedConfigPath || null
@@ -508,10 +617,98 @@ function createLiveRequestHandler(arg1, arg2) {
               status: 'config_toggled',
               data: cfg,
               disk,
-              runtime: buildLiveRuntimeModulesMeta(cfg, null),
+              runtime: buildLiveRuntimeModulesMeta(cfg, null, runtimeMetaOpts(disk)),
               injected,
               restartRequired: !nextEnabled,
               message: nextEnabled ? '已启用免改盘中文界面并触发即时注入' : '已关闭中文界面，重启或重载后恢复英文'
+            }));
+            return;
+          }
+
+          // Sidecar / 免改盘模式下直接管理本地代理配置与独立免 TUN 启动器（launch-antigravity-no-tun.sh / .vbs），无需修改 app.asar
+          if (mod === 'proxy' && !hasDiskCapability && extra.patchlessLauncher === true) {
+            if (targetEnable) {
+              const rawUrl = extra.proxyUrl !== undefined ? extra.proxyUrl : (cfg.modules.proxy?.proxyUrl || '');
+              const check = parseAndValidateProxyUrl(rawUrl);
+              if (!check.ok) {
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  ok: false,
+                  status: 'invalid_config',
+                  error: check.error,
+                  data: cfg,
+                  disk,
+                  runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk))
+                }));
+                return;
+              }
+              const bypassList = typeof extra.bypassList === 'string'
+                ? extra.bypassList.trim()
+                : (typeof cfg.modules.proxy?.bypassList === 'string' ? cfg.modules.proxy.bypassList.trim() : DEFAULT_NO_PROXY);
+              const existingLauncher = typeof _inspectStandaloneNoTunLauncher === 'function'
+                ? _inspectStandaloneNoTunLauncher()
+                : inspectStandaloneNoTunLauncher();
+              const scriptPaths = resolvePatchlessScriptPaths(existingLauncher);
+              let launcherRes;
+              try {
+                launcherRes = _createStandaloneNoTunLauncher({
+                  asarPath: customAsarPath,
+                  proxyUrl: check.value,
+                  noProxy: bypassList,
+                  cdpPort: 0,
+                  injectScriptPath: scriptPaths.injectScriptPath,
+                  nodeBinPath: process.execPath,
+                  recoverCliPath: scriptPaths.recoverCliPath,
+                  createShortcut: extra.createShortcut !== false
+                });
+              } catch (launchErr) {
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({
+                  ok: false,
+                  status: 'launcher_failed',
+                  error: launchErr?.message || String(launchErr),
+                  data: cfg,
+                  disk,
+                  runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk))
+                }));
+                return;
+              }
+              cfg.modules.proxy.enabled = true;
+              cfg.modules.proxy.proxyUrl = check.value;
+              cfg.modules.proxy.bypassList = bypassList;
+              cfg.modules.proxy.lastUpdated = new Date().toISOString();
+              saveModulesConfig(cfg);
+              const runtime = buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk));
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({
+                ok: true,
+                status: 'patchless_launcher_updated',
+                data: cfg,
+                disk,
+                runtime,
+                launcher: {
+                  launcherPath: launcherRes?.launcherPath || null,
+                  shortcutPath: launcherRes?.shortcutPath || null,
+                  proxyUrl: redactProxyUrl(launcherRes?.proxyUrl || check.value) || check.value,
+                  noProxy: launcherRes?.noProxy ?? bypassList,
+                  cdpPort: launcherRes?.cdpPort ?? 0
+                },
+                restartRequired: Boolean(runtime.proxyNeedsRestart)
+              }));
+              return;
+            }
+            cfg.modules.proxy.enabled = false;
+            cfg.modules.proxy.lastUpdated = new Date().toISOString();
+            saveModulesConfig(cfg);
+            const runtime = buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk));
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({
+              ok: true,
+              status: 'patchless_proxy_disabled',
+              data: cfg,
+              disk,
+              runtime,
+              restartRequired: Boolean(runtime.proxyActive)
             }));
             return;
           }
@@ -529,7 +726,7 @@ function createLiveRequestHandler(arg1, arg2) {
               status: 'install_failed',
               data: cfg,
               disk,
-              runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath),
+              runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk)),
               error: `当前客户端磁盘 ASAR 未注入${modLabel}组件（或组件不完整）。请先彻底退出 Antigravity（包含系统托盘），再${cmdHint} 完成持久化注入。`,
               restartRequired: false
             }));
@@ -556,7 +753,7 @@ function createLiveRequestHandler(arg1, arg2) {
                   status: 'invalid_config',
                   error: check.error,
                   data: cfg,
-                  runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath)
+                  runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk))
                 }));
                 return;
               }
@@ -571,7 +768,7 @@ function createLiveRequestHandler(arg1, arg2) {
             }
           }
           saveModulesConfig(cfg);
-          const runtime = buildLiveRuntimeModulesMeta(cfg, customAsarPath);
+          const runtime = buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk));
           const langChanged = mod === 'chinese' && (
             Boolean(cfg.modules.chinese.enabled) !== prevChineseEnabled ||
             cfg.modules.chinese.language !== prevChineseLang
