@@ -299,6 +299,8 @@ async function tryHotInjectDetailed(options = {}) {
 
     let cachedSettings = null;
     let cachedHistory = null;
+    const hasUsableLiveHost = Boolean(!options.skipLiveSession && liveInfo && liveInfo.port && liveInfo.token);
+    const shouldPreloadHistory = options.preloadHistory === true || (!hasUsableLiveHost && options.fastInject !== true);
     if (!onlyChinese) {
       try {
         const { collectTokenHistoryAsync, getPluginSettings } = require('./meter-collector');
@@ -309,8 +311,11 @@ async function tryHotInjectDetailed(options = {}) {
             : {});
         const settingsSnap = getPluginSettings(settingsOpts);
         if (settingsSnap && settingsSnap.ok) cachedSettings = settingsSnap;
-        const historyData = await collectTokenHistoryAsync({ force: true });
-        if (historyData && !historyData.loading) cachedHistory = historyData;
+        // live-host 就绪时渲染器挂载后会异步走 /token-history，无需在 CDP 注入前阻塞 700ms+ 扫描并灌入数 MB JSON
+        if (shouldPreloadHistory) {
+          const historyData = await collectTokenHistoryAsync({ force: true });
+          if (historyData && !historyData.loading) cachedHistory = historyData;
+        }
       } catch { }
     }
 
@@ -337,11 +342,12 @@ async function tryHotInjectDetailed(options = {}) {
             liveInfo.token &&
             (liveInfo.origin === targetOrigin || (Array.isArray(liveInfo.origins) && liveInfo.origins.includes(targetOrigin)))
           );
+          const preambleParts = [];
           if (!options.skipLiveSession) {
             if (options.clearStaleLiveBridge) {
-              await evalExpr('window.__AGContextMeterLive = null;');
+              preambleParts.push('window.__AGContextMeterLive = null;');
             } else if (liveCoversOrigin) {
-              await evalExpr('window.__AGContextMeterLive=' + JSON.stringify({
+              preambleParts.push('window.__AGContextMeterLive=' + JSON.stringify({
                 port: liveInfo.port,
                 token: liveInfo.token,
                 origin: targetOrigin,
@@ -350,50 +356,68 @@ async function tryHotInjectDetailed(options = {}) {
                 backendSource: liveInfo.backendSource || 'live-host',
                 capabilities: liveInfo.capabilities || null,
                 verified: liveProbeOk
-              }));
+              }) + ';');
             }
           }
-          await evalExpr('window.__AGContextMeterHotReloadContext=' + JSON.stringify({
+          preambleParts.push('window.__AGContextMeterHotReloadContext=' + JSON.stringify({
             expectedVersion: pkgVersion,
             source: options.source || 'cli',
             hotInjectedAt: Date.now(),
             preferLiveHost: Boolean(!options.skipLiveSession && liveCoversOrigin && (options.preferLiveHost || liveProbeOk))
-          }));
+          }) + ';');
 
           if (cachedSettings) {
-            await evalExpr('window.__AGContextMeterSettings=' + JSON.stringify(cachedSettings));
+            preambleParts.push('window.__AGContextMeterSettings=' + JSON.stringify(cachedSettings) + ';');
           }
           if (cachedChineseConfig) {
-            await evalExpr('window.__AGY_CHINESE_CONFIG__=' + JSON.stringify(cachedChineseConfig));
+            preambleParts.push('window.__AGY_CHINESE_CONFIG__=' + JSON.stringify(cachedChineseConfig) + ';');
+          }
+          if (options.bundleStamp) {
+            preambleParts.push('window.__AGContextMeterPendingStamp=' + JSON.stringify(options.bundleStamp) + ';');
+          }
+          if (preambleParts.length > 0) {
+            await evalExpr(preambleParts.join('\n'));
           }
           if (cachedHistory) {
             await evalExpr('window.__AGContextMeterHistory=' + JSON.stringify(cachedHistory));
-          }
-          if (options.bundleStamp) {
-            await evalExpr('window.__AGContextMeterPendingStamp=' + JSON.stringify(options.bundleStamp));
           }
 
           const evalRes = await evalExpr(bundle, 8000);
           if (evalRes && !evalRes.error && !evalRes.exceptionDetails && !evalRes.result?.exceptionDetails) {
             winEntry.injected = true;
             report.injectedCount++;
+            // 先执行轻量汉化/品牌标题注入，避免被后端配额网络探活阻塞首屏显示
+            if ((wantChinese || wantBrandScript) && chineseScript) {
+              try { await evalExpr(chineseScript); } catch {}
+            }
             try {
-              const verifyRes = await evalExpr(`(async () => {
-                const api = window.__AGContextMeter;
-                if (!api) return null;
-                if (typeof api.verifyHotReloadAndRefreshQuota === 'function') {
-                  return await api.verifyHotReloadAndRefreshQuota();
-                }
-                return {
-                  rendererVersion: api.version || null,
-                  backendStatus: typeof api.getBackendStatusForTest === 'function' ? api.getBackendStatusForTest() : null
-                };
-              })()`, 6500);
+              const fastMode = options.fastInject === true;
+              const verifyExpr = fastMode
+                ? `(() => {
+                  const api = window.__AGContextMeter;
+                  if (!api) return null;
+                  return {
+                    rendererVersion: api.version || null,
+                    backendStatus: typeof api.getBackendStatusForTest === 'function' ? api.getBackendStatusForTest() : null
+                  };
+                })()`
+                : `(async () => {
+                  const api = window.__AGContextMeter;
+                  if (!api) return null;
+                  if (typeof api.verifyHotReloadAndRefreshQuota === 'function') {
+                    return await api.verifyHotReloadAndRefreshQuota();
+                  }
+                  return {
+                    rendererVersion: api.version || null,
+                    backendStatus: typeof api.getBackendStatusForTest === 'function' ? api.getBackendStatusForTest() : null
+                  };
+                })()`;
+              const verifyRes = await evalExpr(verifyExpr, fastMode ? 2000 : 6500);
               const val = verifyRes?.result?.value;
               if (val && typeof val === 'object') {
                 winEntry.rendererVersion = val.rendererVersion || pkgVersion;
-                winEntry.backendSource = val.backendSource || val.backendStatus?.backendSource || null;
-                winEntry.backendVersion = val.backendVersion || val.backendStatus?.backendVersion || null;
+                winEntry.backendSource = val.backendSource || val.backendStatus?.backendSource || (liveCoversOrigin ? (liveInfo.backendSource || 'live-host') : null);
+                winEntry.backendVersion = val.backendVersion || val.backendStatus?.backendVersion || (liveCoversOrigin && liveProbeOk ? liveInfo.version : null);
                 winEntry.quotaRefreshed = Boolean(val.quotaOk || val.quotaAttempted);
                 if (winEntry.backendVersion && (!pkgVersion || winEntry.backendVersion === pkgVersion)) {
                   report.backendVerified = true;
@@ -402,9 +426,6 @@ async function tryHotInjectDetailed(options = {}) {
                 }
               }
             } catch { }
-            if ((wantChinese || wantBrandScript) && chineseScript) {
-              try { await evalExpr(chineseScript); } catch {}
-            }
           } else {
             winEntry.error = evalRes?.exceptionDetails?.text || evalRes?.result?.exceptionDetails?.text || evalRes?.error?.message || 'eval_failed';
           }

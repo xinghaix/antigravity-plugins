@@ -79,22 +79,23 @@ function isAntigravityProcessRunning(options = {}) {
   if (typeof options.isProcessRunning === 'function') {
     return Boolean(options.isProcessRunning());
   }
-  if (process.env.ANTIGRAVITY_LS_ADDRESS) {
+  if (!options.ignoreEnvHint && process.env.ANTIGRAVITY_LS_ADDRESS) {
     return true;
   }
   if ((process.env.AG_METER_TEST_MODE === '1' || process.env.NODE_ENV === 'test') && !options.allowProcessCheckInTest) {
     return false;
   }
+  const runExec = typeof options.execFileSync === 'function' ? options.execFileSync : execFileSync;
   try {
     if (process.platform === 'darwin') {
-      const out = execFileSync('pgrep', ['-x', 'Antigravity'], { encoding: 'utf8', timeout: 1200, stdio: ['ignore', 'pipe', 'ignore'] });
+      const out = runExec('pgrep', ['-a', '-x', 'Antigravity'], { encoding: 'utf8', timeout: 1200, stdio: ['ignore', 'pipe', 'ignore'] });
       return Boolean(out && out.trim());
     }
     if (process.platform === 'win32') {
-      const out = execFileSync('tasklist', ['/FI', 'IMAGENAME eq Antigravity.exe', '/NH'], { encoding: 'utf8', timeout: 1500, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      const out = runExec('tasklist', ['/FI', 'IMAGENAME eq Antigravity.exe', '/NH'], { encoding: 'utf8', timeout: 1500, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
       return /antigravity\.exe/i.test(String(out || ''));
     }
-    const out = execFileSync('pgrep', ['-x', 'antigravity'], { encoding: 'utf8', timeout: 1200, stdio: ['ignore', 'pipe', 'ignore'] });
+    const out = runExec('pgrep', ['-x', 'antigravity'], { encoding: 'utf8', timeout: 1200, stdio: ['ignore', 'pipe', 'ignore'] });
     return Boolean(out && out.trim());
   } catch {
     return false;
@@ -182,7 +183,7 @@ async function launchAntigravityWithCdp(options = {}) {
   const queryFn = typeof options.queryLiveWindow === 'function' ? options.queryLiveWindow : queryLiveWindow;
   const isRunningFn = typeof options.isAntigravityProcessRunning === 'function'
     ? () => options.isAntigravityProcessRunning()
-    : () => isAntigravityProcessRunning(options);
+    : () => isAntigravityProcessRunning({ ...options, ignoreEnvHint: true });
   const execSyncFn = typeof options.execFileSync === 'function' ? options.execFileSync : execFileSync;
   const spawnFn = typeof options.spawn === 'function' ? options.spawn : spawn;
   const target = resolveAntigravityLaunchTarget(options.customPath, options);
@@ -217,15 +218,15 @@ async function launchAntigravityWithCdp(options = {}) {
       }
     } catch {}
 
-    const quitDeadline = Date.now() + (Number.isFinite(options.quitTimeoutMs) ? options.quitTimeoutMs : 8000);
+    const quitDeadline = Date.now() + (Number.isFinite(options.quitTimeoutMs) ? options.quitTimeoutMs : 12000);
     while (isRunningFn() && Date.now() < quitDeadline) {
-      await new Promise(r => setTimeout(r, 250));
+      await new Promise(r => setTimeout(r, 200));
     }
     if (isRunningFn()) {
       throw new Error('等待 Antigravity 优雅退出超时，请手动关闭客户端后重试 node cli.js launch。');
     }
     if (options.settleMs !== 0) {
-      await new Promise(r => setTimeout(r, options.settleMs ?? 300));
+      await new Promise(r => setTimeout(r, options.settleMs ?? 600));
     }
     restarted = true;
   }
@@ -260,7 +261,7 @@ async function launchAntigravityWithCdp(options = {}) {
         cdpPort = detected;
         break;
       }
-      await new Promise(r => setTimeout(r, 250));
+      await new Promise(r => setTimeout(r, 150));
     }
   }
 
@@ -1342,7 +1343,7 @@ async function ensureLiveBridgeIfNeeded(liveSnapshot = null, options = {}) {
 
     const deadline = Date.now() + 6000;
     while (Date.now() < deadline) {
-      await new Promise(r => setTimeout(r, 150));
+      await new Promise(r => setTimeout(r, 60));
       if (!fs.existsSync(stagingStamp)) continue;
       try {
         const cand = JSON.parse(fs.readFileSync(stagingStamp, 'utf8'));
@@ -2002,19 +2003,19 @@ async function checkAndInjectCdpWindow(cdpOptions = {}, options = {}) {
   const { runOnceWithTimeout } = require('./sidecar-live');
   const queryFn = typeof options._queryLiveWindow === 'function'
     ? () => options._queryLiveWindow(cdpOptions)
-    : () => queryLiveWindow(cdpOptions);
+    : () => queryLiveWindow({ lightProbe: true, ...cdpOptions });
   const ensureBridgeFn = typeof options._ensureBridge === 'function'
-    ? (origin, opts) => options._ensureBridge(origin, opts)
-    : () => ensureLiveBridgeIfNeeded(null, cdpOptions);
+    ? (origin, opts, liveSnap) => options._ensureBridge(origin, opts, liveSnap)
+    : (_origin, _opts, liveSnap) => ensureLiveBridgeIfNeeded(liveSnap || null, cdpOptions);
   const hotInjectFn = typeof options._hotInject === 'function'
     ? (opts) => options._hotInject({ ...cdpOptions, ...opts })
-    : (opts) => require('./install').tryHotInject({ ...cdpOptions, ...opts });
+    : (opts) => require('./install').tryHotInject({ fastInject: true, source: 'cli-launch', ...cdpOptions, ...opts });
   const isBridgeAliveFn = typeof options._isBridgeAlive === 'function'
     ? options._isBridgeAlive
     : (origin => isLiveBridgeAlive(origin));
   const res = await runOnceWithTimeout({
     timeoutMs: options.timeoutMs ?? 20000,
-    pollMs: options.pollMs ?? 800,
+    ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
     logger: options.silent ? () => {} : (options.logger || console.log),
     deps: {
       queryWindow: queryFn,

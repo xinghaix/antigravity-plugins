@@ -1,3 +1,22 @@
+## v0.9.3-5
+
+大幅优化 CDP 冷启动热注入速度，修复并发重复注入、重启竞态与旧 `live-host` 进程残留问题：
+
+- **CDP 冷启动热注入提速 17×–33×**（`install.js`、`local-api.js`）：
+  - 当 `live-host` 就绪时跳过注入前的同步 `collectTokenHistoryAsync({ force: true })` 扫描（省去 ~790ms 磁盘扫描与数 MB `window.__AGContextMeterHistory` JSON 预载，改由渲染器挂载后异步请求 `/token-history`）；
+  - 将多段启动全局变量合并为单次 CDP `Runtime.evaluate` 注入，并优先在 `bundle` 之后立即注入中文/品牌脚本；
+  - 新增 `fastInject` 冷启动模式（供 Sidecar 自动挂载与 `cli.js launch` 使用），跳过阻塞最长 6.5s 的 `verifyHotReloadAndRefreshQuota()` 外网配额刷新，避免在 `language_server` 冷启动 `State refresh` 期间卡滞超时；
+  - 优化 `local-api.js` RFC 6455 WebSocket `sendFrame` 为 32-bit 按字 XOR 掩码与 `socket.cork()/uncork()` 零整包二次拷贝发送。
+- **消除双进程并发重注、加固冷启动轮询与重启进程检测**（`sidecar-live.js`、`cli.js`）：
+  - `sidecar-live.js` 启动期轮询由固定 `1500ms` 改为渐进式 `250ms → 600ms → 1000ms`，改用 `queryLiveWindow({ lightProbe: true })`，将已查到的 `live` 快照直接透传给 `ensureLiveBridgeIfNeeded()` 避免重复探活并校验 `ready !== false`；
+  - 新增跨进程 `.hot-inject.lock` 互斥锁（自动回收死 PID/超时锁），消除 `--once` 启动注入器与内置 Sidecar 并发重复注入 2 遍的问题；
+  - 修复 `cli.js` `isAntigravityProcessRunning()` 受 `ANTIGRAVITY_LS_ADDRESS` 环境变量误导及 macOS `pgrep` 忽略祖先进程的问题（改为 `pgrep -a -x Antigravity` + `ignoreEnvHint: true`），扩大退出等待与 LaunchServices 缓冲（`12s / 600ms`）以覆盖 Antigravity 2.36 退出 5 秒 `SIGKILL` 窗口，缩短 `live-host` staging 探活间隔至 `60ms`。
+- **旧 `live-host` 进程自动回收**（`sidecar-live.js`、`live-host.js`）：
+  - `sidecar-live.js` 在新桥接与热注入成功后自动调用 `shutdownLiveHostGracefully(previousLiveInfo)` 优雅关闭旧 `live-host`；
+  - `live-host.js` 定时心跳新增 `isSupersededByNewerLiveSession()` 自检，一旦 `.live-session.json` 已被存活的新 PID 接管即自动优雅退出，彻底杜绝快速重启后残留多份 `live-host` 进程。
+
+---
+
 ## v0.9.3-4
 
 全链路排查并修复设置持久化遗漏、跨进程并发写锁与多入口状态漂移问题：

@@ -6,16 +6,18 @@ const path = require('path');
 
 const DEFAULT_PLUGIN_ID = 'antigravity-context-viewer';
 const DEFAULT_SIDECAR_ID = 'live-loader';
-const FAST_POLL_MS = 1500;
+const BOOT_POLL_MS = 250;
+const FAST_POLL_MS = 600;
 const IDLE_POLL_MS = 5000;
 const ACTIVE_POLL_MS = 20000;
+const HOT_INJECT_LOCK_TTL_MS = 12000;
 
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.3-4';
+    return pkg.version || '0.9.3-5';
   } catch {
-    return '0.9.3-4';
+    return '0.9.3-5';
   }
 }
 
@@ -260,13 +262,77 @@ function createManagedBridgeController(deps = {}) {
   };
 }
 
+function isPidAlive(pid) {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  try {
+    process.kill(n, 0);
+    return true;
+  } catch (err) {
+    return err?.code === 'EPERM';
+  }
+}
+
+function getHotInjectLockPath(stateDirOverride) {
+  try {
+    const dir = stateDirOverride || require('./asar-engine').getStateDir();
+    return path.join(dir, '.hot-inject.lock');
+  } catch {
+    return null;
+  }
+}
+
+function tryAcquireHotInjectLock(lockPath, origin) {
+  if (!lockPath) return { acquired: true, release: () => {} };
+  const payload = JSON.stringify({ pid: process.pid, origin: origin || null, startedAt: Date.now() });
+  const tryCreate = () => {
+    fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+    const fd = fs.openSync(lockPath, 'wx');
+    try {
+      fs.writeFileSync(fd, payload, 'utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+    return {
+      acquired: true,
+      release: () => {
+        try {
+          if (fs.existsSync(lockPath)) {
+            const cur = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+            if (cur && cur.pid === process.pid) fs.unlinkSync(lockPath);
+          }
+        } catch {}
+      }
+    };
+  };
+  try {
+    return tryCreate();
+  } catch (err) {
+    if (err?.code !== 'EEXIST') return { acquired: true, release: () => {} };
+    try {
+      const existing = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+      const ageMs = Date.now() - Number(existing?.startedAt || 0);
+      const stale = !existing || !existing.pid || ageMs > HOT_INJECT_LOCK_TTL_MS || !isPidAlive(existing.pid);
+      if (stale) {
+        try { fs.unlinkSync(lockPath); } catch {}
+        return tryCreate();
+      }
+    } catch {
+      try { fs.unlinkSync(lockPath); } catch {}
+      try { return tryCreate(); } catch {}
+    }
+    return { acquired: false, release: () => {} };
+  }
+}
+
 async function tickSidecarLive(deps = {}) {
   let cliModule;
   const getCli = () => (cliModule || (cliModule = require('./cli')));
-  const queryWindow = deps.queryWindow || (() => getCli().queryLiveWindow());
+  const queryWindow = deps.queryWindow || (() => getCli().queryLiveWindow({ lightProbe: true }));
   const isBridgeAlive = deps.isBridgeAlive || (origin => getCli().isLiveBridgeAlive(origin));
-  const ensureBridge = deps.ensureBridge || (() => getCli().ensureLiveBridgeIfNeeded());
-  const hotInject = deps.hotInject || (opts => require('./install').tryHotInject(opts));
+  const ensureBridge = deps.ensureBridge || ((_origin, _opts, liveSnap) => getCli().ensureLiveBridgeIfNeeded(liveSnap || null));
+  const shutdownBridge = deps.shutdownBridge || (info => require('./install').shutdownLiveHostGracefully(info));
+  const hotInject = deps.hotInject || (opts => require('./install').tryHotInject({ fastInject: true, source: 'sidecar', ...opts }));
   const readBundleStamp = deps.getBundleStamp || (() => getBundleStamp());
   const readSavedStamp = deps.readInjectedBundleStamp || (origin => readInjectedBundleStamp(origin));
   const writeSavedStamp = deps.writeInjectedBundleStamp || ((origin, stamp) => writeInjectedBundleStamp(origin, stamp));
@@ -342,23 +408,40 @@ async function tickSidecarLive(deps = {}) {
     };
   }
 
-  await ensureBridge(live.origin, { reload: bundleUpdated });
-  const ok = await hotInject({ skipLiveSession: false, bundleStamp: currentStamp, injectChinese: wantChinese });
-  if (ok && currentStamp) {
-    writeSavedStamp(live.origin, currentStamp);
+  const shouldUseLock = Boolean(deps.injectLockPath) || (!deps.hotInject && deps.useInjectLock !== false);
+  const lockPath = shouldUseLock ? (deps.injectLockPath || getHotInjectLockPath(deps.stateDir)) : null;
+  const lock = shouldUseLock ? tryAcquireHotInjectLock(lockPath, live.origin) : { acquired: true, release: () => {} };
+  if (!lock.acquired) {
+    return { action: 'waiting', reason: 'inject_in_progress', live };
   }
-  const injectReason = !ok
-    ? 'inject_failed'
-    : !live.active
-      ? 'injected'
-      : !bridgeAlive
-        ? 'bridge_refreshed'
-        : 'bundle_updated';
-  return {
-    action: ok ? 'injected' : 'retry',
-    reason: injectReason,
-    live
-  };
+
+  try {
+    const bridgeRes = await ensureBridge(live.origin, { reload: bundleUpdated }, live);
+    if (bridgeRes && typeof bridgeRes === 'object' && bridgeRes.ready === false) {
+      return { action: 'retry', reason: bridgeRes.reason || 'bridge_not_ready', live };
+    }
+    const ok = await hotInject({ skipLiveSession: false, bundleStamp: currentStamp, injectChinese: wantChinese });
+    if (ok && currentStamp) {
+      writeSavedStamp(live.origin, currentStamp);
+    }
+    if (ok && bridgeRes && typeof bridgeRes === 'object' && bridgeRes.previousLiveInfo) {
+      try { await shutdownBridge(bridgeRes.previousLiveInfo); } catch {}
+    }
+    const injectReason = !ok
+      ? 'inject_failed'
+      : !live.active
+        ? 'injected'
+        : !bridgeAlive
+          ? 'bridge_refreshed'
+          : 'bundle_updated';
+    return {
+      action: ok ? 'injected' : 'retry',
+      reason: injectReason,
+      live
+    };
+  } finally {
+    lock.release();
+  }
 }
 
 function logStateChange(lastKeyRef, result, logger = console.log) {
@@ -376,6 +459,8 @@ function logStateChange(lastKeyRef, result, logger = console.log) {
     logger(`[${ts}] [context-viewer sidecar] Antigravity running without CDP (2.33+ default); Aux Pane UI ready (topbar auto-inject paused)`);
   } else if (result.action === 'waiting' && result.reason === 'cdp_busy') {
     logger(`[${ts}] [context-viewer sidecar] Antigravity CDP probe timed out (renderer busy); keeping live bridge active`);
+  } else if (result.action === 'waiting' && result.reason === 'inject_in_progress') {
+    logger(`[${ts}] [context-viewer sidecar] Another process is currently hot-injecting ${result.live?.origin || 'window'}; waiting`);
   } else {
     logger(`[${ts}] [context-viewer sidecar] Waiting for Antigravity window (${result.reason})`);
   }
@@ -383,8 +468,9 @@ function logStateChange(lastKeyRef, result, logger = console.log) {
 
 async function runOnceWithTimeout(options = {}) {
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 20000;
-  const pollMs = Number(options.pollMs) > 0 ? Number(options.pollMs) : FAST_POLL_MS;
-  const deadline = Date.now() + timeoutMs;
+  const explicitPollMs = Number(options.pollMs) > 0 ? Number(options.pollMs) : null;
+  const startedAt = Date.now();
+  const deadline = startedAt + timeoutMs;
   const lastKey = { current: '' };
 
   while (true) {
@@ -393,10 +479,15 @@ async function runOnceWithTimeout(options = {}) {
     if (res.action === 'injected' || res.action === 'noop') {
       return res;
     }
-    if (Date.now() >= deadline) {
+    const now = Date.now();
+    if (now >= deadline) {
       return res;
     }
-    await new Promise(r => setTimeout(r, pollMs));
+    const elapsed = now - startedAt;
+    const delayMs = explicitPollMs !== null
+      ? explicitPollMs
+      : (elapsed < 3000 ? BOOT_POLL_MS : (elapsed < 10000 ? FAST_POLL_MS : 1000));
+    await new Promise(r => setTimeout(r, Math.min(delayMs, Math.max(10, deadline - now))));
   }
 }
 
@@ -436,7 +527,7 @@ function startSidecarDaemon(options = {}) {
     try {
       const res = await tickSidecarLive(daemonDeps);
       logStateChange(lastKey, res, options.logger);
-      if (res.action === 'retry' || (res.action === 'waiting' && res.reason === 'window_not_ready')) {
+      if (res.action === 'retry' || (res.action === 'waiting' && (res.reason === 'window_not_ready' || res.reason === 'inject_in_progress'))) {
         nextDelay = fastMs;
       } else if (res.action === 'noop') {
         nextDelay = activeMs;
@@ -513,6 +604,8 @@ if (require.main === module) {
 module.exports = {
   DEFAULT_PLUGIN_ID,
   DEFAULT_SIDECAR_ID,
+  BOOT_POLL_MS,
+  FAST_POLL_MS,
   ACTIVE_POLL_MS,
   resolveSidecarPaths,
   buildPluginManifest,
@@ -520,6 +613,7 @@ module.exports = {
   installSidecarPlugin,
   uninstallSidecarPlugin,
   getSidecarPluginStatus,
+  tryAcquireHotInjectLock,
   createManagedBridgeController,
   tickSidecarLive,
   logStateChange,

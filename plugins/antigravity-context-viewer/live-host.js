@@ -1237,6 +1237,26 @@ function probeOriginAlive(origin) {
   });
 }
 
+function isSupersededByNewerLiveSession(primaryStampPath, selfPid = process.pid, selfToken = null, isPidAliveFn = null) {
+  try {
+    if (!primaryStampPath || !fs.existsSync(primaryStampPath)) return false;
+    const cur = JSON.parse(fs.readFileSync(primaryStampPath, 'utf8'));
+    if (!cur || !cur.pid) return false;
+    if (cur.pid === selfPid && (!selfToken || !cur.token || cur.token === selfToken)) return false;
+    if (typeof isPidAliveFn === 'function') {
+      return Boolean(isPidAliveFn(cur.pid));
+    }
+    try {
+      process.kill(cur.pid, 0);
+      return true;
+    } catch (err) {
+      return err?.code === 'EPERM';
+    }
+  } catch {
+    return false;
+  }
+}
+
 async function startLiveHost() {
   const cliStateDir = getCliArgValue('--state-dir');
   if (cliStateDir) {
@@ -1337,9 +1357,14 @@ async function startLiveHost() {
   });
 
   let misses = 0;
+  const primaryStampForWatch = path.join(getStateDir(), '.live-session.json');
   checkTimer = setInterval(async () => {
     if (shuttingDown) return;
     try {
+      if (isSupersededByNewerLiveSession(primaryStampForWatch, process.pid, secret)) {
+        shutdownGracefully();
+        return;
+      }
       if (watchHostPid) {
         try { process.kill(watchHostPid, 0); } catch {
           shutdownGracefully();
@@ -1465,6 +1490,7 @@ module.exports = {
   resolvePatchlessNodeBinPath,
   createLiveRequestHandler,
   parseInitialOriginsEnv,
+  isSupersededByNewerLiveSession,
   startLiveHost,
   startLiveHostServer
 };

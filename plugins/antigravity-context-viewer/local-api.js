@@ -575,11 +575,20 @@ function connectCdpWebSocket(wsUrl, options = {}) {
         header.writeBigUInt64BE(BigInt(len), 2);
         mask.copy(header, 10);
       }
-      const masked = Buffer.alloc(len);
-      for (let i = 0; i < len; i++) {
+      const masked = Buffer.allocUnsafe(len);
+      const mask32 = mask.readUInt32LE(0);
+      const alignedEnd = len & ~3;
+      let i = 0;
+      for (; i < alignedEnd; i += 4) {
+        masked.writeUInt32LE((payloadBuf.readUInt32LE(i) ^ mask32) >>> 0, i);
+      }
+      for (; i < len; i++) {
         masked[i] = payloadBuf[i] ^ mask[i & 3];
       }
-      socket.write(Buffer.concat([header, masked]));
+      if (typeof socket.cork === 'function') socket.cork();
+      socket.write(header);
+      if (len > 0) socket.write(masked);
+      if (typeof socket.uncork === 'function') socket.uncork();
     }
 
     let fragmentedOpcode = 0;

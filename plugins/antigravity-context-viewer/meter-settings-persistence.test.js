@@ -177,7 +177,7 @@ function createRendererHarness({ seedStorage = null, settingsSnapshot = null, ip
     winObj.__AGContextMeterLive = {
       port: 49123,
       token: 'live-tok',
-      version: '0.9.3-4',
+      version: '0.9.3-5',
       capabilities: { settings: true, modules: true, sidecarChineseToggle: true }
     };
   }
@@ -594,7 +594,7 @@ test('P0+P1 Sidecar ui-server & app.js: btn-lang & btn-auto persist, sidecarChin
           status: 200,
           json: async () => ({
             ok: true,
-            meta: { pluginVersion: '0.9.3-4', cdpEnabled: false, antigravityRunning: true },
+            meta: { pluginVersion: '0.9.3-5', cdpEnabled: false, antigravityRunning: true },
             conversations: [],
             settings: { panelLanguage: 'zh-CN', sidecarAutoRefresh: false, themeMode: 'light' }
           })

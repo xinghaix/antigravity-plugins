@@ -1127,3 +1127,320 @@ test('sidecar ui-server v0.9.3 defaults showTurnFooterStats=true, persists nextP
     fs.rmSync(tmpAg, { recursive: true, force: true });
   }
 });
+
+test('CDP cold-start optimization: ensureBridge handoff, ready:false retry, and cross-process hot-inject lock dedup', async () => {
+  const { tryAcquireHotInjectLock, BOOT_POLL_MS, FAST_POLL_MS } = require('./sidecar-live');
+  assert.ok(BOOT_POLL_MS > 0 && BOOT_POLL_MS <= 350, `BOOT_POLL_MS should be fast (${BOOT_POLL_MS}ms)`);
+  assert.ok(FAST_POLL_MS > BOOT_POLL_MS && FAST_POLL_MS <= 1000, `FAST_POLL_MS should be responsive (${FAST_POLL_MS}ms)`);
+
+  // 1. ensureBridge receives live snapshot & ready:false aborts hotInject cleanly and retries
+  let receivedLiveSnap = null;
+  let injectCalls = 0;
+  const liveObj = { running: true, pageFound: true, active: false, hasIpcBridge: false, origin: 'https://127.0.0.1:59001' };
+  const retryRes = await tickSidecarLive({
+    queryWindow: async () => liveObj,
+    isBridgeAlive: () => false,
+    ensureBridge: async (_origin, _opts, snap) => {
+      receivedLiveSnap = snap;
+      return { ready: false, reason: 'live_host_probe_failed' };
+    },
+    hotInject: async () => { injectCalls++; return true; },
+    getBundleStamp: () => 'stamp-opt-1'
+  });
+  assert.equal(receivedLiveSnap, liveObj, 'ensureBridge must receive queried live snapshot to avoid duplicate CDP probe');
+  assert.equal(retryRes.action, 'retry');
+  assert.equal(retryRes.reason, 'live_host_probe_failed');
+  assert.equal(injectCalls, 0, 'must not call hotInject when ensureBridge returned ready:false');
+
+  // 2. Cross-process lock deduplication prevents concurrent double injection & reclaims stale locks
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-inject-lock-'));
+  const lockPath = path.join(tmpDir, '.hot-inject.lock');
+  try {
+    const held = tryAcquireHotInjectLock(lockPath, 'https://127.0.0.1:59001');
+    assert.equal(held.acquired, true);
+
+    let secondInjects = 0;
+    const blockedRes = await tickSidecarLive({
+      queryWindow: async () => liveObj,
+      isBridgeAlive: () => false,
+      ensureBridge: async () => ({ ready: true }),
+      hotInject: async () => { secondInjects++; return true; },
+      getBundleStamp: () => 'stamp-opt-1',
+      injectLockPath: lockPath
+    });
+    assert.equal(blockedRes.action, 'waiting');
+    assert.equal(blockedRes.reason, 'inject_in_progress');
+    assert.equal(secondInjects, 0, 'concurrent injector must yield when lock is held by live PID');
+
+    held.release();
+    assert.equal(fs.existsSync(lockPath), false, 'lock file must be removed on release');
+
+    // Stale lock with dead PID is automatically reclaimed
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: 999999, origin: 'https://127.0.0.1:59001', startedAt: Date.now() - 20000 }), 'utf8');
+    let reclaimedInjects = 0;
+    const okRes = await tickSidecarLive({
+      queryWindow: async () => liveObj,
+      isBridgeAlive: () => false,
+      ensureBridge: async () => ({ ready: true }),
+      hotInject: async () => { reclaimedInjects++; return true; },
+      getBundleStamp: () => 'stamp-opt-1',
+      writeInjectedBundleStamp: () => {},
+      injectLockPath: lockPath
+    });
+    assert.equal(okRes.action, 'injected');
+    assert.equal(reclaimedInjects, 1);
+    assert.equal(fs.existsSync(lockPath), false, 'reclaimed lock must be cleaned up after injection');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('CDP cold-start optimization: install.js fastInject skips history preload & blocking quota verify, and 32-bit WS masking preserves exact payloads', async () => {
+  const http = require('node:http');
+  const crypto = require('node:crypto');
+  const { tryHotInjectDetailed } = require('./install');
+  const { connectCdpWebSocket } = require('./local-api');
+
+  const evaluatedExpressions = [];
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-fast-inject-'));
+  const appDataDir = path.join(tmpDir, 'appdata');
+  const stateDir = path.join(tmpDir, 'state');
+  fs.mkdirSync(path.join(appDataDir, 'Antigravity'), { recursive: true });
+  fs.mkdirSync(stateDir, { recursive: true });
+
+  // Mock CDP HTTP + RFC6455 WebSocket server
+  const wsServer = http.createServer((req, res) => {
+    if (req.url === '/json/list') {
+      const addr = wsServer.address();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([{
+        id: 'page-1',
+        type: 'page',
+        url: 'https://127.0.0.1:59876/c/test',
+        webSocketDebuggerUrl: `ws://127.0.0.1:${addr.port}/devtools/page/page-1`
+      }]));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  const serverSockets = new Set();
+  wsServer.on('upgrade', (req, socket) => {
+    serverSockets.add(socket);
+    socket.on('close', () => serverSockets.delete(socket));
+    const key = req.headers['sec-websocket-key'];
+    const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+      'Upgrade: websocket\r\n' +
+      'Connection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+    );
+    let buf = Buffer.alloc(0);
+    const sendServerText = (text) => {
+      const payload = Buffer.from(text, 'utf8');
+      let hdr;
+      if (payload.length < 126) {
+        hdr = Buffer.from([0x81, payload.length]);
+      } else if (payload.length < 65536) {
+        hdr = Buffer.alloc(4);
+        hdr[0] = 0x81; hdr[1] = 126; hdr.writeUInt16BE(payload.length, 2);
+      } else {
+        hdr = Buffer.alloc(10);
+        hdr[0] = 0x81; hdr[1] = 127; hdr.writeBigUInt64BE(BigInt(payload.length), 2);
+      }
+      socket.write(Buffer.concat([hdr, payload]));
+    };
+    socket.on('data', (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      while (buf.length >= 2) {
+        const opcode = buf[0] & 0x0f;
+        const masked = (buf[1] & 0x80) !== 0;
+        let len = buf[1] & 0x7f;
+        let off = 2;
+        if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+        else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+        const maskLen = masked ? 4 : 0;
+        if (buf.length < off + maskLen + len) return;
+        let payload = buf.subarray(off + maskLen, off + maskLen + len);
+        if (masked) {
+          const m = buf.subarray(off, off + 4);
+          const out = Buffer.alloc(len);
+          for (let i = 0; i < len; i++) out[i] = payload[i] ^ m[i & 3];
+          payload = out;
+        }
+        buf = buf.subarray(off + maskLen + len);
+        if (opcode === 0x8) { socket.end(); return; }
+        if (opcode === 0x1) {
+          const msg = JSON.parse(payload.toString('utf8'));
+          if (msg.method === 'EchoTest') {
+            sendServerText(JSON.stringify({ id: msg.id, result: { echoed: msg.params.text } }));
+          } else if (msg.method === 'Runtime.evaluate') {
+            evaluatedExpressions.push(msg.params.expression);
+            const expr = String(msg.params.expression || '');
+            const isVerify = expr.includes('getBackendStatusForTest');
+            sendServerText(JSON.stringify({
+              id: msg.id,
+              result: {
+                result: {
+                  type: isVerify ? 'object' : 'boolean',
+                  value: isVerify
+                    ? { rendererVersion: '0.9.3-5', backendStatus: { backendSource: 'live-host', backendVersion: '0.9.3-5' } }
+                    : true
+                }
+              }
+            }));
+          }
+        }
+      }
+    });
+  });
+
+  await new Promise(resolve => wsServer.listen(0, '127.0.0.1', resolve));
+  const cdpPort = wsServer.address().port;
+  fs.writeFileSync(path.join(appDataDir, 'Antigravity', 'DevToolsActivePort'), `${cdpPort}\n/devtools/browser/test\n`, 'utf8');
+
+  try {
+    // 1. Verify 32-bit word-aligned WS masking on odd-length & multi-KB UTF-8 payloads
+    const ws = await connectCdpWebSocket(`ws://127.0.0.1:${cdpPort}/devtools/page/page-1`, { timeoutMs: 3000 });
+    const testPayloads = ['a', 'ab', 'abc', 'abcd', 'abcde', '中文🎉'.repeat(4099) + 'X'];
+    for (let idx = 0; idx < testPayloads.length; idx++) {
+      const expected = testPayloads[idx];
+      const reply = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('WS echo timeout')), 2000);
+        ws.addEventListener('message', function onMsg(ev) {
+          const parsed = JSON.parse(ev.data);
+          if (parsed.id === idx + 1) {
+            clearTimeout(timer);
+            resolve(parsed.result.echoed);
+          }
+        });
+        ws.send(JSON.stringify({ id: idx + 1, method: 'EchoTest', params: { text: expected } }));
+      });
+      assert.equal(reply, expected, `32-bit WS masking must round-trip payload #${idx} (len=${expected.length})`);
+    }
+    ws.close();
+
+    // 2. Verify fastInject skips __AGContextMeterHistory preload, skips verifyHotReloadAndRefreshQuota, and combines preamble into 1 eval
+    const report = await tryHotInjectDetailed({
+      port: cdpPort,
+      strictPort: true,
+      appDataDir,
+      stateDir,
+      agDir: stateDir,
+      fastInject: true,
+      liveVerified: true,
+      bundleStamp: 'fast-stamp-1',
+      liveInfo: {
+        port: 55111,
+        token: 'tok-fast',
+        origin: 'https://127.0.0.1:59876',
+        origins: ['https://127.0.0.1:59876'],
+        version: '0.9.3-5',
+        backendSource: 'live-host'
+      }
+    });
+    assert.equal(report.ok, true);
+    assert.equal(report.injectedCount, 1);
+    const nonBundleExprs = evaluatedExpressions.filter(e => e.length < 100000);
+    assert.equal(nonBundleExprs.some(e => e.includes('window.__AGContextMeterHistory=')), false, 'fastInject with live-host must skip __AGContextMeterHistory preload');
+    assert.equal(nonBundleExprs.some(e => e.includes('verifyHotReloadAndRefreshQuota')), false, 'fastInject must skip blocking verifyHotReloadAndRefreshQuota');
+    assert.ok(nonBundleExprs.some(e => e.includes('getBackendStatusForTest')), 'fastInject should still collect lightweight sync renderer/backend status');
+    assert.ok(evaluatedExpressions[0].includes('window.__AGContextMeterLive=') && evaluatedExpressions[0].includes('window.__AGContextMeterPendingStamp='), 'bootstrap globals should be batched into a single preamble eval');
+  } finally {
+    for (const s of serverSockets) { try { s.destroy(); } catch {} }
+    try { wsServer.closeAllConnections?.(); } catch {}
+    await new Promise(resolve => wsServer.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('cli.js launchAntigravityWithCdp restart ignores ANTIGRAVITY_LS_ADDRESS when checking process exit', async () => {
+  const { launchAntigravityWithCdp } = require('./cli');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-env-'));
+  const prevLsAddr = process.env.ANTIGRAVITY_LS_ADDRESS;
+  process.env.ANTIGRAVITY_LS_ADDRESS = '127.0.0.1:55555';
+  try {
+    const fakeAsar = path.join(tmpDir, 'Antigravity.app', 'Contents', 'Resources', 'app.asar');
+    const fakeExec = path.join(tmpDir, 'Antigravity.app', 'Contents', 'MacOS', 'Antigravity');
+    fs.mkdirSync(path.dirname(fakeAsar), { recursive: true });
+    fs.mkdirSync(path.dirname(fakeExec), { recursive: true });
+    fs.writeFileSync(fakeAsar, 'asar', 'utf8');
+    fs.writeFileSync(fakeExec, 'bin', 'utf8');
+
+    const spawnCalls = [];
+    const res = await launchAntigravityWithCdp({
+      customPath: fakeAsar,
+      platform: 'darwin',
+      port: 0,
+      restart: true,
+      settleMs: 0,
+      quitTimeoutMs: 1000,
+      waitForCdp: false,
+      allowProcessCheckInTest: true,
+      queryLiveWindow: async () => ({ running: true, cdpEnabled: false }),
+      execFileSync: () => '',
+      spawn: (cmd, args) => {
+        spawnCalls.push([cmd, args]);
+        return { unref() {} };
+      }
+    });
+    assert.equal(res.launched, true);
+    assert.equal(res.restarted, true);
+    assert.equal(spawnCalls.length, 1);
+  } finally {
+    if (prevLsAddr === undefined) delete process.env.ANTIGRAVITY_LS_ADDRESS;
+    else process.env.ANTIGRAVITY_LS_ADDRESS = prevLsAddr;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('stale live-host auto-reclaim: sidecar-live shuts down previousLiveInfo after inject & isSupersededByNewerLiveSession detects takeover', async () => {
+  const { isSupersededByNewerLiveSession } = require('./live-host');
+  const liveObj = { running: true, pageFound: true, active: false, hasIpcBridge: false, origin: 'https://127.0.0.1:59465' };
+  const oldBridge = { pid: 56229, port: 55739, token: 'old-tok', origin: 'https://127.0.0.1:55720' };
+
+  // 1. Hot-inject fails -> previousLiveInfo must NOT be shut down prematurely
+  const shutdownCallsFail = [];
+  const failRes = await tickSidecarLive({
+    queryWindow: async () => liveObj,
+    isBridgeAlive: () => false,
+    ensureBridge: async () => ({ ready: true, previousLiveInfo: oldBridge }),
+    hotInject: async () => false,
+    shutdownBridge: async (info) => { shutdownCallsFail.push(info); },
+    getBundleStamp: () => 'stamp-reclaim'
+  });
+  assert.equal(failRes.action, 'retry');
+  assert.equal(shutdownCallsFail.length, 0, 'failed inject must preserve previousLiveInfo');
+
+  // 2. Hot-inject succeeds -> previousLiveInfo is gracefully shut down
+  const shutdownCallsOk = [];
+  const okRes = await tickSidecarLive({
+    queryWindow: async () => liveObj,
+    isBridgeAlive: () => false,
+    ensureBridge: async () => ({ ready: true, previousLiveInfo: oldBridge }),
+    hotInject: async () => true,
+    shutdownBridge: async (info) => { shutdownCallsOk.push(info); },
+    getBundleStamp: () => 'stamp-reclaim',
+    writeInjectedBundleStamp: () => {}
+  });
+  assert.equal(okRes.action, 'injected');
+  assert.equal(shutdownCallsOk.length, 1);
+  assert.equal(shutdownCallsOk[0].pid, 56229);
+
+  // 3. live-host self-check detects live newer owner in .live-session.json, ignores self or dead PID
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-supersede-'));
+  const stampFile = path.join(tmpDir, '.live-session.json');
+  try {
+    assert.equal(isSupersededByNewerLiveSession(stampFile, 1001, 'tok-a'), false);
+    fs.writeFileSync(stampFile, JSON.stringify({ pid: 1001, token: 'tok-a' }), 'utf8');
+    assert.equal(isSupersededByNewerLiveSession(stampFile, 1001, 'tok-a', () => true), false, 'same pid + token is not superseded');
+
+    fs.writeFileSync(stampFile, JSON.stringify({ pid: 2002, token: 'tok-b' }), 'utf8');
+    assert.equal(isSupersededByNewerLiveSession(stampFile, 1001, 'tok-a', () => false), false, 'dead newer pid must not trigger self-retire');
+    assert.equal(isSupersededByNewerLiveSession(stampFile, 1001, 'tok-a', (pid) => pid === 2002), true, 'live newer pid supersedes old live-host');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
