@@ -235,10 +235,14 @@ export function detectAgyCli({
   home = homedir(),
   platform = process.platform,
   systemAppsDir = '/Applications',
+  pathDelimiter,
 } = {}) {
-  const sep = platform === 'win32' ? ';' : ':';
+  const sep = pathDelimiter || (platform === 'win32' ? ';' : ':');
+  const envDirs = Array.isArray(envPath)
+    ? envPath.filter(Boolean)
+    : String(envPath || '').split(sep).filter(Boolean);
   const searchDirs = [
-    ...String(envPath || '').split(sep).filter(Boolean),
+    ...envDirs,
     join(home, '.gemini', 'bin'),
     join(home, '.gemini', 'antigravity', 'bin'),
   ];

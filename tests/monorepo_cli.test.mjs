@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   detectAgyCli,
@@ -235,13 +235,23 @@ try {
   const darwinPathAgy = join(darwinPathBin, 'agy');
   writeFileSync(darwinPathAgy, '#!/bin/sh\necho path-agy\n');
   const darwinPathFound = detectAgyCli({
-    envPath: darwinPathBin,
+    envPath: [darwinPathBin],
     home: mockDarwinUserHome,
     platform: 'darwin',
     systemAppsDir: mockSystemApps,
   });
   assert.equal(darwinPathFound.found, true);
   assert.equal(darwinPathFound.path, darwinPathAgy);
+
+  const darwinDelimitedPathFound = detectAgyCli({
+    envPath: `${join(tempRoot, 'nonexistent-path-bin')}${delimiter}${darwinPathBin}`,
+    pathDelimiter: delimiter,
+    home: mockDarwinUserHome,
+    platform: 'darwin',
+    systemAppsDir: mockSystemApps,
+  });
+  assert.equal(darwinDelimitedPathFound.found, true);
+  assert.equal(darwinDelimitedPathFound.path, darwinPathAgy);
 
   // Non-darwin platforms must NOT search Gemini.app/Contents/Helpers
   const linuxNoGeminiApp = detectAgyCli({
@@ -292,7 +302,7 @@ try {
   assert.equal(skippedCheck.agyValidatedCount, 0);
   assert.equal(skippedCheck.agyPath, null);
 
-  const mockAgyBinDir = join(tempRoot, 'mock-agy-validate');
+  const mockAgyBinDir = join(tempRoot, 'mock agy validate');
   mkdirSync(mockAgyBinDir, { recursive: true });
   const validateLogPath = join(mockAgyBinDir, 'calls.log');
 
@@ -322,7 +332,7 @@ console.log(JSON.stringify({ findings: [] }));
   assert.equal(passedCheck.agyPath, mockAgyPass);
   const validateCalls = readFileSync(validateLogPath, 'utf-8')
     .trim()
-    .split('\n')
+    .split(/\r?\n/)
     .map((line) => JSON.parse(line));
   assert.equal(validateCalls.length, 2);
   assert.ok(validateCalls.every((args) => args[0] === 'plugin' && args[1] === 'validate' && args.includes('--strict') && args.includes('--json')));

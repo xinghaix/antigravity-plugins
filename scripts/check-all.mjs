@@ -34,12 +34,18 @@ function collectFiles(dir, exts, out = []) {
   return out;
 }
 
+function quoteCmdArg(arg) {
+  return `"${String(arg).replace(/"/g, '""')}"`;
+}
+
 function execAgyValidate(agyBin, pluginDir) {
   const args = ['plugin', 'validate', pluginDir, '--strict', '--json'];
   if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(agyBin)) {
-    return execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', agyBin, ...args], {
+    const commandLine = `"${[agyBin, ...args].map(quoteCmdArg).join(' ')}"`;
+    return execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', commandLine], {
       stdio: 'pipe',
       encoding: 'utf-8',
+      windowsVerbatimArguments: true,
     });
   }
   return execFileSync(agyBin, args, {
