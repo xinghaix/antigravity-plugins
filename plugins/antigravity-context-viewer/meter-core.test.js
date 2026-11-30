@@ -3617,14 +3617,16 @@ test('Gemini 4 Hydrogen 四档模型识别、1M 统一单档计价、配额池�
     assert.equal(q.remainingFraction, 0.86);
   }
 
-  // 2) Orchestrator 原始 ID 与边界：2.32.1 客户端已将裸 gemini-pro-orchestrator 归入 Argon，-carbon 归入 Carbon，未知后缀保持未计价
-  assert.equal(normalizeModelId('gemini-pro-orchestrator'), 'gemini-4-argon');
-  assert.equal(resolveModelQuota('gemini-pro-orchestrator', multiPoolConfigs).poolKey, 'gemini-4-argon');
+  // 2) Orchestrator 原始 ID 与边界：2.34+/2.36.0 客户端已将裸 gemini-pro-orchestrator 归为 Orchestrator (Carbon) (M667)，-argon / -g1-pro 归入 Argon，-neon 归入 Neon，未知后缀保持未计价
+  assert.equal(normalizeModelId('gemini-pro-orchestrator'), 'gemini-4-carbon');
+  assert.equal(resolveModelQuota('gemini-pro-orchestrator', multiPoolConfigs).poolKey, 'gemini-4-carbon');
   assert.equal(normalizeModelId('Orchestrator (Carbon)'), 'gemini-4-carbon');
   assert.equal(normalizeModelId('gemini-pro-orchestrator-argon'), 'gemini-4-argon');
+  assert.equal(normalizeModelId('gemini-pro-orchestrator-g1-pro'), 'gemini-4-argon');
   assert.equal(resolveModelQuota('gemini-pro-orchestrator-argon', multiPoolConfigs).poolKey, 'gemini-4-argon');
   assert.equal(resolveModelQuota('gemini-pro-orchestrator-argon', multiPoolConfigs).remainingFraction, 0.50);
   assert.equal(normalizeModelId('Orchestrator (Argon)'), 'gemini-4-argon');
+  assert.equal(normalizeModelId('gemini-pro-orchestrator-neon'), 'gemini-4-neon');
   assert.equal(normalizeModelId('gemini-pro-orchestrator-xenon'), null, '未知 Orchestrator 变体不得误套 Argon/Carbon 费率');
   assert.equal(resolveModelQuota('gemini-pro-orchestrator-xenon', multiPoolConfigs), null);
 

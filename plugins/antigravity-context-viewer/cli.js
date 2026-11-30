@@ -25,7 +25,8 @@ const {
   normalizeLoopbackOrigin,
   HANS_CANDIDATE_PORTS,
   discoverOriginsFromMainLog,
-  discoverOriginsFromDaemon
+  discoverOriginsFromDaemon,
+  resolveDevToolsActivePortPath
 } = require('./local-api');
 const {
   install,
@@ -68,9 +69,8 @@ function getWatchMetaPath(stateDir = null) {
 }
 
 function getDevToolsPort(options = {}) {
-  const appData = options?.appDataDir || getAppDataDir(options);
-  const portFile = options?.portFile || path.join(appData, 'Antigravity', 'DevToolsActivePort');
-  if (!fs.existsSync(portFile)) return null;
+  const portFile = resolveDevToolsActivePortPath(options).path;
+  if (!portFile || !fs.existsSync(portFile)) return null;
   const port = Number(fs.readFileSync(portFile, 'utf8').split(/\r?\n/)[0]);
   return Number.isFinite(port) && port > 0 ? port : null;
 }

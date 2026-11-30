@@ -2,7 +2,13 @@ import http from 'node:http';
 import https from 'node:https';
 
 /**
- * Normalize Antigravity 2.35.0+ ANTIGRAVITY_LS_ADDRESS to a strict loopback URL.
+ * Official Antigravity 2.36+ ConversationService model tier aliases
+ * (see builtin `conversations` skill).
+ */
+export const CONVERSATION_MODEL_TIERS = ['flash_lite', 'flash', 'pro'];
+
+/**
+ * Normalize Antigravity 2.36+ ANTIGRAVITY_LS_ADDRESS to a strict loopback URL.
  * Defaults bare `host:port` values to `http://` and rejects non-loopback hosts.
  */
 export function normalizeConversationServiceOrigin(rawAddr) {
@@ -72,7 +78,7 @@ function defaultPostJson(url, headers, body, timeoutMs) {
 }
 
 /**
- * Create a lightweight HTTP+JSON Connect client for Antigravity 2.35+
+ * Create a lightweight HTTP+JSON Connect client for Antigravity 2.36+
  * `product.v1.ConversationService` using `ANTIGRAVITY_LS_ADDRESS` & `ANTIGRAVITY_CSRF_TOKEN`.
  */
 export function createConversationClient({ env = process.env, timeoutMs = 8000, postJson = defaultPostJson } = {}) {
@@ -92,7 +98,7 @@ export function createConversationClient({ env = process.env, timeoutMs = 8000, 
   }
 
   function listConversations({
-    pageSize = 15,
+    pageSize = 20,
     pageToken,
     projectId,
     parentConversationId,
@@ -100,7 +106,7 @@ export function createConversationClient({ env = process.env, timeoutMs = 8000, 
     includeArchived = false,
   } = {}) {
     const reqBody = {
-      pageSize: Math.min(100, Math.max(1, Number(pageSize) || 15)),
+      pageSize: Math.min(100, Math.max(1, Number(pageSize) || 20)),
       includeArchived: Boolean(includeArchived),
     };
     if (typeof pageToken === 'string' && pageToken) reqBody.pageToken = pageToken;
@@ -124,8 +130,9 @@ export function createConversationClient({ env = process.env, timeoutMs = 8000, 
     projectId,
     environmentId,
   } = {}) {
+    const cleanModel = typeof model === 'string' && model.trim() ? model.trim() : 'flash';
     const reqBody = {
-      model: String(model || 'flash'),
+      model: cleanModel,
     };
     if (typeof title === 'string' && title.trim()) reqBody.title = title.trim();
     if (Array.isArray(tags) && tags.length > 0) reqBody.tags = tags.map((t) => String(t)).filter(Boolean);
@@ -159,6 +166,12 @@ export function createConversationClient({ env = process.env, timeoutMs = 8000, 
     return rpc('UpdateConversation', { conversationId: id, annotations: clean });
   }
 
+  function deleteConversation(conversationId) {
+    const id = String(conversationId || '').trim();
+    if (!id) throw new Error('conversationId is required');
+    return rpc('DeleteConversation', { conversationId: id });
+  }
+
   return {
     baseUrl,
     isAvailable,
@@ -166,5 +179,6 @@ export function createConversationClient({ env = process.env, timeoutMs = 8000, 
     getConversation,
     createConversation,
     updateConversation,
+    deleteConversation,
   };
 }

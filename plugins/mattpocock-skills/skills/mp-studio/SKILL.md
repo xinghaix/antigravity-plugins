@@ -1,22 +1,22 @@
 ---
 name: mp-studio
-description: Open the visual Mattpocock Skills panel in the auxiliary pane to browse, toggle, preview, sync skills, orchestrate .scratch ticket waves with 2.34+ run_workflow/swarm, or dispatch tasks directly into conversations.
+description: Open the visual Mattpocock Skills panel in the auxiliary pane to browse, toggle, preview, sync skills, orchestrate .scratch ticket waves with Antigravity 2.36+ run_workflow/swarm, inspect 24KB/20K rules budgets, or manage conversations via ConversationService.
 ---
 
 # Mattpocock Skills (`mp-studio`)
 
-This plugin provides the **Mattpocock Skills** (`v1.2.0`) visual UI panel in the auxiliary pane (`sidecar://mattpocock-skills/mp_studio/`).
+This plugin provides the **Mattpocock Skills** (`v1.3.0`) visual UI panel in the auxiliary pane (`sidecar://mattpocock-skills/mp_studio/`).
 
 ## When to Surface the Studio Panel
 
 Whenever the user asks to:
 - open the Mattpocock Skills / dashboard / UI panel,
 - browse, enable, disable, preview, or sync Matt Pocock's skills with upstream,
-- deliver skills into a project's `.agents/skills/` directory or manage `.agents/skills.json` manifests (`Antigravity 2.35+`),
-- track or dispatch `mp-studio` conversations via `ConversationService`,
-- visually initialize a repository (`setup-matt-pocock-skills`),
+- deliver skills into a project's `.agents/skills/` directory or manage hierarchical `.agents/skills.json` / `rules.json` / `plugins.json` manifests (`Antigravity 2.36+`),
+- track, star, pin, archive, delete, or dispatch `mp-studio` conversations via `ConversationService` (`flash_lite` / `flash` / `pro` tiers),
+- visually initialize a repository (`setup-matt-pocock-skills`) or inspect Antigravity `2.36+` per-file (`24,000` bytes) and aggregate (`20,000` tokens) rules budgets,
 - inspect `.scratch/` tracer-bullet ticket waves, `GLOSSARY.md`, or ADRs in Aux Pane tabs, or
-- generate Antigravity `2.34+` `run_workflow` Python scripts or native `swarm` briefs from a `.scratch/` feature board,
+- generate Antigravity `2.36+` `run_workflow` Python scripts (model tiers, stateful two-axis review, `trajectory()`) or native `swarm` briefs (`channels`, `fork`, `plan.json`, `Screenshot:` timeline) from a `.scratch/` feature board,
 
 surface the clickable sidecar pill link in your response:
 

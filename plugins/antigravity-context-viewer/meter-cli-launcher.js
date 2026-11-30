@@ -441,12 +441,15 @@ function resolveCliExecutable(customCliPath, options = {}) {
           '/Applications/Antigravity IDE.app',
           path.join(home, 'Applications', 'Antigravity IDE.app'),
           '/Applications/Google Antigravity.app',
-          path.join(home, 'Applications', 'Google Antigravity.app')
+          path.join(home, 'Applications', 'Google Antigravity.app'),
+          '/Applications/Gemini.app',
+          path.join(home, 'Applications', 'Gemini.app')
         ];
     for (const appRoot of appRoots) {
       candidates.push(
         { p: path.join(appRoot, 'Contents', 'Resources', 'app', 'bin', 'agy'), src: 'mac_app_bin' },
-        { p: path.join(appRoot, 'Contents', 'Resources', 'bin', 'agy'), src: 'mac_resources_bin' }
+        { p: path.join(appRoot, 'Contents', 'Resources', 'bin', 'agy'), src: 'mac_resources_bin' },
+        { p: path.join(appRoot, 'Contents', 'Helpers', 'agy'), src: 'mac_helpers_bin' }
       );
     }
     candidates.push(

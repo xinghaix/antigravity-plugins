@@ -22,6 +22,9 @@ import { fetchAndCompileUpstream, materializeSkillDir, parseSkillMarkdown } from
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(__dirname, '../..');
+export const WORKFLOW_MODEL_TIERS = ['inherit', 'flash_lite', 'flash', 'pro'];
+export const RULE_FILE_MAX_BYTES = 24_000;
+export const RULES_AGGREGATE_TOKEN_BUDGET = 20_000;
 
 function readJsonSafe(filePath, fallback = null) {
   if (!existsSync(filePath)) return fallback;
@@ -230,12 +233,22 @@ export function parseScratchTickets(workspacePath) {
   return { features, tickets: allTickets };
 }
 
+function normalizeWorkflowModelTier(rawTier) {
+  const val = String(rawTier || '').trim();
+  return WORKFLOW_MODEL_TIERS.includes(val) ? val : 'inherit';
+}
+
 export function buildOrchestrationPlan({
   workspacePath,
   feature = '',
   recipeId = '',
   baseBranch = 'main',
+  modelTier = 'inherit',
+  reviewerModelTier = 'inherit',
 } = {}) {
+  const implModel = normalizeWorkflowModelTier(modelTier);
+  const reviewModel = normalizeWorkflowModelTier(reviewerModelTier);
+
   if (recipeId && !feature) {
     const recipe = ORCHESTRATION_RECIPES.find((r) => r.id === recipeId);
     if (!recipe) throw new Error(`Unknown orchestration recipe: ${recipeId}`);
@@ -243,6 +256,8 @@ export function buildOrchestrationPlan({
       ok: true,
       mode: 'recipe',
       recipe,
+      modelTier: implModel,
+      reviewerModelTier: reviewModel,
       workflowScript: recipe.workflowTemplate,
       workflowDispatchPrompt: workspacePath
         ? `Workspace: ${workspacePath} (base branch: ${baseBranch})\n\n${recipe.dispatchPrompt}`
@@ -267,6 +282,7 @@ export function buildOrchestrationPlan({
   }
 
   const featTickets = board.tickets.filter((t) => t.feature === featObj.slug);
+  const unfinishedTickets = featTickets.filter((t) => !t.isDone);
   const byNum = new Map(featTickets.map((t) => [t.num, t]));
   const wavesDetail = featObj.waves.map((w) => ({
     wave: w.wave,
@@ -300,11 +316,15 @@ export function buildOrchestrationPlan({
 
   const serializedWaves = JSON.stringify(JSON.stringify(wavesDetail));
   const serializedBranch = JSON.stringify(baseBranch || 'main');
+  const serializedImplModel = JSON.stringify(implModel);
+  const serializedReviewModel = JSON.stringify(reviewModel);
   const workflowScript = [
-    `# Auto-generated Antigravity 2.34+ run_workflow script for feature: ${featObj.slug}`,
+    `# Auto-generated Antigravity 2.36+ run_workflow script for feature: ${featObj.slug}`,
     'import json',
     '',
     `BASE_BRANCH = ${serializedBranch}`,
+    `IMPL_MODEL = ${serializedImplModel}      # "inherit" | "flash_lite" | "flash" | "pro"`,
+    `REVIEW_MODEL = ${serializedReviewModel}    # "inherit" | "flash_lite" | "flash" | "pro"`,
     `WAVES = json.loads(${serializedWaves})`,
     '',
     'ticket_schema = {',
@@ -317,6 +337,7 @@ export function buildOrchestrationPlan({
     '    "required": ["ticket_id", "branch_or_summary", "tests_passed"],',
     '}',
     '',
+    '# Optional: mine prior failed command output via `await trajectory(tools=["run_command"], last=10)`',
     'for wave_info in WAVES:',
     '    w_num = wave_info["wave"]',
     '    phase(f"Wave {w_num}: Parallel Ticket Implementation")',
@@ -331,6 +352,7 @@ export function buildOrchestrationPlan({
     '            schema=ticket_schema,',
     '            role=f"Ticket #{item[\'id\']}: {item[\'title\'][:28]}",',
     '            workspace="share",',
+    '            model=IMPL_MODEL,',
     '        ),',
     '    )',
     '    for r in results:',
@@ -342,73 +364,137 @@ export function buildOrchestrationPlan({
     '        schema={"type": "string"},',
     '        role=f"Wave {w_num} Merger",',
     '        workspace="inherit",',
+    '        model=IMPL_MODEL,',
     '    )',
     '    log(f"Wave {w_num} merge: {merge_summary}")',
     '',
-    'phase("Final Two-Axis Code Review")',
+    'phase("Final Two-Axis Stateful Code Review")',
     'review_schema = {',
     '    "type": "object",',
     '    "properties": {"verdict": {"type": "string"}, "findings": {"type": "array", "items": {"type": "string"}}},',
     '    "required": ["verdict", "findings"],',
     '}',
-    'std_review, spec_review = await parallel(',
-    '    ["standards", "spec"],',
-    '    lambda axis: agent(',
-    '        f"Review current changes against {BASE_BRANCH} thoroughly.",',
-    '        schema=review_schema,',
-    '        type_name="mp-standards-reviewer" if axis == "standards" else "mp-spec-reviewer",',
-    '        role="Standards Review" if axis == "standards" else "Spec Review",',
-    '        workspace="inherit",',
-    '    ),',
+    'standards_reviewer = agent(',
+    '    f"You are the Standards reviewer comparing the branch against {BASE_BRANCH}.",',
+    '    schema=review_schema,',
+    '    type_name="mp-standards-reviewer",',
+    '    role="Standards Review",',
+    '    workspace="inherit",',
+    '    model=REVIEW_MODEL,',
     ')',
+    'spec_reviewer = agent(',
+    '    f"You are the Spec compliance reviewer comparing the branch against {BASE_BRANCH}.",',
+    '    schema=review_schema,',
+    '    type_name="mp-spec-reviewer",',
+    '    role="Spec Review",',
+    '    workspace="inherit",',
+    '    model=REVIEW_MODEL,',
+    ')',
+    'std_review, spec_review = await parallel(',
+    '    [standards_reviewer, spec_reviewer],',
+    '    lambda rev: rev(f"Review current changes against {BASE_BRANCH} thoroughly."),',
+    ')',
+    'if std_review["findings"] or spec_review["findings"]:',
+    '    phase("Fix Review Findings & Re-Verify")',
+    '    fix_note = await agent(',
+    '        f"Fix all review findings:\\nStandards: {std_review[\'findings\']}\\nSpec: {spec_review[\'findings\']}",',
+    '        schema={"type": "string"},',
+    '        role="Review Fixer",',
+    '        workspace="inherit",',
+    '        model=IMPL_MODEL,',
+    '    )',
+    '    std_review, spec_review = await parallel(',
+    '        [standards_reviewer, spec_reviewer],',
+    '        lambda rev: rev(f"Re-verify changes after fixes ({fix_note}) and confirm findings are resolved."),',
+    '    )',
+    'del standards_reviewer, spec_reviewer',
     'log("Standards verdict:", std_review)',
     'log("Spec verdict:", spec_review)',
   ].join('\n');
 
   const wave1Items = wavesDetail[0]?.items || [];
+  // Keep swarm_pane threads within 1..6 outcome groups per 2.36.0 swarm_pane spec
+  const swarmThreads = [];
+  if (wavesDetail.length <= 6) {
+    for (const w of wavesDetail) {
+      swarmThreads.push({
+        id: `wave-${w.wave}`,
+        title: `Wave ${w.wave} Frontier`,
+        goal: `Deliver ${w.items.map((i) => `#${i.id}`).join(', ')} with passing tests`,
+        tasks: w.items.map((i) => `ticket-${i.id}`),
+      });
+    }
+  } else {
+    for (const w of wavesDetail.slice(0, 5)) {
+      swarmThreads.push({
+        id: `wave-${w.wave}`,
+        title: `Wave ${w.wave} Frontier`,
+        goal: `Deliver ${w.items.map((i) => `#${i.id}`).join(', ')} with passing tests`,
+        tasks: w.items.map((i) => `ticket-${i.id}`),
+      });
+    }
+    const tailWaves = wavesDetail.slice(5);
+    const tailItems = tailWaves.flatMap((w) => w.items);
+    swarmThreads.push({
+      id: 'wave-6-plus',
+      title: `Waves 6-${wavesDetail.length} Tail`,
+      goal: `Deliver remaining ${tailItems.length} tickets with passing tests`,
+      tasks: tailItems.map((i) => `ticket-${i.id}`),
+    });
+  }
+
   const swarmPlanJson = {
     goal: {
       title: `Ship ${featObj.slug} feature waves`,
       line: 'Execute parallel shared-worktree ticket waves then two-axis review.',
     },
     tasks: Object.fromEntries(
-      featTickets
-        .filter((t) => !t.isDone)
-        .map((t) => [`ticket-${t.num}`, `${t.title}`.slice(0, 60)]),
+      unfinishedTickets.map((t) => [`ticket-${t.num}`, `${t.title}`.slice(0, 60)]),
     ),
-    threads: wavesDetail.map((w) => ({
-      id: `wave-${w.wave}`,
-      title: `Wave ${w.wave} Frontier`,
-      goal: `Deliver ${w.items.map((i) => `#${i.id}`).join(', ')} with passing tests`,
-      tasks: w.items.map((i) => `ticket-${i.id}`),
-    })),
+    threads: swarmThreads,
   };
+
+  const recommendedChannels = unfinishedTickets.length > 8 || board.features.length >= 2;
+  const channelAreaSlug = featObj.slug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').slice(0, 20) || 'feature';
 
   const workflowDispatchPrompt = [
     `Read and follow the \`run-workflow\` and \`implement-spec\` skills for workspace \`${absWs}\` (feature \`${featObj.slug}\`).`,
-    `Execute the ${wavesDetail.length}-wave topological ticket plan below via \`run_workflow\`:`,
+    `Execute the ${wavesDetail.length}-wave topological ticket plan below via \`run_workflow\` (impl model: \`${implModel}\`, review model: \`${reviewModel}\`):`,
     '',
     '```python',
     workflowScript,
     '```',
   ].join('\n');
 
-  const swarmDispatchPrompt = [
+  const swarmDispatchLines = [
     `Read and follow \`implement-spec\` and \`swarm_pane\` skills for feature \`${featObj.slug}\` in \`${absWs}\`.`,
     wave1Items.length
-      ? `Spawn Wave 1 parallel workers via \`swarm(action="add", workspace="share")\` for: ${wave1Items.map((i) => `\`${i.path}\``).join(', ')}.`
+      ? `Spawn Wave 1 parallel workers via \`swarm{action:"add", workspace="share"}\` for: ${wave1Items.map((i) => `\`${i.path}\``).join(', ')} (pass \`fork:"coordinator"\` if workers need warm spec/architecture context, or \`tasks:[...]\` for sharded pools).`
       : 'Check current `.scratch/` ticket states on the swarm board.',
+    'Important 2.36+ Swarm discipline:',
+    '- Do **not** add a `narrator` when writing `swarm_pane` `plan.json` (the Overview UI replaces it unless the user explicitly asks).',
+    recommendedChannels
+      ? `- **Channels recommended** (${unfinishedTickets.length} unfinished tickets / ${board.features.length} feature area(s)): create area channels via \`swarm{action:"channel", op:"create", channel:"${channelAreaSlug}", topic:"..."}\`, assign workers with \`channels:["${channelAreaSlug}"]\`, and use \`@#${channelAreaSlug}\` for cross-area asks (never \`@#main\`; use \`@all\`).`
+      : '- For >8 workers or >=2 independent areas, split traffic with `swarm{action:"channel"}` and `@#<area>` so `main` stays quiet.',
+    '- Peer-to-peer handoffs: workers post `@<next-peer> [done] <summary>` citing earlier posts by `#seq` (tag `@coordinator` only for final deliverables or blockers).',
+    '- Quota recovery: on quota exhaustion or `[quota]` warning, inspect `swarm{action:"models"}` and switch via `swarm{action:"model", name, model}` — never `kill` and re-`add`.',
+    '- UI tickets: flag visual progress screenshots on their own line as `Screenshot: <abs path under worker brain dir> | <caption <=10 words>`.',
+    '',
     'Write `<appData>/brain/<conversationId>/.system_generated/swarm/plan.json` using:',
     '',
     '```json',
     JSON.stringify(swarmPlanJson, null, 2),
     '```',
-  ].join('\n');
+  ];
+  const swarmDispatchPrompt = swarmDispatchLines.join('\n');
 
   return {
     ok: true,
     mode: 'feature',
     feature: featObj.slug,
+    modelTier: implModel,
+    reviewerModelTier: reviewModel,
+    recommendedChannels,
     waves: wavesDetail,
     cycles: featObj.cycles || [],
     workflowScript,
@@ -465,8 +551,8 @@ function formatManifestEntryPath(absTarget, homeDir) {
 }
 
 /**
- * Inspect hierarchical `.agents/skills.json` & `.agents/rules.json` manifests
- * walking upward from `workspacePath` to the repository root (`.git`) per Antigravity 2.35+.
+ * Inspect hierarchical `.agents/skills.json`, `.agents/rules.json` & `.agents/plugins.json`
+ * manifests walking upward from `workspacePath` to the repository root (`.git`) per Antigravity 2.36+.
  */
 export function inspectSkillsManifests(workspacePath, homeDir = homedir()) {
   const absWs = expandHome(workspacePath, homeDir);
@@ -474,8 +560,10 @@ export function inspectSkillsManifests(workspacePath, homeDir = homedir()) {
     return {
       hasSkillsJson: false,
       hasRulesJson: false,
+      hasPluginsJson: false,
       skillsJsonPath: null,
       rulesJsonPath: null,
+      pluginsJsonPath: null,
       entries: [],
       inherits: [],
       resolvedSkills: [],
@@ -500,6 +588,7 @@ export function inspectSkillsManifests(workspacePath, homeDir = homedir()) {
   const resolvedSkills = [];
   let rootSkillsInfo = null;
   let rootRulesPath = null;
+  let rootPluginsPath = null;
 
   const collectFromManifest = (
     manifestFile,
@@ -582,9 +671,11 @@ export function inspectSkillsManifests(workspacePath, homeDir = homedir()) {
     const dotPath = join(baseDir, foundDot);
     const sPath = join(dotPath, 'skills.json');
     const rPath = join(dotPath, 'rules.json');
+    const pPath = join(dotPath, 'plugins.json');
     const hasS = existsSync(sPath);
     const hasR = existsSync(rPath);
-    if (!hasS && !hasR) continue;
+    const hasP = existsSync(pPath);
+    if (!hasS && !hasR && !hasP) continue;
 
     let parsedSkills = null;
     let parseError = null;
@@ -605,6 +696,8 @@ export function inspectSkillsManifests(workspacePath, homeDir = homedir()) {
       skillsJsonRel: hasS ? `${relPrefix}${foundDot}/skills.json` : null,
       rulesJsonPath: hasR ? rPath : null,
       rulesJsonRel: hasR ? `${relPrefix}${foundDot}/rules.json` : null,
+      pluginsJsonPath: hasP ? pPath : null,
+      pluginsJsonRel: hasP ? `${relPrefix}${foundDot}/plugins.json` : null,
       entries: Array.isArray(parsedSkills?.entries) ? parsedSkills.entries : [],
       inherits: Array.isArray(parsedSkills?.inherits) ? parsedSkills.inherits : [],
       parseError,
@@ -613,19 +706,121 @@ export function inspectSkillsManifests(workspacePath, homeDir = homedir()) {
     if (baseDir === absWs) {
       rootSkillsInfo = itemSummary;
       rootRulesPath = hasR ? rPath : null;
+      rootPluginsPath = hasP ? pPath : null;
     }
   }
 
   return {
     hasSkillsJson: Boolean(rootSkillsInfo?.skillsJsonPath || ancestors.some((a) => a.skillsJsonPath)),
     hasRulesJson: Boolean(rootRulesPath || ancestors.some((a) => a.rulesJsonPath)),
+    hasPluginsJson: Boolean(rootPluginsPath || ancestors.some((a) => a.pluginsJsonPath)),
     skillsJsonPath: rootSkillsInfo?.skillsJsonRel || ancestors.find((a) => a.skillsJsonRel)?.skillsJsonRel || null,
     rulesJsonPath: rootRulesPath ? `${rootRulesPath}` : (ancestors.find((a) => a.rulesJsonRel)?.rulesJsonRel || null),
+    pluginsJsonPath: rootPluginsPath ? `${rootPluginsPath}` : (ancestors.find((a) => a.pluginsJsonRel)?.pluginsJsonRel || null),
     entries: rootSkillsInfo?.entries || [],
     inherits: rootSkillsInfo?.inherits || [],
     resolvedSkills,
     ancestors,
     parseError: rootSkillsInfo?.parseError || null,
+  };
+}
+
+/**
+ * Inspect workspace rule files walking upward to `.git` root against Antigravity 2.36+
+ * limits: 24,000 bytes per rule file and 20,000-token aggregate always-on rules budget.
+ */
+export function inspectWorkspaceRulesBudget(workspacePath, homeDir = homedir()) {
+  const absWs = expandHome(workspacePath, homeDir);
+  if (!absWs || !existsSync(absWs)) {
+    return {
+      perFileCapBytes: RULE_FILE_MAX_BYTES,
+      budgetTokens: RULES_AGGREGATE_TOKEN_BUDGET,
+      fileCount: 0,
+      totalBytes: 0,
+      approxTokens: 0,
+      pctOfBudget: 0,
+      overPerFileCount: 0,
+      nearPerFileCount: 0,
+      overBudget: false,
+      nearBudget: false,
+      files: [],
+    };
+  }
+
+  const dirsToCheck = [];
+  let cur = absWs;
+  for (let i = 0; i < 12; i++) {
+    dirsToCheck.push(cur);
+    if (existsSync(join(cur, '.git'))) break;
+    const parent = dirname(cur);
+    if (!parent || parent === cur) break;
+    cur = parent;
+  }
+
+  const DOT_DIRS = ['.agents', '.agent', '_agents', '_agent'];
+  const seen = new Set();
+  const files = [];
+
+  const recordRuleFile = (absPath, displayPath) => {
+    const key = resolve(absPath);
+    if (seen.has(key) || !existsSync(key)) return;
+    seen.add(key);
+    let bytes = 0;
+    try {
+      bytes = Buffer.byteLength(readFileSync(key, 'utf-8'), 'utf-8');
+    } catch {
+      return;
+    }
+    const approxTokens = Math.ceil(bytes / 4);
+    const pctOfCap = Math.round((bytes / RULE_FILE_MAX_BYTES) * 100);
+    files.push({
+      relPath: displayPath,
+      absPath: key,
+      bytes,
+      approxTokens,
+      pctOfCap,
+      overCap: bytes > RULE_FILE_MAX_BYTES,
+      nearCap: bytes >= Math.floor(RULE_FILE_MAX_BYTES * 0.8) && bytes <= RULE_FILE_MAX_BYTES,
+    });
+  };
+
+  for (const baseDir of dirsToCheck) {
+    const prefix = baseDir === absWs ? '' : `${baseDir}/`;
+    for (const rootRule of ['AGENTS.md', 'GEMINI.md']) {
+      const full = join(baseDir, rootRule);
+      if (existsSync(full)) recordRuleFile(full, `${prefix}${rootRule}`);
+    }
+    for (const dotDir of DOT_DIRS) {
+      const rulesDir = join(baseDir, dotDir, 'rules');
+      if (!existsSync(rulesDir)) continue;
+      let ents = [];
+      try {
+        ents = readdirSync(rulesDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+      } catch {
+        ents = [];
+      }
+      for (const ent of ents) {
+        if (!ent.isFile() || !ent.name.endsWith('.md')) continue;
+        recordRuleFile(join(rulesDir, ent.name), `${prefix}${dotDir}/rules/${ent.name}`);
+      }
+    }
+  }
+
+  const totalBytes = files.reduce((acc, f) => acc + f.bytes, 0);
+  const approxTokens = Math.ceil(totalBytes / 4);
+  const pctOfBudget = Math.round((approxTokens / RULES_AGGREGATE_TOKEN_BUDGET) * 100);
+  return {
+    perFileCapBytes: RULE_FILE_MAX_BYTES,
+    budgetTokens: RULES_AGGREGATE_TOKEN_BUDGET,
+    fileCount: files.length,
+    totalBytes,
+    approxTokens,
+    pctOfBudget,
+    overPerFileCount: files.filter((f) => f.overCap).length,
+    nearPerFileCount: files.filter((f) => f.nearCap).length,
+    overBudget: approxTokens > RULES_AGGREGATE_TOKEN_BUDGET,
+    nearBudget: approxTokens >= Math.floor(RULES_AGGREGATE_TOKEN_BUDGET * 0.8) && approxTokens <= RULES_AGGREGATE_TOKEN_BUDGET,
+    files,
   };
 }
 
@@ -837,6 +1032,7 @@ export function createStore({
       },
       deliveredSkills,
       manifests: inspectSkillsManifests(abs, homeDir),
+      rulesBudget: inspectWorkspaceRulesBudget(abs, homeDir),
       glossary: {
         exists: existsSync(glossaryPath),
         content: glossaryContent,

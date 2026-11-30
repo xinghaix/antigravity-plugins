@@ -38,25 +38,86 @@ function parseExplicitPort(raw) {
   return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : null;
 }
 
-function inspectDevToolsActivePort(options = {}) {
-  if ((options?.agDir || options?.daemonDir || options?.mainLogPath) && !options?.portFile && !options?.appDataDir && !options?.homeDir) {
-    return { exists: false, valid: false, port: null, error: null };
+/**
+ * 解析 DevToolsActivePort 文件路径（兼容 Antigravity 2.36.0+ 环境变量 AGY_BROWSER_ACTIVE_PORT_FILE）。
+ * 优先级：显式 options.portFile -> 环境变量 AGY_BROWSER_ACTIVE_PORT_FILE（隔离测试除非显式传入 options.env / allowEnvPortFile 否则忽略）-> 默认 <appDataDir>/Antigravity/DevToolsActivePort。
+ */
+function resolveDevToolsActivePortPath(options = {}) {
+  if (options?.portFile && typeof options.portFile === 'string' && options.portFile.trim()) {
+    return { path: path.resolve(options.portFile.trim()), source: 'explicit' };
   }
-  const portFile = options?.portFile
-    ? path.resolve(options.portFile)
-    : path.join(getAppDataDir(options), 'Antigravity', 'DevToolsActivePort');
+  const hasScopedDir = Boolean(options?.appDataDir || options?.homeDir || options?.agDir || options?.daemonDir || options?.mainLogPath || options?.platform);
+  const hasExplicitEnv = Boolean(options && options.env && typeof options.env === 'object');
+  const inIsolatedTest = Boolean(
+    process.env.AG_METER_TEST_MODE === '1' ||
+    process.env.NODE_ENV === 'test' ||
+    process.env.NODE_TEST_CONTEXT ||
+    isIsolatedTestPath(process.env.APPDATA) ||
+    isIsolatedTestPath(process.env.AG_METER_STATE_DIR)
+  );
+  if (options?.allowEnvPortFile !== false && !hasScopedDir && (hasExplicitEnv || !inIsolatedTest || options?.allowEnvPortFile === true)) {
+    const envObj = hasExplicitEnv ? options.env : process.env;
+    const rawEnvPath = typeof envObj?.AGY_BROWSER_ACTIVE_PORT_FILE === 'string' ? envObj.AGY_BROWSER_ACTIVE_PORT_FILE.trim() : '';
+    if (rawEnvPath) {
+      return { path: path.resolve(rawEnvPath), source: 'env:AGY_BROWSER_ACTIVE_PORT_FILE' };
+    }
+  }
+  return {
+    path: path.join(getAppDataDir(options), 'Antigravity', 'DevToolsActivePort'),
+    source: 'default'
+  };
+}
+
+function inspectDevToolsActivePort(options = {}) {
+  if ((options?.agDir || options?.daemonDir || options?.mainLogPath) && !options?.portFile && !options?.appDataDir && !options?.homeDir && !options?.env?.AGY_BROWSER_ACTIVE_PORT_FILE) {
+    return { exists: false, valid: false, port: null, portFile: null, source: 'skipped', error: null };
+  }
+  const resolved = resolveDevToolsActivePortPath(options);
+  const portFile = resolved.path;
   try {
     const raw = fs.readFileSync(portFile, 'utf8').split(/\r?\n/)[0];
     const port = Number(raw);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      return { exists: true, valid: false, port: null, error: null };
+      return { exists: true, valid: false, port: null, portFile, source: resolved.source, error: null };
     }
-    return { exists: true, valid: true, port, error: null };
+    return { exists: true, valid: true, port, portFile, source: resolved.source, error: null };
   } catch (error) {
     if (error && error.code === 'ENOENT') {
-      return { exists: false, valid: false, port: null, error: null };
+      return { exists: false, valid: false, port: null, portFile, source: resolved.source, error: null };
     }
-    return { exists: false, valid: false, port: null, error };
+    return { exists: false, valid: false, port: null, portFile, source: resolved.source, error };
+  }
+}
+
+/**
+ * 调用 Antigravity 2.36.0+ LanguageServerService/CheckDevToolsActivePort 轻量校验 DevToolsActivePort 是否存在。
+ * Proto 定义：CheckDevToolsActivePortRequest { cascade_id = 1 } -> CheckDevToolsActivePortResponse { exists = 1 }（proto3 省略 false 返回 {}）。
+ * 旧版客户端不支持该 RPC 时优雅降级返回 { ok: false, supported: false, exists: false }。
+ */
+async function checkDevToolsActivePortViaLs(api, options = {}) {
+  if (!api || typeof api.call !== 'function') {
+    return { ok: false, supported: false, exists: false, raw: null };
+  }
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 2000;
+  const cascadeId = typeof options?.cascadeId === 'string' ? options.cascadeId.trim() : '';
+  const payload = cascadeId ? { cascadeId } : {};
+  let timer = null;
+  try {
+    const raw = await Promise.race([
+      api.call('CheckDevToolsActivePort', payload),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('CheckDevToolsActivePort timeout')), timeoutMs);
+      })
+    ]);
+    const root = raw?.response || raw || {};
+    const exists = Boolean(root.exists);
+    return { ok: true, supported: true, exists, raw: root };
+  } catch (err) {
+    const msg = String(err?.message || '');
+    const unsupported = /HTTP 404|unimplemented|not found/i.test(msg);
+    return { ok: false, supported: !unsupported, exists: false, error: msg, raw: null };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -1260,6 +1321,9 @@ module.exports = {
   normalizeLoopbackOrigin,
   parseExplicitPort,
   getAppDataDir,
+  resolveDevToolsActivePortPath,
+  inspectDevToolsActivePort,
+  checkDevToolsActivePortViaLs,
   getDevToolsActivePort,
   getCandidateCdpPorts,
   discoverAntigravityCdp,

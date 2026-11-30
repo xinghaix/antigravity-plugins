@@ -196,7 +196,7 @@ function createHostSettingsController(deps = {}) {
     );
   }
 
-  const SETTINGS_SECTION_LABEL_RE = /^(general|browser|account|models|editor|agent|customizations?|extensions?|mcp|notifications?|privacy|appearance|shortcuts?|keybindings?|terminal|workspace|通用|常规|常規|应用|應用|浏览器|瀏覽器|账号|帳號|账户|帳戶|模型|编辑器|編輯器|通知|隐私|隱私|外观|外觀|快捷键|快捷鍵)$/i;
+  const SETTINGS_SECTION_LABEL_RE = /^(general|browser|account|models|editor|agent|agents|projects?|environments?|app|application|credentials?|developer|running|jetski\s*chat|customizations?|extensions?|mcp|notifications?|privacy|appearance|shortcuts?|keybindings?|terminal|workspace|通用|常规|常規|应用|應用|项目|項目|智能体|环境|環境|凭证|憑證|开发者|開發者|运行中|執行中|浏览器|瀏覽器|账号|帳號|账户|帳戶|模型|编辑器|編輯器|通知|隐私|隱私|外观|外觀|快捷键|快捷鍵)$/i;
   const SETTINGS_DIALOG_LABEL_RE = /^(settings|preferences|设置|設定|偏好设置|偏好設定)$/i;
 
   function isHostNavTestId(node) {
@@ -312,12 +312,48 @@ function createHostSettingsController(deps = {}) {
       }
     }
     const items = getNavButtons(navList);
+    if (!items.length) return null;
+    // 优先紧贴 Browser（若 2.36+ showBrowserSettingsScreen=false 隐藏 Browser，则按宿主顺序平滑回退）
+    const preferredOrder = [
+      'Browser',
+      'Customizations',
+      'Credentials',
+      'Models',
+      'Notifications',
+      'Shortcuts',
+      'Appearance',
+      'App',
+      'General'
+    ];
+    for (const screenName of preferredOrder) {
+      const hit = items.find((b) => (
+        b.id === `settings-nav-item-${screenName}` ||
+        b.getAttribute?.('data-testid') === `settings-nav-item-${screenName}`
+      ));
+      if (hit) return hit;
+    }
     return (
-      items.find((b) => b.id === 'settings-nav-item-Browser' || b.getAttribute?.('data-testid') === 'settings-nav-item-Browser') ||
       items.find((b) => /browser|浏览器|瀏覽器/i.test(String(b.textContent || b.id || b.getAttribute?.('data-testid') || ''))) ||
       items[items.length - 1] ||
       null
     );
+  }
+
+  function isFullscreenDrawerOverlay(node) {
+    if (!node || isExplicitSettingsModalNode(node)) return false;
+    const cls = String(node.className || '');
+    return /\bsurface-opaque\b/.test(cls) && /\babsolute\b/.test(cls) && /\bleft-0\b/.test(cls);
+  }
+
+  function isSettingsContentCandidate(child) {
+    if (!child || isProtectedNativeNode(child)) return false;
+    const cls = String(child.className || '');
+    if (/\bw-px\b|\bw-\[1px\]|\bdivider\b/i.test(cls) && !(child.children && child.children.length)) return false;
+    // 排除 2.36+ 全屏抽屉遮罩 (bg-black/45 inset-0) 与顶部面包屑栏 (h-12 shrink-0)
+    if (/\bbg-black\//.test(cls) && /\binset-0\b/.test(cls) && !(child.children && child.children.length)) return false;
+    if (/\bh-12\b/.test(cls) && /\bshrink-0\b/.test(cls) && !/\bflex-1\b/.test(cls)) return false;
+    const childCount = child.children ? child.children.length : 0;
+    return /\bflex-1\b|\bflex-grow\b|\boverflow-auto\b|\boverflow-y-auto\b|\boverflow-hidden\b/.test(cls) || childCount > 0 || String(child.textContent || '').trim().length > 0;
   }
 
   function findRealSidebarAndGroup() {
@@ -346,43 +382,97 @@ function createHostSettingsController(deps = {}) {
         return btns.some((b) => (
           b.id === 'settings-nav-item-Browser' ||
           b.id === 'settings-nav-item-General' ||
+          b.id === 'settings-nav-item-Appearance' ||
+          b.id === 'settings-nav-item-Models' ||
+          b.id === 'settings-nav-item-App' ||
           b.getAttribute?.('data-testid') === 'settings-nav-item-Browser' ||
           b.getAttribute?.('data-testid') === 'settings-nav-item-General' ||
-          /general|browser|通用|应用|浏览器|瀏覽器/i.test(String(b.textContent || b.id || b.getAttribute?.('data-testid') || ''))
+          b.getAttribute?.('data-testid') === 'settings-nav-item-Appearance' ||
+          b.getAttribute?.('data-testid') === 'settings-nav-item-Models' ||
+          b.getAttribute?.('data-testid') === 'settings-nav-item-App' ||
+          /general|browser|appearance|models|通用|应用|浏览器|瀏覽器|外观|模型/i.test(String(b.textContent || b.id || b.getAttribute?.('data-testid') || ''))
         ));
       }) || groups.find((grp) => getNavButtons(grp).length > 0) || null;
     }
     const navList = targetGroup || listRoot || sidebar;
     if (!browserBtn) browserBtn = findBrowserAnchorButton(navList, null);
-    const splitRow = sidebar.closest?.('.relative.flex.w-full.h-full') || sidebar.parentElement || null;
+
+    // 兼容 Antigravity 2.36.0 全屏设置抽屉模式 (modalFullScreen: lhc 挂载于 surface-opaque 绝对定位抽屉中)
+    let drawerHost = null;
+    let cursor = sidebar.parentElement;
+    for (let hop = 0; cursor && hop < 4; hop += 1) {
+      if (isFullscreenDrawerOverlay(cursor)) {
+        drawerHost = cursor;
+        break;
+      }
+      cursor = cursor.parentElement;
+    }
+
+    let splitRow = null;
     let rightPane = null;
-    if (splitRow) {
-      const sibs = Array.from(splitRow.children || []).filter((child) => (
+    let modal = null;
+
+    if (drawerHost && drawerHost.parentElement) {
+      const settingsRoot = drawerHost.parentElement;
+      splitRow = settingsRoot;
+      const sibs = Array.from(settingsRoot.children || []).filter((child) => (
         child &&
-        child !== sidebar &&
+        child !== drawerHost &&
         !child.contains?.(sidebar) &&
         !isProtectedNativeNode(child)
       ));
       rightPane = sibs.find((child) => (
         child.getAttribute?.('data-settings-content-pane') === 'true'
         || Boolean(child.querySelector?.('[data-settings-content-pane="true"]'))
-      )) || sibs.find((child) => {
-        const cls = String(child.className || '');
-        if (/\bw-px\b|\bw-\[1px\]|\bdivider\b/i.test(cls) && !(child.children && child.children.length)) return false;
-        const childCount = child.children ? child.children.length : 0;
-        return /\bflex-1\b|\boverflow-y-auto\b|\boverflow-hidden\b/.test(cls) || childCount > 0 || String(child.textContent || '').trim().length > 0;
-      }) || sibs[0] || null;
+      )) || sibs.find(isSettingsContentCandidate) || null;
       if (rightPane && rightPane.getAttribute?.('data-settings-content-pane') !== 'true') {
         const innerExplicit = rightPane.querySelector?.('[data-settings-content-pane="true"]');
         if (innerExplicit && !innerExplicit.contains?.(sidebar)) rightPane = innerExplicit;
       }
-    }
-    const modal = splitRow?.closest?.('.settings-modal-container, [role="dialog"]') || splitRow?.parentElement || splitRow || sidebar;
-    if (!rightPane) {
-      rightPane = findContentPane(modal, sidebar);
+      modal = settingsRoot.closest?.('.settings-modal-container, [role="dialog"]') || settingsRoot;
+    } else {
+      splitRow = sidebar.closest?.('.relative.flex.w-full.h-full') || sidebar.parentElement || null;
+      if (splitRow) {
+        const sibs = Array.from(splitRow.children || []).filter((child) => (
+          child &&
+          child !== sidebar &&
+          !child.contains?.(sidebar) &&
+          !isProtectedNativeNode(child)
+        ));
+        rightPane = sibs.find((child) => (
+          child.getAttribute?.('data-settings-content-pane') === 'true'
+          || Boolean(child.querySelector?.('[data-settings-content-pane="true"]'))
+        )) || sibs.find(isSettingsContentCandidate) || sibs[0] || null;
+        if (rightPane && rightPane.getAttribute?.('data-settings-content-pane') !== 'true') {
+          const innerExplicit = rightPane.querySelector?.('[data-settings-content-pane="true"]');
+          if (innerExplicit && !innerExplicit.contains?.(sidebar)) rightPane = innerExplicit;
+        }
+      }
+      // 兼容独立设置窗口与 2.36.0 thc 分栏包装层（无 .settings-modal-container 时向上探测 settings 根容器）
+      modal = splitRow?.closest?.('.settings-modal-container, [role="dialog"]')
+        || sidebar.closest?.('.relative.w-full.h-full.flex.flex-col.overflow-hidden')
+        || splitRow?.parentElement
+        || splitRow
+        || sidebar;
+      if (!rightPane) {
+        rightPane = findContentPane(modal, sidebar);
+      }
+      if (!rightPane && modal && modal.parentElement) {
+        const widerRoot = modal.closest?.('.settings-modal-container, [role="dialog"]')
+          || modal.closest?.('.relative.w-full.h-full.flex.flex-col.overflow-hidden')
+          || modal.parentElement;
+        if (widerRoot && widerRoot !== modal) {
+          const fallbackPane = findContentPane(widerRoot, sidebar);
+          if (fallbackPane) {
+            modal = widerRoot;
+            rightPane = fallbackPane;
+            splitRow = fallbackPane.parentElement || splitRow;
+          }
+        }
+      }
     }
     if (!navList || !rightPane) return null;
-    return { modal, sidebar, navList, splitRow, anchorBtn: browserBtn, contentPane: rightPane };
+    return { modal, sidebar, navList, splitRow, anchorBtn: browserBtn, contentPane: rightPane, drawerHost };
   }
 
   function findContentPane(modal, navListOrSidebar) {
@@ -1240,8 +1330,16 @@ function createHostSettingsController(deps = {}) {
     return true;
   }
 
+  function findFullscreenSettingsDrawerTrigger() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
+    const btn = document.querySelector('button[aria-label="Open settings menu"], button[aria-label="打开设置菜单"], button[aria-label="開啟設定選單"]');
+    return (btn && !isPluginOwnedNode(btn)) ? btn : null;
+  }
+
   function findNativeSettingsTriggerButton() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return null;
+    const drawerTrigger = findFullscreenSettingsDrawerTrigger();
+    if (drawerTrigger) return drawerTrigger;
     const explicit = Array.from(document.querySelectorAll('button[data-testid*="settings" i], button[aria-label*="Settings" i], button[aria-label*="设置" i], button[aria-label*="設定" i]') || []);
     const hitExplicit = explicit.find((btn) => btn && !isPluginOwnedNode(btn));
     if (hitExplicit) return hitExplicit;

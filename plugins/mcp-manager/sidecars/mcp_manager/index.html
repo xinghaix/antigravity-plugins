@@ -23,6 +23,7 @@
           <div class="brand-text">
             <h1>MCP Manager</h1>
             <span id="summary-pill" class="summary-pill">加载中…</span>
+            <span id="host-loading-pill" class="summary-pill host-loading-pill hidden" data-i18n="hostLoadingPill">宿主加载中…</span>
           </div>
         </div>
         <div class="topbar-actions">
@@ -33,7 +34,7 @@
               <polyline points="21 3 21 9 15 9"/>
             </svg>
           </button>
-          <button id="btn-host-refresh" type="button" class="btn btn-secondary btn-sm" data-i18n-title="hostRefreshTip" title="通知 Antigravity 2.34+ 宿主热重载 MCP 服务">
+          <button id="btn-host-refresh" type="button" class="btn btn-secondary btn-sm" data-i18n-title="hostRefreshTip" title="通知 Antigravity 2.36+ 宿主热重载 MCP 服务">
             <span data-i18n="hostRefreshBtn">重载宿主</span>
           </button>
           <button id="btn-probe-all" type="button" class="btn btn-secondary btn-sm">
@@ -133,7 +134,7 @@
           <button type="button" class="tpl-chip" data-tpl="sqlite">SQLite</button>
           <button type="button" class="tpl-chip" data-tpl="http">Remote HTTP</button>
           <button type="button" class="tpl-chip" data-tpl="sse-bridge">SSE Bridge</button>
-          <button type="button" class="tpl-chip" data-tpl="mcp-app">MCP App (2.34+)</button>
+          <button type="button" class="tpl-chip" data-tpl="mcp-app">MCP App (2.36+)</button>
         </div>
 
         <div id="editor-form-pane">
@@ -439,6 +440,11 @@
         </div>
 
         <div id="pr-mode-hint" class="prompt-mode-hint"></div>
+
+        <details id="pr-host-instructions" class="host-instructions-box hidden">
+          <summary data-i18n="hostInstructionsSummary">该 MCP 服务已自带原生 instructions（展开参考，避免在自定义提示词中重复）</summary>
+          <pre id="pr-host-instructions-text" class="host-instructions-pre"></pre>
+        </details>
 
         <label class="field">
           <span class="field-label" data-i18n="promptKeywordsLabel">触发关键词（可选，逗号或换行分隔）</span>

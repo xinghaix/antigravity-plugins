@@ -271,13 +271,13 @@
       },
       {
         "action": "动态编排脚本 (run_workflow)",
-        "whenZh": "需要按 DAG 波次并发执行多个 Ticket、做 Generator↔Verifier 循环或 Schema 严格校验聚合。",
-        "whenEn": "Deterministic Python parallel/pipeline waves, stateful verifier loops, or schema-checked fan-out."
+        "whenZh": "需要按 DAG 波次并发执行多个 Ticket、做有状态 Generator↔Verifier 循环、配置 flash_lite/flash/pro 模型档位或用 trajectory()/call_tool() 聚合。",
+        "whenEn": "Deterministic Python parallel/pipeline waves, stateful verifier loops, model tiers (flash_lite/flash/pro), or trajectory()/call_tool() aggregation."
       },
       {
         "action": "多智能体蜂群 (Native Swarm)",
-        "whenZh": "多个并行 Worker 需要跨成员共享消息板、认领任务或同步可视化 .system_generated/swarm/plan.json。",
-        "whenEn": "Parallel implementers need a live shared message board, worker roster, and Swarm Overview UI."
+        "whenZh": "多个并行 Worker 需要跨成员共享消息板、Channels 分域 (@#channel)、fork 继承上下文或可视化 .system_generated/swarm/plan.json。",
+        "whenEn": "Parallel implementers need a live shared message board, channels (@#channel), fork warm context, and Swarm Overview UI."
       }
     ]
   },
@@ -292,44 +292,44 @@
         "tdd",
         "code-review"
       ],
-      "when": "当 .scratch/<feature>/issues/ 中存在多个已拆好依赖边的垂直切片票据，追求确定性波次推进与自动合入。",
-      "whenEn": "Multiple .scratch tickets with blocking edges ready for deterministic parallel wave execution.",
-      "summary": "按 Wave 依赖逐波调用 parallel(..., workspace=\"share\") 实施 + 合入当前工作区 + 收尾双轴并行 Code Review。",
-      "summaryEn": "Executes Wave 1..N via parallel(..., workspace=\"share\"), merges wave diffs, and finishes with 2-axis review.",
-      "dispatchPrompt": "Read and follow `implement-spec` and `run-workflow` skills. Inspect `.scratch/` tickets, organize them into topological waves, and execute them wave-by-wave using `run_workflow` (`parallel(..., workspace=\"share\")`), merging each wave and closing with two-axis `code-review`.",
-      "workflowTemplate": "phase(\"Implement Wave\")\nresults = await parallel(wave_tickets, lambda t: agent(\n    f\"Implement ticket {t['id']}: read {t['path']} and spec {t['spec_path']}. Follow TDD.\",\n    schema={\"type\": \"object\", \"properties\": {\"ticket_id\": {\"type\": \"string\"}, \"branch_or_patch\": {\"type\": \"string\"}, \"tests_passed\": {\"type\": \"boolean\"}}, \"required\": [\"ticket_id\", \"tests_passed\"]},\n    role=f\"Implement {t['id']}\",\n    workspace=\"share\",\n))\nphase(\"Two-Axis Final Review\")\nstandards, spec = await parallel([\"standards\", \"spec\"], lambda ax: agent(\n    \"Review current branch diff against main.\",\n    schema={\"type\": \"string\"},\n    type_name=\"mp-standards-reviewer\" if ax == \"standards\" else \"mp-spec-reviewer\",\n    role=f\"{ax} review\",\n))"
+      "when": "当 .scratch/<feature>/issues/ 中存在多个已拆好依赖边的垂直切片票据，追求确定性波次推进、模型档位控制与有状态双轴复审。",
+      "whenEn": "Multiple .scratch tickets with blocking edges ready for deterministic parallel wave execution with model tiers & stateful review.",
+      "summary": "按 Wave 依赖逐波调用 parallel(..., workspace=\"share\", model=...) 实施 + 合入当前工作区 + 有状态双轴并行 Code Review（自动修复并复审后 del 释放）。",
+      "summaryEn": "Executes Wave 1..N via parallel(..., workspace=\"share\", model=...), merges wave diffs, and finishes with stateful 2-axis review + re-verify.",
+      "dispatchPrompt": "Read and follow `implement-spec` and `run-workflow` skills. Inspect `.scratch/` tickets, organize them into topological waves, and execute them wave-by-wave using `run_workflow` (`parallel(..., workspace=\"share\")`), merging each wave and closing with stateful two-axis `code-review`.",
+      "workflowTemplate": "IMPL_MODEL = \"inherit\"   # \"inherit\" | \"flash_lite\" | \"flash\" | \"pro\"\nREVIEW_MODEL = \"inherit\"\nphase(\"Implement Wave\")\nresults = await parallel(wave_tickets, lambda t: agent(\n    f\"Implement ticket {t['id']}: read {t['path']} and spec {t['spec_path']}. Follow TDD.\",\n    schema={\"type\": \"object\", \"properties\": {\"ticket_id\": {\"type\": \"string\"}, \"branch_or_patch\": {\"type\": \"string\"}, \"tests_passed\": {\"type\": \"boolean\"}}, \"required\": [\"ticket_id\", \"tests_passed\"]},\n    role=f\"Implement {t['id']}\",\n    workspace=\"share\",\n    model=IMPL_MODEL,\n))\nphase(\"Two-Axis Stateful Final Review\")\nreview_schema = {\"type\": \"object\", \"properties\": {\"verdict\": {\"type\": \"string\"}, \"findings\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}, \"required\": [\"verdict\", \"findings\"]}\nstd_rev = agent(\"Review current branch diff for coding standards & Fowler smells.\", schema=review_schema, type_name=\"mp-standards-reviewer\", role=\"Standards review\", model=REVIEW_MODEL)\nspec_rev = agent(\"Review current branch diff against spec requirements.\", schema=review_schema, type_name=\"mp-spec-reviewer\", role=\"Spec review\", model=REVIEW_MODEL)\nstandards, spec = await parallel([std_rev, spec_rev], lambda r: r(\"Review current branch diff against main.\"))\ndel std_rev, spec_rev"
     },
     {
       "id": "implement-spec-swarm",
-      "title": "Native Swarm 协作实施看板",
-      "titleEn": "Native Swarm Spec Board",
+      "title": "Native Swarm 协作实施看板 (2.36+)",
+      "titleEn": "Native Swarm Spec Board (2.36+)",
       "engine": "swarm",
       "skills": [
         "implement-spec",
         "tdd"
       ],
-      "when": "多个并行开发智能体之间需要在实施过程中动态协调接口契约、接口命名或故障转移。",
-      "whenEn": "Concurrent implementers need live cross-worker coordination on a shared message board.",
-      "summary": "调用 Antigravity 2.34 原生 swarm(action=\"add\", workspace=\"share\") 派发 Worker，并写入 .system_generated/swarm/plan.json 在 Swarm UI 实时看板跟踪。",
-      "summaryEn": "Spawns shared-workspace swarm workers per ticket and writes .system_generated/swarm/plan.json for the Swarm UI.",
-      "dispatchPrompt": "Read and follow `implement-spec` and `swarm_pane` skills. Call `swarm(action=\"add\", workspace=\"share\")` for each ready frontier ticket, write `.system_generated/swarm/plan.json` (goal, tasks, threads), and coordinate wave merges on the swarm board.",
-      "workflowTemplate": "# 1. Spawn ready workers via swarm(action=\"add\", workspace=\"share\", name=\"t-01\", brief=\"...\")\n# 2. Write <appData>/brain/<conversationId>/.system_generated/swarm/plan.json:\n{\n  \"goal\": {\"title\": \"Execute Spec Frontier Waves\", \"line\": \"Parallel shared-worktree TDD slices then merge.\"},\n  \"tasks\": {\"t-01\": \"Implement first vertical slice\"},\n  \"threads\": [{\"id\": \"wave-1\", \"title\": \"Ready Frontier\", \"goal\": \"Unblocked tickets pass tests\", \"tasks\": [\"t-01\"]}]\n}"
+      "when": "多个并行开发智能体之间需要实时协作：支持 2.36+ 分域 Channels (@#channel)、fork 继承上下文、配额自动切换与可视化 Overview。",
+      "whenEn": "Concurrent implementers needing live board coordination, 2.36+ channels (@#channel), fork warm starts, quota model switching, and Overview UI.",
+      "summary": "调用 Antigravity 2.36+ 原生 swarm(action=\"add\", workspace=\"share\") 派发 Worker，写入 .system_generated/swarm/plan.json（无需 narrator），并遵循 [done]/#seq 点对点交接。",
+      "summaryEn": "Spawns shared-workspace swarm workers, writes swarm/plan.json (no narrator needed), supports channels/fork/model switching, and uses [done]/#seq handoffs.",
+      "dispatchPrompt": "Read and follow `implement-spec` and `swarm_pane` skills. Call `swarm(action=\"add\", workspace=\"share\")` for each ready frontier ticket (use `channels` + `@#channel` if >8 tickets or multi-area, `fork:\"coordinator\"` for warm context, and `swarm{action:\"model\"}` on quota limits — never kill/re-add), write `.system_generated/swarm/plan.json` (do NOT add a narrator), enforce `[done]` + `#seq` peer handoffs, and ask UI workers to emit `Screenshot: <abs path> | <caption <=10 words>`.",
+      "workflowTemplate": "# 1. Optional (>8 workers or multi-area): create channels so main stays quiet\n#    swarm{action:\"channel\", op:\"create\", channel:\"backend\", topic:\"API & store\"}\n# 2. Spawn ready workers via swarm{action:\"add\", workspace:\"share\", name:\"ticket-01\", brief:\"...\"}\n#    (Use fork:\"coordinator\" for warm context, or tasks:[...] for sharded pools;\n#     do NOT add a narrator when writing swarm_pane plan.json.)\n# 3. Write <appData>/brain/<conversationId>/.system_generated/swarm/plan.json:\n{\n  \"goal\": {\"title\": \"Execute Spec Frontier Waves\", \"line\": \"Parallel shared-worktree TDD slices then two-axis review.\"},\n  \"tasks\": {\"ticket-01\": \"Implement first vertical slice\", \"verifier\": \"Run tests and dual-axis diff checks\"},\n  \"threads\": [{\"id\": \"wave-1\", \"title\": \"Ready Frontier\", \"goal\": \"Unblocked tickets pass tests\", \"tasks\": [\"ticket-01\", \"verifier\"]}]\n}\n# 4. Peer handoff discipline: \"@verifier [done] <summary>\" (cite earlier posts as #seq).\n# 5. UI tickets emit: \"Screenshot: <abs path under worker brain dir> | <caption <=10 words>\"\n# 6. Quota fallback: check swarm{action:\"models\"} and switch via swarm{action:\"model\", name, model}."
     },
     {
       "id": "code-review-dual-axis",
-      "title": "双轴结构化 Code Review",
-      "titleEn": "Dual-Axis Structured Code Review",
+      "title": "双轴有状态结构化 Code Review",
+      "titleEn": "Dual-Axis Stateful Code Review",
       "engine": "run_workflow",
       "skills": [
         "code-review",
         "pr"
       ],
-      "when": "需要对分支或工作区变更同时从「代码规范/坏味道」和「Spec 规格符合度」做严格 Schema 汇总。",
-      "whenEn": "Run Standards and Spec reviews in parallel with structured JSON verdicts.",
-      "summary": "parallel() 并发调起 mp-standards-reviewer 与 mp-spec-reviewer，按统一 Verdict Schema 输出两份独立报告。",
-      "summaryEn": "Runs mp-standards-reviewer and mp-spec-reviewer concurrently via run_workflow and prints side-by-side verdicts.",
-      "dispatchPrompt": "Read and follow `code-review` and `run-workflow` skills. Launch a `run_workflow` script running `mp-standards-reviewer` and `mp-spec-reviewer` in `parallel()` against `main` with structured JSON verdict schemas.",
-      "workflowTemplate": "verdict_schema = {\n    \"type\": \"object\",\n    \"properties\": {\"verdict\": {\"type\": \"string\"}, \"findings\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}},\n    \"required\": [\"verdict\", \"findings\"],\n}\nphase(\"Dual-Axis Review\")\nstd_res, spec_res = await parallel([\"standards\", \"spec\"], lambda axis: agent(\n    \"Review git diff vs base branch thoroughly.\",\n    schema=verdict_schema,\n    type_name=\"mp-standards-reviewer\" if axis == \"standards\" else \"mp-spec-reviewer\",\n    role=\"Standards Reviewer\" if axis == \"standards\" else \"Spec Reviewer\",\n))"
+      "when": "需要对分支变更沿「编码规范/坏味道」和「Spec 符合度」并行输出 Schema 结论，并在修复后保留原审查上下文复审。",
+      "whenEn": "Run stateful Standards and Spec reviewers in parallel with structured JSON verdicts and same-context re-verification after fixes.",
+      "summary": "创建有状态 mp-standards-reviewer 与 mp-spec-reviewer 实例并发审查，若有问题则单轮修复后原实例复审并 del 释放。",
+      "summaryEn": "Runs stateful mp-standards-reviewer & mp-spec-reviewer concurrently, fixes findings, re-verifies in-context, and cleans up via del.",
+      "dispatchPrompt": "Read and follow `code-review` and `run-workflow` skills. Launch a `run_workflow` script creating stateful `mp-standards-reviewer` and `mp-spec-reviewer` agents in `parallel()` against `main` with structured JSON verdict schemas and re-verification after fixes.",
+      "workflowTemplate": "verdict_schema = {\n    \"type\": \"object\",\n    \"properties\": {\"verdict\": {\"type\": \"string\"}, \"findings\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}},\n    \"required\": [\"verdict\", \"findings\"],\n}\nphase(\"Dual-Axis Stateful Review\")\nstd_rev = agent(\"Evaluate git diff against repo standards and Fowler baseline.\", schema=verdict_schema, type_name=\"mp-standards-reviewer\", role=\"Standards Reviewer\")\nspec_rev = agent(\"Verify git diff faithfully implements the originating spec.\", schema=verdict_schema, type_name=\"mp-spec-reviewer\", role=\"Spec Reviewer\")\nstd_res, spec_res = await parallel([std_rev, spec_rev], lambda rev: rev(\"Review git diff vs base branch thoroughly.\"))\nif std_res[\"findings\"] or spec_res[\"findings\"]:\n    phase(\"Fix & Re-Verify\")\n    fix = await agent(f\"Fix findings: standards={std_res['findings']}, spec={spec_res['findings']}\", schema={\"type\": \"string\"}, role=\"Fixer\")\n    std_res, spec_res = await parallel([std_rev, spec_rev], lambda rev: rev(f\"Re-verify after: {fix}\"))\ndel std_rev, spec_rev"
     },
     {
       "id": "wayfinder-research-fanout",
@@ -340,12 +340,12 @@
         "wayfinder",
         "research"
       ],
-      "when": "大型方案存在 3 个以上相互独立的技术未知项（协议规范、SDK 能力、竞品/源码实现），需要快速并发查明。",
+      "when": "大型方案存在 3 个以上相互独立的技术未知项（协议规范、SDK 能力、竞品/源码实现），需要按档位并发查明。",
       "whenEn": "Charting a large foggy initiative with 3+ independent primary-source unknowns.",
-      "summary": "利用 run_workflow parallel() 并发派发多个 mp-researcher 调研子代理，再汇总写入决策票据矩阵。",
-      "summaryEn": "Fans out parallel mp-researcher agents per unknown and aggregates findings into decision tickets.",
-      "dispatchPrompt": "Read and follow `wayfinder` and `run-workflow` skills. Fan out the top open decision unknowns concurrently using `parallel()` with `type_name=\"mp-researcher\"` and synthesize citations back into the decision map.",
-      "workflowTemplate": "phase(\"Primary-Source Research Fan-Out\")\nfindings = await parallel(questions, lambda q: agent(\n    f\"Research official primary sources for: {q}. Return key facts and URLs.\",\n    schema={\"type\": \"object\", \"properties\": {\"answer\": {\"type\": \"string\"}, \"sources\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}, \"required\": [\"answer\", \"sources\"]},\n    type_name=\"mp-researcher\",\n    role=f\"Research: {q[:28]}\",\n))"
+      "summary": "利用 run_workflow parallel() 并发派发多个 mp-researcher（可指定 model=\"flash\"|\"pro\"），再汇总写入决策票据矩阵。",
+      "summaryEn": "Fans out parallel mp-researcher agents per unknown with configurable model tiers and aggregates citations into decision tickets.",
+      "dispatchPrompt": "Read and follow `wayfinder` and `run-workflow` skills. Fan out the top open decision unknowns concurrently using `parallel()` with `type_name=\"mp-researcher\"` (tuning `model=\"flash\"` or `\"pro\"` per complexity) and synthesize citations back into the decision map.",
+      "workflowTemplate": "phase(\"Primary-Source Research Fan-Out\")\nfindings = await parallel(questions, lambda q: agent(\n    f\"Research official primary sources for: {q}. Return key facts and URLs.\",\n    schema={\"type\": \"object\", \"properties\": {\"answer\": {\"type\": \"string\"}, \"sources\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}, \"required\": [\"answer\", \"sources\"]},\n    type_name=\"mp-researcher\",\n    role=f\"Research: {q[:28]}\",\n    model=\"flash\",\n))"
     },
     {
       "id": "design-it-twice",
@@ -358,10 +358,10 @@
       ],
       "when": "核心模块边界存在多种截然不同的抽象方案，先生成两份深模块对比提案再敲定 ADR。",
       "whenEn": "Explore two contrasting deep-module boundaries concurrently before committing an ADR.",
-      "summary": "并发派发 A/B 两位架构探索者输出接口签名、复杂度隐藏评估与权衡对比，交由主智能体或用户拍板。",
-      "summaryEn": "Launches two parallel design agents with contrasting architectural constraints and compares interfaces side-by-side.",
+      "summary": "并发派发 A/B 两位架构探索者输出接口签名、复杂度隐藏评估与权衡对比（read-only 用 inherit，代码原型用 share）。",
+      "summaryEn": "Launches two parallel design agents with contrasting architectural constraints (`workspace=\"inherit\"` or `\"share\"`) and compares interfaces.",
       "dispatchPrompt": "Read and follow `codebase-design` and `run-workflow` skills. Run two parallel design agents exploring radically different module seams, then present the side-by-side comparison.",
-      "workflowTemplate": "phase(\"Explore Two Contrasting Designs\")\napproaches = [\n    (\"functional-core\", \"Maximize pure state transitions; push I/O strictly to thin boundary adapter.\"),\n    (\"capability-service\", \"Encapsulate state + persistence behind a single coarse command interface.\"),\n]\nproposals = await parallel(approaches, lambda item: agent(\n    f\"Explore architecture approach '{item[0]}': {item[1]}\",\n    schema={\"type\": \"string\"},\n    role=f\"Design: {item[0]}\",\n))"
+      "workflowTemplate": "phase(\"Explore Two Contrasting Designs\")\napproaches = [\n    (\"functional-core\", \"Maximize pure state transitions; push I/O strictly to thin boundary adapter.\"),\n    (\"capability-service\", \"Encapsulate state + persistence behind a single coarse command interface.\"),\n]\nproposals = await parallel(approaches, lambda item: agent(\n    f\"Explore architecture approach '{item[0]}': {item[1]}\",\n    schema={\"type\": \"string\"},\n    role=f\"Design: {item[0]}\",\n    workspace=\"inherit\",\n    model=\"pro\",\n))"
     },
     {
       "id": "loop-me-verifier",
@@ -372,28 +372,44 @@
         "loop-me",
         "tdd"
       ],
-      "when": "针对测试修复、构建修复或严格验收清单，希望实施者与独立验收者在有限轮次内自动迭代至通过。",
-      "whenEn": "Autonomous bounded-retry loop pairing a stateful implementer agent against an independent verifier agent.",
-      "summary": "使用 run_workflow 有状态 agent()（a = agent(...); await a(...)）维持跨轮上下文，按 max_iterations 安全刹车。",
-      "summaryEn": "Uses stateful multi-turn agent() instances inside run_workflow until verifier passes or max_iterations is reached.",
-      "dispatchPrompt": "Read and follow `run-workflow` skill and the `loop-me` methodology. Create stateful `implementer = agent(..., workspace=\"share\")` and `verifier = agent(...)` inside a bounded `for round in range(5)` loop.",
-      "workflowTemplate": "implementer = agent(\"You fix failing checks using red-green TDD.\", role=\"Implementer\", workspace=\"share\")\nverifier = agent(\"You independently verify all test commands and edge cases.\", role=\"Verifier\")\nfeedback = \"Run initial baseline check.\"\nfor i in range(4):\n    phase(f\"Iteration {i + 1}\")\n    patch_note = await implementer(f\"Address: {feedback}\", {\"type\": \"string\"})\n    verdict = await verifier(f\"Verify patch ({patch_note}). Pass iff 0 failures.\", {\"type\": \"object\", \"properties\": {\"passed\": {\"type\": \"boolean\"}, \"feedback\": {\"type\": \"string\"}}, \"required\": [\"passed\", \"feedback\"]})\n    if verdict[\"passed\"]: break\n    feedback = verdict[\"feedback\"]"
+      "when": "针对测试修复、构建修复或严格验收清单，希望挖掘已有失败日志并让实施者与独立验收者在有限轮次内自动迭代至通过。",
+      "whenEn": "Autonomous bounded-retry loop mining prior trajectory failures and pairing a stateful implementer against an independent verifier.",
+      "summary": "使用 2.36+ trajectory() 复用已有失败输出 + 有状态 agent()（含 del 释放）维持跨轮上下文，按 max_iterations 安全刹车。",
+      "summaryEn": "Combines 2.36+ trajectory() baseline mining with stateful multi-turn agent() instances (cleaned up via del) until verified.",
+      "dispatchPrompt": "Read and follow `run-workflow` skill and the `loop-me` methodology. Mine recent failed `run_command` outputs via `await trajectory(...)`, then run stateful `implementer = agent(..., workspace=\"share\")` and `verifier = agent(...)` inside a bounded loop with `del` cleanup.",
+      "workflowTemplate": "recent_errs = [s.output for s in await trajectory(tools=[\"run_command\"], last=10) if s.status == \"ERROR\" and s.output]\nimplementer = agent(\"You fix failing checks using red-green TDD.\", role=\"Implementer\", workspace=\"share\")\nverifier = agent(\"You independently verify all test commands and edge cases.\", role=\"Verifier\")\nfeedback = f\"Baseline errors from trajectory: {recent_errs[-1][:2000]}\" if recent_errs else \"Run initial baseline check.\"\nfor i in range(4):\n    phase(f\"Iteration {i + 1}\")\n    patch_note = await implementer(f\"Address: {feedback}\", {\"type\": \"string\"})\n    verdict = await verifier(f\"Verify patch ({patch_note}). Pass iff 0 failures.\", {\"type\": \"object\", \"properties\": {\"passed\": {\"type\": \"boolean\"}, \"feedback\": {\"type\": \"string\"}}, \"required\": [\"passed\", \"feedback\"]})\n    if verdict[\"passed\"]: break\n    feedback = verdict[\"feedback\"]\ndel implementer, verifier"
+    },
+    {
+      "id": "diagnosing-bugs-trajectory",
+      "title": "Trajectory 故障线索挖掘与并发二分",
+      "titleEn": "Trajectory Bug Mining & Parallel Bisect",
+      "engine": "run_workflow",
+      "skills": [
+        "diagnosing-bugs",
+        "triage"
+      ],
+      "when": "当前会话已有失败的命令或堆栈输出，希望在不重跑耗时复现的前提下直接用 trajectory() 提取证据并并发验证多条根因假设。",
+      "whenEn": "Mine failed run_command steps from current conversation via trajectory() without rerunning, then fan out hypothesis checks on flash_lite.",
+      "summary": "调用 2.36+ await trajectory(tools=[\"run_command\"]) 抽取错误切片，再用 model=\"flash_lite\" 并发排查候选根因（支持 WaitMsBeforeAsync=10000）。",
+      "summaryEn": "Uses 2.36+ trajectory() to extract prior command errors and fans out mp-explorer hypothesis checks with model=\"flash_lite\".",
+      "dispatchPrompt": "Read and follow `diagnosing-bugs` and `run-workflow` skills. Call `run_workflow` (with `WaitMsBeforeAsync=10000` for quick triage) using `await trajectory(tools=[\"run_command\"], last=20)` to extract failed command outputs and fan out parallel `mp-explorer` checks on `model=\"flash_lite\"`.",
+      "workflowTemplate": "# Tip: pass WaitMsBeforeAsync=10000 when running fast call_tool / trajectory scans\nphase(\"Mine Prior Failure Evidence\")\nsteps = await trajectory(tools=[\"run_command\"], last=20)\nerrors = [s.output for s in steps if s.status == \"ERROR\" and s.output]\nlog(f\"Captured {len(errors)} failed command output(s) from conversation history\")\nphase(\"Parallel Hypothesis Verification\")\nhypotheses = [\"config/env mismatch\", \"race or state leakage\", \"boundary input regression\"]\nevidence = errors[-1][:3000] if errors else \"Inspect latest failing test output.\"\nchecks = await parallel(hypotheses, lambda h: agent(\n    f\"Investigate hypothesis '{h}' against evidence:\\n{evidence}\",\n    schema={\"type\": \"object\", \"properties\": {\"hypothesis\": {\"type\": \"string\"}, \"likelihood\": {\"type\": \"string\"}, \"files\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}, \"required\": [\"hypothesis\", \"likelihood\", \"files\"]},\n    type_name=\"mp-explorer\",\n    role=f\"Check: {h[:24]}\",\n    model=\"flash_lite\",\n))\nfor c in checks: log(c)"
     },
     {
       "id": "chief-of-staff-cron",
-      "title": "常驻定时幕僚长 (Schedule + Swarm)",
-      "titleEn": "Standing Chief-of-Staff Cron",
+      "title": "常驻定时幕僚长 (Schedule / Automation)",
+      "titleEn": "Standing Chief-of-Staff (Schedule / Automation)",
       "engine": "schedule",
       "skills": [
         "chief-of-staff",
         "triage"
       ],
-      "when": "需要按固定节奏（如每日晨间）自动聚合跨仓库待办、分诊新 Issue 并生成简洁简报。",
-      "whenEn": "Periodic standing triage & cross-repo status synthesis using Antigravity schedule crons.",
-      "summary": "使用 Antigravity 2.34 原生 schedule(CronExpression=..., IsDaemon=True) 定时唤醒，再由 run_workflow / swarm 并发巡检。",
-      "summaryEn": "Uses Antigravity schedule(CronExpression=..., IsDaemon=True) combined with run_workflow triage fan-out.",
-      "dispatchPrompt": "Read and follow `triage` and `run-workflow` skills (and `schedule` tool). Help me design or run a recurring standing briefing & triage workflow using `schedule` + `run_workflow`.",
-      "workflowTemplate": "# 1. Configure standing daemon via schedule tool:\n# schedule(CronExpression=\"0 9 * * 1-5\", IsDaemon=True, Prompt=\"Run morning triage & repo status scan.\")\n# 2. Inside each triggered run, fan out checks via run_workflow parallel(...)"
+      "when": "需要按固定节奏（如工作日晨间）自动聚合跨仓库待办、分诊新 Issue 并生成简洁简报。",
+      "whenEn": "Periodic standing triage & cross-repo status synthesis via in-session schedule or 2.36+ persistent automation sidecar.",
+      "summary": "会话内使用 schedule(CronExpression=..., IsDaemon=True)；跨会话常驻使用 2.36+ automation sidecar.json（builtin: \"schedule\" + CRON_TZ）。",
+      "summaryEn": "Supports in-session schedule(IsDaemon=True) or persistent 2.36+ automation sidecar (\"builtin\": \"schedule\" with CRON_TZ & \"--\").",
+      "dispatchPrompt": "Read and follow `triage`, `automation`, and `run-workflow` skills. Help me configure either an in-session `schedule` daemon or a persistent Antigravity 2.36+ scheduled automation (`\"builtin\": \"schedule\"` with `CRON_TZ=<IANA-zone>` and `--`) that runs morning triage via `run_workflow`.",
+      "workflowTemplate": "# Option A — In-session recurring daemon:\n# schedule(CronExpression=\"0 9 * * 1-5\", IsDaemon=True, Prompt=\"Run morning triage & repo status scan.\")\n\n# Option B — Antigravity 2.36+ persistent cross-session Automation (~/.gemini/config/sidecars/<id>/sidecar.json):\n{\n  \"builtin\": \"schedule\",\n  \"args\": [\n    \"CRON_TZ=Asia/Shanghai 0 9 * * 1-5\",\n    \"agentapi\",\n    \"new-conversation\",\n    \"--\",\n    \"Run /triage across open issues and PRs, then summarize items needing human attention.\"\n  ],\n  \"restart_policy\": \"always\",\n  \"display_name\": \"Chief of Staff Morning Triage\"\n}"
     }
   ],
   "skills": [
@@ -586,8 +602,8 @@
       "argumentHint": "",
       "scenario": "tdd-implement",
       "workflowStage": "implement",
-      "zhSummary": "任务图并发编排：基于 Antigravity 2.34+ run_workflow 拓扑波次或 Native Swarm + Workspace=\"share\" 并发执行 Spec 票据并合入主干",
-      "enSummary": "Orchestrate a whole spec DAG across 2.34+ run_workflow waves or native Swarm in shared workspaces.",
+      "zhSummary": "任务图并发编排：基于 Antigravity 2.36+ run_workflow 拓扑波次（含多轮审查与模型档位）或 Native Swarm（Channels/Fork/Quota 切换）并发执行 Spec 票据",
+      "enSummary": "Orchestrate a whole spec DAG across 2.36+ run_workflow waves (model tiers & stateful review) or native Swarm (channels, fork, quota fallback).",
       "dependsOnSkills": [
         "tdd",
         "code-review"
@@ -1058,7 +1074,9 @@
       "companionFiles": [
         "SKILL-MECHANICS.md"
       ],
-      "adaptations": []
+      "adaptations": [
+        "added-native-runtime-notes"
+      ]
     },
     {
       "name": "chief-of-staff",
@@ -1069,13 +1087,13 @@
       "argumentHint": "",
       "scenario": "handoff-automation",
       "workflowStage": "beta",
-      "zhSummary": "个人/团队多线幕僚长：借助 Antigravity 2.34 schedule 定时任务 + swarm/run_workflow 统筹优先级与跟进",
-      "enSummary": "Multi-stream chief-of-staff orchestrating priorities via 2.34+ schedule crons & run_workflow/swarm.",
+      "zhSummary": "个人/团队多线幕僚长：借助 Antigravity 2.36+ schedule / automation 定时任务与 swarm 分频道统筹优先级与跟进",
+      "enSummary": "Multi-stream chief-of-staff orchestrating priorities via 2.36+ schedule/automation crons & channelized swarm/run_workflow.",
       "dependsOnSkills": [],
       "usesAgents": [],
       "orchestration": {
         "mode": "schedule",
-        "engineLabel": "schedule + swarm"
+        "engineLabel": "schedule + automation"
       },
       "collisionNote": "",
       "samplePrompt": "/chief-of-staff",
@@ -1115,8 +1133,8 @@
       "argumentHint": "A workflow to design, or nothing to go find one",
       "scenario": "tdd-implement",
       "workflowStage": "beta",
-      "zhSummary": "双轨循环对撞：使用 2.34 run_workflow 有状态多轮 agent() 持续在「实施尝试 ↔ 严格验收」之间闭环直至过关",
-      "enSummary": "Stateful run_workflow Generator <-> Verifier loop iterating with bounded retries until verified.",
+      "zhSummary": "双轨循环对撞：使用 2.36+ run_workflow 有状态多轮 agent() 与 trajectory() 持续在「实施尝试 ↔ 严格验收」之间闭环直至过关",
+      "enSummary": "Stateful 2.36+ run_workflow Generator <-> Verifier loop with trajectory() mining and bounded retries until verified.",
       "dependsOnSkills": [],
       "usesAgents": [],
       "orchestration": {

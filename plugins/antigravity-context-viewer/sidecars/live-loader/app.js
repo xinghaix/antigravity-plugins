@@ -17,7 +17,7 @@
       modeAuxPill: 'Aux 原生直连 (免 CDP)',
       modeCdpPill: 'CDP 已连接',
       modeWaitPill: '等待 Antigravity',
-      compatDescNoCdp: 'Antigravity 2.33+ 默认关闭 DevToolsActivePort；本侧边栏已内置完整引擎并直连宿主 Language Server 与 live-host，无需 CDP 即可使用全量上下文/配额/Token/热力图/模型解锁与系统增强功能。',
+      compatDescNoCdp: 'Antigravity 2.33+–2.36+ 默认关闭 DevToolsActivePort；本侧边栏已内置完整引擎并直连宿主 Language Server 与 live-host，无需 CDP 即可使用全量上下文/配额/Token/热力图/模型解锁与系统增强功能。',
       compatSummary: '可选：如何开启顶部标题栏悬浮条 (CDP)',
       compatOptLaunch: '方案 1（免改盘推荐）：带调试端口启动 Antigravity',
       compatOptInstall: '方案 2（写入 app.asar）：持久化安装，无需调试端口',
@@ -57,7 +57,7 @@
       modeAuxPill: 'Aux 原生直連 (免 CDP)',
       modeCdpPill: 'CDP 已連線',
       modeWaitPill: '等待 Antigravity',
-      compatDescNoCdp: 'Antigravity 2.33+ 預設關閉 DevToolsActivePort；本側邊欄已內建完整引擎並直連宿主 Language Server 與 live-host，無需 CDP 即可使用完整上下文/配額/Token/熱力圖/模型解鎖與系統增強功能。',
+      compatDescNoCdp: 'Antigravity 2.33+–2.36+ 預設關閉 DevToolsActivePort；本側邊欄已內建完整引擎並直連宿主 Language Server 與 live-host，無需 CDP 即可使用完整上下文/配額/Token/熱力圖/模型解鎖與系統增強功能。',
       compatSummary: '可選：如何開啟頂部標題列懸浮條 (CDP)',
       compatOptLaunch: '方案 1（免改寫磁碟推薦）：帶除錯連接埠啟動 Antigravity',
       compatOptInstall: '方案 2（寫入 app.asar）：持久化安裝，無需除錯連接埠',
@@ -97,7 +97,7 @@
       modeAuxPill: 'Aux Native (No CDP)',
       modeCdpPill: 'CDP Connected',
       modeWaitPill: 'Waiting for Host',
-      compatDescNoCdp: 'Antigravity 2.33+ disables DevToolsActivePort by default. This Aux Pane embeds the full Context Viewer engine wired directly to the host Language Server and live-host backend — all panels work without CDP.',
+      compatDescNoCdp: 'Antigravity 2.33+–2.36+ disables DevToolsActivePort by default. This Aux Pane embeds the full Context Viewer engine wired directly to the host Language Server and live-host backend — all panels work without CDP.',
       compatSummary: 'Optional: Restore desktop topbar overlay (CDP)',
       compatOptLaunch: 'Option 1 (No ASAR patch): Launch with CDP debug port',
       compatOptInstall: 'Option 2 (Patch app.asar): Persistent install without CDP',
@@ -162,8 +162,15 @@
     return lum < 0.5 ? 'dark' : 'light';
   }
 
-  function syncTheme() {
-    const nextTheme = detectHostTheme();
+  function syncTheme(explicitThemeType = null) {
+    let nextTheme = null;
+    if (typeof explicitThemeType === 'string') {
+      const low = explicitThemeType.trim().toLowerCase();
+      if (low === 'dark' || low === 'light') nextTheme = low;
+    }
+    if (!nextTheme) {
+      nextTheme = detectHostTheme();
+    }
     document.documentElement.dataset.theme = nextTheme;
     if (state.lastTheme !== nextTheme) {
       state.lastTheme = nextTheme;
@@ -228,7 +235,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.3-2',
+      version: '0.9.3-3',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -490,7 +497,7 @@
       : (state.data?.errors?.unlock || '--');
 
     const cdpText = meta.cdpEnabled
-      ? `ON (${meta.cdpPort || '?'})`
+      ? `ON (${meta.cdpPort || '?'}${meta.cdpPortFileSource === 'env:AGY_BROWSER_ACTIVE_PORT_FILE' ? ' · env' : ''})`
       : `OFF (${meta.cdpReason || 'cdp_disabled'})`;
 
     const topbarText = meta.topbarActive
@@ -762,9 +769,16 @@
   }
 
   syncTheme();
-  new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+  window.addEventListener('message', (ev) => {
+    const msg = ev?.data;
+    if (msg && msg.type === 'theme-change') {
+      const themeType = msg.payload?.themeType || msg.themeType || null;
+      syncTheme(themeType);
+    }
+  });
+  new MutationObserver(() => syncTheme()).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
   try {
-    window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', syncTheme);
+    window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => syncTheme());
   } catch { }
   installSidecarEmbedGlobals();
   bindEvents();

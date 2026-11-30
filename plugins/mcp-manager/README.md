@@ -15,13 +15,13 @@
 ## 核心特性
 
 - **多作用域统一视图**：一站式管理全局（`~/.gemini/config/mcp_config.json`）、项目工作区（`<workspace>/.agents/mcp_config.json`）以及已安装/内置插件附带的 MCP 服务，支持跨作用域迁移与同名冲突告警。
-- **宿主运行时状态直连与热重载（Antigravity 2.34+）**：自动读取 Language Server 的 `GetMcpServerStates`、`ListMcpResources`、`ListMcpPrompts` 与 `ListPluginAuthProviders`，支持顶栏与卡片一键触发 `RefreshMcpServers` 热重载；配置保存/开关/导入后自动同步通知宿主。
-- **动态工作区感知与原生联动**：通过 `sidecar.getWorkspaceUris()` 与 `onWorkspaceChange` 实时感知工作区切换；支持直接调用 `sidecar.ui.toggleAuxPane` 在辅助面板打开配置文件、`sidecar.auth.requestCredentialRefresh` 刷新鉴权，以及异常时通过 `sidecar.agent.sendMessage` 一键发给 Agent 排查。
-- **实时协议探测与 MCP Apps（`ui://`）体检**：支持 Stdio 与 Streamable HTTP 握手，同时拉取 `tools/list`、`resources/list` 与 `prompts/list`，自动识别 MCP Apps 的 `ui://` 资源、`aux_pane` / `global` 入口及 `visibility: ["app"]` 元数据，并给出规则告警（如无参入口误配必填参数、缺失 `text/html;profile=mcp-app` MIME 类型）。
-- **内置 `tools/call` 沙盒测试器**：直接在探测抽屉内填参调试任意 MCP 工具（默认 `{}` 以验证入口无参调用），实时展示耗时与 `1 MiB` 轨迹载荷上限检查。
-- **插件变量 `${PLUGIN_ROOT}` / `${PLUGIN_DATA}` 与命名空间兼容**：正确展开插件级变量（不误报路径缺失），并在 Hook、提示词绑定与宿主状态中兼容 `2.34+` `<pluginName>_<serverName>` 服务命名空间；打包独立插件时可选附带 `rules/AGENTS.md`。
+- **宿主运行时状态直连与热开关/热重载（Antigravity 2.36+）**：自动读取 Language Server 的 `GetMcpServerStates`（解析 2.36 `jsonSchemaString`、`toolUiMeta`、服务端 `instructions`、`error`/`toolErrors`、`needsPluginSignIn` 与 `isLoading`）、`ListMcpResources`、`ListMcpPrompts` 与 `ListPluginAuthProviders`；支持通过原生 `ToggleMcpServer` RPC 热切换用户及只读插件内置 MCP 服务，并在保存/导入/恢复后自动调用 `RefreshMcpServers`。
+- **动态工作区感知与原生联动**：通过 `sidecar.getWorkspaceUris()` 与 `onWorkspaceChange` 实时感知工作区切换，监听宿主 `theme-change` 消息实时同步深浅主题；支持直接调用 `sidecar.ui.toggleAuxPane` 在辅助面板打开配置文件、`sidecar.auth.requestCredentialRefresh` 刷新鉴权，以及异常时通过 `sidecar.agent.sendMessage` 一键发给 Agent 排查。
+- **实时协议探测与 MCP Apps（`ui://`）体检**：支持 Stdio 与 Streamable HTTP 握手，拉取 `tools/list`、`resources/list` 与 `prompts/list`，并支持通过宿主 `GetMcpAppResource` 检查 `ui://` 资源（校验 `text/html;profile=mcp-app`、10 MiB HTML 上限与 CSP bare-origin 规则）；自动识别 `aux_pane` / `global` / `file`（含 `fileExtensions`）入口与 `visibility: ["app"]` 元数据并给出 2.36 合规告警（含 2.36 宿主扩展 `toggle-aux-pane` `sidecarView` 与 `com.google.antigravity/resources/write` 能力说明）。
+- **内置 `tools/call` & `LaunchMcpApp` 沙盒测试器**：结合解析后的 `inputSchema` 参数提示与模板，在抽屉内直连执行 `tools/call` 或通过宿主 `LaunchMcpApp` 启动 MCP App 工具，实时展示耗时与 `1 MiB` 轨迹载荷上限检查。
+- **插件变量 `${PLUGIN_ROOT}` / `${PLUGIN_DATA}` 与命名空间兼容**：按 Antigravity 2.36 路径规范（`~/.gemini/antigravity/plugin_data/<dir>`）展开插件级变量，检测插件 `auth.json` 对 `oauth` 配置的覆盖关系，并在 Hook、提示词绑定与宿主状态中兼容 `<pluginName>_<serverName>` 服务命名空间；打包独立插件时生成 3 条推荐 `suggestedPrompts` 并可选附带 `rules/AGENTS.md`。
 - **可视化工具粒度过滤**：在探测抽屉中直接勾选/取消工具，支持按原有 `enabledTools`（白名单）或 `disabledTools`（黑名单）语义保存过滤配置，减少上下文冗余。
-- **单 MCP 专属提示词与 Hook 自动注入**：支持为任意 MCP（全局 / 工作区 / 插件自带）配置专属系统提示词，独立保存在 `~/.gemini/config/sidecar_data/mcp_manager/prompts.json`，不污染 `mcp_config.json`。通过 Antigravity 原生生命周期 Hook（`hooks.json`）支持三种模式：
+- **单 MCP 专属提示词与 Hook 自动注入**：支持为任意 MCP（全局 / 工作区 / 插件自带）配置专属系统提示词，独立保存在 `~/.gemini/config/sidecar_data/mcp_manager/prompts.json`，不污染 `mcp_config.json`（编辑弹窗同步展示服务端原生 `instructions` 避免重复）。通过 Antigravity 原生生命周期 Hook（`hooks.json`，支持 `cwd` 工作区回退与 2.36 `metadata.user_markdown` 内联提示）支持三种模式：
   - **按需注入（`on_demand`，默认）**：不用时零 Token 开销；在模型读取 MCP schema 文件、命中可选关键词或调用工具前自动注入一次。
   - **首次强制拦截（`strict`）**：优先按需注入；若模型跳过读 schema（如 `eager` 工具）直接发起调用且尚未注入，首次调用将先拦截并带回提示词，模型随即可按规范重试。
   - **会话常驻（`session_start`）**：新会话启动时直接注入（自动跳过在配置中已禁用的 MCP）。
@@ -87,16 +87,15 @@ antigravity-mcp-manager/
 │   └── SKILL.md                 # 对话触发与 sidecar:// 导航技能
 ├── sidecars/mcp_manager/
 │   ├── sidecar.json             # Sidecar Aux Pane 注册配置
-│   ├── main.mjs                 # SidecarApp HTTP 路由与宿主状态桥接
+│   ├── main.mjs                 # SidecarApp HTTP 路由入口
+│   ├── host_bridge.mjs          # Antigravity 2.36 LS RPC 桥接与状态规范化
 │   ├── mcp_store.mjs            # 多作用域读写、备份恢复、插件导出与命令解析
-│   ├── mcp_probe.mjs            # Stdio / Streamable HTTP 协议探测客户端
+│   ├── mcp_probe.mjs            # Stdio / Streamable HTTP 协议探测与 MCP Apps 体检
 │   ├── index.html               # 主界面与弹窗结构
 │   ├── styles.css               # 原生主题变量自适应样式
 │   └── app.js                   # 前端交互与中英双语 i18n
 ├── scripts/
-│   ├── cli.mjs                  # 跨平台安装/卸载/状态 CLI
-│   ├── check.mjs                # 语法、版本一致性与插件规范校验
-│   └── package-release.mjs      # 零依赖 Release 打包器 (.zip / .tar.gz / SHA256SUMS)
+│   └── cli.mjs                  # 跨平台安装/卸载/状态 CLI
 └── tests/
     └── mcp_manager.test.mjs     # 自动化单元测试套件
 ```

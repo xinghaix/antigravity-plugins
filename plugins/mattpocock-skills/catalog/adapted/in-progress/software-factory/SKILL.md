@@ -98,4 +98,4 @@ A design is finished when every slot names a product (or, for the observability 
 
 ## Antigravity Native Runtime Notes
 
-- **Antigravity 2.34+ local factory mapping**: When prototyping or running factory pipelines inside Antigravity, map Orchestrator to `run_workflow`, isolated Runners to `agent(..., workspace="branch"|"share")` or `swarm`, scheduled triggers to `schedule`, and deterministic tool guardrails to plugin `hooks.json`.
+- **Antigravity 2.36+ local factory mapping**: When prototyping or running factory pipelines inside Antigravity, map Orchestrator to `run_workflow` (with `model` tiers `flash_lite | flash | pro`), isolated Runners to `agent(..., workspace="branch"|"share")` or `swarm`, scheduled Triggers to `schedule` or persistent `automation` sidecars (`"builtin": "schedule"`, `CRON_TZ`), deterministic tool guardrails to root `<plugin>/hooks.json` (supporting `PreToolUse` `overwrite` and `injectSteps` `metadata.user_markdown`), and programmatic session tracking to `ConversationService`.

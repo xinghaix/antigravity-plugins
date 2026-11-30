@@ -1,3 +1,22 @@
+## v0.9.3-3
+
+全面适配 **Google Antigravity `2.36.0`** 桌面端、Language Server 与 Sidecar 运行时变更，并同步高价值 2.36.0 优化：
+
+- **Antigravity 2.36.0 模型目录、配额池与 Checkpointer 元数据适配**（`meter-core.js`、`meter-collector.js`、`meter-cli-monitor.js`、`src/renderer/main.js`）：
+  - 修正裸 `gemini-pro-orchestrator` 在 `2.34+` / `2.36.0` 中被误归类为 `gemini-4-argon` 的问题，统一映射至 `gemini-4-carbon`（`MODEL_PLACEHOLDER_M667` = `Orchestrator (Carbon)`），并保留 `-argon` / `-g1-pro`（`M668` / `M681`）与 `-neon`（`M537`）的精确区分；同时修正 `resolveModelQuota()` 精确命中模型后沿用命中项的真实 `poolKey`；
+  - 补全 `2.36.0` 新增与精确模型标识回退表（`MODEL_OPENAI_GPT_OSS_120B_MEDIUM` / `gpt-oss-120b-medium`、`MODEL_PLACEHOLDER_M21` / `gemini-3.1-flash-image`、`MODEL_PLACEHOLDER_M28` / `tab_jump_flash_lite_preview`、`MODEL_GOOGLE_GEMINI_2_5_FLASH*`、`claude-*-5-5-*`、`gemini-4-*` 等），加固 `RetrieveUserQuotaSummary` 统一 Gemini 配额组（`gemini-weekly` / `gemini-5h`）识别并透传 `userTier.availableCredits`（`GOOGLE_ONE_AI`）与 `clientExperienceTag`；
+  - 解析 `2.36.0` `GetAvailableModels` 的数值型 `thinkingLevel`（`1`=`LOW`、`2`=`MEDIUM`、`3`=`HIGH`、`100`=`XHIGH`）、`supportsAdaptiveThinking`、`contextWindowOptions` 及 `modelExperiments.experiments` 中的 `CASCADE_USE_EXPERIMENT_CHECKPOINTER` 默认与变体上限（如 `claude-1m_840k=840000`、Gemini 4 `512000`）。
+- **Antigravity 2.36.0 DOM 选择器、原生设置页与 `data-context-window` 适配**（`src/renderer/host-settings.js`、`src/renderer/main.js`）：
+  - `host-settings.js` 适配 `2.36.0` 条件隐藏 `settings-nav-item-Browser`（按 `Customizations -> Credentials -> Models -> ...` 顺延锚点）、全屏设置抽屉模式（`modalFullScreen` 下的 `surface-opaque` 滑出抽屉与 `Open settings menu` 按钮）、独立设置窗口及 `2.36.0` 新分栏名称（`Projects` / `Agents` / `Environments` / `App` / `Credentials` / `Developer` / `Running`）；
+  - 替换/补充已移除的 `aux-pane-sash` 选择器为 `2.36.0` 原生 `sash-drag-handle` / `sash-drag-shield`，支持 `mobile-toggle-aux-sidebar` 与动态 `conversation-row-*`；
+  - `extractHostSelectedModel()` 原生读取 `2.36.0` `model-selector-trigger` 的 `data-model-label` 与 `data-context-window` 属性，正确剥离尾部 ` · 1M` / ` · 512K` 等窗口标签防止档位误判，并加速渲染层在 `POST /auth` 鉴权引导未就绪时的首轮 CSRF 重试。
+- **CDP 端口发现、macOS `agy` CLI 探测与 Aux Pane 主题同步**（`local-api.js`、`live-host.js`、`cli.js`、`meter-cli-launcher.js`、`meter-enhance.js`、`sidecars/live-loader/{app.js,ui-server.js}`）：
+  - 优先读取 `2.36.0` 导出的 `AGY_BROWSER_ACTIVE_PORT_FILE` 环境变量定位 `DevToolsActivePort`，新增 `checkDevToolsActivePortViaLs()` 支持 `CheckDevToolsActivePort` LS RPC，并在 Sidecar `LS_RPC_ALLOWLIST` 中放行 `RetrieveUserQuotaSummary` 与 `CheckDevToolsActivePort`；
+  - macOS CLI / 解锁探测新增 `/Applications/Gemini.app/Contents/Helpers/agy` 与 `~/Applications/Gemini.app/Contents/Helpers/agy` 支持；
+  - `sidecars/live-loader/app.js` 监听宿主 `theme-change` `postMessage` 并同步 `:root[data-theme]` 与内嵌渲染引擎主题，同时修复在免 TUN 代理会话内运行代理单测时的环境变量隔离问题。
+
+---
+
 ## v0.9.3-2
 
 - **修复原生设置融合逻辑误注入普通提示弹框（Toast / Dialog）的问题**（`src/renderer/host-settings.js`、`meter-renderer.js`）：

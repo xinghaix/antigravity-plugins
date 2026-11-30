@@ -250,7 +250,13 @@ function detectProxyConfig(options = {}) {
  * overrideExisting=true 时用配置值强行覆盖父环境/loginShellEnv 的残留或冲突代理变量
  */
 function applyProxyEnvironment(targetEnv = process.env, options = {}) {
-  const detected = readStandaloneProxyEnvironment(options.launchEnv || process.env) || detectProxyConfig(options);
+  const hasExplicitConfigScope = Boolean(
+    options && (options.candidates || options.configPath || options.env || options.homeDir || options.platform)
+  );
+  const standaloneEnv = options?.launchEnv
+    ? readStandaloneProxyEnvironment(options.launchEnv)
+    : (!hasExplicitConfigScope ? readStandaloneProxyEnvironment(process.env) : null);
+  const detected = standaloneEnv || detectProxyConfig(options);
   if (!detected.enabled || !detected.httpProxy) {
     return targetEnv;
   }

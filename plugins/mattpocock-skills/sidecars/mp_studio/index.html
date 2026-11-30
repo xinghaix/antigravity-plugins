@@ -87,7 +87,7 @@
             <select id="deliver-mode-select" class="input">
               <option value="copy" data-i18n="deliverCopyOpt">复制文件（推荐，可提交 Git 团队共享）</option>
               <option value="link" data-i18n="deliverLinkOpt">软链接（跟随本地插件目录实时更新）</option>
-              <option value="manifest" data-i18n="deliverManifestOpt">写入 .agents/skills.json 清单（Antigravity 2.35+ 零复制引用）</option>
+              <option value="manifest" data-i18n="deliverManifestOpt">写入 .agents/skills.json 清单（Antigravity 2.36+ 零复制引用）</option>
             </select>
           </label>
         </div>
@@ -103,12 +103,12 @@
     </div>
   </div>
 
-  <!-- 2.34+ Orchestration Modal -->
+  <!-- 2.36+ Orchestration Modal -->
   <div id="modal-orchestrate" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="orch-title">
     <div class="modal-card modal-lg">
       <div class="modal-header">
         <div>
-          <h2 id="orch-title">Antigravity 2.34+ 多智能体编排预览</h2>
+          <h2 id="orch-title">Antigravity 2.36+ 多智能体编排预览</h2>
           <p id="orch-sub" class="modal-sub">基于 .scratch 依赖波次生成 runnable run_workflow / Swarm 执行方案</p>
         </div>
         <button type="button" class="icon-btn" data-close="modal-orchestrate" aria-label="关闭">
@@ -116,10 +116,29 @@
         </button>
       </div>
       <div class="modal-body">
-        <div id="orch-mode-tabs" class="preview-file-tabs"></div>
+        <div class="orch-controls-row">
+          <div id="orch-mode-tabs" class="preview-file-tabs"></div>
+          <div id="orch-tier-wrap" class="btn-row-compact hidden">
+            <label class="orch-tier-label" for="orch-model-tier" data-i18n="orchModelTierLabel">Workflow 模型档位</label>
+            <select id="orch-model-tier" class="select select-xs">
+              <option value="inherit">inherit</option>
+              <option value="flash_lite">flash_lite</option>
+              <option value="flash">flash</option>
+              <option value="pro">pro</option>
+            </select>
+          </div>
+        </div>
         <div id="orch-preview-area"></div>
       </div>
       <div class="modal-footer">
+        <div class="btn-row-compact" style="margin-right:auto;">
+          <label class="orch-tier-label" for="orch-conv-model" data-i18n="convModelLabel">新会话模型</label>
+          <select id="orch-conv-model" class="select select-xs">
+            <option value="flash">flash</option>
+            <option value="flash_lite">flash_lite</option>
+            <option value="pro">pro</option>
+          </select>
+        </div>
         <button id="btn-orch-copy" type="button" class="btn btn-secondary" data-i18n="copyPromptBtn">复制调用指令</button>
         <button id="btn-orch-send" type="button" class="btn btn-secondary" data-i18n="sendChatBtn">发送到对话</button>
         <button id="btn-orch-new-conv" type="button" class="btn btn-primary" data-i18n="newSessionBtn">新会话执行</button>

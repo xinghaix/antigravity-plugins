@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.0] - 2026-11-30
+
+### Fixed
+- **Antigravity 2.36.0 Sidecar Theme Sync (`sidecars/mp_studio/app.js`, `styles.css`)**: Added explicit `theme-change` `postMessage` listener syncing `document.documentElement.dataset.theme` directly from `payload.themeType` (`dark` | `light`) with luminance fallback, and updated dark-theme `--accent` to honor host `var(--primary, #3b82f6)`.
+- **Version Metadata Alignment**: Updated plugin manifests, sidecar UI copy, skill runtime notes, and documentation from `2.34+` / `2.35+` to `Antigravity 2.36+`.
+
+### Added & Changed
+- **Complete 2.36+ `ConversationService` Integration (`conversations_client.mjs`, `main.mjs`, `app.js`)**:
+  - Added `deleteConversation()` (`POST /product.v1.ConversationService/DeleteConversation`, `/api/conversations/delete`), exported `CONVERSATION_MODEL_TIERS` (`flash_lite`, `flash`, `pro`), and aligned default `pageSize` to `20`.
+  - Upgraded Studio Conversation Tracker & Orchestrate modal with a persistent model tier selector (`flash_lite` / `flash` / `pro`), `Include archived` filter & unarchive toggle, Star/Unstar, permanent Delete (with archive-first confirmation), and styled `RUN_STATE_CANCELLING` badge.
+- **2.36+ `run_workflow` & Native `swarm` Orchestration Upgrades (`studio_store.mjs`, `overrides/metadata.mjs`, `upstream_sync.mjs`)**:
+  - Upgraded generated `run_workflow` wave scripts with configurable `modelTier` / `reviewerModelTier` (`inherit` | `flash_lite` | `flash` | `pro`), stateful multi-turn two-axis reviewers (`standards_reviewer` + `spec_reviewer` with fix-and-reverify round and `del` cleanup), and `trajectory()` evidence-mining notes.
+  - Added 8th orchestration blueprint (`diagnosing-bugs-trajectory`) using `await trajectory(tools=["run_command"], last=20)` + `model="flash_lite"` + `WaitMsBeforeAsync=10000`, and updated `chief-of-staff-cron` with 2.36+ persistent `automation` sidecar (`"builtin": "schedule"` + `CRON_TZ`).
+  - Upgraded generated `swarm` briefs and `implement-spec` runtime notes with 2.36.0 Swarm Channels (`action:"channel"`, `@#channel` recommended automatically when >8 unfinished tickets or >=2 features), `fork:"coordinator"`, `tasks:[...]` sharding, `swarm{action:"model"}` quota recovery (never `kill`+re-`add`), `[done]`/`#seq` peer handoff discipline, `Screenshot: <abs path> | <caption <=10 words>` timeline flagging, 1–6 thread clamping in `plan.json`, and explicit no-`narrator` guidance with `swarm_pane`.
+- **2.36+ Workspace Rules Budget & Manifest Inspector (`studio_store.mjs`, `app.js`)**:
+  - Added `inspectWorkspaceRulesBudget()` walking upward to `.git` root to inspect `AGENTS.md`, `GEMINI.md`, and `.agents/rules/*.md` against Antigravity 2.36.0's `24,000`-byte per-file cap and `20,000`-token `defaultRulesBudget`, surfaced visually in Workspace Hub Repo Setup.
+  - Extended `inspectSkillsManifests()` to also detect `.agents/plugins.json`, and added offline `recompileLocalCatalog()` (`node scripts/sync-upstream.mjs --local`) to recompile catalog & active skills cleanly without touching companion files.
+
 ## [1.2.0] - 2026-11-24
 
 ### Added & Changed

@@ -12,11 +12,13 @@
 
 ## 插件矩阵
 
-| 插件 ID | 名称 | 来源与协议 | 能力简介 | 组件构成 | 入口 / 面板 | 文档 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `mcp-manager` | **MCP Manager** | 自研 · MIT | 多作用域 MCP 服务管理、2.34+ 宿主状态与热重载、MCP Apps (`ui://`) 体检、`tools/call` 测试器与 Hook 提示词注入 | 1 Skill · Hooks · 1 Sidecar UI | `sidecar://mcp-manager/mcp_manager/` | [查看详情](plugins/mcp-manager/README.md) |
-| `mattpocock-skills` | **Mattpocock Skills** | 自研原生迁移（上游 [`mattpocock/skills`](https://github.com/mattpocock/skills)）· MIT | 39 技能、4 叶子子代理、2.34+ `run_workflow` / Swarm 拓扑波次编排、Aux Pane 文档打开与新会话直发 | 28 默认技能 · 4 Subagents · 1 Sidecar UI | `sidecar://mattpocock-skills/mp_studio/` | [查看详情](plugins/mattpocock-skills/README.md) |
-| `antigravity-context-viewer` | **Context Viewer** | 改版增强（上游 [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer)）· MIT | 2.34+ Aux Pane 实时上下文看板、4 行 Bento 会话工作台、Gemini 4 Neon 与统一配额池、Token 热力图及低功耗 CDP 自动挂载 | 1 Skill · 1 Sidecar UI & Auto-Loader | `sidecar://antigravity-context-viewer/live-loader/` | [查看详情](plugins/antigravity-context-viewer/README.md) |
+> 当前已全面适配 **Google Antigravity 2.36+**（支持 `theme-change` Sidecar 主题实时同步、macOS `Gemini.app/Contents/Helpers/agy` 自动探测及零告警 `agy plugin validate --strict` 门禁）。
+
+| 插件 ID | 名称 | 版本 | 来源与协议 | 能力简介 | 组件构成 | 入口 / 面板 | 文档 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `mcp-manager` | **MCP Manager** | `1.3.0` | 自研 · MIT | 多作用域 MCP 管理、2.36+ 宿主 `ToggleMcpServer` 热开关与 `RefreshMcpServers` 重载、`GetMcpAppResource` / `LaunchMcpApp` (`ui://`) 体检、`tools/call` 测试器与 `hooks.json` 提示词注入 | 1 Skill · Hooks · 1 Sidecar UI | `sidecar://mcp-manager/mcp_manager/` | [查看详情](plugins/mcp-manager/README.md) |
+| `mattpocock-skills` | **Mattpocock Skills** | `1.3.0` | 自研原生迁移（上游 [`mattpocock/skills`](https://github.com/mattpocock/skills)）· MIT | 39 技能、4 叶子子代理、2.36+ 有状态 `run_workflow` 模型档位波次编排、Swarm Channels/`fork`/`plan.json`、完整 `ConversationService` 追踪与 24KB/20K 规则预算巡检 | 28 默认技能 · 4 Subagents · 1 Sidecar UI | `sidecar://mattpocock-skills/mp_studio/` | [查看详情](plugins/mattpocock-skills/README.md) |
+| `antigravity-context-viewer` | **Context Viewer** | `0.9.3-3` | 改版增强（上游 [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer)）· MIT | 2.36+ Aux Pane 实时上下文看板与原生 Settings 集成、2.36 模型目录与统一配额池、`AGY_BROWSER_ACTIVE_PORT_FILE` / `CheckDevToolsActivePort` 感知、4 行 Bento 工作台及低功耗 CDP 自动挂载 | 1 Skill · 1 Sidecar UI & Auto-Loader | `sidecar://antigravity-context-viewer/live-loader/` | [查看详情](plugins/antigravity-context-viewer/README.md) |
 
 ---
 

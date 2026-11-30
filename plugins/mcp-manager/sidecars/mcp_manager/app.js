@@ -9,9 +9,10 @@
       loading: '加载中…',
       refreshTip: '刷新配置',
       hostRefreshBtn: '重载宿主',
-      hostRefreshTip: '通知 Antigravity 2.34+ 宿主热重载 MCP 服务',
+      hostRefreshTip: '通知 Antigravity 2.36+ 宿主热重载 MCP 服务',
       hostRefreshedToast: '已触发 Antigravity 宿主热重载 MCP 状态',
-      hostRefreshLocalToast: '已刷新本地状态（当前未连接 Antigravity 2.34+ LS）',
+      hostRefreshLocalToast: '已刷新本地状态（当前未连接 Antigravity 2.36+ LS）',
+      hostLoadingPill: '宿主加载中…',
       openConfigPaneBtn: '打开配置文件',
       openedInPaneToast: '已在侧栏打开 {path}',
       probeAll: '探测全部',
@@ -53,9 +54,13 @@
       conflictBadge: '同名冲突',
       pluginDisabledBadge: '所属插件已禁用',
       hostReadyBadge: '宿主已就绪 · {count} 工具',
+      hostPendingBadge: '宿主连接中…',
+      hostAdminDisabledBadge: '管理员已禁用',
+      hostSignInBadge: '需插件登录',
       hostErrorBadge: '宿主异常: {status}',
       hostReadyTip: '点击查看 Antigravity 已加载的工具列表',
       togglePluginTip: '插件自带 MCP 由所属插件整体控制开关',
+      togglePluginLiveTip: '点击通过 Antigravity 2.36+ ToggleMcpServer 热切换该插件服务',
       toggleOnTip: '点击禁用',
       toggleOffTip: '点击启用',
       envMeta: '环境变量 {n}',
@@ -198,8 +203,13 @@
       promptDeletedToast: '已清除 {name} 的专属提示词',
       exportIncludePromptLabel: '若已配置专属提示词，打包为插件内置 rules/AGENTS.md',
       mcpAppBadge: 'MCP App · {n}',
-      hostIdMeta: '2.34 宿主 ID: {id}',
+      hostIdMeta: '2.36 宿主 ID: {id}',
       pluginVarsMeta: '使用 ${PLUGIN_ROOT}/${PLUGIN_DATA}',
+      pluginAuthJsonMeta: '含 auth.json 鉴权',
+      hostInstructionsMeta: '含服务端 instructions',
+      hostInstructionsSummary: '该 MCP 服务已自带原生 instructions（展开参考，避免在自定义提示词中重复）',
+      drawerInstructionsSummary: '服务端原生 MCP instructions（{n} 字符）',
+      drawerToolErrorsTitle: '宿主工具加载告警 ({n}):',
       cardReloadBtn: '重载',
       openFileBtn: '打开文件',
       refreshAuthBtn: '刷新凭据',
@@ -208,13 +218,19 @@
       noFileUriToast: '当前视图外无法直接打开侧栏文件，路径: {path}',
       appOnlyDisableWarn: '注意: 工具 "{tool}" 为 App-Only 可见性，禁用后前端 app.callServerTool() 将无法调用它。',
       resourcesLabel: 'UI 资源 ({n}):',
+      inspectUiResourceTip: '点击通过 Antigravity 2.36+ GetMcpAppResource 检查该 ui:// 资源体积与合规性',
+      uiResourceInspectTitle: '宿主 UI 资源体检 · {uri}',
+      uiResourceInspectOk: 'MIME: {mime} · 体积 {kb} KB / 10 MiB · {ms}ms',
+      uiResourceInspectLoading: '正在调用 GetMcpAppResource 读取 {uri}…',
       promptsCountMeta: 'Prompts: {n}',
       testToolBtn: '测试',
       toolRunnerTitle: '测试调用 tools/call · {tool}',
       toolArgsLabel: 'JSON 参数（aux_pane/global 入口将传入 {}）',
-      runToolBtn: '执行调用',
+      toolSchemaHint: 'Schema 参数: {summary}',
+      runToolBtn: '直连执行',
+      launchHostAppBtn: '宿主 LaunchMcpApp',
       runningToolBtn: '执行中…',
-      trajectoryCapWarn: '⚠️ 返回体积 {kb} KB 已超过 Antigravity 2.34+ 单步 1 MiB 上限，MCP App 视图可能被截断！',
+      trajectoryCapWarn: '⚠️ 返回体积 {kb} KB 已超过 Antigravity 2.36+ 单步 1 MiB 上限，MCP App 视图可能被截断！',
       trajectoryOkMeta: '返回 {kb} KB · {ms}ms',
       askAgentUnavailable: '当前环境不支持直接发送消息，已复制诊断信息到剪贴板',
     },
@@ -222,9 +238,10 @@
       loading: 'Loading…',
       refreshTip: 'Refresh',
       hostRefreshBtn: 'Reload Host',
-      hostRefreshTip: 'Trigger Antigravity 2.34+ RefreshMcpServers RPC',
+      hostRefreshTip: 'Trigger Antigravity 2.36+ RefreshMcpServers RPC',
       hostRefreshedToast: 'Triggered Antigravity host MCP reload',
       hostRefreshLocalToast: 'Refreshed local view (host LS RPC unavailable here)',
+      hostLoadingPill: 'Host Loading…',
       openConfigPaneBtn: 'Open Config',
       openedInPaneToast: 'Opened {path} in Aux Pane',
       probeAll: 'Probe All',
@@ -266,9 +283,13 @@
       conflictBadge: 'Name Conflict',
       pluginDisabledBadge: 'Plugin Disabled',
       hostReadyBadge: 'Host Ready · {count} tools',
+      hostPendingBadge: 'Host Pending…',
+      hostAdminDisabledBadge: 'Disabled by Admin',
+      hostSignInBadge: 'Sign-In Required',
       hostErrorBadge: 'Host Status: {status}',
       hostReadyTip: 'Click to inspect tools loaded by Antigravity',
       togglePluginTip: 'Plugin MCPs are toggled via their parent plugin',
+      togglePluginLiveTip: 'Click to live-toggle this plugin server via Antigravity 2.36+ ToggleMcpServer',
       toggleOnTip: 'Click to disable',
       toggleOffTip: 'Click to enable',
       envMeta: '{n} env',
@@ -411,8 +432,13 @@
       promptDeletedToast: 'Removed prompt for {name}',
       exportIncludePromptLabel: 'Bundle saved server prompt into rules/AGENTS.md inside the exported plugin',
       mcpAppBadge: 'MCP App · {n}',
-      hostIdMeta: '2.34 Host ID: {id}',
+      hostIdMeta: '2.36 Host ID: {id}',
       pluginVarsMeta: 'Uses ${PLUGIN_ROOT}/${PLUGIN_DATA}',
+      pluginAuthJsonMeta: 'Plugin auth.json',
+      hostInstructionsMeta: 'Server instructions',
+      hostInstructionsSummary: 'Native server MCP instructions (expand to avoid duplicating in custom prompt)',
+      drawerInstructionsSummary: 'Server MCP instructions ({n} chars)',
+      drawerToolErrorsTitle: 'Host tool errors ({n}):',
       cardReloadBtn: 'Reload',
       openFileBtn: 'Open File',
       refreshAuthBtn: 'Refresh Auth',
@@ -421,13 +447,19 @@
       noFileUriToast: 'Host Aux Pane unavailable outside Antigravity; path: {path}',
       appOnlyDisableWarn: 'Warning: "{tool}" uses visibility ["app"]; disabling it breaks app.callServerTool().',
       resourcesLabel: 'UI Resources ({n}):',
+      inspectUiResourceTip: 'Inspect this ui:// resource via Antigravity 2.36+ GetMcpAppResource',
+      uiResourceInspectTitle: 'Host UI Resource Check · {uri}',
+      uiResourceInspectOk: 'MIME: {mime} · {kb} KB / 10 MiB · {ms}ms',
+      uiResourceInspectLoading: 'Inspecting {uri} via GetMcpAppResource…',
       promptsCountMeta: 'Prompts: {n}',
       testToolBtn: 'Test',
       toolRunnerTitle: 'Test tools/call · {tool}',
       toolArgsLabel: 'JSON Arguments (aux_pane/global entrypoints invoke with {})',
-      runToolBtn: 'Run Tool',
+      toolSchemaHint: 'Schema params: {summary}',
+      runToolBtn: 'Run Direct',
+      launchHostAppBtn: 'Launch in Host',
       runningToolBtn: 'Running…',
-      trajectoryCapWarn: '⚠️ Payload {kb} KB exceeds the Antigravity 2.34+ 1 MiB trajectory cap!',
+      trajectoryCapWarn: '⚠️ Payload {kb} KB exceeds the Antigravity 2.36+ 1 MiB trajectory cap!',
       trajectoryOkMeta: '{kb} KB · {ms}ms',
       askAgentUnavailable: 'Direct agent messaging unavailable; diagnostic summary copied to clipboard',
     },
@@ -519,13 +551,14 @@
     data: null,
     scope: 'all',          // all | global | workspace | plugin
     selectedWorkspace: '', // active workspace path for workspace tab
-    hostWorkspaceUris: [], // dynamic 2.34+ workspaces from window.sidecar
+    hostWorkspaceUris: [], // dynamic 2.36+ workspaces from window.sidecar
     search: '',
     statusFilter: 'all',
     probes: new Map(),     // key -> probeResult
     probing: new Set(),    // keys currently probing
     probeFilters: new Map(),
-    toolRunner: null,      // { key, toolName, argsText, running, result }
+    uiResourceInspector: null, // { key, uri, loading, result }
+    toolRunner: null,      // { key, toolName, toolMeta, argsText, running, result }
     batchProbing: false,
     confirmDeleteKey: '',
     editor: {
@@ -542,8 +575,27 @@
     promptTarget: null,
   };
 
-  // Sync theme light/dark from host preload tokens
+  // Sync theme light/dark from Antigravity 2.36+ host `theme-change` postMessage + CSS token luminance fallback
+  function applyThemeFromType(themeType) {
+    if (typeof themeType !== 'string' || !themeType.trim()) return false;
+    const lower = themeType.trim().toLowerCase();
+    if (/dark|black/.test(lower)) {
+      document.documentElement.dataset.theme = 'dark';
+      return true;
+    }
+    if (/light/.test(lower)) {
+      document.documentElement.dataset.theme = 'light';
+      return true;
+    }
+    return false;
+  }
+
   function syncTheme() {
+    const inlineBg = document.documentElement.style.getPropertyValue('--background').trim();
+    if (!inlineBg && window.parent === window && window.matchMedia) {
+      document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      return;
+    }
     const probe = document.createElement('span');
     probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--background, #f6f7f9)';
     document.documentElement.appendChild(probe);
@@ -556,6 +608,12 @@
     const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     document.documentElement.dataset.theme = lum < 0.5 ? 'dark' : 'light';
   }
+  window.addEventListener('message', (event) => {
+    if (event.data?.type === 'theme-change') {
+      const applied = applyThemeFromType(event.data?.payload?.themeType || event.data?.payload?.theme);
+      if (!applied) syncTheme();
+    }
+  });
   syncTheme();
   new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
 
@@ -683,9 +741,13 @@
     const globalCount = state.data.global.servers.length;
     const wsCount = state.data.workspaces.reduce((acc, w) => acc + w.servers.length, 0);
     const pluginCount = state.data.plugins.reduce((acc, p) => acc + p.servers.length, 0);
-    const enabledCount = all.filter((s) => !s.disabled && !s.pluginDisabled).length;
+    const enabledCount = all.filter((s) => !s.disabled && !s.pluginDisabled && !(s.scope === 'plugin' && s.hostStatus?.disabled)).length;
 
     $('summary-pill').textContent = t('summaryEnabled', { enabled: enabledCount, total: all.length });
+    const loadingPill = $('host-loading-pill');
+    if (loadingPill) {
+      loadingPill.classList.toggle('hidden', !state.data?.hostSummary?.isLoading);
+    }
     $('cnt-all').textContent = String(all.length);
     $('cnt-global').textContent = String(globalCount);
     $('cnt-workspace').textContent = String(wsCount);
@@ -766,7 +828,7 @@
     return all.filter((s) => {
       if (state.scope !== 'all' && s.scope !== state.scope) return false;
       if (state.scope === 'workspace' && state.selectedWorkspace && s.workspacePath !== state.selectedWorkspace) return false;
-      const isOff = Boolean(s.disabled || s.pluginDisabled);
+      const isOff = Boolean(s.disabled || s.pluginDisabled || (s.scope === 'plugin' && s.hostStatus?.disabled));
       const key = serverKey(s);
       if (state.statusFilter === 'enabled' && isOff) return false;
       if (state.statusFilter === 'disabled' && !isOff) return false;
@@ -821,13 +883,22 @@
 
   function renderHostBadge(srv, key) {
     const hs = srv.hostStatus;
-    if (!hs || srv.disabled || srv.pluginDisabled) return '';
+    if (!hs || srv.disabled || srv.pluginDisabled || (srv.scope === 'plugin' && hs.disabled)) return '';
     if (hs.ready) {
       const count = Array.isArray(hs.tools) ? hs.tools.length : 0;
       return `<button type="button" class="badge badge-success" data-action="host-tools" data-key="${esc(key)}" title="${esc(t('hostReadyTip'))}">${esc(t('hostReadyBadge', { count }))}</button>`;
     }
+    if (hs.pending) {
+      return `<span class="badge badge-warn">${esc(t('hostPendingBadge'))}</span>`;
+    }
+    if (hs.disabledByAdmin) {
+      return `<span class="badge badge-warn">${esc(t('hostAdminDisabledBadge'))}</span>`;
+    }
+    if (hs.needsPluginSignIn) {
+      return `<span class="badge badge-warn" title="${esc(hs.error || '')}">${esc(t('hostSignInBadge'))}</span>`;
+    }
     const shortSt = String(hs.status || '').replace(/^MCP_SERVER_STATUS_/, '') || 'ERROR';
-    return `<span class="badge badge-danger">${esc(t('hostErrorBadge', { status: shortSt }))}</span>`;
+    return `<span class="badge badge-danger" title="${esc(hs.error || '')}">${esc(t('hostErrorBadge', { status: shortSt }))}</span>`;
   }
 
   function renderPromptBadge(srv, key) {
@@ -845,9 +916,11 @@
   function renderCardHtml(srv) {
     const key = serverKey(srv);
     const isPlugin = srv.scope === 'plugin';
-    const isOff = Boolean(srv.disabled || srv.pluginDisabled);
-    const hasErr = (srv.warnings || []).some((w) => w.level === 'error') || Boolean(srv.hostStatus && !srv.hostStatus.ready && !isOff);
-    const hasWarn = (srv.warnings || []).length > 0;
+    const canHostTogglePlugin = isPlugin && !srv.pluginDisabled && Boolean(srv.hostStatus || state.data?.hostSummary?.connected);
+    const isOff = Boolean(srv.disabled || srv.pluginDisabled || (isPlugin && srv.hostStatus?.disabled));
+    const hasErr = (srv.warnings || []).some((w) => w.level === 'error')
+      || Boolean(srv.hostStatus && !srv.hostStatus.ready && !srv.hostStatus.pending && !isOff);
+    const hasWarn = (srv.warnings || []).length > 0 || Boolean(srv.hostStatus?.hasToolErrors);
     const dotClass = isOff ? 'off' : (hasErr ? 'err' : (hasWarn ? 'warn' : ''));
     const scopeLabel = srv.scope === 'global'
       ? t('scopeTagGlobal')
@@ -869,12 +942,27 @@
     else if (disabledTools.length) metaBits.push(t('denyToolsMeta', { n: disabledTools.length }));
     if (srv.resolvedCommand) metaBits.push(t('cmdReadyMeta'));
     if (srv.usesPluginVars) metaBits.push(t('pluginVarsMeta'));
+    if (srv.hasPluginAuthJson) metaBits.push(t('pluginAuthJsonMeta'));
+    if (srv.hostStatus?.instructions) metaBits.push(t('hostInstructionsMeta'));
     if (isPlugin && srv.namespacedName) metaBits.push(t('hostIdMeta', { id: srv.namespacedName }));
 
     const mcpAppTotal = probe?.ok ? (probe.mcpAppCount || 0) : (srv.mcpAppCount || 0);
-    const hasAuthProblem = Boolean(srv.hostStatus && !srv.hostStatus.ready && /AUTH|TOKEN|CREDENTIAL|UNAUTH/i.test(String(srv.hostStatus.status || '')));
+    const hasAuthProblem = Boolean(
+      srv.hostStatus
+      && (srv.hostStatus.needsPluginSignIn
+        || srv.hostStatus.authUrl
+        || (!srv.hostStatus.ready && /AUTH|TOKEN|CREDENTIAL|UNAUTH/i.test(`${srv.hostStatus.status || ''} ${srv.hostStatus.error || ''}`))),
+    );
 
-    const warningsHtml = (srv.warnings || []).map((w) => `
+    const warningsList = [...(srv.warnings || [])];
+    if (srv.hostStatus?.error && !isOff) {
+      warningsList.unshift({
+        code: 'host_error',
+        level: 'error',
+        message: srv.hostStatus.error,
+      });
+    }
+    const warningsHtml = warningsList.map((w) => `
       <div class="warn-item ${w.level === 'error' ? 'error' : ''}">
         <span>${esc(w.message)}</span>
         ${w.canBridgeSse && !isPlugin ? `<button type="button" class="btn btn-secondary btn-xs" data-action="bridge-sse" data-key="${esc(key)}">${esc(t('bridgeSseBtn'))}</button>` : ''}
@@ -883,6 +971,10 @@
 
     const probeHtml = probe ? renderProbeDrawer(key, srv, probe) : '';
     const confirmDelete = state.confirmDeleteKey === key;
+    const toggleDisabled = isPlugin && !canHostTogglePlugin;
+    const toggleTitle = isPlugin
+      ? (canHostTogglePlugin ? t('togglePluginLiveTip') : t('togglePluginTip'))
+      : (isOff ? t('toggleOffTip') : t('toggleOnTip'));
 
     return `
       <article class="server-card ${isOff ? 'is-disabled' : ''}" data-key="${esc(key)}">
@@ -900,8 +992,8 @@
               ${srv.pluginDisabled ? `<span class="badge badge-warn">${esc(t('pluginDisabledBadge'))}</span>` : ''}
             </div>
           </div>
-          <label class="switch-wrap" title="${esc(isPlugin ? t('togglePluginTip') : (srv.disabled ? t('toggleOffTip') : t('toggleOnTip')))}">
-            <input type="checkbox" data-action="toggle" data-key="${esc(key)}" ${isOff ? '' : 'checked'} ${isPlugin ? 'disabled' : ''}>
+          <label class="switch-wrap" title="${esc(toggleTitle)}">
+            <input type="checkbox" data-action="toggle" data-key="${esc(key)}" ${isOff ? '' : 'checked'} ${toggleDisabled ? 'disabled' : ''}>
             <span class="switch-track"></span>
           </label>
         </div>
@@ -980,21 +1072,46 @@
     const uiResources = probe.uiResources || [];
     const prompts = probe.prompts || [];
     const appWarnings = probe.appWarnings || [];
+    const instructions = probe.instructions || srv.hostStatus?.instructions || '';
+    const toolErrors = Array.isArray(probe.toolErrors) && probe.toolErrors.length
+      ? probe.toolErrors
+      : (Array.isArray(srv.hostStatus?.toolErrors) ? srv.hostStatus.toolErrors : []);
+    const canUseHostLs = Boolean(srv.hostStatus || state.data?.hostSummary?.connected);
     const srvInfo = probe.serverInfo?.name ? `${probe.serverInfo.name}${probe.serverInfo.version ? ' v' + probe.serverInfo.version : ''}` : t('probeSuccess');
     const timingOrHost = probe.fromHost ? t('hostLoadedLabel') : `${probe.latencyMs}ms`;
     const filterQ = (state.probeFilters.get(key) || '').toLowerCase();
     const runner = state.toolRunner && state.toolRunner.key === key ? state.toolRunner : null;
+    const uiInspector = state.uiResourceInspector && state.uiResourceInspector.key === key ? state.uiResourceInspector : null;
 
     const renderToolBadges = (tool) => {
       const tags = [];
       if (tool.isMcpApp) tags.push('<span class="badge badge-app badge-mini">UI</span>');
       if (tool.hasAuxPane) tags.push('<span class="badge badge-app badge-mini">Aux Pane</span>');
       if (tool.hasGlobal) tags.push('<span class="badge badge-app badge-mini">Global</span>');
+      if (tool.hasFile) {
+        const extTitle = Array.isArray(tool.fileExtensions) && tool.fileExtensions.length
+          ? ` title="${esc(tool.fileExtensions.join(', '))}"`
+          : '';
+        tags.push(`<span class="badge badge-app badge-mini"${extTitle}>File</span>`);
+      }
       if (tool.isAppOnly) tags.push('<span class="badge badge-warn badge-mini">App-Only</span>');
       if (tool.annotations?.readOnlyHint) tags.push('<span class="badge badge-mini">ReadOnly</span>');
       if (tool.annotations?.destructiveHint) tags.push('<span class="badge badge-danger badge-mini">Destructive</span>');
       return tags.length ? `<div class="tool-chip-badges">${tags.join('')}</div>` : '';
     };
+
+    const formatSchemaSummary = (schema) => {
+      if (!schema || typeof schema !== 'object' || !schema.properties || typeof schema.properties !== 'object') return '';
+      const req = new Set(Array.isArray(schema.required) ? schema.required : []);
+      const parts = Object.entries(schema.properties).slice(0, 8).map(([k, v]) => {
+        const typeStr = typeof v?.type === 'string' ? `:${v.type}` : '';
+        return `${k}${req.has(k) ? '*' : ''}${typeStr}`;
+      });
+      return parts.join(', ');
+    };
+
+    const runnerSchemaSummary = runner?.toolMeta?.inputSchema ? formatSchemaSummary(runner.toolMeta.inputSchema) : '';
+    const canHostLaunch = Boolean(runner?.toolMeta?.isMcpApp && srv.hostStatus?.ready);
 
     const runnerHtml = runner ? `
       <div class="tool-runner">
@@ -1004,10 +1121,11 @@
             <button type="button" class="btn btn-primary btn-xs" data-action="run-tool-call" data-key="${esc(key)}" ${runner.running ? 'disabled' : ''}>
               ${esc(runner.running ? t('runningToolBtn') : t('runToolBtn'))}
             </button>
+            ${canHostLaunch ? `<button type="button" class="btn btn-secondary btn-xs" data-action="launch-host-app" data-key="${esc(key)}" ${runner.running ? 'disabled' : ''}>${esc(t('launchHostAppBtn'))}</button>` : ''}
             <button type="button" class="link-btn" data-action="close-tool-runner">${esc(t('collapseBtn'))}</button>
           </div>
         </div>
-        <div class="field-hint">${esc(t('toolArgsLabel'))}</div>
+        <div class="field-hint">${esc(runnerSchemaSummary ? t('toolSchemaHint', { summary: runnerSchemaSummary }) : t('toolArgsLabel'))}</div>
         <textarea rows="3" data-tool-args="${esc(key)}" spellcheck="false">${esc(runner.argsText)}</textarea>
         ${runner.result ? (runner.result.ok
           ? `
@@ -1019,6 +1137,30 @@
             <pre class="tool-runner-out">${esc(JSON.stringify(runner.result.structuredContent ?? runner.result.content, null, 2))}</pre>
           `
           : `<div style="color:var(--danger);font-size:11px">${esc(runner.result.error || 'Call failed')}</div>`) : ''}
+      </div>
+    ` : '';
+
+    const uiInspectorHtml = uiInspector ? `
+      <div class="ui-resource-inspector">
+        <div class="tool-runner-head">
+          <strong>${esc(t('uiResourceInspectTitle', { uri: uiInspector.uri }))}</strong>
+          <button type="button" class="link-btn" data-action="close-ui-inspector">${esc(t('collapseBtn'))}</button>
+        </div>
+        ${uiInspector.loading
+          ? `<div class="field-hint">${esc(t('uiResourceInspectLoading', { uri: uiInspector.uri }))}</div>`
+          : (uiInspector.result?.ok
+            ? `
+              <div style="color:${uiInspector.result.exceedsHtmlCap || uiInspector.result.emptyHtml ? 'var(--warning)' : 'var(--success)'}">
+                ${esc(t('uiResourceInspectOk', {
+                  mime: uiInspector.result.mimeType || '(empty)',
+                  kb: (uiInspector.result.htmlBytes / 1024).toFixed(1),
+                  ms: uiInspector.result.latencyMs,
+                }))}
+              </div>
+              ${(uiInspector.result.warnings || []).map((w) => `<div class="warn-item"><span>${esc(w.message)}</span></div>`).join('')}
+              ${uiInspector.result.meta ? `<pre class="tool-runner-out">${esc(JSON.stringify(uiInspector.result.meta, null, 2))}</pre>` : ''}
+            `
+            : `<div style="color:var(--danger)">${esc(uiInspector.result?.error || 'GetMcpAppResource failed')}</div>`)}
       </div>
     ` : '';
 
@@ -1035,12 +1177,26 @@
           </div>
         </div>
         ${probe.note ? `<div class="field-hint">${esc(probe.note)}</div>` : ''}
+        ${instructions ? `
+          <details class="host-instructions-box">
+            <summary>${esc(t('drawerInstructionsSummary', { n: instructions.length }))}</summary>
+            <pre class="host-instructions-pre">${esc(instructions)}</pre>
+          </details>
+        ` : ''}
+        ${toolErrors.length ? `
+          <div class="warn-item error">
+            <span><strong>${esc(t('drawerToolErrorsTitle', { n: toolErrors.length }))}</strong> ${esc(toolErrors.slice(0, 3).join(' · '))}</span>
+          </div>
+        ` : ''}
         ${uiResources.length ? `
           <div class="probe-resources-row">
             <span>${esc(t('resourcesLabel', { n: uiResources.length }))}</span>
-            ${uiResources.map((r) => `<code class="badge badge-app badge-mini" title="${esc(r.mimeType || '')}">${esc(r.uri)}</code>`).join('')}
+            ${uiResources.map((r) => (canUseHostLs
+              ? `<button type="button" class="badge badge-app badge-mini resource-inspect-btn" data-action="inspect-ui-resource" data-key="${esc(key)}" data-uri="${esc(r.uri)}" title="${esc(t('inspectUiResourceTip'))}">${esc(r.uri)}</button>`
+              : `<code class="badge badge-app badge-mini" title="${esc(r.mimeType || '')}">${esc(r.uri)}</code>`)).join('')}
           </div>
         ` : ''}
+        ${uiInspectorHtml}
         ${appWarnings.map((w) => `<div class="warn-item"><span>${esc(w.message)}</span></div>`).join('')}
         ${tools.length && !srv.readOnly ? `
           <div class="probe-toolbar">
@@ -1128,6 +1284,7 @@
               scope: srv.scope,
               workspacePath: srv.workspacePath,
               name: srv.name,
+              namespacedName: srv.namespacedName || '',
               disabled: !el.checked,
             });
             toast(t(el.checked ? 'toggledOn' : 'toggledOff', { name: srv.name }), 'success');
@@ -1176,13 +1333,23 @@
         } else if (action === 'host-tools' && srv?.hostStatus?.ready) {
           if (state.probes.has(key)) {
             state.probes.delete(key);
+            if (state.uiResourceInspector?.key === key) state.uiResourceInspector = null;
           } else {
+            const hostUiResources = (srv.hostStatus.uiResourceUris || []).map((uri) => ({
+              uri,
+              mimeType: 'text/html;profile=mcp-app',
+              isUiResource: true,
+            }));
             state.probes.set(key, {
               ok: true,
               fromHost: true,
               latencyMs: 0,
               serverInfo: srv.hostStatus.serverInfo || null,
+              instructions: srv.hostStatus.instructions || '',
+              toolErrors: srv.hostStatus.toolErrors || [],
+              uiResources: hostUiResources,
               tools: srv.hostStatus.tools || [],
+              mcpAppCount: srv.mcpAppCount || 0,
             });
           }
           render();
@@ -1191,6 +1358,33 @@
         } else if (action === 'probe-close') {
           state.probes.delete(key);
           if (state.toolRunner?.key === key) state.toolRunner = null;
+          if (state.uiResourceInspector?.key === key) state.uiResourceInspector = null;
+          render();
+        } else if (action === 'inspect-ui-resource' && srv) {
+          const uri = el.dataset.uri || '';
+          if (!uri) return;
+          state.uiResourceInspector = { key, uri, loading: true, result: null };
+          render();
+          try {
+            const res = await api('/api/host/mcp-app/resource', {
+              serverName: srv.namespacedName || srv.name,
+              uri,
+            });
+            if (state.uiResourceInspector?.key === key && state.uiResourceInspector?.uri === uri) {
+              state.uiResourceInspector.result = res.resource;
+            }
+          } catch (err) {
+            if (state.uiResourceInspector?.key === key && state.uiResourceInspector?.uri === uri) {
+              state.uiResourceInspector.result = { ok: false, error: err.message };
+            }
+          } finally {
+            if (state.uiResourceInspector?.key === key && state.uiResourceInspector?.uri === uri) {
+              state.uiResourceInspector.loading = false;
+            }
+            render();
+          }
+        } else if (action === 'close-ui-inspector') {
+          state.uiResourceInspector = null;
           render();
         } else if (action === 'host-refresh' && srv) {
           await triggerHostRefresh(srv.namespacedName || srv.name);
@@ -1210,19 +1404,43 @@
         } else if (action === 'ask-agent' && srv) {
           const probeErr = state.probes.get(key);
           const warnSummary = (srv.warnings || []).map((w) => `- ${w.message}`).join('\n');
+          const toolErrSummary = (srv.hostStatus?.toolErrors || []).map((e) => `- 工具错误: ${e}`).join('\n');
           const diagPrompt = [
             `请帮我排查 MCP 服务 \`${srv.name}\` (${srv.scope}${srv.filePath ? ` · ${srv.filePath}` : ''}) 的异常：`,
             srv.hostStatus && !srv.hostStatus.ready ? `- 宿主状态: ${srv.hostStatus.status}` : '',
+            srv.hostStatus?.error ? `- 宿主报错: ${srv.hostStatus.error}` : '',
+            toolErrSummary,
             probeErr && !probeErr.ok ? `- 探测报错: ${probeErr.error}` : '',
             warnSummary,
           ].filter(Boolean).join('\n');
           await sendDiagnosticToAgent(diagPrompt);
         } else if (action === 'open-tool-runner') {
           const toolName = el.dataset.tool || '';
+          const probeEntry = state.probes.get(key);
+          const toolMeta = (probeEntry?.tools || []).find((item) => item.name === toolName) || null;
+          const defaultArgs = {};
+          const schema = toolMeta?.inputSchema;
+          if (
+            schema?.properties
+            && Array.isArray(schema.required)
+            && schema.required.length > 0
+            && !toolMeta?.hasAuxPane
+            && !toolMeta?.hasGlobal
+          ) {
+            for (const reqKey of schema.required) {
+              const prop = schema.properties[reqKey];
+              if (prop?.type === 'number' || prop?.type === 'integer') defaultArgs[reqKey] = 0;
+              else if (prop?.type === 'boolean') defaultArgs[reqKey] = false;
+              else if (prop?.type === 'array') defaultArgs[reqKey] = [];
+              else if (prop?.type === 'object') defaultArgs[reqKey] = {};
+              else defaultArgs[reqKey] = '';
+            }
+          }
           state.toolRunner = {
             key,
             toolName,
-            argsText: '{}',
+            toolMeta,
+            argsText: Object.keys(defaultArgs).length ? JSON.stringify(defaultArgs, null, 2) : '{}',
             running: false,
             result: null,
           };
@@ -1230,7 +1448,7 @@
         } else if (action === 'close-tool-runner') {
           state.toolRunner = null;
           render();
-        } else if (action === 'run-tool-call' && srv && state.toolRunner?.key === key) {
+        } else if ((action === 'run-tool-call' || action === 'launch-host-app') && srv && state.toolRunner?.key === key) {
           let parsedArgs = {};
           try {
             parsedArgs = state.toolRunner.argsText.trim() ? JSON.parse(state.toolRunner.argsText) : {};
@@ -1241,14 +1459,24 @@
           state.toolRunner.running = true;
           render();
           try {
-            const res = await api('/api/probe/call-tool', {
-              config: srv.config,
-              toolName: state.toolRunner.toolName,
-              args: parsedArgs,
-              pluginRoot: srv.pluginRoot || '',
-              pluginData: srv.pluginData || '',
-            });
-            state.toolRunner.result = res.call;
+            if (action === 'launch-host-app') {
+              const res = await api('/api/host/mcp-app/launch', {
+                serverName: srv.namespacedName || srv.name,
+                toolName: state.toolRunner.toolMeta?.originalName || state.toolRunner.toolName,
+                args: parsedArgs,
+                cascadeId: window.sidecar?.conversationId || '',
+              });
+              state.toolRunner.result = res.call;
+            } else {
+              const res = await api('/api/probe/call-tool', {
+                config: srv.config,
+                toolName: state.toolRunner.toolMeta?.originalName || state.toolRunner.toolName,
+                args: parsedArgs,
+                pluginRoot: srv.pluginRoot || '',
+                pluginData: srv.pluginData || '',
+              });
+              state.toolRunner.result = res.call;
+            }
           } catch (err) {
             state.toolRunner.result = { ok: false, error: err.message };
           } finally {
@@ -1661,6 +1889,14 @@
     $('pr-storage-path').textContent = state.data?.paths?.promptsFile
       ? t('promptStorageLabel', { path: state.data.paths.promptsFile })
       : '';
+    const hostInstrBox = $('pr-host-instructions');
+    const hostInstrText = $('pr-host-instructions-text');
+    const nativeInstr = srv.hostStatus?.instructions || '';
+    if (hostInstrBox && hostInstrText) {
+      hostInstrBox.classList.toggle('hidden', !nativeInstr);
+      hostInstrBox.open = false;
+      hostInstrText.textContent = nativeInstr;
+    }
     $('btn-prompt-delete').classList.toggle('hidden', !pc?.prompt);
     syncPromptEnabledLabel();
     syncPromptModeHint();

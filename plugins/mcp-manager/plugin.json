@@ -1,8 +1,8 @@
 {
   "name": "mcp-manager",
   "displayName": "MCP Manager",
-  "description": "Visual MCP server manager for Antigravity 2.34+: inspect & test MCP Apps (ui://), live-reload host servers, configure global/workspace/plugin MCP servers, and auto-inject per-MCP prompts via hooks.",
-  "version": "1.2.0",
+  "description": "Visual MCP server manager for Antigravity 2.36+: inspect & launch MCP Apps (ui://), live-toggle & reload host servers, configure global/workspace/plugin MCP servers, and auto-inject per-MCP prompts via hooks.",
+  "version": "1.3.0",
   "logo": "assets/logo.svg",
   "author": {
     "name": "xinghaix",

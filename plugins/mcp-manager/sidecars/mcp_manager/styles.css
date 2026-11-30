@@ -132,6 +132,12 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   color: var(--fg-muted);
 }
 
+.host-loading-pill {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, transparent);
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -680,6 +686,52 @@ input:disabled + .switch-track { opacity: 0.45; cursor: not-allowed; }
   align-items: center;
   font-size: 11px;
   color: var(--fg-muted);
+}
+
+.resource-inspect-btn {
+  font-family: var(--mono);
+  cursor: pointer;
+}
+.resource-inspect-btn:hover {
+  filter: brightness(1.08);
+}
+
+.host-instructions-box {
+  border: 1px solid var(--border-col);
+  border-radius: var(--r-sm);
+  background: var(--card-bg);
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--fg-2);
+}
+.host-instructions-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.host-instructions-pre {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--muted-bg);
+  border: 1px solid var(--border-col);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ui-resource-inspector {
+  border: 1px solid color-mix(in srgb, #8b5cf6 30%, var(--card-border-col));
+  border-radius: var(--r-sm);
+  background: var(--card-bg);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
 }
 
 .tool-runner {

@@ -490,6 +490,70 @@ function toNonNegativeIntOrNull(v) {
   return Number.isSafeInteger(n) && n >= 0 ? n : null;
 }
 
+const NUMERIC_THINKING_LEVEL_MAP = {
+  1: 'LOW',
+  2: 'MEDIUM',
+  3: 'HIGH',
+  4: 'XHIGH',
+  100: 'XHIGH'
+};
+
+function normalizeThinkingLevelValue(raw) {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed || null;
+  }
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw > 0) {
+    return NUMERIC_THINKING_LEVEL_MAP[raw] || String(raw);
+  }
+  return null;
+}
+
+/**
+ * 解析 Antigravity 2.36.0+ GetAvailableModels 中 modelExperiments.experiments 携带的
+ * CASCADE_USE_EXPERIMENT_CHECKPOINTER 默认与变体上限（如 Gemini 4 512K、Claude 5.5 256K + claude-1m_840k=840K）。
+ * 严格仅提取结构化数值，绝不保留系统提示词文本。
+ */
+function parseModelExperimentsCheckpointer(modelExperiments) {
+  const exps = modelExperiments?.experiments || modelExperiments;
+  if (!exps || typeof exps !== 'object' || Array.isArray(exps)) {
+    return { defaultMaxTokens: null, variants: null };
+  }
+  let defaultMaxTokens = null;
+  const variants = [];
+  for (const [expKey, expVal] of Object.entries(exps)) {
+    if (!/^CASCADE_USE_EXPERIMENT_CHECKPOINTER(?:\/|$)/.test(expKey)) continue;
+    const rawStr = typeof expVal === 'string'
+      ? expVal
+      : (typeof expVal?.stringValue === 'string' ? expVal.stringValue : null);
+    if (!rawStr) continue;
+    try {
+      const parsed = JSON.parse(rawStr);
+      if (!parsed || typeof parsed !== 'object') continue;
+      const maxTokenLimit = toPositiveIntOrNull(parsed.max_token_limit ?? parsed.maxTokenLimit);
+      const maxOutputTokens = toNonNegativeIntOrNull(parsed.max_output_tokens ?? parsed.maxOutputTokens);
+      const tokenThreshold = toNonNegativeIntOrNull(parsed.token_threshold ?? parsed.tokenThreshold);
+      if (expKey === 'CASCADE_USE_EXPERIMENT_CHECKPOINTER') {
+        if (maxTokenLimit !== null) defaultMaxTokens = maxTokenLimit;
+      } else if (maxTokenLimit !== null) {
+        const variant = expKey.slice('CASCADE_USE_EXPERIMENT_CHECKPOINTER/'.length).trim();
+        if (variant) {
+          variants.push({
+            variant,
+            maxTokenLimit,
+            maxOutputTokens,
+            tokenThreshold
+          });
+        }
+      }
+    } catch { }
+  }
+  return {
+    defaultMaxTokens,
+    variants: variants.length > 0 ? variants : null
+  };
+}
+
 /**
  * 解析 LanguageServerService.GetAvailableModels 响应为安全能力映射表
  * 仅提取数值/枚举/标签元数据，绝不保留敏感或无关负载
@@ -510,6 +574,16 @@ function parseAvailableModelsResponse(raw) {
     const rawId = String(d.model || d.modelId || entryKey || '').trim();
     if (!rawId) continue;
     const normKey = normalizeModelKeyForCap(rawId);
+    const ckpt = parseModelExperimentsCheckpointer(d.modelExperiments || d.model_experiments);
+    const cwOpts = Array.isArray(d.contextWindowOptions) && d.contextWindowOptions.length > 0
+      ? d.contextWindowOptions
+          .filter(o => o && typeof o === 'object' && typeof o.name === 'string' && o.name.trim())
+          .map(o => ({
+            name: o.name.trim(),
+            ...(typeof o.description === 'string' && o.description.trim() ? { description: o.description.trim() } : {}),
+            ...(typeof o.expensive === 'boolean' ? { expensive: o.expensive } : {})
+          }))
+      : null;
     const entry = {
       modelId: rawId,
       normalizedId: normKey,
@@ -518,7 +592,10 @@ function parseAvailableModelsResponse(raw) {
       maxOutputTokens: toNonNegativeIntOrNull(d.maxOutputTokens ?? d.max_output_tokens),
       thinkingBudget: toNonNegativeIntOrNull(d.thinkingBudget ?? d.thinking_budget),
       minThinkingBudget: toNonNegativeIntOrNull(d.minThinkingBudget ?? d.min_thinking_budget),
-      thinkingLevel: typeof (d.thinkingLevel ?? d.thinking_level) === 'string' ? (d.thinkingLevel ?? d.thinking_level) : null,
+      thinkingLevel: normalizeThinkingLevelValue(d.thinkingLevel ?? d.thinking_level),
+      supportsAdaptiveThinking: typeof (d.supportsAdaptiveThinking ?? d.supports_adaptive_thinking) === 'boolean'
+        ? Boolean(d.supportsAdaptiveThinking ?? d.supports_adaptive_thinking)
+        : null,
       supportsModelInfoOverride: typeof (d.supportsModelInfoOverride ?? d.supports_model_info_override) === 'boolean'
         ? Boolean(d.supportsModelInfoOverride ?? d.supports_model_info_override)
         : null,
@@ -527,6 +604,9 @@ function parseAvailableModelsResponse(raw) {
       recommended: typeof d.recommended === 'boolean' ? d.recommended : null,
       tagTitle: typeof (d.tagTitle ?? d.tag_title) === 'string' ? (d.tagTitle ?? d.tag_title).trim() : null,
       tagDescription: typeof (d.tagDescription ?? d.tag_description) === 'string' ? (d.tagDescription ?? d.tag_description).trim() : null,
+      ...(cwOpts && cwOpts.length > 0 ? { contextWindowOptions: cwOpts } : {}),
+      ...(ckpt.defaultMaxTokens !== null ? { experimentCheckpointerMaxTokens: ckpt.defaultMaxTokens } : {}),
+      ...(ckpt.variants ? { experimentCheckpointerVariants: ckpt.variants } : {}),
       capabilitySource: 'get_available_models'
     };
     if (normKey) out[normKey] = entry;
@@ -565,7 +645,7 @@ function extractObservedModelInfoFromSteps(steps) {
       maxOutputTokens,
       thinkingBudget: toNonNegativeIntOrNull(mi.thinkingBudget ?? mi.thinking_budget),
       minThinkingBudget: toNonNegativeIntOrNull(mi.minThinkingBudget ?? mi.min_thinking_budget),
-      thinkingLevel: typeof (mi.thinkingLevel ?? mi.thinking_level) === 'string' ? (mi.thinkingLevel ?? mi.thinking_level) : null,
+      thinkingLevel: normalizeThinkingLevelValue(mi.thinkingLevel ?? mi.thinking_level),
       capabilitySource: 'step_model_info'
     };
   }
@@ -608,8 +688,20 @@ function mergeModelCapabilitiesIntoConfigs(configs, availableMap = null, stepCap
     if (next.thinkingBudget == null && cap.thinkingBudget != null) next.thinkingBudget = cap.thinkingBudget;
     if (next.minThinkingBudget == null && cap.minThinkingBudget != null) next.minThinkingBudget = cap.minThinkingBudget;
     if (!next.thinkingLevel && cap.thinkingLevel) next.thinkingLevel = cap.thinkingLevel;
+    if (next.supportsAdaptiveThinking == null && cap.supportsAdaptiveThinking != null) {
+      next.supportsAdaptiveThinking = cap.supportsAdaptiveThinking;
+    }
     if (next.supportsModelInfoOverride == null && cap.supportsModelInfoOverride != null) {
       next.supportsModelInfoOverride = cap.supportsModelInfoOverride;
+    }
+    if (!next.contextWindowOptions && Array.isArray(cap.contextWindowOptions) && cap.contextWindowOptions.length > 0) {
+      next.contextWindowOptions = cap.contextWindowOptions;
+    }
+    if (next.experimentCheckpointerMaxTokens == null && cap.experimentCheckpointerMaxTokens != null) {
+      next.experimentCheckpointerMaxTokens = cap.experimentCheckpointerMaxTokens;
+    }
+    if (!next.experimentCheckpointerVariants && Array.isArray(cap.experimentCheckpointerVariants) && cap.experimentCheckpointerVariants.length > 0) {
+      next.experimentCheckpointerVariants = cap.experimentCheckpointerVariants;
     }
     if (!next.modelProvider && cap.modelProvider) next.modelProvider = cap.modelProvider;
     if (!next.capabilitySource && cap.capabilitySource) next.capabilitySource = cap.capabilitySource;
@@ -671,7 +763,14 @@ function sanitizeCascadeModelConfig(c) {
     maxOutputTokens: toNonNegativeIntOrNull(c.maxOutputTokens ?? c.max_output_tokens),
     thinkingBudget: toNonNegativeIntOrNull(c.thinkingBudget ?? c.thinking_budget),
     minThinkingBudget: toNonNegativeIntOrNull(c.minThinkingBudget ?? c.min_thinking_budget),
-    thinkingLevel: typeof (c.thinkingLevel ?? c.thinking_level) === 'string' ? (c.thinkingLevel ?? c.thinking_level) : null,
+    thinkingLevel: normalizeThinkingLevelValue(c.thinkingLevel ?? c.thinking_level),
+    supportsAdaptiveThinking: typeof (c.supportsAdaptiveThinking ?? c.supports_adaptive_thinking) === 'boolean'
+      ? Boolean(c.supportsAdaptiveThinking ?? c.supports_adaptive_thinking)
+      : null,
+    experimentCheckpointerMaxTokens: toPositiveIntOrNull(c.experimentCheckpointerMaxTokens),
+    experimentCheckpointerVariants: Array.isArray(c.experimentCheckpointerVariants) && c.experimentCheckpointerVariants.length > 0
+      ? c.experimentCheckpointerVariants
+      : undefined,
     supportsModelInfoOverride: typeof (c.supportsModelInfoOverride ?? c.supports_model_info_override) === 'boolean'
       ? Boolean(c.supportsModelInfoOverride ?? c.supports_model_info_override)
       : null,
@@ -5099,7 +5198,13 @@ async function fetchQuotaSnapshotFromHost(options = {}) {
           tierId: prevRaw.planStatus.tierId || null,
           teamsTier: prevRaw.planStatus.teamsTier || null,
           tierName: prevRaw.planStatus.tierName || null,
-          planName: prevRaw.planStatus.planName || null
+          planName: prevRaw.planStatus.planName || null,
+          ...(Array.isArray(prevRaw.planStatus.availableCredits) && prevRaw.planStatus.availableCredits.length > 0
+            ? { availableCredits: prevRaw.planStatus.availableCredits }
+            : {}),
+          ...(prevRaw.planStatus.clientExperienceTag
+            ? { clientExperienceTag: prevRaw.planStatus.clientExperienceTag }
+            : {})
         } : null,
         snapshot,
         groupedModels: snapshot?.groupedModels || null,
@@ -5158,7 +5263,13 @@ async function fetchQuotaSnapshotFromHost(options = {}) {
         tierId: parsedPlan.tierId || null,
         teamsTier: parsedPlan.teamsTier || null,
         tierName: parsedPlan.tierName || null,
-        planName: parsedPlan.planName || null
+        planName: parsedPlan.planName || null,
+        ...(Array.isArray(parsedPlan.availableCredits) && parsedPlan.availableCredits.length > 0
+          ? { availableCredits: parsedPlan.availableCredits }
+          : {}),
+        ...(parsedPlan.clientExperienceTag
+          ? { clientExperienceTag: parsedPlan.clientExperienceTag }
+          : {})
       } : null,
       snapshot,
       groupedModels: snapshot?.groupedModels || null,
@@ -11911,5 +12022,9 @@ module.exports = {
   applyContextUnlockAsync,
   restoreContextUnlock,
   restoreContextUnlockAsync,
-  CONTEXT_UNLOCK_AUTHOR
+  CONTEXT_UNLOCK_AUTHOR,
+  normalizeThinkingLevelValue,
+  parseModelExperimentsCheckpointer,
+  parseAvailableModelsResponse,
+  mergeModelCapabilitiesIntoConfigs
 };

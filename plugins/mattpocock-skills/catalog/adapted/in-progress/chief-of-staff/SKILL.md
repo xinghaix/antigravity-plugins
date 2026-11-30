@@ -75,4 +75,4 @@ Be relentless in improving the environment. Use every user message as an excuse 
 
 ## Antigravity Native Runtime Notes
 
-- **Antigravity 2.34+ `schedule` + `run_workflow` / `swarm` mapping**: Map recurring briefings and inbox scans to `schedule(CronExpression=..., IsDaemon=True)`, and fan out per-stream repo/issue checks concurrently via `run_workflow` or `swarm`.
+- **Antigravity 2.36+ `schedule` / `automation` + `swarm` mapping**: Map in-session recurring checks to `schedule(CronExpression=..., IsDaemon=True)`, persistent cross-session crons to the built-in `automation` skill (`sidecar.json` with `"builtin": "schedule"` and `"args": ["CRON_TZ=<IANA-zone> <cron>", "agentapi", "new-conversation", "--", "<prompt>"]`), and multi-stream repo/issue work to `run_workflow` or channelized `swarm` (`swarm{action:"channel"}`).

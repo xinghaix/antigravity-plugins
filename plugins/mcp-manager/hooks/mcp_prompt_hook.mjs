@@ -99,16 +99,41 @@ function normalizeNameSet(configuredNames) {
 }
 
 /**
- * Scan installed/builtin plugin mcp_config.json files to map Antigravity 2.34+
+ * Collect deduplicated normalized workspace paths from hook payload (`workspacePaths` + `cwd` fallback).
+ */
+export function resolveEffectiveWorkspacePaths(payload = {}) {
+  const out = [];
+  const push = (raw) => {
+    const p = normalizeWorkspacePath(raw);
+    if (p && !out.includes(p)) out.push(p);
+  };
+  if (Array.isArray(payload?.workspacePaths)) {
+    for (const ws of payload.workspacePaths) push(ws);
+  }
+  if (typeof payload?.cwd === 'string' && payload.cwd.trim()) {
+    push(payload.cwd);
+  }
+  return out;
+}
+
+/**
+ * Scan installed, workspace, and builtin plugin mcp_config.json files to map Antigravity 2.36+
  * `<pluginSlug>_<serverName>` host identifiers back to their raw server names.
  */
-export function buildPluginServerAliasMap({ homeDir = homedir(), configRoot } = {}) {
+export function buildPluginServerAliasMap({ homeDir = homedir(), configRoot, workspacePaths = [] } = {}) {
   const root = resolveConfigRoot({ homeDir, configRoot });
   const map = new Map();
-  const pluginRoots = [
+  const pluginRoots = [];
+  if (Array.isArray(workspacePaths)) {
+    for (const rawWs of workspacePaths) {
+      const ws = normalizeWorkspacePath(rawWs);
+      if (ws) pluginRoots.push(join(ws, '.agents', 'plugins'));
+    }
+  }
+  pluginRoots.push(
     join(root, 'plugins'),
     join(homeDir, '.gemini', 'antigravity', 'builtin', 'plugins'),
-  ];
+  );
   for (const pRoot of pluginRoots) {
     if (!existsSync(pRoot)) continue;
     let dirs = [];
@@ -321,9 +346,10 @@ function normalizeWorkspacePath(ws) {
  */
 export function isServerDisabledInConfigs(
   serverName,
-  { homeDir = homedir(), configRoot, workspacePaths = [] } = {},
+  { homeDir = homedir(), configRoot, workspacePaths = [], cwd = '' } = {},
 ) {
   const root = resolveConfigRoot({ homeDir, configRoot });
+  const effectiveWorkspaces = resolveEffectiveWorkspacePaths({ workspacePaths, cwd });
   let foundCount = 0;
   let enabledCount = 0;
 
@@ -352,18 +378,15 @@ export function isServerDisabledInConfigs(
     }
   };
 
-  if (Array.isArray(workspacePaths)) {
-    for (const rawWs of workspacePaths) {
-      const ws = normalizeWorkspacePath(rawWs);
-      if (!ws) continue;
-      inspectMcpMap(readJsonObjSafe(join(ws, '.agents', 'mcp_config.json')), false);
-    }
+  for (const ws of effectiveWorkspaces) {
+    inspectMcpMap(readJsonObjSafe(join(ws, '.agents', 'mcp_config.json')), false);
   }
 
   inspectMcpMap(readJsonObjSafe(join(root, 'mcp_config.json')), false);
 
   const disabledOverride = readPluginDisabledMap(root);
   const pluginRoots = [
+    ...effectiveWorkspaces.map((ws) => join(ws, '.agents', 'plugins')),
     join(root, 'plugins'),
     join(homeDir, '.gemini', 'antigravity', 'builtin', 'plugins'),
   ];
@@ -407,6 +430,14 @@ export function formatInjectedSystemMessage(entries) {
     '',
     ...blocks.flatMap((b, i) => (i === 0 ? [b] : ['', b])),
   ].join('\n');
+}
+
+/**
+ * Format concise user-facing markdown badge for Antigravity 2.36+ `metadata.user_markdown`.
+ */
+export function formatInjectedUserMarkdown(entries) {
+  const labels = entries.map(({ serverName }) => `\`${serverName}\``).join(', ');
+  return `**MCP Manager**: Injected custom instructions for ${labels}`;
 }
 
 /**
@@ -520,7 +551,12 @@ export function handleHookEvent(payload, opts = {}) {
   }
 
   const activeNames = new Set(activeMap.keys());
-  const aliasMap = buildPluginServerAliasMap({ homeDir, configRoot });
+  const effectiveWorkspaces = resolveEffectiveWorkspacePaths(payload);
+  const aliasMap = buildPluginServerAliasMap({
+    homeDir,
+    configRoot,
+    workspacePaths: effectiveWorkspaces,
+  });
   const convId = payload?.conversationId || 'default';
   const sPath = sessionFilePath(stateDir, convId);
   const sessionState = loadSessionState(sPath, convId);
@@ -535,7 +571,7 @@ export function handleHookEvent(payload, opts = {}) {
       if (isServerDisabledInConfigs(serverName, {
         homeDir,
         configRoot,
-        workspacePaths: payload?.workspacePaths || [],
+        workspacePaths: effectiveWorkspaces,
       })) {
         continue;
       }
@@ -553,6 +589,9 @@ export function handleHookEvent(payload, opts = {}) {
         {
           systemMessage: {
             systemMessage: formatInjectedSystemMessage(toInject),
+            metadata: {
+              user_markdown: formatInjectedUserMarkdown(toInject),
+            },
           },
         },
       ],
@@ -636,7 +675,7 @@ export function handleHookEvent(payload, opts = {}) {
       if (isServerDisabledInConfigs(srv, {
         homeDir,
         configRoot,
-        workspacePaths: payload?.workspacePaths || [],
+        workspacePaths: effectiveWorkspaces,
       })) {
         continue;
       }
@@ -657,6 +696,9 @@ export function handleHookEvent(payload, opts = {}) {
           {
             systemMessage: {
               systemMessage: formatInjectedSystemMessage(toInject),
+              metadata: {
+                user_markdown: formatInjectedUserMarkdown(toInject),
+              },
             },
           },
         ],

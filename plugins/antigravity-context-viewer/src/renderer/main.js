@@ -1065,7 +1065,7 @@
         box.style.top = `${Math.max(0, rect.top + verticalPad)}px`;
         box.style.height = `${Math.max(0, Math.min(window.innerHeight, rect.bottom) - Math.max(0, rect.top + verticalPad) - verticalPad)}px`;
         if (id === hover) {
-          const row = Array.from(document.querySelectorAll('[data-testid="conversation-row-sidebar"][data-cascade-id]'))
+          const row = Array.from(document.querySelectorAll('[data-testid="conversation-row-sidebar"][data-cascade-id], [data-testid^="conversation-row-"][data-cascade-id]'))
             .find(node => sameRouteId(node.getAttribute('data-cascade-id'), id));
           const message = pane.content.querySelector('[data-testid="user-message"], [data-testid="user-input"], [data-testid="chat-message-user"]');
           const title = (row?.textContent?.trim() || message?.textContent?.trim() || '').replace(/[（）()]/g, '').slice(0, 180);
@@ -1272,12 +1272,12 @@
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-2';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.3-2';
+      : 'v0.9.3-3';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -2085,7 +2085,8 @@
 
   function isAuxSidebarExpanded() {
     try {
-      const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]');
+      const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]')
+        || document?.querySelector?.('[data-testid="mobile-toggle-aux-sidebar"]');
       if (auxToggle?.getAttribute?.('aria-expanded') === 'true') return true;
       if (document?.querySelector?.('[data-side-panel-open="true"], [data-aux-pane-open="true"]')) return true;
       return Boolean(findAuxSidebarContainer());
@@ -2095,7 +2096,8 @@
   async function ensureAuxSidebarExpanded({ timeoutMs = 1000 } = {}) {
     const existing = findAuxSidebarContainer();
     if (existing) return existing;
-    const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]');
+    const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]')
+      || document?.querySelector?.('[data-testid="mobile-toggle-aux-sidebar"]');
     if (auxToggle && !isAuxSidebarExpanded()) {
       try { auxToggle.click(); } catch { }
     }
@@ -3631,7 +3633,7 @@
           const rightGroup = host.parentElement;
           if (rightGroup && rightGroup !== titlebar) {
             const auxOpen = typeof document.querySelector === 'function' && Boolean(
-              document.querySelector('[data-testid="aux-pane-sash"], [data-aux-pane-open="true"], [data-side-panel-open="true"], [data-testid="toggle-aux-sidebar"][aria-expanded="true"]')
+              document.querySelector('[data-testid="sash-drag-handle"], [data-testid="sash-drag-shield"], [data-testid="aux-pane-sash"], [data-aux-pane-open="true"], [data-side-panel-open="true"], [data-testid="toggle-aux-sidebar"][aria-expanded="true"], [data-testid="mobile-toggle-aux-sidebar"][aria-expanded="true"]')
             );
             const root = typeof document.querySelector === 'function'
               ? document.querySelector('div.h-screen.w-screen, .agy-layout-vars')
@@ -10156,11 +10158,31 @@
       rawEffortAttr = effortEl.getAttribute?.('data-effort') || effortEl.textContent?.trim() || null;
     }
 
+    const attrModelLabel = typeof trigger.getAttribute === 'function'
+      ? String(trigger.getAttribute('data-model-label') || '').trim()
+      : '';
+    const attrContextWindow = typeof trigger.getAttribute === 'function'
+      ? (String(trigger.getAttribute('data-context-window') || '').trim() || null)
+      : null;
+
     const clone = trigger.cloneNode ? trigger.cloneNode(true) : trigger;
     const svgs = clone.querySelectorAll ? clone.querySelectorAll('svg, [aria-hidden="true"]') : [];
     if (svgs && svgs.forEach) svgs.forEach(s => s.remove());
-    const rawText = (clone.textContent || '').trim();
+    const rawText = (clone.textContent || '').trim() || attrModelLabel;
     if (!rawText) return null;
+
+    // Antigravity 2.36.0+ model-selector-trigger 会在尾部附加 ` · <contextWindow>`（如 `Claude Opus 5.5 High · 1M`）
+    let parsedText = rawText;
+    let detectedContextWindow = attrContextWindow;
+    if (attrContextWindow) {
+      const escCw = attrContextWindow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      parsedText = parsedText.replace(new RegExp(`\\s*[·•]\\s*${escCw}\\s*$`, 'i'), '').trim() || parsedText;
+    }
+    const cwTrailMatch = parsedText.match(/^(.*?)\s*[·•]\s*(\d+(?:\.\d+)?\s*[kKmM](?:\s*(?:ctx|context|tokens?))?)\s*$/);
+    if (cwTrailMatch && cwTrailMatch[1].trim()) {
+      parsedText = cwTrailMatch[1].trim();
+      if (!detectedContextWindow) detectedContextWindow = cwTrailMatch[2].trim();
+    }
 
     const effortCaseMap = {
       'extra high': 'Extra High',
@@ -10175,7 +10197,7 @@
     };
     const MODEL_SERIES_PAREN_RE = /^(?:carbon|argon|neon|orchestrator|hydrogen|flash|pro|preview|thinking|beta)$/i;
 
-    let baseText = rawText;
+    let baseText = parsedText;
     let effortToken = rawEffortAttr;
     let hasExplicitUnknownEffort = false;
 
@@ -10187,19 +10209,19 @@
       }
     }
 
-    const mParen = rawText.match(/^(.*?)\s*[（(](Extra High|XHigh|Low|Medium|High|Extra|Minimal|Max)[)）]\s*$/i);
+    const mParen = parsedText.match(/^(.*?)\s*[（(](Extra High|XHigh|Low|Medium|High|Extra|Minimal|Max)[)）]\s*$/i);
     if (mParen) {
-      baseText = mParen[1].trim() || rawText;
+      baseText = mParen[1].trim() || parsedText;
       if (!effortToken && !hasExplicitUnknownEffort) effortToken = mParen[2];
     } else {
-      const mTrail = rawText.match(/^(.*?)\s+(Extra High|XHigh|Low|Medium|High|Minimal|Max)\s*$/i);
+      const mTrail = parsedText.match(/^(.*?)\s+(Extra High|XHigh|Low|Medium|High|Minimal|Max)\s*$/i);
       if (mTrail) {
-        baseText = mTrail[1].trim() || rawText;
+        baseText = mTrail[1].trim() || parsedText;
         if (!effortToken && !hasExplicitUnknownEffort) effortToken = mTrail[2];
       } else {
-        const mAnyParen = rawText.match(/^(.*?)\s*[（(]([^()]{1,24})[)）]\s*$/);
+        const mAnyParen = parsedText.match(/^(.*?)\s*[（(]([^()]{1,24})[)）]\s*$/);
         if (mAnyParen && !MODEL_SERIES_PAREN_RE.test(mAnyParen[2].trim())) {
-          baseText = mAnyParen[1].trim() || rawText;
+          baseText = mAnyParen[1].trim() || parsedText;
           hasExplicitUnknownEffort = true;
         }
       }
@@ -10207,7 +10229,7 @@
     const normEffort = effortToken
       ? (effortCaseMap[String(effortToken).trim().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').toLowerCase()] || effortToken)
       : null;
-    const parenLabel = (normEffort && baseText && !/[（(][^()]+[)）]\s*$/.test(baseText)) ? `${baseText} (${normEffort})` : rawText;
+    const parenLabel = (normEffort && baseText && !/[（(][^()]+[)）]\s*$/.test(baseText)) ? `${baseText} (${normEffort})` : parsedText;
 
     const configs = Array.isArray(state.cascadeModelConfigs)
       ? state.cascadeModelConfigs
@@ -10220,7 +10242,7 @@
       if (c1) knownIdSet.add(c1);
       if (c2) knownIdSet.add(c2);
     }
-    const BUILTIN_MODEL_RE = /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?m(?:40[0-5]|41[7-9]|427|437|438|52[5-8]|53[0-7]|578|66[7-9]|670|681)|m(?:40[0-5]|41[7-9]|427|437|438|52[5-8]|53[0-7]|578|66[7-9]|670|681)|gemini-flash-worker-agy|gemini[-.\s_]*(?:4|3\.8|3\.5|3\.1)[-\s_]*(?:neon|hydrogen|argon|carbon|flash|pro)|claude[-.\s_]*(?:opus|sonnet)[-\s_]*5[._-]5|gpt[-.\s_]*oss[-.\s_]*120b|orchestrator\s*[（(](?:neon|argon|carbon|hydrogen)[)）])(?=$|[^a-z0-9])/i;
+    const BUILTIN_MODEL_RE = /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?m(?:18|21|50|198|31[89]|32[02]|40[0-5]|41[7-9]|427|437|438|52[5-8]|53[0-7]|578|66[7-9]|670|681)|m(?:18|21|50|198|31[89]|32[02]|40[0-5]|41[7-9]|427|437|438|52[5-8]|53[0-7]|578|66[7-9]|670|681)|(?:model_)?openai_gpt_oss_120b_medium|gemini-flash-worker-agy|gemini-pro-orchestrator(?:-(?:neon|argon|carbon))?|gemini[-.\s_]*(?:4|3\.8|3\.5|3\.1|3)[-\s_]*(?:neon|hydrogen|argon|carbon|flash(?:[-\s_]*(?:lite|image))?|pro)|claude[-.\s_]*(?:opus|sonnet)[-\s_]*5[._-]5|gpt[-.\s_]*oss[-.\s_]*120b|orchestrator\s*[（(](?:neon|argon|carbon|hydrogen)[)）])(?=$|[^a-z0-9])/i;
 
     const resolveConfigMatchOnly = (cand) => {
       if (!cand) return null;
@@ -10328,6 +10350,7 @@
         effort: normEffort || null,
         effortUnknown: hasExplicitUnknownEffort,
         isUnknownModel: true,
+        contextWindow: detectedContextWindow || null,
         role,
         source: 'dom_trigger'
       };
@@ -10361,6 +10384,7 @@
       effort: resolvedEffort,
       effortUnknown,
       isUnknownModel: false,
+      contextWindow: detectedContextWindow || null,
       role,
       source: 'dom_trigger'
     };
@@ -21054,7 +21078,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-2';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -21248,7 +21272,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       if (state.disposed) return;
       if (res && res.ok) {
-        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-2';
+        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
         const nextVer = res.version || res.targetVersion || res.installedVersion || cachedLatestRelease?.latestVersion || fallbackVer;
         const nextDisplayVer = formatDisplayVersion(nextVer);
         lastApplyUpdateResult = res;
@@ -26726,7 +26750,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         state.requestBusy = false;
         const latestRecNow = resolveLatestSessionCallRecord();
         const isStreamingNow = Boolean((latestRecNow && latestRecNow.status === 'streaming') || state.compacting);
-        const nextDelay = document.hidden ? 15000 : (isStreamingNow ? 1000 : 3000);
+        const awaitingAuthBootstrap = !getRendererCsrfToken();
+        const nextDelay = awaitingAuthBootstrap ? 800 : (document.hidden ? 15000 : (isStreamingNow ? 1000 : 3000));
         state.requestNext = Date.now() + nextDelay;
         render();
       }
@@ -26922,6 +26947,32 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const maxOutputTokens = d.maxOutputTokens != null && Number.isSafeInteger(Number(d.maxOutputTokens)) && Number(d.maxOutputTokens) >= 0
           ? Number(d.maxOutputTokens)
           : null;
+        const rawThinking = d.thinkingLevel ?? d.thinking_level;
+        const thinkingLevel = typeof rawThinking === 'string'
+          ? (rawThinking.trim() || null)
+          : (typeof rawThinking === 'number' && Number.isInteger(rawThinking) && rawThinking > 0
+            ? ({ 1: 'LOW', 2: 'MEDIUM', 3: 'HIGH', 4: 'XHIGH', 100: 'XHIGH' }[rawThinking] || String(rawThinking))
+            : null);
+        let experimentCheckpointerMaxTokens = null;
+        let experimentCheckpointerVariants = null;
+        const rawExps = d.modelExperiments?.experiments;
+        if (rawExps && typeof rawExps === 'object') {
+          const variants = [];
+          for (const [expKey, expVal] of Object.entries(rawExps)) {
+            if (!/^CASCADE_USE_EXPERIMENT_CHECKPOINTER(?:\/|$)/.test(expKey)) continue;
+            const strVal = typeof expVal === 'string' ? expVal : expVal?.stringValue;
+            if (typeof strVal !== 'string') continue;
+            try {
+              const p = JSON.parse(strVal);
+              const lim = Number(p?.max_token_limit ?? p?.maxTokenLimit);
+              if (Number.isSafeInteger(lim) && lim > 0) {
+                if (expKey === 'CASCADE_USE_EXPERIMENT_CHECKPOINTER') experimentCheckpointerMaxTokens = lim;
+                else variants.push({ variant: expKey.slice('CASCADE_USE_EXPERIMENT_CHECKPOINTER/'.length), maxTokenLimit: lim });
+              }
+            } catch { }
+          }
+          if (variants.length > 0) experimentCheckpointerVariants = variants;
+        }
         const rec = {
           modelId: rawId,
           displayName: d.displayName || null,
@@ -26929,7 +26980,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           maxOutputTokens,
           thinkingBudget: d.thinkingBudget ?? null,
           minThinkingBudget: d.minThinkingBudget ?? null,
-          thinkingLevel: d.thinkingLevel || null,
+          thinkingLevel,
+          supportsAdaptiveThinking: typeof d.supportsAdaptiveThinking === 'boolean' ? d.supportsAdaptiveThinking : null,
+          ...(Array.isArray(d.contextWindowOptions) && d.contextWindowOptions.length > 0 ? { contextWindowOptions: d.contextWindowOptions } : {}),
+          ...(experimentCheckpointerMaxTokens !== null ? { experimentCheckpointerMaxTokens } : {}),
+          ...(experimentCheckpointerVariants ? { experimentCheckpointerVariants } : {}),
           supportsModelInfoOverride: typeof d.supportsModelInfoOverride === 'boolean' ? d.supportsModelInfoOverride : null,
           capabilitySource: 'get_available_models'
         };

@@ -196,8 +196,8 @@ function buildNativeNotes({ skillName }) {
 
   if (skillName === 'code-review') {
     notes.push(
-      '- **Subagent execution**: Dispatch `mp-standards-reviewer` and `mp-spec-reviewer` in parallel using `invoke_subagent` (`Workspace: "inherit"`). Both are read-only leaf subagents without subagent-spawning permissions, preventing recursive `/code-review` loops. Stop calling tools after dispatching and wait for Antigravity reactive wakeup.',
-      '- **Structured `run_workflow` option (Antigravity 2.34+)**: When reviewing large branches or automating verdicts in a pipeline, you can run `parallel(["standards", "spec"], ...)` via `run_workflow` with `type_name="mp-standards-reviewer"` and `type_name="mp-spec-reviewer"` and strict JSON verdict `schema` outputs.',
+      '- **Subagent execution**: Dispatch `mp-standards-reviewer` and `mp-spec-reviewer` in parallel using `invoke_subagent` (`Workspace: "inherit"`, optional `Model: "inherit" | "flash_lite" | "flash" | "pro"`). Both are read-only leaf subagents without subagent-spawning permissions, preventing recursive `/code-review` loops. Stop calling tools after dispatching and wait for Antigravity reactive wakeup.',
+      '- **Structured stateful `run_workflow` option (Antigravity 2.36+)**: When reviewing large branches or automating fix-and-reverify loops, create stateful multi-turn agents (`std_rev = agent(..., type_name="mp-standards-reviewer")`, `spec_rev = agent(..., type_name="mp-spec-reviewer")`), run them via `parallel([std_rev, spec_rev], ...)`, re-verify in context after fixes, and clean up with `del std_rev, spec_rev`.',
     );
   }
   if (skillName === 'research') {
@@ -207,46 +207,46 @@ function buildNativeNotes({ skillName }) {
   }
   if (skillName === 'implement-spec') {
     notes.push(
-      '- **Antigravity 2.34+ Orchestration Modes** (pick the lightest fit for the DAG):',
-      '  - **Mode A · Topological Wave Runner (`run_workflow`, recommended for 3+ tickets)**: Read the `run-workflow` skill and execute topological waves deterministically in Python: `phase("Wave N")`, `await parallel(wave_tickets, lambda t: agent(..., workspace="share", schema=...))`, run a wave-merger/test turn, then close with `parallel` `mp-standards-reviewer` + `mp-spec-reviewer`. Pass sparse file-path pointers (`spec.md`, ticket `.md`, `GLOSSARY.md`) in every agent prompt because workflow agents do not share conversation history.',
-      '  - **Mode B · Collaborative Board (`swarm`, for cross-worker contract coordination)**: Read `swarm_pane`, spawn workers via `swarm(action="add", workspace="share", name=...)`, and publish `<appData>/brain/<conversationId>/.system_generated/swarm/plan.json` (`goal`, `tasks`, `threads`) so Antigravity\'s Swarm Overview UI tracks wave progress live.',
-      '  - **Mode C · Lightweight Subagents (`invoke_subagent`)**: For 1–2 tickets, launch `invoke_subagent` with `TypeName: "self"` and `Workspace: "share"` (no polling needed; reactive wakeup notifies on completion). Use `mp-explorer` before dispatching to inspect hotspots read-only.',
+      '- **Antigravity 2.36+ Orchestration Modes** (pick the lightest fit for the DAG):',
+      '  - **Mode A · Topological Wave Runner (`run_workflow`, recommended for 3+ tickets)**: Read the `run-workflow` skill and execute topological waves deterministically in Python: `phase("Wave N")`, `await parallel(wave_tickets, lambda t: agent(..., workspace="share", model="inherit"|"flash_lite"|"flash"|"pro", schema=...))`, run a wave-merger/test turn, then close with stateful `mp-standards-reviewer` + `mp-spec-reviewer` (re-verifying after fixes and releasing via `del`). Pass sparse file-path pointers (`spec.md`, ticket `.md`, `GLOSSARY.md`) in every agent prompt because workflow agents do not share conversation history.',
+      '  - **Mode B · Collaborative Board (`swarm`, for cross-worker contract coordination)**: Read `swarm_pane`, spawn workers via `swarm{action:"add", workspace="share", name=...}` (use `fork:"coordinator"` for warm context, `tasks:[...]` for sharded pools, and `swarm{action:"channel"}` + `@#channel` when >8 workers or multi-area so `main` stays quiet), and publish `<appData>/brain/<conversationId>/.system_generated/swarm/plan.json` (`goal`, `tasks`, `threads` — do **not** add a `narrator` when using `swarm_pane` unless the user asks). Enforce `[done]` + `#seq` peer-to-peer handoffs, switch models on quota exhaustion via `swarm{action:"model"}` (never `kill`+re-`add`), and ask UI workers to flag screenshots as `Screenshot: <abs path under worker brain dir> | <caption <=10 words>`.',
+      '  - **Mode C · Lightweight Subagents (`invoke_subagent`)**: For 1–2 tickets, launch `invoke_subagent` with `TypeName: "self"`, `Workspace: "share"`, and optional `Model: "inherit" | "flash_lite" | "flash" | "pro"` (no polling needed; reactive wakeup notifies on completion). Use `mp-explorer` before dispatching to inspect hotspots read-only.',
       '- **Visual DAG Waves**: Users can inspect computed topological ticket waves and generate ready-to-run `run_workflow` / `swarm` scripts in `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`.',
     );
   }
   if (skillName === 'codebase-design') {
     notes.push(
-      '- **Design-it-twice orchestration (`run_workflow` / `invoke_subagent`)**: Explore radically contrasting module seams in parallel via `run_workflow` `parallel(...)` (`workspace="inherit"` for read-only interface proposals or `"share"` for code prototypes) or parallel `invoke_subagent` calls.',
+      '- **Design-it-twice orchestration (`run_workflow` / `invoke_subagent`)**: Explore radically contrasting module seams in parallel via `run_workflow` `parallel(...)` (`workspace="inherit"` for read-only interface proposals or `"share"` for code prototypes, tuning `model="pro"` when needed) or parallel `invoke_subagent` calls.',
     );
   }
   if (skillName === 'wayfinder') {
     notes.push(
-      '- **Parallel primary-source fan-out (`run_workflow` + `mp-researcher`)**: When clearing 3+ independent decision unknowns simultaneously, use `run_workflow` `parallel()` dispatching `type_name="mp-researcher"` agents with structured citation schemas, and use `mp-explorer` for read-only codebase checks.',
+      '- **Parallel primary-source fan-out (`run_workflow` + `mp-researcher`)**: When clearing 3+ independent decision unknowns simultaneously, use `run_workflow` `parallel()` dispatching `type_name="mp-researcher"` agents (with `model="flash"` or `"pro"` and structured citation schemas), and use `mp-explorer` for read-only codebase checks.',
     );
   }
   if (skillName === 'triage') {
     notes.push(
-      '- **Batch triage pipeline (`run_workflow`)**: When triaging a backlog of open issues or PRs at once, use `run_workflow` `parallel()` (with lighter `model="flash"` if appropriate) to deduplicate and gather evidence before interactive verification.',
+      '- **Batch triage pipeline (`run_workflow`, Antigravity 2.36+)**: When triaging a backlog of open issues or PRs at once, use `run_workflow` `parallel()` with `model="flash_lite"` or `"flash"` (and `WaitMsBeforeAsync=10000` for fast `call_tool` lookups) to deduplicate and gather evidence before interactive verification.',
     );
   }
   if (skillName === 'diagnosing-bugs') {
     notes.push(
-      '- **Isolated reproducer & fact-finding**: Use `mp-explorer` via `invoke_subagent` for read-only trace/log investigation without filling the main diagnostic window, or `run_workflow` when bisecting multiple candidate hypotheses in parallel.',
+      '- **Isolated reproducer & `trajectory()` evidence mining (Antigravity 2.36+)**: Use `mp-explorer` via `invoke_subagent` for read-only trace/log investigation, or launch `run_workflow` with `await trajectory(tools=["run_command"], last=20)` to mine prior failed command outputs without rerunning slow reproducers and fan out candidate hypothesis checks in `parallel()` (`model="flash_lite"`).',
     );
   }
   if (skillName === 'loop-me') {
     notes.push(
-      '- **Antigravity 2.34+ stateful Generator ↔ Verifier loop (`run_workflow`)**: Read the `run-workflow` skill and instantiate two persistent multi-turn agents (`implementer = agent(..., workspace="share")` and `verifier = agent(...)`) inside a bounded `for i in range(max_iterations)` loop (`await implementer(...)` -> `await verifier(..., schema={"passed": boolean, "feedback": string})`), keeping iteration history across rounds without polluting the parent conversation.',
+      '- **Antigravity 2.36+ stateful Generator ↔ Verifier loop (`run_workflow`)**: Read the `run-workflow` skill, optionally mine prior command failures with `await trajectory(tools=["run_command"], last=10)`, and instantiate two persistent multi-turn agents (`implementer = agent(..., workspace="share")` and `verifier = agent(...)`) inside a bounded `for i in range(max_iterations)` loop (`await implementer(...)` -> `await verifier(..., schema={"passed": boolean, "feedback": string})`), ending with `del implementer, verifier`.',
     );
   }
   if (skillName === 'chief-of-staff') {
     notes.push(
-      '- **Antigravity 2.34+ `schedule` + `run_workflow` / `swarm` mapping**: Map recurring briefings and inbox scans to `schedule(CronExpression=..., IsDaemon=True)`, and fan out per-stream repo/issue checks concurrently via `run_workflow` or `swarm`.',
+      '- **Antigravity 2.36+ `schedule` / `automation` + `swarm` mapping**: Map in-session recurring checks to `schedule(CronExpression=..., IsDaemon=True)`, persistent cross-session crons to the built-in `automation` skill (`sidecar.json` with `"builtin": "schedule"` and `"args": ["CRON_TZ=<IANA-zone> <cron>", "agentapi", "new-conversation", "--", "<prompt>"]`), and multi-stream repo/issue work to `run_workflow` or channelized `swarm` (`swarm{action:"channel"}`).',
     );
   }
   if (skillName === 'software-factory') {
     notes.push(
-      '- **Antigravity 2.34+ local factory mapping**: When prototyping or running factory pipelines inside Antigravity, map Orchestrator to `run_workflow`, isolated Runners to `agent(..., workspace="branch"|"share")` or `swarm`, scheduled triggers to `schedule`, and deterministic tool guardrails to plugin `hooks.json`.',
+      '- **Antigravity 2.36+ local factory mapping**: When prototyping or running factory pipelines inside Antigravity, map Orchestrator to `run_workflow` (with `model` tiers `flash_lite | flash | pro`), isolated Runners to `agent(..., workspace="branch"|"share")` or `swarm`, scheduled Triggers to `schedule` or persistent `automation` sidecars (`"builtin": "schedule"`, `CRON_TZ`), deterministic tool guardrails to root `<plugin>/hooks.json` (supporting `PreToolUse` `overwrite` and `injectSteps` `metadata.user_markdown`), and programmatic session tracking to `ConversationService`.',
     );
   }
   if (skillName === 'improve-codebase-architecture') {
@@ -262,19 +262,24 @@ function buildNativeNotes({ skillName }) {
   }
   if (skillName === 'setup-matt-pocock-skills') {
     notes.push(
-      '- **Antigravity steering file preference**: Prefer updating `AGENTS.md` (or `GEMINI.md` / `.agents/rules/mattpocock-skills.md`) unless `CLAUDE.md` is explicitly already in use for this repo.',
-      '- **Visual setup alternative**: Users can also configure tracker, triage labels, and rules visually in one click via `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`.',
+      '- **Antigravity 2.36+ steering files & rules budget**: Prefer updating `AGENTS.md` (or `GEMINI.md` / `.agents/rules/mattpocock-skills.md`) unless `CLAUDE.md` is already in use. Keep each rule file under Antigravity 2.36+\'s `24,000`-byte per-file cap and total always-on rules within the `20,000`-token `defaultRulesBudget` (over-budget rules demote to path pointers). For zero-copy repo skill loading across subdirectories, configure `.agents/skills.json`.',
+      '- **Visual setup alternative**: Users can configure tracker, triage labels, `.agents/skills.json`, and inspect the 24KB/20K rules budget visually in `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`.',
+    );
+  }
+  if (skillName === 'writing-for-agents') {
+    notes.push(
+      '- **Antigravity 2.36+ Rules & Hierarchical Discovery Budgets**: Antigravity walks upward from CWD to the repo root to load `AGENTS.md`, `GEMINI.md`, `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`, and `.agents/skills.json`. Keep every rule file under `24,000` bytes (truncated on line boundaries after `@[label](path)` includes) and aggregate always-on rules within `20,000` tokens (`defaultRulesBudget`), moving bulky reference docs into linked files.',
     );
   }
   if (skillName === 'ask-matt') {
     notes.push(
       '- **Context reset mapping**: Where this guide refers to `/clear`, start a **New Conversation** in Antigravity (`/compact` works natively).',
-      '- **Visual workflow navigator & 2.34+ orchestration recipes**: Users can browse the full flow visually and launch `run_workflow` / `swarm` blueprints in `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`.',
+      '- **Visual workflow navigator & 2.36+ orchestration recipes**: Users can browse the full flow visually and launch `run_workflow` / `swarm` blueprints in `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`.',
     );
   }
   if (skillName === 'handoff') {
     notes.push(
-      '- **Context reset mapping**: After writing the handoff file, instruct the user to start a **New Conversation** in Antigravity (equivalent to `/clear`) and point the new session at the generated handoff file.',
+      '- **Context reset mapping**: After writing the handoff file, instruct the user to start a **New Conversation** in Antigravity (equivalent to `/clear`) and point the new session at the generated handoff file. Automated pipelines can also launch tagged follow-up sessions via the `conversations` skill (`product.v1.ConversationService/CreateConversation`).',
     );
   }
   if (skillName === 'grill-me') {
@@ -527,6 +532,145 @@ export function compileUpstreamDirectory({
 
   for (const s of skills) {
     const shouldEnable = preserveExistingActive ? previouslyEnabled.has(s.name) : s.defaultEnabled;
+    if (!shouldEnable) continue;
+    materializeSkillDir({
+      adaptedDir: join(adaptedRoot, s.bucket, s.name),
+      targetDir: join(activeSkillsRoot, s.name),
+      disableSlashCommand: hiddenSet.has(s.name),
+    });
+  }
+
+  return indexData;
+}
+
+function listRelativeFiles(dir, relBase = '') {
+  const out = [];
+  if (!existsSync(dir)) return out;
+  for (const ent of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (ent.name === '.DS_Store' || ent.name === 'node_modules') continue;
+    const rel = relBase ? `${relBase}/${ent.name}` : ent.name;
+    const full = join(dir, ent.name);
+    if (ent.isDirectory()) {
+      out.push(...listRelativeFiles(full, rel));
+    } else if (ent.isFile() && rel !== 'SKILL.md') {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
+/**
+ * Recompile `catalog/adapted/*`, `catalog/index.json`, and active `skills/*`
+ * strictly from local `catalog/upstream/` + `overrides/metadata.mjs` without
+ * touching companion files or requiring network access.
+ */
+export function recompileLocalCatalog({
+  targetRepoRoot = DEFAULT_REPO_ROOT,
+  preserveExistingActive = true,
+  slashHiddenSkills = [],
+} = {}) {
+  const hiddenSet = new Set(slashHiddenSkills);
+  const catalogRoot = join(targetRepoRoot, 'catalog');
+  const adaptedRoot = join(catalogRoot, 'adapted');
+  const upstreamRoot = join(catalogRoot, 'upstream');
+  const activeSkillsRoot = join(targetRepoRoot, 'skills');
+  const lockPath = join(targetRepoRoot, 'upstream.lock.json');
+
+  let lockData = { version: '1.3.2', commit: 'local', syncedAt: new Date().toISOString() };
+  if (existsSync(lockPath)) {
+    try {
+      lockData = { ...lockData, ...JSON.parse(readFileSync(lockPath, 'utf-8')) };
+    } catch {
+      // keep fallback
+    }
+  }
+
+  const previouslyEnabled = new Set();
+  if (preserveExistingActive && existsSync(activeSkillsRoot)) {
+    for (const ent of readdirSync(activeSkillsRoot, { withFileTypes: true })) {
+      if (ent.isDirectory() && ent.name !== 'mp-studio') {
+        previouslyEnabled.add(ent.name);
+      }
+    }
+  }
+
+  const skills = [];
+  for (const bucketInfo of BUCKETS) {
+    const bucket = bucketInfo.id;
+    const bucketUpstreamDir = join(upstreamRoot, bucket);
+    if (!existsSync(bucketUpstreamDir)) continue;
+
+    for (const ent of readdirSync(bucketUpstreamDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!ent.isDirectory()) continue;
+      const skillName = ent.name;
+      const upstreamMdPath = join(bucketUpstreamDir, skillName, 'SKILL.md');
+      if (!existsSync(upstreamMdPath)) continue;
+
+      const rawContent = readFileSync(upstreamMdPath, 'utf-8');
+      const adapted = adaptSkillMarkdown({ bucket, skillName, rawContent, disableSlashCommand: false });
+
+      const adaptedSkillDir = join(adaptedRoot, bucket, skillName);
+      mkdirSync(adaptedSkillDir, { recursive: true });
+      writeFileSync(join(adaptedSkillDir, 'SKILL.md'), adapted.adaptedMarkdown, 'utf-8');
+
+      const companions = listRelativeFiles(adaptedSkillDir);
+      const meta = SKILL_META[skillName] || inferFallbackMeta(skillName, bucket);
+
+      skills.push({
+        name: skillName,
+        bucket,
+        defaultEnabled: bucketInfo.defaultEnabled,
+        invocation: adapted.invocation,
+        description: adapted.description,
+        argumentHint: adapted.argumentHint,
+        scenario: meta.scenario,
+        workflowStage: meta.workflowStage,
+        zhSummary: meta.zhSummary,
+        enSummary: meta.enSummary,
+        dependsOnSkills: meta.dependsOnSkills || [],
+        usesAgents: meta.usesAgents || [],
+        orchestration: meta.orchestration || null,
+        collisionNote: meta.collisionNote || '',
+        samplePrompt: meta.samplePrompt || (adapted.invocation === 'user' ? `/${skillName}` : `Use ${skillName}`),
+        companionFiles: companions,
+        adaptations: adapted.adaptations,
+      });
+    }
+  }
+
+  const indexData = {
+    schemaVersion: 1,
+    upstream: {
+      repo: 'mattpocock/skills',
+      version: lockData.version,
+      commit: lockData.commit,
+      syncedAt: lockData.syncedAt,
+    },
+    buckets: BUCKETS,
+    scenarios: SCENARIOS,
+    presets: PRESETS,
+    workflow: WORKFLOW_SPINE,
+    orchestrationRecipes: ORCHESTRATION_RECIPES,
+    skills,
+  };
+
+  writeFileSync(join(catalogRoot, 'index.json'), `${JSON.stringify(indexData, null, 2)}\n`, 'utf-8');
+
+  mkdirSync(activeSkillsRoot, { recursive: true });
+  for (const ent of readdirSync(activeSkillsRoot, { withFileTypes: true })) {
+    if (ent.name === 'mp-studio') continue;
+    rmSync(join(activeSkillsRoot, ent.name), { recursive: true, force: true });
+  }
+
+  const sysStudio = join(catalogRoot, 'system', 'mp-studio');
+  if (existsSync(sysStudio)) {
+    materializeSkillDir({ adaptedDir: sysStudio, targetDir: join(activeSkillsRoot, 'mp-studio') });
+  }
+
+  for (const s of skills) {
+    const shouldEnable = preserveExistingActive && previouslyEnabled.size > 0
+      ? previouslyEnabled.has(s.name)
+      : s.defaultEnabled;
     if (!shouldEnable) continue;
     materializeSkillDir({
       adaptedDir: join(adaptedRoot, s.bucket, s.name),

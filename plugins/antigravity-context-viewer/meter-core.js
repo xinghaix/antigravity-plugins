@@ -21,6 +21,7 @@
     'model_placeholder_m681': 'Orchestrator (Argon)',
     'placeholder-m681': 'Orchestrator (Argon)',
     'm681': 'Orchestrator (Argon)',
+    'gemini-pro-orchestrator-argon': 'Orchestrator (Argon)',
     'model_placeholder_m668': 'Orchestrator (Argon)',
     'placeholder-m668': 'Orchestrator (Argon)',
     'm668': 'Orchestrator (Argon)',
@@ -36,64 +37,106 @@
     'gemini-4-hydrogen-tiered-xhigh': 'Gemini 4 Hydrogen (XHigh)',
     'model_placeholder_m531': 'Gemini 4 Hydrogen (XHigh)',
     'm531': 'Gemini 4 Hydrogen (XHigh)',
+    'gemini-4-hydrogen-high': 'Gemini 4 Hydrogen (High)',
     'model_placeholder_m525': 'Gemini 4 Hydrogen (High)',
     'm525': 'Gemini 4 Hydrogen (High)',
+    'gemini-4-hydrogen-medium': 'Gemini 4 Hydrogen (Medium)',
     'model_placeholder_m526': 'Gemini 4 Hydrogen (Medium)',
     'm526': 'Gemini 4 Hydrogen (Medium)',
+    'gemini-4-hydrogen-low': 'Gemini 4 Hydrogen (Low)',
     'model_placeholder_m527': 'Gemini 4 Hydrogen (Low)',
     'm527': 'Gemini 4 Hydrogen (Low)',
+    'gemini-4-hydrogen-xhigh': 'Gemini 4 Hydrogen (XHigh)',
     'model_placeholder_m528': 'Gemini 4 Hydrogen (XHigh)',
     'm528': 'Gemini 4 Hydrogen (XHigh)',
+    'gemini-4-neon-high': 'Gemini 4 Neon (High)',
     'model_placeholder_m532': 'Gemini 4 Neon (High)',
     'placeholder-m532': 'Gemini 4 Neon (High)',
     'm532': 'Gemini 4 Neon (High)',
+    'gemini-4-neon-medium': 'Gemini 4 Neon (Medium)',
     'model_placeholder_m533': 'Gemini 4 Neon (Medium)',
     'placeholder-m533': 'Gemini 4 Neon (Medium)',
     'm533': 'Gemini 4 Neon (Medium)',
+    'gemini-4-neon-low': 'Gemini 4 Neon (Low)',
     'model_placeholder_m534': 'Gemini 4 Neon (Low)',
     'placeholder-m534': 'Gemini 4 Neon (Low)',
     'm534': 'Gemini 4 Neon (Low)',
+    'gemini-4-neon-xhigh': 'Gemini 4 Neon (XHigh)',
     'model_placeholder_m535': 'Gemini 4 Neon (XHigh)',
     'placeholder-m535': 'Gemini 4 Neon (XHigh)',
     'm535': 'Gemini 4 Neon (XHigh)',
+    'gemini-pro-orchestrator-neon': 'Orchestrator (Neon)',
     'model_placeholder_m537': 'Orchestrator (Neon)',
     'placeholder-m537': 'Orchestrator (Neon)',
     'm537': 'Orchestrator (Neon)',
+    'gemini-4-argon-high': 'Gemini 4 Argon (High)',
     'model_placeholder_m417': 'Gemini 4 Argon (High)',
     'm417': 'Gemini 4 Argon (High)',
+    'gemini-4-argon-medium': 'Gemini 4 Argon (Medium)',
     'model_placeholder_m418': 'Gemini 4 Argon (Medium)',
     'm418': 'Gemini 4 Argon (Medium)',
+    'gemini-4-argon-low': 'Gemini 4 Argon (Low)',
     'model_placeholder_m419': 'Gemini 4 Argon (Low)',
     'm419': 'Gemini 4 Argon (Low)',
+    'gemini-4-carbon-high': 'Gemini 4 Carbon (High)',
     'model_placeholder_m427': 'Gemini 4 Carbon (High)',
     'm427': 'Gemini 4 Carbon (High)',
+    'gemini-4-carbon-medium': 'Gemini 4 Carbon (Medium)',
     'model_placeholder_m437': 'Gemini 4 Carbon (Medium)',
     'm437': 'Gemini 4 Carbon (Medium)',
+    'gemini-4-carbon-low': 'Gemini 4 Carbon (Low)',
     'model_placeholder_m438': 'Gemini 4 Carbon (Low)',
     'm438': 'Gemini 4 Carbon (Low)',
     'gemini-3.8-flash-tiered': 'Gemini 3.8 Flash',
     'model_placeholder_m322': 'Gemini 3.8 Flash',
     'm322': 'Gemini 3.8 Flash',
+    'gemini-3.8-flash-high': 'Gemini 3.8 Flash (High)',
     'model_placeholder_m318': 'Gemini 3.8 Flash (High)',
     'm318': 'Gemini 3.8 Flash (High)',
+    'gemini-3.8-flash-medium': 'Gemini 3.8 Flash (Medium)',
     'model_placeholder_m319': 'Gemini 3.8 Flash (Medium)',
     'm319': 'Gemini 3.8 Flash (Medium)',
+    'gemini-3.8-flash-low': 'Gemini 3.8 Flash (Low)',
     'model_placeholder_m320': 'Gemini 3.8 Flash (Low)',
     'm320': 'Gemini 3.8 Flash (Low)',
+    'claude-opus-5-5-low': 'Claude Opus 5.5 (Low)',
     'model_placeholder_m400': 'Claude Opus 5.5 (Low)',
     'm400': 'Claude Opus 5.5 (Low)',
+    'claude-opus-5-5-medium': 'Claude Opus 5.5 (Medium)',
     'model_placeholder_m401': 'Claude Opus 5.5 (Medium)',
     'm401': 'Claude Opus 5.5 (Medium)',
+    'claude-opus-5-5-high': 'Claude Opus 5.5 (High)',
     'model_placeholder_m402': 'Claude Opus 5.5 (High)',
     'm402': 'Claude Opus 5.5 (High)',
+    'claude-sonnet-5-5-low': 'Claude Sonnet 5.5 (Low)',
     'model_placeholder_m403': 'Claude Sonnet 5.5 (Low)',
     'm403': 'Claude Sonnet 5.5 (Low)',
+    'claude-sonnet-5-5-medium': 'Claude Sonnet 5.5 (Medium)',
     'model_placeholder_m404': 'Claude Sonnet 5.5 (Medium)',
     'm404': 'Claude Sonnet 5.5 (Medium)',
+    'claude-sonnet-5-5-high': 'Claude Sonnet 5.5 (High)',
     'model_placeholder_m405': 'Claude Sonnet 5.5 (High)',
     'm405': 'Claude Sonnet 5.5 (High)',
+    'model_openai_gpt_oss_120b_medium': 'GPT-OSS 120B (Medium)',
+    'openai_gpt_oss_120b_medium': 'GPT-OSS 120B (Medium)',
+    'gpt-oss-120b-medium': 'GPT-OSS 120B (Medium)',
+    'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
     'model_placeholder_m198': 'Gemini 3.5 Flash-Lite',
     'm198': 'Gemini 3.5 Flash-Lite',
+    'model_google_gemini_2_5_flash': 'Gemini 3.5 Flash-Lite',
+    'google_gemini_2_5_flash': 'Gemini 3.5 Flash-Lite',
+    'model_google_gemini_2_5_flash_lite': 'Gemini 3.5 Flash-Lite',
+    'google_gemini_2_5_flash_lite': 'Gemini 3.5 Flash-Lite',
+    'model_google_gemini_2_5_flash_thinking': 'Gemini 3.5 Flash-Lite',
+    'google_gemini_2_5_flash_thinking': 'Gemini 3.5 Flash-Lite',
+    'gemini-3.1-flash-image': 'Gemini 3.1 Flash Image',
+    'model_placeholder_m21': 'Gemini 3.1 Flash Image',
+    'placeholder-m21': 'Gemini 3.1 Flash Image',
+    'm21': 'Gemini 3.1 Flash Image',
+    'tab_jump_flash_lite_preview': 'Tab Jump Flash Lite Preview',
+    'model_placeholder_m28': 'Tab Jump Flash Lite Preview',
+    'placeholder-m28': 'Tab Jump Flash Lite Preview',
+    'm28': 'Tab Jump Flash Lite Preview',
     'gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite',
     'model_placeholder_m50': 'Gemini 3.1 Flash-Lite',
     'm50': 'Gemini 3.1 Flash-Lite',
@@ -131,15 +174,19 @@
     }
     const s = expanded.join(' ').toLowerCase().trim();
     if (!s) return 'unknown';
-    if (s.includes('carbon') || s.includes('gemini-4-carbon') || s.includes('m670')) {
+    if (s.includes('carbon') || s.includes('gemini-4-carbon') || s.includes('m670') || s.includes('m667')) {
       return 'gemini-4-carbon';
     }
-    // 优先匹配 Argon / Orchestrator (Argon)，允许裸 gemini-pro-orchestrator 与已知变体但不吞并未知后缀
-    if (s.includes('argon') || s.includes('gemini-4-argon') || s.includes('m668') || /\bgemini-pro-orchestrator(?:-(?:argon|g1(?:-pro)?))?(?![a-z0-9-])/.test(s)) {
+    // 显式 Argon / Orchestrator (Argon) 变体优先于裸 gemini-pro-orchestrator
+    if (s.includes('argon') || s.includes('gemini-4-argon') || s.includes('m668') || s.includes('m681') || /\bgemini-pro-orchestrator-(?:argon|g1(?:-pro)?)(?![a-z0-9-])/.test(s)) {
       return 'gemini-4-argon';
     }
-    if (s.includes('neon') || s.includes('gemini-4-neon')) {
+    if (s.includes('neon') || s.includes('gemini-4-neon') || s.includes('m537') || /\bgemini-pro-orchestrator-neon(?![a-z0-9-])/.test(s)) {
       return 'gemini-4-neon';
+    }
+    // Antigravity 2.34+/2.36.0 中裸 gemini-pro-orchestrator 为 Orchestrator (Carbon) (MODEL_PLACEHOLDER_M667)，不吞并未知后缀
+    if (/\bgemini-pro-orchestrator(?![a-z0-9-])/.test(s)) {
+      return 'gemini-4-carbon';
     }
     if (s.includes('hydrogen') || s.includes('gemini-4-hydrogen')) {
       return 'gemini-4-hydrogen';
@@ -557,6 +604,8 @@
 
     if (!matched) return null;
 
+    const matchedPoolKey = getModelPoolKey(matched);
+    const effectivePoolKey = matchedPoolKey && matchedPoolKey !== 'unknown' ? matchedPoolKey : poolKey;
     const resolvedPlan = (optionsOrPlan && typeof optionsOrPlan === 'object')
       ? (optionsOrPlan.planStatus !== undefined
         ? optionsOrPlan.planStatus
@@ -579,9 +628,9 @@
     return {
       modelId: matched.modelId || matched.modelOrAlias?.model || '',
       label: matched.label || rawStr,
-      poolKey,
+      poolKey: effectivePoolKey,
       sharedGroupKey: getSharedQuotaGroupKey(matched),
-      poolName: poolNames[poolKey] || (matched.label ? `${matched.label} 配额池` : '专属模型配额池'),
+      poolName: poolNames[effectivePoolKey] || (matched.label ? `${matched.label} 配额池` : '专属模型配额池'),
       remainingFraction: parsed.fraction,
       resetTime: qi.resetTime || null,
       isExhausted: parsed.isExhausted,
@@ -3321,9 +3370,9 @@
     if (str.includes('3.8-flash') || str.includes('3.8 flash') || str.includes('flash-n') || /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?)?m(?:318|319|320|322)(?=$|[^a-z0-9])/.test(str)) return 'gemini-3.8-flash';
     if (str.includes('4-hydrogen') || str.includes('4 hydrogen') || str.includes('hydrogen') || str.includes('worker-agy') || /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?)?m(?:525|526|527|528|530|531|578|669)(?=$|[^a-z0-9])/.test(str)) return 'gemini-4-hydrogen';
     if (str.includes('4-neon') || str.includes('4 neon') || /\bneon\b/.test(str) || /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?)?m(?:532|533|534|535|537)(?=$|[^a-z0-9])/.test(str)) return 'gemini-4-neon';
-    // 注：2.32.1 客户端已将裸 gemini-pro-orchestrator 明确归为 Orchestrator (Argon)，而 M667/M670/carbon 归为 gemini-4-carbon；未知 orchestrator 后缀保持未计价
-    if (str.includes('4-carbon') || str.includes('4 carbon') || str.includes('carbon') || /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?)?m(?:427|437|438|667|670)(?=$|[^a-z0-9])/.test(str)) return 'gemini-4-carbon';
-    if (str.includes('4-argon') || str.includes('4 argon') || str.includes('argon') || /\bgemini-pro-orchestrator(?:-(?:argon|g1(?:-pro)?))?$/.test(str) || /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?)?m(?:417|418|419|668|681)(?=$|[^a-z0-9])/.test(str)) return 'gemini-4-argon';
+    // 注：Antigravity 2.34+/2.36.0 将裸 gemini-pro-orchestrator 映射为 Orchestrator (Carbon) (M667)，而 -argon / -g1-pro / M668 / M681 归为 gemini-4-argon，未知后缀保持未计价
+    if (str.includes('4-carbon') || str.includes('4 carbon') || str.includes('carbon') || /\bgemini-pro-orchestrator(?:-carbon)?$/.test(str) || /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?)?m(?:427|437|438|667|670)(?=$|[^a-z0-9])/.test(str)) return 'gemini-4-carbon';
+    if (str.includes('4-argon') || str.includes('4 argon') || str.includes('argon') || /\bgemini-pro-orchestrator-(?:argon|g1(?:-pro)?)$/.test(str) || /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?)?m(?:417|418|419|668|681)(?=$|[^a-z0-9])/.test(str)) return 'gemini-4-argon';
     if (str.includes('3.1-pro') || str.includes('3.1 pro')) return 'gemini-3.1-pro-preview';
     if (str.includes('3.5-flash-lite') || str.includes('3.5 flash-lite') || str.includes('flash-lite')) return 'gemini-3.5-flash-lite';
     if (str.includes('2.5-pro') || str.includes('2.5 pro')) return 'gemini-2.5-pro';
@@ -4704,6 +4753,23 @@
       priceRange = '费率未知';
     }
 
+    const rawAvailableCredits = Array.isArray(userTier.availableCredits) ? userTier.availableCredits : [];
+    const availableCredits = rawAvailableCredits
+      .filter(c => c && typeof c === 'object')
+      .map(c => ({
+        creditType: typeof c.creditType === 'string' ? c.creditType.trim() : null,
+        creditAmount: c.creditAmount !== undefined && c.creditAmount !== null && String(c.creditAmount).trim() !== ''
+          ? Number(c.creditAmount)
+          : null,
+        minimumCreditAmountForUsage: c.minimumCreditAmountForUsage !== undefined && c.minimumCreditAmountForUsage !== null && String(c.minimumCreditAmountForUsage).trim() !== ''
+          ? Number(c.minimumCreditAmountForUsage)
+          : null
+      }))
+      .filter(c => c.creditType || c.creditAmount !== null || c.minimumCreditAmountForUsage !== null);
+    const clientExperienceTag = typeof userTier.clientExperienceTag === 'string' && userTier.clientExperienceTag.trim()
+      ? userTier.clientExperienceTag.trim()
+      : null;
+
     return {
       status: 'identified',
       tierKey,
@@ -4729,6 +4795,8 @@
         available: planStatus.availableFlowCredits ?? null,
         monthly: planInfo.monthlyFlowCredits ?? null
       },
+      ...(availableCredits.length > 0 ? { availableCredits } : {}),
+      ...(clientExperienceTag ? { clientExperienceTag } : {}),
       pricingTableVerifiedDate: '2026-11',
       updatedAt: new Date().toISOString()
     };
@@ -6999,7 +7067,7 @@
    * - 正式版用户默认（allowBetaUpdates !== true）不推送预发布版本
    * - 预发布用户（如 0.8.9-beta.1）可识别并升级到后续 beta 或正式版（如 0.8.9）
    */
-  function filterReleases(releasesList, currentVersion = '0.9.3-2', options = {}) {
+  function filterReleases(releasesList, currentVersion = '0.9.3-3', options = {}) {
     if (!Array.isArray(releasesList)) return [];
     const allowBetaUpdates = options?.allowBetaUpdates === true;
     const currentParsed = parseSemver(currentVersion);
@@ -7227,9 +7295,12 @@
       const title = String(g.displayName || g.name || g.groupId || `配额组 ${idx + 1}`).trim();
       let sharedKey = null;
       const joinedHints = [g.groupId, title, desc, ...explicitModelNames].filter(Boolean).join(' ').toLowerCase();
-      if (joinedHints.includes('3p') || joinedHints.includes('claude') || joinedHints.includes('gpt-oss')) {
+      const hasGeminiBucket = buckets.some(b => /^gemini[-_]/i.test(String(b?.bucketId || '')));
+      const has3pBucket = buckets.some(b => /^3p[-_]/i.test(String(b?.bucketId || '')));
+      const isUnifiedGeminiTitle = /\bgemini\s*models?\b/i.test(title) || String(g.groupId || '').trim().toLowerCase() === 'gemini';
+      if (has3pBucket || joinedHints.includes('3p') || joinedHints.includes('claude') || joinedHints.includes('gpt-oss')) {
         sharedKey = 'shared_3p_pool';
-      } else if (joinedHints.includes('hydrogen') || joinedHints.includes('neon') || joinedHints.includes('flash')) {
+      } else if (hasGeminiBucket || isUnifiedGeminiTitle || joinedHints.includes('hydrogen') || joinedHints.includes('neon') || joinedHints.includes('flash')) {
         sharedKey = 'shared_gemini_main';
       } else if (joinedHints.includes('argon')) {
         sharedKey = 'shared_gemini_argon';
@@ -7242,6 +7313,7 @@
       return {
         groupId: g.groupId || `group-${idx}`,
         sharedKey,
+        isUnifiedGeminiGroup: sharedKey === 'shared_gemini_main' && isUnifiedGeminiTitle && explicitModelNames.length === 0,
         title,
         description: desc,
         explicitModelNames,
@@ -7249,6 +7321,10 @@
         buckets
       };
     });
+
+    const hasSeparateArgonGroup = parsedGroups.some(pg => pg.sharedKey === 'shared_gemini_argon');
+    const hasSeparateCarbonGroup = parsedGroups.some(pg => pg.sharedKey === 'shared_gemini_carbon');
+    const unifiedGeminiGroup = parsedGroups.find(pg => pg.isUnifiedGeminiGroup) || null;
 
     // 2. 将 clientModelConfigs 按产品折叠多挡位（如 Low/Medium/High/XHigh）
     const productMap = new Map();
@@ -7282,12 +7358,20 @@
 
       // 查找匹配的 quotaSummary group
       const cfgNorm = normalizeModelLookupName(gInfo.productLabel || cfg.label || cfg.modelId);
-      const matchedSummaryGroup = parsedGroups.find(pg => {
+      let matchedSummaryGroup = parsedGroups.find(pg => {
         if (pg.normalizedExplicitNames.some(en => en && (cfgNorm === en || cfgNorm.includes(en) || en.includes(cfgNorm)))) {
           return true;
         }
         return pg.sharedKey === defaultSharedKey;
       }) || null;
+      if (
+        !matchedSummaryGroup &&
+        unifiedGeminiGroup &&
+        ((defaultSharedKey === 'shared_gemini_argon' && !hasSeparateArgonGroup)
+          || (defaultSharedKey === 'shared_gemini_carbon' && !hasSeparateCarbonGroup))
+      ) {
+        matchedSummaryGroup = unifiedGeminiGroup;
+      }
 
       const resolvedSharedKey = matchedSummaryGroup ? matchedSummaryGroup.sharedKey : defaultSharedKey;
       const allowDynamicCfg = !isLegacyRetiredCfg && resolvedSharedKey !== 'unknown' && (parsedFrac.hasValue || resetMeta.hasResetTime);

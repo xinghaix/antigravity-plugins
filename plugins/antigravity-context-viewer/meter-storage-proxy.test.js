@@ -655,10 +655,12 @@ test('meter-proxy & modules-config: modules.json 优先于遗留 proxy.json，�
   const prevLocalApp = process.env.LOCALAPPDATA;
   const prevXdgState = process.env.XDG_STATE_HOME;
   const prevMeterState = process.env.AG_METER_STATE_DIR;
+  const prevNoTun = process.env.AG_METER_NO_TUN_LAUNCH;
   try {
     const stateRoot = path.join(tempDir, 'AntigravityContextMeter');
     fs.mkdirSync(stateRoot, { recursive: true });
     process.env.AG_METER_STATE_DIR = stateRoot;
+    delete process.env.AG_METER_NO_TUN_LAUNCH;
     if (process.platform === 'win32') process.env.LOCALAPPDATA = tempDir;
     else process.env.XDG_STATE_HOME = tempDir;
 
@@ -695,6 +697,7 @@ test('meter-proxy & modules-config: modules.json 优先于遗留 proxy.json，�
     assert.equal(targetEnv.HTTPS_PROXY, 'http://127.0.0.1:17890');
     assert.equal(targetEnv.ALL_PROXY, 'http://127.0.0.1:17890');
   } finally {
+    if (prevNoTun === undefined) delete process.env.AG_METER_NO_TUN_LAUNCH; else process.env.AG_METER_NO_TUN_LAUNCH = prevNoTun;
     if (prevMeterState === undefined) delete process.env.AG_METER_STATE_DIR; else process.env.AG_METER_STATE_DIR = prevMeterState;
     if (prevLocalApp === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = prevLocalApp;
     if (prevXdgState === undefined) delete process.env.XDG_STATE_HOME; else process.env.XDG_STATE_HOME = prevXdgState;

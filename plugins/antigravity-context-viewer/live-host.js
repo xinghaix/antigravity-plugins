@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
-const { connect, normalizeLoopbackOrigin, getAppDataDir } = require('./local-api');
+const { connect, normalizeLoopbackOrigin, getAppDataDir, resolveDevToolsActivePortPath } = require('./local-api');
 const {
   collect,
   collectTurnState,
@@ -56,7 +56,7 @@ function resolveLiveHostTargetVersion() {
       if (pkg?.version) return String(pkg.version);
     }
   } catch { }
-  return '2.34.0';
+  return '2.36.0';
 }
 
 const liveBootProxySnapshot = (() => {
@@ -1144,11 +1144,11 @@ function parseInitialOriginsEnv() {
   return Array.from(new Set(raw.split(/[,;\s]+/).map(normalizeLoopbackOrigin).filter(Boolean)));
 }
 
-function discoverCdpPageOrigins() {
+function discoverCdpPageOrigins(options = {}) {
   return new Promise((resolve) => {
     try {
-      const portFile = path.join(getAppDataDir(), 'Antigravity', 'DevToolsActivePort');
-      if (!fs.existsSync(portFile)) return resolve([]);
+      const portFile = resolveDevToolsActivePortPath(options).path;
+      if (!portFile || !fs.existsSync(portFile)) return resolve([]);
       const port = Number(fs.readFileSync(portFile, 'utf8').split(/\r?\n/)[0]);
       if (!Number.isFinite(port) || port <= 0) return resolve([]);
       const req = http.get(`http://127.0.0.1:${port}/json/list`, { agent: false }, res => {

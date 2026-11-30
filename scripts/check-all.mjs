@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { detectAgyCli } from './cli.mjs';
 import { buildRegistry } from './sync-registry.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -33,7 +34,21 @@ function collectFiles(dir, exts, out = []) {
   return out;
 }
 
-export function runChecks(rootDir = MONOREPO_ROOT, { checkRegistry = true, runAgyValidate = true } = {}) {
+function execAgyValidate(agyBin, pluginDir) {
+  const args = ['plugin', 'validate', pluginDir, '--strict', '--json'];
+  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(agyBin)) {
+    return execFileSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', agyBin, ...args], {
+      stdio: 'pipe',
+      encoding: 'utf-8',
+    });
+  }
+  return execFileSync(agyBin, args, {
+    stdio: 'pipe',
+    encoding: 'utf-8',
+  });
+}
+
+export function runChecks(rootDir = MONOREPO_ROOT, { checkRegistry = true, runAgyValidate = true, agyPath = undefined } = {}) {
   const jsFiles = [
     ...collectFiles(join(rootDir, 'scripts'), ['.mjs', '.js']),
     ...collectFiles(join(rootDir, 'tests'), ['.mjs', '.js']),
@@ -50,6 +65,11 @@ export function runChecks(rootDir = MONOREPO_ROOT, { checkRegistry = true, runAg
     .filter((d) => d.isDirectory() && existsSync(join(pluginsDir, d.name, 'plugin.json')))
     .sort((a, b) => a.name.localeCompare(b.name));
   assert.ok(pluginDirs.length >= 1, 'Expected at least 1 plugin under plugins/');
+
+  const resolvedAgy = runAgyValidate
+    ? (agyPath !== undefined ? agyPath : detectAgyCli().path)
+    : null;
+  let agyValidatedCount = 0;
 
   for (const dirEnt of pluginDirs) {
     const pluginId = dirEnt.name;
@@ -113,17 +133,12 @@ export function runChecks(rootDir = MONOREPO_ROOT, { checkRegistry = true, runAg
       }
     }
 
-    if (runAgyValidate) {
-      try {
-        const out = execFileSync('agy', ['plugin', 'validate', pRoot, '--strict', '--json'], {
-          stdio: 'pipe',
-          encoding: 'utf-8',
-        });
-        const parsed = JSON.parse(out);
-        assert.equal(parsed.findings.length, 0, `${pluginId}: agy validate findings: ${JSON.stringify(parsed.findings)}`);
-      } catch (err) {
-        if (err?.code !== 'ENOENT') throw err;
-      }
+    if (resolvedAgy) {
+      const out = execAgyValidate(resolvedAgy, pRoot);
+      const parsed = JSON.parse(out);
+      assert.ok(Array.isArray(parsed.findings), `${pluginId}: unexpected agy validate output: ${out}`);
+      assert.equal(parsed.findings.length, 0, `${pluginId}: agy validate findings: ${JSON.stringify(parsed.findings)}`);
+      agyValidatedCount += 1;
     }
   }
 
@@ -135,10 +150,18 @@ export function runChecks(rootDir = MONOREPO_ROOT, { checkRegistry = true, runAg
     assert.equal(actual, expected, 'registry.json is out of sync (run npm run sync:registry)');
   }
 
-  return { jsFilesCount: jsFiles.length, pluginsCount: pluginDirs.length };
+  return {
+    jsFilesCount: jsFiles.length,
+    pluginsCount: pluginDirs.length,
+    agyValidatedCount,
+    agyPath: resolvedAgy,
+  };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const res = runChecks(MONOREPO_ROOT);
-  console.log(`CHECK ALL OK (${res.pluginsCount} plugins, ${res.jsFilesCount} JS/MJS files)`);
+  const agySummary = res.agyPath
+    ? `, agy validate passed ${res.agyValidatedCount}/${res.pluginsCount} via ${res.agyPath}`
+    : ', agy CLI not found (validate skipped)';
+  console.log(`CHECK ALL OK (${res.pluginsCount} plugins, ${res.jsFilesCount} JS/MJS files${agySummary})`);
 }

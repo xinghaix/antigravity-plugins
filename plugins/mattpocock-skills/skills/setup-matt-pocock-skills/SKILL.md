@@ -120,6 +120,6 @@ Tell the user the setup is complete and which engineering skills will now read f
 
 ## Antigravity Native Runtime Notes
 
-- **Antigravity steering file preference**: Prefer updating `AGENTS.md` (or `GEMINI.md` / `.agents/rules/mattpocock-skills.md`) unless `CLAUDE.md` is explicitly already in use for this repo.
-- **Visual setup alternative**: Users can also configure tracker, triage labels, and rules visually in one click via `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`.
+- **Antigravity 2.36+ steering files & rules budget**: Prefer updating `AGENTS.md` (or `GEMINI.md` / `.agents/rules/mattpocock-skills.md`) unless `CLAUDE.md` is already in use. Keep each rule file under Antigravity 2.36+'s `24,000`-byte per-file cap and total always-on rules within the `20,000`-token `defaultRulesBudget` (over-budget rules demote to path pointers). For zero-copy repo skill loading across subdirectories, configure `.agents/skills.json`.
+- **Visual setup alternative**: Users can configure tracker, triage labels, `.agents/skills.json`, and inspect the 24KB/20K rules budget visually in `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`.
 - **Plan Mode handoff**: If Antigravity Plan Mode is active while interviewing or exploring, stay read-only during questioning and call `exit_plan_mode` with the concrete file edits when ready to write `GLOSSARY.md`, `docs/adr/`, `docs/agents/`, or `.scratch/` artifacts.

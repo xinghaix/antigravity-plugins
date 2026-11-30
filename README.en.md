@@ -12,11 +12,13 @@ A curated monorepo of native **Google Antigravity** plugins (Desktop & IDE). Eve
 
 ## Plugin Catalog
 
-| Plugin ID | Name | Origin & License | Summary | Components | Entry / Panel | Docs |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `mcp-manager` | **MCP Manager** | First-party · MIT | Multi-scope MCP manager, 2.34+ host `RefreshMcpServers` reload, MCP Apps (`ui://`) inspector, `tools/call` runner & hook prompts | 1 Skill · Hooks · 1 Sidecar UI | `sidecar://mcp-manager/mcp_manager/` | [Details](plugins/mcp-manager/README.en.md) |
-| `mattpocock-skills` | **Mattpocock Skills** | Native port ([`mattpocock/skills`](https://github.com/mattpocock/skills)) · MIT | 39 skills, 4 leaf subagents, 2.34+ `run_workflow`/Swarm topological wave orchestrator & live Studio dispatch | 28 Default Skills · 4 Subagents · 1 Sidecar UI | `sidecar://mattpocock-skills/mp_studio/` | [Details](plugins/mattpocock-skills/README.en.md) |
-| `antigravity-context-viewer` | **Context Viewer** | Modified edition (upstream: [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer)) · MIT | 2.34+ Aux Pane live context board, 4-row Bento workbench, Gemini 4 Neon & unified quota pool, heatmaps & low-overhead CDP auto-loader | 1 Skill · 1 Sidecar UI & Auto-Loader | `sidecar://antigravity-context-viewer/live-loader/` | [Details](plugins/antigravity-context-viewer/README.en.md) |
+> Verified for **Google Antigravity 2.36+** (including live Sidecar `theme-change` synchronization, macOS `Gemini.app/Contents/Helpers/agy` CLI discovery, and zero-finding `agy plugin validate --strict` gates).
+
+| Plugin ID | Name | Version | Origin & License | Summary | Components | Entry / Panel | Docs |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `mcp-manager` | **MCP Manager** | `1.3.0` | First-party · MIT | Multi-scope MCP manager, 2.36+ host `ToggleMcpServer` live toggle & `RefreshMcpServers` reload, `GetMcpAppResource` / `LaunchMcpApp` (`ui://`) inspector, `tools/call` runner & `hooks.json` prompts | 1 Skill · Hooks · 1 Sidecar UI | `sidecar://mcp-manager/mcp_manager/` | [Details](plugins/mcp-manager/README.en.md) |
+| `mattpocock-skills` | **Mattpocock Skills** | `1.3.0` | Native port ([`mattpocock/skills`](https://github.com/mattpocock/skills)) · MIT | 39 skills, 4 leaf subagents, 2.36+ stateful `run_workflow` DAGs & model tiers, Swarm channels/`fork`/`plan.json`, full `ConversationService` tracking & 24KB/20K rules budget inspector | 28 Default Skills · 4 Subagents · 1 Sidecar UI | `sidecar://mattpocock-skills/mp_studio/` | [Details](plugins/mattpocock-skills/README.en.md) |
+| `antigravity-context-viewer` | **Context Viewer** | `0.9.3-3` | Modified edition (upstream: [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer)) · MIT | 2.36+ Aux Pane live context board & native Settings integration, 2.36 model catalog & unified quota pool, `AGY_BROWSER_ACTIVE_PORT_FILE` / `CheckDevToolsActivePort` awareness, 4-row Bento workbench & low-overhead CDP auto-loader | 1 Skill · 1 Sidecar UI & Auto-Loader | `sidecar://antigravity-context-viewer/live-loader/` | [Details](plugins/antigravity-context-viewer/README.en.md) |
 
 ---
 

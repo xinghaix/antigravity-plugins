@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -14,11 +15,18 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getMonorepoStatus, installPlugins, listPlugins, runDoctor, uninstallPlugins } from '../scripts/cli.mjs';
+import {
+  detectAgyCli,
+  getMonorepoStatus,
+  installPlugins,
+  listPlugins,
+  runDoctor,
+  uninstallPlugins,
+} from '../scripts/cli.mjs';
 import { runChecks } from '../scripts/check-all.mjs';
 import { scaffoldPlugin } from '../scripts/new-plugin.mjs';
 import { packageRelease } from '../scripts/package-release.mjs';
-import { buildRegistry } from '../scripts/sync-registry.mjs';
+import { buildRegistry, scanPlugins } from '../scripts/sync-registry.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MONOREPO_ROOT = resolve(__dirname, '..');
@@ -89,6 +97,10 @@ try {
   });
   assert.ok(existsSync(join(scaff.pluginDir, 'plugin.json')));
   assert.ok(existsSync(join(scaff.pluginDir, 'sidecars', 'prompt_vault', 'sidecar.json')));
+  const scaffAppJs = readFileSync(join(scaff.pluginDir, 'sidecars', 'prompt_vault', 'app.js'), 'utf-8');
+  assert.ok(scaffAppJs.includes("theme-change"), 'Scaffold --ui app.js must listen for theme-change');
+  assert.ok(scaffAppJs.includes('payload?.themeType'), 'Scaffold --ui app.js must read payload.themeType');
+  assert.ok(scaffAppJs.includes('dataset.theme'), 'Scaffold --ui app.js must sync :root[data-theme]');
   const checkRes = runChecks(mockRepo, { checkRegistry: true, runAgyValidate: false });
   assert.equal(checkRes.pluginsCount, 2);
 
@@ -184,6 +196,145 @@ try {
   });
   assert.equal(docReportNoAgy.agyCli.found, false);
   assert.ok(docReportNoAgy.hints.some((h) => h.code === 'agy_not_in_path'));
+
+  // 7. detectAgyCli macOS Gemini.app/Contents/Helpers discovery (system + user) & non-darwin isolation
+  const darwinEmptyHome = join(tempRoot, 'darwin-empty-home');
+  const mockSystemApps = join(tempRoot, 'mock-system-apps');
+  const mockSystemHelpers = join(mockSystemApps, 'Gemini.app', 'Contents', 'Helpers');
+  mkdirSync(mockSystemHelpers, { recursive: true });
+  const mockSystemAgy = join(mockSystemHelpers, 'agy');
+  writeFileSync(mockSystemAgy, '#!/bin/sh\necho system-agy\n');
+
+  const darwinSystemFound = detectAgyCli({
+    envPath: '',
+    home: darwinEmptyHome,
+    platform: 'darwin',
+    systemAppsDir: mockSystemApps,
+  });
+  assert.equal(darwinSystemFound.found, true);
+  assert.equal(darwinSystemFound.path, mockSystemAgy);
+
+  const mockDarwinUserHome = join(tempRoot, 'darwin-user-home');
+  const mockUserHelpers = join(mockDarwinUserHome, 'Applications', 'Gemini.app', 'Contents', 'Helpers');
+  mkdirSync(mockUserHelpers, { recursive: true });
+  const mockUserAgy = join(mockUserHelpers, 'agy');
+  writeFileSync(mockUserAgy, '#!/bin/sh\necho user-agy\n');
+
+  const darwinUserFound = detectAgyCli({
+    envPath: '',
+    home: mockDarwinUserHome,
+    platform: 'darwin',
+    systemAppsDir: join(tempRoot, 'nonexistent-system-apps'),
+  });
+  assert.equal(darwinUserFound.found, true);
+  assert.equal(darwinUserFound.path, mockUserAgy);
+
+  // PATH takes precedence over Gemini.app/Contents/Helpers
+  const darwinPathBin = join(tempRoot, 'darwin-path-bin');
+  mkdirSync(darwinPathBin, { recursive: true });
+  const darwinPathAgy = join(darwinPathBin, 'agy');
+  writeFileSync(darwinPathAgy, '#!/bin/sh\necho path-agy\n');
+  const darwinPathFound = detectAgyCli({
+    envPath: darwinPathBin,
+    home: mockDarwinUserHome,
+    platform: 'darwin',
+    systemAppsDir: mockSystemApps,
+  });
+  assert.equal(darwinPathFound.found, true);
+  assert.equal(darwinPathFound.path, darwinPathAgy);
+
+  // Non-darwin platforms must NOT search Gemini.app/Contents/Helpers
+  const linuxNoGeminiApp = detectAgyCli({
+    envPath: '',
+    home: mockDarwinUserHome,
+    platform: 'linux',
+    systemAppsDir: mockSystemApps,
+  });
+  assert.equal(linuxNoGeminiApp.found, false);
+  assert.equal(linuxNoGeminiApp.path, null);
+
+  if (process.platform === 'darwin' && existsSync('/Applications/Gemini.app/Contents/Helpers/agy')) {
+    const liveDarwinAgy = detectAgyCli({ envPath: '', home: darwinEmptyHome, platform: 'darwin' });
+    assert.equal(liveDarwinAgy.found, true);
+    assert.equal(liveDarwinAgy.path, '/Applications/Gemini.app/Contents/Helpers/agy');
+  }
+
+  // 8. sync-registry sidecar view path normalization (missing leading slash)
+  const normRepo = join(tempRoot, 'norm-repo');
+  const normSidecarDir = join(normRepo, 'plugins', 'norm-plugin', 'sidecars', 'norm_sidecar');
+  mkdirSync(normSidecarDir, { recursive: true });
+  writeFileSync(
+    join(normRepo, 'plugins', 'norm-plugin', 'plugin.json'),
+    JSON.stringify({ name: 'norm-plugin', version: '1.0.0', description: 'Normalization test' }),
+  );
+  writeFileSync(
+    join(normSidecarDir, 'sidecar.json'),
+    JSON.stringify({
+      has_web_ui: true,
+      ui_config: {
+        views: [
+          { path: 'host.html?view=auxpane', entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE' },
+          { path: '/already-slashed', entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE' },
+          { path: '', entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE' },
+        ],
+      },
+    }),
+  );
+  const normPlugins = scanPlugins(normRepo);
+  assert.deepEqual(normPlugins[0].sidecarLinks, [
+    'sidecar://norm-plugin/norm_sidecar/host.html?view=auxpane',
+    'sidecar://norm-plugin/norm_sidecar/already-slashed',
+    'sidecar://norm-plugin/norm_sidecar/',
+  ]);
+
+  // 9. check-all agy validation resolution, execution, findings failure, and graceful skip
+  const skippedCheck = runChecks(mockRepo, { checkRegistry: true, runAgyValidate: true, agyPath: null });
+  assert.equal(skippedCheck.agyValidatedCount, 0);
+  assert.equal(skippedCheck.agyPath, null);
+
+  const mockAgyBinDir = join(tempRoot, 'mock-agy-validate');
+  mkdirSync(mockAgyBinDir, { recursive: true });
+  const validateLogPath = join(mockAgyBinDir, 'calls.log');
+
+  function makeMockAgyShim(name, jsBody) {
+    const jsPath = join(mockAgyBinDir, `${name}.mjs`);
+    writeFileSync(jsPath, jsBody, 'utf-8');
+    if (process.platform === 'win32') {
+      const cmdPath = join(mockAgyBinDir, `${name}.cmd`);
+      writeFileSync(cmdPath, `@echo off\r\n"${process.execPath}" "${jsPath}" %*\r\n`, 'utf-8');
+      return cmdPath;
+    }
+    const shPath = join(mockAgyBinDir, name);
+    writeFileSync(shPath, `#!/bin/sh\nexec "${process.execPath}" "${jsPath}" "$@"\n`, 'utf-8');
+    chmodSync(shPath, 0o755);
+    return shPath;
+  }
+
+  const mockAgyPass = makeMockAgyShim(
+    'agy-pass',
+    `import { appendFileSync } from 'node:fs';
+appendFileSync(${JSON.stringify(validateLogPath)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+console.log(JSON.stringify({ findings: [] }));
+`,
+  );
+  const passedCheck = runChecks(mockRepo, { checkRegistry: true, runAgyValidate: true, agyPath: mockAgyPass });
+  assert.equal(passedCheck.agyValidatedCount, 2);
+  assert.equal(passedCheck.agyPath, mockAgyPass);
+  const validateCalls = readFileSync(validateLogPath, 'utf-8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.equal(validateCalls.length, 2);
+  assert.ok(validateCalls.every((args) => args[0] === 'plugin' && args[1] === 'validate' && args.includes('--strict') && args.includes('--json')));
+
+  const mockAgyFail = makeMockAgyShim(
+    'agy-fail',
+    `console.log(JSON.stringify({ findings: [{ severity: 'error', message: 'invalid manifest' }] }));\n`,
+  );
+  assert.throws(
+    () => runChecks(mockRepo, { checkRegistry: true, runAgyValidate: true, agyPath: mockAgyFail }),
+    /agy validate findings/,
+  );
 
   console.log('MONOREPO CLI & SCAFFOLD TESTS PASSED');
 } finally {

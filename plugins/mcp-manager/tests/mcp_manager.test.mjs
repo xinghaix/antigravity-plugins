@@ -19,15 +19,24 @@ import {
   createStore,
   expandPluginVariables,
   normalizeSnippetInput,
+  resolveAppDataDir,
   resolveExecutable,
 } from '../sidecars/mcp_manager/mcp_store.mjs';
 import {
   callServerTool,
   diagnoseMcpAppTools,
   extractMcpAppMeta,
+  isValidCspOrigin,
   probeHttpServer,
   probeStdioServer,
 } from '../sidecars/mcp_manager/mcp_probe.mjs';
+import {
+  fetchHostMcpAppResource,
+  launchHostMcpApp,
+  normalizeHostServerStates,
+  parseToolSchema,
+  toggleHostMcpServer,
+} from '../sidecars/mcp_manager/host_bridge.mjs';
 import { getStatus, installPlugin, uninstallPlugin } from '../scripts/cli.mjs';
 import {
   deleteServerPrompt,
@@ -43,6 +52,7 @@ import {
   extractServersFromTranscript,
   handleHookEvent,
   isServerDisabledInConfigs,
+  resolveEffectiveWorkspacePaths,
   stripWrappingQuotes,
 } from '../hooks/mcp_prompt_hook.mjs';
 
@@ -865,6 +875,293 @@ try {
   );
   assert.equal(callTooBig.ok, true, callTooBig.error);
   assert.equal(callTooBig.exceedsTrajectoryCap, true);
+
+  // 24. Antigravity 2.36.0 ${PLUGIN_DATA} path resolution, plugin auth.json warning, and 3 suggestedPrompts
+  const fakeAppData = join(tempRoot, 'app-data-236');
+  const fakeExecDataDir = join(fakeAppData, 'sidecar_data', 'mcp-manager', 'mcp_manager', 'data');
+  assert.equal(
+    resolveAppDataDir({ homeDir, executableDataDir: fakeExecDataDir }),
+    resolve(fakeAppData),
+  );
+  assert.equal(
+    resolveAppDataDir({ homeDir, executableDataDir: '' }),
+    join(homeDir, '.gemini', 'antigravity'),
+  );
+
+  const userPlug236 = join(configRoot, 'plugins', 'catalog-dir-42');
+  const builtinPlug236 = join(fakeAppData, 'builtin', 'plugins', 'builtin-demo');
+  mkdirSync(userPlug236, { recursive: true });
+  mkdirSync(builtinPlug236, { recursive: true });
+  writeFileSync(join(userPlug236, 'plugin.json'), JSON.stringify({ name: 'slug-differs', displayName: 'Slug Differs' }));
+  writeFileSync(join(userPlug236, 'auth.json'), JSON.stringify({ provider: 'demo-oauth' }));
+  writeFileSync(join(userPlug236, 'mcp_config.json'), JSON.stringify({
+    mcpServers: {
+      api: { url: 'https://api.example.com/mcp', oauth: { clientId: 'cid' } },
+    },
+  }));
+  writeFileSync(join(builtinPlug236, 'plugin.json'), JSON.stringify({ name: 'builtin-demo', displayName: 'Builtin Demo' }));
+  writeFileSync(join(builtinPlug236, 'mcp_config.json'), JSON.stringify({
+    mcpServers: {
+      core: { command: process.execPath, args: ['${PLUGIN_DATA}/state.js'] },
+    },
+  }));
+
+  const store236 = createStore({
+    homeDir,
+    configRoot,
+    dataDir: fakeExecDataDir,
+    executableDataDir: fakeExecDataDir,
+    userPluginsDir: join(configRoot, 'plugins'),
+  });
+  const st236 = store236.getState();
+  const userPlugSrv = st236.plugins.find((p) => p.dir === 'catalog-dir-42').servers[0];
+  const builtinPlugSrv = st236.plugins.find((p) => p.dir === 'builtin-demo').servers[0];
+  assert.equal(userPlugSrv.pluginData, join(fakeAppData, 'plugin_data', 'catalog-dir-42'));
+  assert.equal(builtinPlugSrv.pluginData, join(fakeAppData, 'plugin_data', 'builtin-demo'));
+  assert.equal(userPlugSrv.hasPluginAuthJson, true);
+  assert.ok(userPlugSrv.warnings.some((w) => w.code === 'plugin_auth_overrides_oauth'));
+  assert.equal(expManifest.suggestedPrompts.length, 3);
+
+  // 25. Antigravity 2.36.0 GetMcpServerStates parsing (jsonSchemaString, toolUiMeta, instructions, error, isLoading)
+  assert.deepEqual(
+    parseToolSchema({ jsonSchemaString: '{"type":"object","properties":{"q":{"type":"string"}},"required":["q"]}' }),
+    { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
+  );
+  assert.equal(parseToolSchema({ jsonSchemaString: '{not json' }), null);
+
+  const normalizedHost = normalizeHostServerStates({
+    isLoading: true,
+    states: [
+      {
+        spec: { serverName: 'demo-plugin_shared', disabled: false },
+        status: 'MCP_SERVER_STATUS_READY',
+        instructions: 'Always filter by partition_date.',
+        serverInfo: { name: 'demo-srv', version: '2.36.0' },
+        toolErrors: ['', 'warn: optional tool failed'],
+        tools: [
+          {
+            name: 'mcp_demo-plugin_shared_open_csv',
+            originalName: 'open_csv',
+            serverName: 'demo-plugin_shared',
+            description: 'Open CSV viewer',
+            jsonSchemaString: JSON.stringify({
+              type: 'object',
+              properties: { uri: { type: 'string' } },
+              required: ['uri'],
+            }),
+            strict: true,
+          },
+        ],
+        toolUiMeta: {
+          open_csv: {
+            resourceUri: 'ui://csv/viewer.html',
+            visibility: ['model', 'app'],
+            entrypoints: [
+              { type: 'MCP_APP_ENTRYPOINT_TYPE_FILE', title: 'CSV Viewer', fileExtensions: ['.csv', '.tsv'] },
+            ],
+          },
+          save_csv_internal: {
+            resourceUri: 'ui://csv/viewer.html',
+            visibility: ['app'],
+          },
+        },
+      },
+      {
+        spec: { serverName: 'admin-blocked', disabled: false },
+        status: 'MCP_SERVER_STATUS_DISABLED_BY_ADMIN',
+        error: 'Blocked by enterprise policy',
+        needsPluginSignIn: true,
+        authUrl: 'https://auth.example.com/login',
+      },
+    ],
+  });
+  assert.equal(normalizedHost.isLoading, true);
+  const demoHost = normalizedHost.states['demo-plugin_shared'];
+  assert.equal(demoHost.ready, true);
+  assert.equal(demoHost.instructions, 'Always filter by partition_date.');
+  assert.deepEqual(demoHost.toolErrors, ['warn: optional tool failed']);
+  assert.equal(demoHost.tools.length, 2);
+  const csvTool = demoHost.tools.find((t) => t.originalName === 'open_csv');
+  assert.deepEqual(csvTool.inputSchema.required, ['uri']);
+  assert.equal(csvTool.isMcpApp, true);
+  assert.equal(csvTool.hasFile, true);
+  assert.deepEqual(csvTool.fileExtensions, ['.csv', '.tsv']);
+  const hiddenAppTool = demoHost.tools.find((t) => t.name === 'save_csv_internal');
+  assert.equal(hiddenAppTool.fromToolUiMetaOnly, true);
+  assert.equal(hiddenAppTool.isAppOnly, true);
+  assert.deepEqual(demoHost.uiResourceUris, ['ui://csv/viewer.html']);
+  assert.equal(normalizedHost.states['admin-blocked'].disabledByAdmin, true);
+  assert.equal(normalizedHost.states['admin-blocked'].needsPluginSignIn, true);
+  assert.equal(normalizedHost.states['admin-blocked'].error, 'Blocked by enterprise policy');
+
+  const enriched236 = store.getState([], normalizedHost.states, {
+    hostExtra: { connected: true, isLoading: normalizedHost.isLoading, resourcesCount: 0, promptsCount: 0, authProviders: [] },
+  });
+  assert.equal(enriched236.hostSummary.isLoading, true);
+  assert.equal(enriched236.plugins.find((p) => p.dir === 'demo-plugin').servers[0].mcpAppCount, 2);
+
+  // 26. Antigravity 2.36.0 LS RPCs (ToggleMcpServer, GetMcpAppResource, LaunchMcpApp)
+  const rpcCalls = [];
+  const mockLsFetch = async (url, init) => {
+    const method = url.split('/').pop();
+    const body = JSON.parse(init.body || '{}');
+    rpcCalls.push({ method, body, csrf: init.headers['x-codeium-csrf-token'] });
+    if (method === 'ToggleMcpServer') {
+      return new globalThis.Response('{}', { status: 200 });
+    }
+    if (method === 'GetMcpAppResource') {
+      return new globalThis.Response(JSON.stringify({
+        html: '<!doctype html><html><body>OK</body></html>',
+        mimeType: 'text/html;profile=mcp-app',
+        metaJson: JSON.stringify({
+          ui: {
+            prefersBorder: true,
+            csp: { resourceDomains: ['https://cdn.example.com', 'https://bad.example.com/with/path'] },
+          },
+        }),
+      }), { status: 200 });
+    }
+    if (method === 'LaunchMcpApp') {
+      return new globalThis.Response(JSON.stringify({
+        callToolResultJson: JSON.stringify({
+          content: [{ type: 'text', text: 'launched' }],
+          structuredContent: { rows: 42 },
+        }),
+      }), { status: 200 });
+    }
+    return new globalThis.Response('Not Found', { status: 404 });
+  };
+  const mockLsEnv = { ANTIGRAVITY_LS_ADDRESS: '127.0.0.1:5387', ANTIGRAVITY_CSRF_TOKEN: 'test-csrf' };
+
+  const toggleRes = await toggleHostMcpServer('demo-plugin_shared', false, { fetchImpl: mockLsFetch, env: mockLsEnv });
+  assert.equal(toggleRes.toggled, true);
+  assert.equal(toggleRes.enabled, false);
+  assert.equal(rpcCalls[0].method, 'ToggleMcpServer');
+  assert.deepEqual(rpcCalls[0].body, { serverName: 'demo-plugin_shared', enabled: false });
+  assert.equal(rpcCalls[0].csrf, 'test-csrf');
+
+  const uiResCheck = await fetchHostMcpAppResource(
+    { serverName: 'demo-plugin_shared', uri: 'ui://csv/viewer.html' },
+    { fetchImpl: mockLsFetch, env: mockLsEnv },
+  );
+  assert.equal(uiResCheck.ok, true);
+  assert.equal(uiResCheck.mimeType, 'text/html;profile=mcp-app');
+  assert.equal(uiResCheck.exceedsHtmlCap, false);
+  assert.equal(uiResCheck.emptyHtml, false);
+  assert.ok(uiResCheck.warnings.some((w) => w.code === 'invalid_csp_domain'));
+
+  const launchRes = await launchHostMcpApp(
+    { serverName: 'demo-plugin_shared', toolName: 'open_csv', args: { uri: 'file:///a.csv' }, cascadeId: 'conv-236' },
+    { fetchImpl: mockLsFetch, env: mockLsEnv },
+  );
+  assert.equal(launchRes.ok, true);
+  assert.equal(launchRes.transport, 'host-ls');
+  assert.equal(launchRes.structuredContent.rows, 42);
+  assert.equal(launchRes.exceedsTrajectoryCap, false);
+  assert.equal(rpcCalls[2].method, 'LaunchMcpApp');
+  assert.equal(rpcCalls[2].body.cascadeId, 'conv-236');
+
+  // 27. Antigravity 2.36.0 MCP Apps diagnostics (file entrypoint + fileExtensions, unknown entrypoint, CSP origins, resources capability)
+  assert.equal(isValidCspOrigin('https://*.cdnjs.cloudflare.com:443'), true);
+  assert.equal(isValidCspOrigin('wss://ws.example.com'), true);
+  assert.equal(isValidCspOrigin('https://example.com/path'), false);
+  assert.equal(isValidCspOrigin("'self'"), false);
+
+  const validFileDiag = diagnoseMcpAppTools([
+    {
+      name: 'view_csv',
+      inputSchema: { type: 'object', required: ['uri'] },
+      _meta: {
+        ui: { resourceUri: 'ui://csv/app.html' },
+        'com.google.antigravity/ui': {
+          entrypoints: [{ type: 'file', title: 'CSV', fileExtensions: ['.csv'] }],
+        },
+      },
+    },
+  ], [
+    {
+      uri: 'ui://csv/app.html',
+      mimeType: 'text/html;profile=mcp-app',
+      _meta: { ui: { csp: { resourceDomains: ['https://cdn.example.com'] } } },
+    },
+  ], { capabilities: { tools: {}, resources: {} } });
+  assert.equal(validFileDiag.length, 0);
+
+  const invalid236Diag = diagnoseMcpAppTools([
+    {
+      name: 'bad_file_ep',
+      _meta: {
+        ui: { resourceUri: 'ui://csv/app.html' },
+        'com.google.antigravity/ui': {
+          entrypoints: [
+            { type: 'file', title: 'CSV without exts' },
+            { type: 'aux_pane', title: 'Aux with exts', fileExtensions: ['.csv'] },
+            { type: 'floating_widget', title: 'Unknown' },
+          ],
+        },
+      },
+    },
+  ], [
+    {
+      uri: 'ui://csv/app.html',
+      mimeType: 'text/html;profile=mcp-app',
+      _meta: { ui: { csp: { connectDomains: ['https://api.example.com/v1'] } } },
+    },
+  ], { capabilities: { tools: {} } });
+  assert.ok(invalid236Diag.some((w) => w.code === 'missing_resources_capability'));
+  assert.ok(invalid236Diag.some((w) => w.code === 'unknown_entrypoint_type'));
+  assert.ok(invalid236Diag.some((w) => w.code === 'invalid_file_entrypoint'));
+  assert.ok(invalid236Diag.some((w) => w.code === 'invalid_csp_domain'));
+
+  // 28. Lifecycle Hooks 2.36.0: cwd workspace fallback + workspace plugin discovery + metadata.user_markdown
+  const hookCwdWs = join(tempRoot, 'hook-cwd-ws');
+  mkdirSync(join(hookCwdWs, '.agents', 'plugins', 'ws-plug'), { recursive: true });
+  writeFileSync(join(hookCwdWs, '.agents', 'mcp_config.json'), JSON.stringify({
+    mcpServers: {
+      'cwd-disabled': { url: 'https://cwd-disabled.test/mcp', disabled: true },
+      'cwd-enabled': { url: 'https://cwd-enabled.test/mcp' },
+    },
+  }));
+  writeFileSync(join(hookCwdWs, '.agents', 'plugins', 'ws-plug', 'plugin.json'), JSON.stringify({ name: 'ws-plug' }));
+  writeFileSync(join(hookCwdWs, '.agents', 'plugins', 'ws-plug', 'mcp_config.json'), JSON.stringify({
+    mcpServers: { helper: { url: 'https://ws-plug.test/mcp' } },
+  }));
+
+  assert.deepEqual(resolveEffectiveWorkspacePaths({ cwd: hookCwdWs }), [hookCwdWs]);
+  assert.equal(isServerDisabledInConfigs('cwd-disabled', { ...hookOpts, cwd: hookCwdWs }), true);
+  assert.equal(isServerDisabledInConfigs('cwd-enabled', { ...hookOpts, cwd: hookCwdWs }), false);
+  const wsAliasMap = buildPluginServerAliasMap({
+    homeDir: hookHome,
+    configRoot: hookConfigRoot,
+    workspacePaths: [hookCwdWs],
+  });
+  assert.equal(wsAliasMap.get('ws-plug_helper'), 'helper');
+
+  saveServerPrompt({ serverName: 'cwd-disabled', prompt: 'Should stay skipped when disabled in cwd.', mode: 'session_start' }, hookOpts);
+  saveServerPrompt({ serverName: 'cwd-enabled', prompt: 'Active cwd session prompt.', mode: 'session_start' }, hookOpts);
+  const cwdSessStart = handleHookEvent({
+    hookEventName: 'SessionStart',
+    conversationId: 'conv-cwd-236',
+    cwd: hookCwdWs,
+  }, hookOpts);
+  assert.equal(cwdSessStart.injectSteps.length, 1);
+  assert.match(cwdSessStart.injectSteps[0].systemMessage.systemMessage, /Active cwd session prompt\./);
+  assert.doesNotMatch(cwdSessStart.injectSteps[0].systemMessage.systemMessage, /Should stay skipped/);
+  assert.match(cwdSessStart.injectSteps[0].systemMessage.metadata.user_markdown, /`cwd-enabled`/);
+
+  // 29. Manifest version consistency, Sidecar theme-change sync, and CLI copy completeness
+  const pluginRootDir = resolve(__dirname, '..');
+  const plugJson = JSON.parse(readFileSync(join(pluginRootDir, 'plugin.json'), 'utf-8'));
+  const rootPkgJson = JSON.parse(readFileSync(join(pluginRootDir, 'package.json'), 'utf-8'));
+  const sidecarPkgJson = JSON.parse(readFileSync(join(pluginRootDir, 'sidecars', 'mcp_manager', 'package.json'), 'utf-8'));
+  assert.equal(plugJson.version, rootPkgJson.version);
+  assert.equal(plugJson.version, sidecarPkgJson.version);
+  const appJsSrc = readFileSync(join(pluginRootDir, 'sidecars', 'mcp_manager', 'app.js'), 'utf-8');
+  assert.match(appJsSrc, /event\.data\?\.type === 'theme-change'/);
+  assert.match(appJsSrc, /payload\?\.themeType/);
+  const copyTarget236 = join(tempRoot, 'cli-copy-236', 'mcp-manager');
+  installPlugin({ link: false, target: copyTarget236 });
+  assert.ok(existsSync(join(copyTarget236, 'sidecars', 'mcp_manager', 'host_bridge.mjs')));
 
   console.log('ALL MCP MANAGER TESTS PASSED');
 } finally {

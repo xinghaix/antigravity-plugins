@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.0] - 2026-11-30
+
+### Fixed (Antigravity 2.36.0 Compatibility)
+- **Live `GetMcpServerStates` Tool Schema & `toolUiMeta` Parsing (`host_bridge.mjs`, `main.mjs`)**: Parsed Antigravity 2.36.0 `ChatToolDefinition.jsonSchemaString` into `inputSchema` (instead of reading always-null `t.inputSchema`), merged `McpServerState.toolUiMeta` (including App-Only tools omitted from `st.tools`), and surfaced `instructions`, `error`, `toolErrors`, `authUrl`, `hasAuthToken`, `needsPluginSignIn`, `MCP_SERVER_STATUS_DISABLED_BY_ADMIN` / `PENDING`, and top-level `isLoading`.
+- **`${PLUGIN_DATA}` Path Resolution (`mcp_store.mjs`)**: Fixed plugin data directory calculation to resolve `<appDataDir>/plugin_data/<dirName>` (`~/.gemini/antigravity/plugin_data/<dirName>`, deriving `<appDataDir>` from `ANTIGRAVITY_EXECUTABLE_DATA_DIR` when available) for both user and built-in plugins.
+- **Sidecar Theme Synchronization (`app.js`)**: Added `theme-change` `postMessage` listener to sync `:root[data-theme]` immediately from `payload.themeType` alongside the CSS luminance `MutationObserver` and standalone `prefers-color-scheme` fallback.
+
+### Added (Antigravity 2.36.0 Optimizations)
+- **Native `ToggleMcpServer` LS RPC (`host_bridge.mjs`, `main.mjs`, `app.js`)**: Added `POST /api/host/toggle` and integrated `LanguageServerService/ToggleMcpServer` into `/api/server/toggle`, enabling live runtime toggling of both user-scoped and read-only plugin-bundled MCP servers.
+- **Host-Side MCP Apps Inspector & Launcher (`host_bridge.mjs`, `mcp_probe.mjs`, `main.mjs`, `app.js`)**:
+  - Added `POST /api/host/mcp-app/resource` (`GetMcpAppResource`, validating `text/html;profile=mcp-app`, non-empty HTML, 10 MiB cap, and CSP origins) and `POST /api/host/mcp-app/launch` (`LaunchMcpApp`, checking the 1 MiB trajectory cap).
+  - Extended `extractMcpAppMeta` and `diagnoseMcpAppTools` for 2.36.0 `"file"` entrypoints (`MCP_APP_ENTRYPOINT_TYPE_FILE` + required `fileExtensions`), unknown entrypoint types, missing `resources` capability, and `_meta.ui.csp` bare-origin validation.
+  - Detected plugin `auth.json` precedence over `mcp_config.json` `oauth` client in `analyzeServer`, and updated `exportAsPlugin` to emit 3 recommended `suggestedPrompts`.
+- **Server `instructions` & Schema-Assisted Tool Runner (`index.html`, `app.js`, `styles.css`)**: Surfaced native MCP `instructions` in both the probe/host drawer and the Per-MCP Prompt modal (to prevent duplicating instructions in hooks), plus schema-derived parameter hints and default JSON skeletons in the tool runner.
+- **Lifecycle Hooks 2.36.0 (`hooks/mcp_prompt_hook.mjs`)**: Added `payload.cwd` workspace fallback when `workspacePaths` is empty, workspace `.agents/plugins/` scanning, and concise `metadata.user_markdown` badges on injected `systemMessage` steps.
+
 ## [1.2.0] - 2026-11-23
 
 ### Added

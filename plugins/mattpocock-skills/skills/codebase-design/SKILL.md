@@ -115,4 +115,4 @@ Good interfaces make testing natural:
 
 ## Antigravity Native Runtime Notes
 
-- **Design-it-twice orchestration (`run_workflow` / `invoke_subagent`)**: Explore radically contrasting module seams in parallel via `run_workflow` `parallel(...)` (`workspace="inherit"` for read-only interface proposals or `"share"` for code prototypes) or parallel `invoke_subagent` calls.
+- **Design-it-twice orchestration (`run_workflow` / `invoke_subagent`)**: Explore radically contrasting module seams in parallel via `run_workflow` `parallel(...)` (`workspace="inherit"` for read-only interface proposals or `"share"` for code prototypes, tuning `model="pro"` when needed) or parallel `invoke_subagent` calls.

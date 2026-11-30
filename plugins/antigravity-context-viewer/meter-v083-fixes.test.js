@@ -1995,10 +1995,16 @@ test('ELV-44 & ELV-62: bootProxySnapshot 严禁未注入即虚报 active，部�
   const prevAsarPath = process.env.AG_ASAR_PATH;
   const prevHttp = process.env.HTTP_PROXY;
   const prevHttps = process.env.HTTPS_PROXY;
+  const prevHttpLower = process.env.http_proxy;
+  const prevHttpsLower = process.env.https_proxy;
+  const prevNoTun = process.env.AG_METER_NO_TUN_LAUNCH;
   try {
     process.env.AG_METER_STATE_DIR = tmpDir;
     delete process.env.HTTP_PROXY;
     delete process.env.HTTPS_PROXY;
+    delete process.env.http_proxy;
+    delete process.env.https_proxy;
+    delete process.env.AG_METER_NO_TUN_LAUNCH;
     delete globalThis.__AG_PROXY_BOOT_INFO__;
 
     // 写入开启免 TUN 的配置，但当前进程并未启动注入 -> bootProxySnapshot 不应虚报 active
@@ -2046,6 +2052,9 @@ test('ELV-44 & ELV-62: bootProxySnapshot 严禁未注入即虚报 active，部�
     if (prevAsarPath === undefined) delete process.env.AG_ASAR_PATH; else process.env.AG_ASAR_PATH = prevAsarPath;
     if (prevHttp === undefined) delete process.env.HTTP_PROXY; else process.env.HTTP_PROXY = prevHttp;
     if (prevHttps === undefined) delete process.env.HTTPS_PROXY; else process.env.HTTPS_PROXY = prevHttps;
+    if (prevHttpLower === undefined) delete process.env.http_proxy; else process.env.http_proxy = prevHttpLower;
+    if (prevHttpsLower === undefined) delete process.env.https_proxy; else process.env.https_proxy = prevHttpsLower;
+    if (prevNoTun === undefined) delete process.env.AG_METER_NO_TUN_LAUNCH; else process.env.AG_METER_NO_TUN_LAUNCH = prevNoTun;
     delete require.cache[require.resolve('./meter-main')];
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

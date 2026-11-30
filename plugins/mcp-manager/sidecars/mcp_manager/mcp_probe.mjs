@@ -4,10 +4,32 @@ import { homedir } from 'node:os';
 import { expandPluginVariables, resolveExecutable } from './mcp_store.mjs';
 
 const DEFAULT_TIMEOUT_MS = 7000;
-const TRAJECTORY_RESULT_CAP_BYTES = 1024 * 1024;
+export const TRAJECTORY_RESULT_CAP_BYTES = 1024 * 1024;
+export const MCP_APP_HTML_CAP_BYTES = 10 * 1024 * 1024;
+
+const KNOWN_ENTRYPOINT_TYPES = new Set(['aux_pane', 'global', 'file']);
+const CSP_ORIGIN_RE = /^(?:https?|wss?):\/\/(?:(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:]+\])(?::\d{1,5})?$/i;
 
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+export function normalizeEntrypointType(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const upper = s.toUpperCase();
+  if (upper === 'MCP_APP_ENTRYPOINT_TYPE_AUX_PANE' || s === 'aux_pane') return 'aux_pane';
+  if (upper === 'MCP_APP_ENTRYPOINT_TYPE_GLOBAL' || s === 'global') return 'global';
+  if (upper === 'MCP_APP_ENTRYPOINT_TYPE_FILE' || s === 'file') return 'file';
+  if (upper === 'MCP_APP_ENTRYPOINT_TYPE_UNSPECIFIED') return '';
+  return s;
+}
+
+export function isValidCspOrigin(entry) {
+  if (typeof entry !== 'string') return false;
+  const trimmed = entry.trim();
+  if (!trimmed || trimmed !== entry) return false;
+  return CSP_ORIGIN_RE.test(trimmed);
 }
 
 function resolveEffectiveConfig(rawConfig, context = {}) {
@@ -18,49 +40,84 @@ function resolveEffectiveConfig(rawConfig, context = {}) {
   return rawConfig;
 }
 
-export function extractMcpAppMeta(tool = {}) {
+export function extractMcpAppMeta(tool = {}, hostUiMeta = null) {
   const meta = isPlainObject(tool?._meta) ? tool._meta : {};
-  const rawResourceUri = meta?.ui?.resourceUri ?? meta?.['ui/resourceUri'] ?? null;
-  const rawUriStr = typeof rawResourceUri === 'string' ? rawResourceUri.trim() : null;
-  const visibility = Array.isArray(meta?.ui?.visibility)
-    ? meta.ui.visibility.filter((v) => typeof v === 'string')
+  const hostMeta = isPlainObject(hostUiMeta) ? hostUiMeta : null;
+  const rawResourceUri = meta?.ui?.resourceUri
+    ?? meta?.['ui/resourceUri']
+    ?? hostMeta?.resourceUri
+    ?? null;
+  const rawUriStr = typeof rawResourceUri === 'string' && rawResourceUri.trim()
+    ? rawResourceUri.trim()
+    : null;
+  const rawVisibility = Array.isArray(meta?.ui?.visibility)
+    ? meta.ui.visibility
+    : (Array.isArray(hostMeta?.visibility) ? hostMeta.visibility : []);
+  const visibility = rawVisibility.filter((v) => typeof v === 'string');
+
+  const rawEntrypoints = Array.isArray(meta?.['com.google.antigravity/ui']?.entrypoints)
+    ? meta['com.google.antigravity/ui'].entrypoints
+    : (Array.isArray(hostMeta?.entrypoints) ? hostMeta.entrypoints : []);
+  const topLevelFileExts = Array.isArray(meta?.ui?.fileExtensions)
+    ? meta.ui.fileExtensions.filter((x) => typeof x === 'string' && x.trim())
     : [];
-  const rawEntrypoints = meta?.['com.google.antigravity/ui']?.entrypoints;
-  const entrypoints = Array.isArray(rawEntrypoints)
-    ? rawEntrypoints
-        .filter((e) => isPlainObject(e))
-        .map((e) => ({ type: String(e.type || ''), title: String(e.title || '') }))
-    : [];
+  const entrypoints = rawEntrypoints
+    .filter((e) => isPlainObject(e))
+    .map((e) => {
+      const rawType = String(e.type || '').trim();
+      const type = normalizeEntrypointType(rawType);
+      const extsRaw = Array.isArray(e.fileExtensions)
+        ? e.fileExtensions
+        : (Array.isArray(e.file_extensions) ? e.file_extensions : []);
+      const fileExtensions = extsRaw
+        .filter((x) => typeof x === 'string' && x.trim())
+        .map((x) => x.trim());
+      return {
+        type,
+        rawType,
+        title: String(e.title || ''),
+        fileExtensions,
+      };
+    });
   const requiredArgs = Array.isArray(tool?.inputSchema?.required)
     ? tool.inputSchema.required.filter((k) => typeof k === 'string')
     : [];
   const hasValidUiScheme = Boolean(rawUriStr && rawUriStr.startsWith('ui://'));
   const hasAuxPane = entrypoints.some((e) => e.type === 'aux_pane');
   const hasGlobal = entrypoints.some((e) => e.type === 'global');
+  const hasFile = entrypoints.some((e) => e.type === 'file');
+  const fileExtensions = [...new Set([
+    ...topLevelFileExts,
+    ...entrypoints.flatMap((e) => e.fileExtensions || []),
+  ])];
   const isAppOnly = visibility.length > 0 && visibility.includes('app') && !visibility.includes('model');
 
   return {
+    name: typeof tool?.name === 'string' ? tool.name : '',
     rawResourceUri: rawUriStr,
     resourceUri: hasValidUiScheme ? rawUriStr : null,
     visibility,
     entrypoints,
+    fileExtensions,
+    topLevelFileExtensions: topLevelFileExts,
     requiredArgs,
     isMcpApp: hasValidUiScheme,
     isAppOnly,
     hasAuxPane,
     hasGlobal,
+    hasFile,
     isUiTool: hasValidUiScheme || entrypoints.length > 0,
   };
 }
 
 function normalizeToolRecord(t = {}) {
   return {
+    ...extractMcpAppMeta(t),
     name: String(t?.name || ''),
     title: typeof t?.title === 'string' ? t.title : '',
     description: typeof t?.description === 'string' ? t.description : '',
     inputSchema: isPlainObject(t?.inputSchema) ? t.inputSchema : null,
     annotations: isPlainObject(t?.annotations) ? t.annotations : null,
-    ...extractMcpAppMeta(t),
   };
 }
 
@@ -78,36 +135,83 @@ function normalizeResourceRecord(r = {}) {
   };
 }
 
-export function diagnoseMcpAppTools(tools = [], resources = null) {
+export function diagnoseMcpAppTools(tools = [], resources = null, { capabilities = null } = {}) {
   const warnings = [];
   const normalizedTools = tools.map((t) => (t && 'rawResourceUri' in t ? t : normalizeToolRecord(t)));
   const resList = Array.isArray(resources)
     ? resources.map((r) => (r && 'isUiResource' in r ? r : normalizeResourceRecord(r)))
     : null;
 
+  const hasAnyMcpApp = normalizedTools.some((t) => t.isMcpApp);
+  if (hasAnyMcpApp && isPlainObject(capabilities) && !capabilities.resources) {
+    warnings.push({
+      code: 'missing_resources_capability',
+      level: 'warn',
+      tool: null,
+      message: '服务声明了 ui:// MCP App 工具，但 initialize capabilities 中未声明 resources 能力，宿主可能无法加载 UI 资源',
+    });
+  }
+
   for (const t of normalizedTools) {
+    const toolLabel = t.name || '(unnamed)';
     if (t.rawResourceUri && !t.rawResourceUri.startsWith('ui://')) {
       warnings.push({
         code: 'invalid_ui_uri',
         level: 'warn',
-        tool: t.name,
-        message: `工具 "${t.name}" 的 resourceUri ("${t.rawResourceUri}") 必须使用 ui:// scheme，否则宿主将丢弃其 UI 绑定`,
+        tool: toolLabel,
+        message: `工具 "${toolLabel}" 的 resourceUri ("${t.rawResourceUri}") 必须使用 ui:// scheme，否则宿主将丢弃其 UI 绑定`,
       });
     }
     if (t.entrypoints.length > 0 && !t.isMcpApp) {
       warnings.push({
         code: 'entrypoints_without_ui',
         level: 'warn',
-        tool: t.name,
-        message: `工具 "${t.name}" 声明了 aux_pane/global 入口，但缺少有效的 ui:// resourceUri`,
+        tool: toolLabel,
+        message: `工具 "${toolLabel}" 声明了入口 (${t.entrypoints.map((e) => e.type || e.rawType).join(', ')})，但缺少有效的 ui:// resourceUri`,
+      });
+    }
+    for (const ep of t.entrypoints) {
+      if (ep.type && !KNOWN_ENTRYPOINT_TYPES.has(ep.type)) {
+        warnings.push({
+          code: 'unknown_entrypoint_type',
+          level: 'warn',
+          tool: toolLabel,
+          message: `工具 "${toolLabel}" 使用了未知的入口类型 "${ep.type}"（Antigravity 2.36+ 仅支持 aux_pane、global、file），将被宿主忽略`,
+        });
+      }
+      if (ep.type === 'file') {
+        const effectiveExts = ep.fileExtensions?.length ? ep.fileExtensions : (t.topLevelFileExtensions || []);
+        if (!effectiveExts.length) {
+          warnings.push({
+            code: 'invalid_file_entrypoint',
+            level: 'warn',
+            tool: toolLabel,
+            message: `工具 "${toolLabel}" 声明了 "file" 入口但未提供 fileExtensions；Antigravity 2.36+ 要求 file 入口必须指定文件扩展名`,
+          });
+        }
+      } else if (ep.fileExtensions?.length > 0) {
+        warnings.push({
+          code: 'invalid_file_entrypoint',
+          level: 'warn',
+          tool: toolLabel,
+          message: `工具 "${toolLabel}" 在非 "file" 入口 ("${ep.type}") 上设置了 fileExtensions；Antigravity 2.36+ 仅允许在 "file" 入口使用 fileExtensions`,
+        });
+      }
+    }
+    if ((t.topLevelFileExtensions?.length > 0) && !t.hasFile) {
+      warnings.push({
+        code: 'invalid_file_entrypoint',
+        level: 'warn',
+        tool: toolLabel,
+        message: `工具 "${toolLabel}" 设置了 ui.fileExtensions 但未声明 "file" 入口；Antigravity 2.36+ 仅允许将其与 "file" 入口配合使用`,
       });
     }
     if ((t.hasAuxPane || t.hasGlobal) && t.requiredArgs.length > 0) {
       warnings.push({
         code: 'entrypoint_required_args',
         level: 'warn',
-        tool: t.name,
-        message: `工具 "${t.name}" 注册了侧边栏/全局入口，但 inputSchema.required 包含必填参数 (${t.requiredArgs.join(', ')})；Antigravity 2.34+ 会以 {} 无参启动入口`,
+        tool: toolLabel,
+        message: `工具 "${toolLabel}" 注册了侧边栏/全局入口，但 inputSchema.required 包含必填参数 (${t.requiredArgs.join(', ')})；Antigravity 2.36+ 会以 {} 无参启动入口`,
       });
     }
     if (resList && t.isMcpApp) {
@@ -116,19 +220,42 @@ export function diagnoseMcpAppTools(tools = [], resources = null) {
         warnings.push({
           code: 'missing_or_bad_ui_resource',
           level: 'warn',
-          tool: t.name,
-          message: `工具 "${t.name}" 引用了 "${t.resourceUri}"，但在 resources/list 中未找到对应资源`,
+          tool: toolLabel,
+          message: `工具 "${toolLabel}" 引用了 "${t.resourceUri}"，但在 resources/list 中未找到对应资源`,
         });
       } else if (matchedRes.mimeType && matchedRes.mimeType !== 'text/html;profile=mcp-app') {
         warnings.push({
           code: 'missing_or_bad_ui_resource',
           level: 'warn',
-          tool: t.name,
-          message: `资源 "${t.resourceUri}" 的 mimeType 为 "${matchedRes.mimeType}"，Antigravity 2.34+ MCP Apps 要求 "text/html;profile=mcp-app"`,
+          tool: toolLabel,
+          message: `资源 "${t.resourceUri}" 的 mimeType 为 "${matchedRes.mimeType}"，Antigravity 2.36+ MCP Apps 要求 "text/html;profile=mcp-app"`,
         });
       }
     }
   }
+
+  if (resList) {
+    const cspFields = ['connectDomains', 'resourceDomains', 'frameDomains', 'baseUriDomains'];
+    for (const r of resList) {
+      if (!r.isUiResource || !isPlainObject(r.csp)) continue;
+      for (const field of cspFields) {
+        const list = r.csp[field];
+        if (!Array.isArray(list)) continue;
+        for (const domain of list) {
+          if (!isValidCspOrigin(domain)) {
+            warnings.push({
+              code: 'invalid_csp_domain',
+              level: 'warn',
+              tool: null,
+              resource: r.uri,
+              message: `UI 资源 "${r.uri}" 的 _meta.ui.csp.${field} 包含无效源 "${String(domain)}"（必须为不含路径或引号的 bare http(s)/ws(s) origin，否则会被宿主静默丢弃）`,
+            });
+          }
+        }
+      }
+    }
+  }
+
   return warnings;
 }
 
@@ -150,14 +277,16 @@ function buildProbeSummary({
         arguments: Array.isArray(p?.arguments) ? p.arguments : [],
       }))
     : [];
+  const capabilities = isPlainObject(initResult?.capabilities) ? initResult.capabilities : {};
   const mcpAppCount = tools.filter((t) => t.isMcpApp).length;
-  const appWarnings = diagnoseMcpAppTools(tools, resourcesFetched ? resources : null);
+  const appWarnings = diagnoseMcpAppTools(tools, resourcesFetched ? resources : null, { capabilities });
 
   return {
     ok: true,
     serverInfo: initResult?.serverInfo || null,
     protocolVersion: initResult?.protocolVersion || null,
-    capabilities: isPlainObject(initResult?.capabilities) ? initResult.capabilities : {},
+    instructions: typeof initResult?.instructions === 'string' ? initResult.instructions : '',
+    capabilities,
     tools,
     resources,
     uiResources,
@@ -356,7 +485,7 @@ async function runStdioRpcSession(rawConfig, timeoutMs, context, onFlow) {
       params: {
         protocolVersion: '2025-03-26',
         capabilities: {},
-        clientInfo: { name: 'mcp-manager-probe', version: '1.2.0' },
+        clientInfo: { name: 'mcp-manager-probe', version: '1.3.0' },
       },
     });
   });
@@ -490,7 +619,7 @@ async function openHttpMcpSession(rawConfig, timeoutMs, context) {
       params: {
         protocolVersion: '2025-03-26',
         capabilities: {},
-        clientInfo: { name: 'mcp-manager-probe', version: '1.2.0' },
+        clientInfo: { name: 'mcp-manager-probe', version: '1.3.0' },
       },
     },
     controller.signal,

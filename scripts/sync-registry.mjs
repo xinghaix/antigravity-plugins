@@ -53,7 +53,8 @@ export function scanPlugins(rootDir = MONOREPO_ROOT) {
         const views = sc.ui_config?.views || [];
         for (const v of views) {
           if (v.entrypoint === 'SIDECAR_UI_ENTRYPOINT_AUX_PANE') {
-            const viewPath = v.path === '/' ? '/' : (v.path || '/');
+            const rawPath = typeof v.path === 'string' && v.path.trim() ? v.path.trim() : '/';
+            const viewPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
             sidecarLinks.push(`sidecar://${pluginId}/${sd.name}${viewPath}`);
           }
         }

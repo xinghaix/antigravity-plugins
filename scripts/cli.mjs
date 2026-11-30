@@ -230,13 +230,24 @@ export function readPluginConfigStates(home = homedir()) {
   }
 }
 
-export function detectAgyCli({ envPath = process.env.PATH || '', home = homedir(), platform = process.platform } = {}) {
+export function detectAgyCli({
+  envPath = process.env.PATH || '',
+  home = homedir(),
+  platform = process.platform,
+  systemAppsDir = '/Applications',
+} = {}) {
   const sep = platform === 'win32' ? ';' : ':';
   const searchDirs = [
     ...String(envPath || '').split(sep).filter(Boolean),
     join(home, '.gemini', 'bin'),
     join(home, '.gemini', 'antigravity', 'bin'),
   ];
+  if (platform === 'darwin') {
+    if (systemAppsDir) {
+      searchDirs.push(join(systemAppsDir, 'Gemini.app', 'Contents', 'Helpers'));
+    }
+    searchDirs.push(join(home, 'Applications', 'Gemini.app', 'Contents', 'Helpers'));
+  }
   const exeNames = platform === 'win32' ? ['agy.exe', 'agy.cmd', 'agy.bat', 'agy'] : ['agy'];
 
   for (const dir of [...new Set(searchDirs)]) {
@@ -299,7 +310,10 @@ export function runDoctor({
   if (!agyCli.found) {
     hints.push({
       code: 'agy_not_in_path',
-      message: '`agy` CLI not found in PATH or ~/.gemini/bin (optional; scripts/cli.mjs works standalone)',
+      message:
+        platform === 'darwin'
+          ? '`agy` CLI not found in PATH, ~/.gemini/bin, or Gemini.app/Contents/Helpers (optional; scripts/cli.mjs works standalone)'
+          : '`agy` CLI not found in PATH or ~/.gemini/bin (optional; scripts/cli.mjs works standalone)',
     });
   }
   if (platform === 'darwin' && !antigravity.found) {

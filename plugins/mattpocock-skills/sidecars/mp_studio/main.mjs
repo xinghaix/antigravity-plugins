@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Response, SidecarApp } from 'sidecar_sdk';
-import { createConversationClient } from './conversations_client.mjs';
-import { createStore } from './studio_store.mjs';
+import { CONVERSATION_MODEL_TIERS, createConversationClient } from './conversations_client.mjs';
+import { createStore, WORKFLOW_MODEL_TIERS } from './studio_store.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const store = createStore();
@@ -77,6 +77,8 @@ function buildCapabilities() {
     conversationService: convClient.isAvailable(),
     projectId: app.config?.projectId || null,
     conversationId: app.config?.conversationId || null,
+    conversationModelTiers: CONVERSATION_MODEL_TIERS,
+    workflowModelTiers: WORKFLOW_MODEL_TIERS,
   };
 }
 
@@ -118,7 +120,7 @@ app.api('/api/conversations', handle(async () => {
     return { ok: true, available: false, conversations: [] };
   }
   const res = await convClient.listConversations({
-    pageSize: 15,
+    pageSize: 20,
     projectId: app.config?.projectId || undefined,
   });
   return { ok: true, available: true, ...res };
@@ -129,7 +131,7 @@ app.api('/api/conversations/query', handle(async (data) => {
     return { ok: true, available: false, conversations: [] };
   }
   const res = await convClient.listConversations({
-    pageSize: data.pageSize || 15,
+    pageSize: data.pageSize || 20,
     pageToken: data.pageToken,
     projectId: data.projectId !== undefined ? data.projectId : (app.config?.projectId || undefined),
     parentConversationId: data.parentConversationId,
@@ -156,6 +158,11 @@ app.api('/api/conversations/update', handle(async (data) => {
     conversationId: data.conversationId,
     annotations: data.annotations,
   });
+  return { ok: true, ...res };
+}));
+
+app.api('/api/conversations/delete', handle(async (data) => {
+  const res = await convClient.deleteConversation(data.conversationId);
   return { ok: true, ...res };
 }));
 

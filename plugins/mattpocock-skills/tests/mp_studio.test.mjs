@@ -17,12 +17,26 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getStatus, installPlugin, uninstallPlugin } from '../scripts/cli.mjs';
-import { createConversationClient, normalizeConversationServiceOrigin } from '../sidecars/mp_studio/conversations_client.mjs';
-import { buildOrchestrationPlan, createStore, inspectSkillsManifests, parseScratchTickets } from '../sidecars/mp_studio/studio_store.mjs';
+import {
+  CONVERSATION_MODEL_TIERS,
+  createConversationClient,
+  normalizeConversationServiceOrigin,
+} from '../sidecars/mp_studio/conversations_client.mjs';
+import {
+  buildOrchestrationPlan,
+  createStore,
+  inspectSkillsManifests,
+  inspectWorkspaceRulesBudget,
+  parseScratchTickets,
+  RULE_FILE_MAX_BYTES,
+  RULES_AGGREGATE_TOKEN_BUDGET,
+  WORKFLOW_MODEL_TIERS,
+} from '../sidecars/mp_studio/studio_store.mjs';
 import {
   adaptSkillMarkdown,
   compileUpstreamDirectory,
   parseSkillMarkdown,
+  recompileLocalCatalog,
   validateFrontmatter,
 } from '../sidecars/mp_studio/upstream_sync.mjs';
 
@@ -212,7 +226,7 @@ Also call the Skill tool with "codebase-design".
   assert.equal(board.tickets.find((x) => x.num === '02')?.state, 'ready');
   assert.equal(board.tickets.find((x) => x.num === '03')?.state, 'blocked');
 
-  // 5b. Topological waves + 2.34+ run_workflow & swarm plan builder + cycle detection
+  // 5b. Topological waves + 2.36+ run_workflow & swarm plan builder + cycle detection
   const authFeat = board.features.find((f) => f.slug === 'auth-flow');
   assert.ok(authFeat);
   assert.equal(authFeat.waves.length, 2);
@@ -221,17 +235,51 @@ Also call the Skill tool with "codebase-design".
   assert.equal(authFeat.cycles.length, 0);
 
   writeFileSync(join(wsDir, '.scratch', 'auth-flow', 'spec.md'), '# Auth Spec\n');
-  const orchPlan = buildOrchestrationPlan({ workspacePath: wsDir, feature: 'auth-flow' });
+  const orchPlan = buildOrchestrationPlan({
+    workspacePath: wsDir,
+    feature: 'auth-flow',
+    modelTier: 'flash',
+    reviewerModelTier: 'pro',
+  });
   assert.equal(orchPlan.ok, true);
   assert.equal(orchPlan.feature, 'auth-flow');
+  assert.equal(orchPlan.modelTier, 'flash');
+  assert.equal(orchPlan.reviewerModelTier, 'pro');
+  assert.deepEqual(WORKFLOW_MODEL_TIERS, ['inherit', 'flash_lite', 'flash', 'pro']);
   assert.equal(orchPlan.waves.length, 2);
+  assert.ok(orchPlan.workflowScript.includes('IMPL_MODEL = "flash"'));
+  assert.ok(orchPlan.workflowScript.includes('REVIEW_MODEL = "pro"'));
   assert.ok(orchPlan.workflowScript.includes('phase(f"Wave {w_num}: Parallel Ticket Implementation")'));
   assert.ok(orchPlan.workflowScript.includes('workspace="share"'));
   assert.ok(orchPlan.workflowScript.includes('mp-standards-reviewer'));
   assert.ok(orchPlan.workflowScript.includes('mp-spec-reviewer'));
+  assert.ok(orchPlan.workflowScript.includes('Fix Review Findings & Re-Verify'));
+  assert.ok(orchPlan.workflowScript.includes('del standards_reviewer, spec_reviewer'));
   assert.ok(orchPlan.swarmPlanJson.goal.title.includes('auth-flow'));
   assert.equal(orchPlan.swarmPlanJson.threads.length, 2);
+  assert.ok(orchPlan.swarmDispatchPrompt.includes('Do **not** add a `narrator`'));
+  assert.ok(orchPlan.swarmDispatchPrompt.includes('fork:"coordinator"'));
+  assert.ok(orchPlan.swarmDispatchPrompt.includes('swarm{action:"model", name, model}'));
+  assert.ok(orchPlan.swarmDispatchPrompt.includes('Screenshot: <abs path under worker brain dir>'));
   assert.equal(orchPlan.ticketPrompts.length, 2);
+
+  // 5b2. Large feature (>8 tickets, >6 waves) recommends Swarm channels & clamps plan.json threads to <=6
+  const bigFeatDir = join(wsDir, '.scratch', 'big-migration', 'issues');
+  mkdirSync(bigFeatDir, { recursive: true });
+  for (let i = 1; i <= 9; i++) {
+    const num = String(i).padStart(2, '0');
+    const prev = i > 1 ? String(i - 1).padStart(2, '0') : 'None';
+    writeFileSync(
+      join(bigFeatDir, `${num}-step-${num}.md`),
+      `# ${num}: Step ${num}\n\n**Blocked by:** ${prev}\n\n**Status:** ready-for-agent\n`,
+    );
+  }
+  const bigPlan = buildOrchestrationPlan({ workspacePath: wsDir, feature: 'big-migration' });
+  assert.equal(bigPlan.recommendedChannels, true);
+  assert.ok(bigPlan.swarmPlanJson.threads.length <= 6, 'swarm_pane threads should stay within 1..6 groups');
+  assert.ok(bigPlan.swarmDispatchPrompt.includes('Channels recommended'));
+  assert.ok(bigPlan.swarmDispatchPrompt.includes('action:"channel"'));
+  assert.ok(bigPlan.swarmDispatchPrompt.includes('@#big-migration'));
 
   // Cycle detection in parseScratchTickets
   const cyclicDir = join(wsDir, '.scratch', 'cyclic-feat', 'issues');
@@ -243,34 +291,57 @@ Also call the Skill tool with "codebase-design".
   assert.equal(cycFeat.waves.length, 0);
   assert.equal(cycFeat.cycles.length, 2);
 
-  // 5c. Upstream YAML frontmatter validation (PR #1453 / #1455) & 2.34+ orchestration notes
+  // 5c. Upstream YAML frontmatter validation (PR #1453 / #1455) & 2.36+ orchestration notes
   const quotedFm = '---\nname: software-factory\ndescription: "Run a factory: triage, build, verify."\n---\nBody\n';
   assert.equal(validateFrontmatter(quotedFm).valid, true);
   assert.equal(validateFrontmatter('---\nname: bad\ndescription: Unquoted: colon breaks yaml\n---\n').valid, false);
 
   const implPreview = store.getSkillPreview({ name: 'implement-spec' });
+  assert.ok(implPreview.adaptedSkillMd.includes('2.36+'));
   assert.ok(implPreview.adaptedSkillMd.includes('run_workflow'));
   assert.ok(implPreview.adaptedSkillMd.includes('swarm_pane'));
   assert.ok(implPreview.adaptedSkillMd.includes('workspace="share"'));
+  assert.ok(implPreview.adaptedSkillMd.includes('fork:"coordinator"'));
+  assert.ok(implPreview.adaptedSkillMd.includes('swarm{action:"model"}'));
 
   const loopPreview = store.getSkillPreview({ name: 'loop-me' });
   assert.ok(loopPreview.adaptedSkillMd.includes('run_workflow'));
   assert.ok(loopPreview.adaptedSkillMd.includes('implementer = agent'));
+  assert.ok(loopPreview.adaptedSkillMd.includes('del implementer, verifier'));
+  assert.ok(loopPreview.adaptedSkillMd.includes('trajectory('));
+
+  const diagPreview = store.getSkillPreview({ name: 'diagnosing-bugs' });
+  assert.ok(diagPreview.adaptedSkillMd.includes('await trajectory('));
+  assert.ok(diagPreview.adaptedSkillMd.includes('flash_lite'));
+
+  const writingPreview = store.getSkillPreview({ name: 'writing-for-agents' });
+  assert.ok(writingPreview.adaptedSkillMd.includes('24,000'));
+  assert.ok(writingPreview.adaptedSkillMd.includes('20,000'));
+
+  const chiefPreview = store.getSkillPreview({ name: 'chief-of-staff' });
+  assert.ok(chiefPreview.adaptedSkillMd.includes('CRON_TZ='));
 
   const recipePlan = buildOrchestrationPlan({ recipeId: 'code-review-dual-axis' });
   assert.equal(recipePlan.mode, 'recipe');
   assert.ok(recipePlan.workflowScript.includes('mp-standards-reviewer'));
+  assert.ok(recipePlan.workflowScript.includes('del std_rev, spec_rev'));
 
-  // Verify st.orchestrationRecipes exists in getStudioState
+  const diagRecipe = buildOrchestrationPlan({ recipeId: 'diagnosing-bugs-trajectory' });
+  assert.equal(diagRecipe.mode, 'recipe');
+  assert.ok(diagRecipe.workflowScript.includes('await trajectory('));
+  assert.ok(diagRecipe.workflowScript.includes('flash_lite'));
+  assert.ok(diagRecipe.workflowScript.includes('WaitMsBeforeAsync=10000'));
+
+  // Verify st.orchestrationRecipes exists in getStudioState (now 8 recipes)
   st = store.getState([wsDir]);
-  assert.ok(Array.isArray(st.orchestrationRecipes) && st.orchestrationRecipes.length >= 6);
+  assert.ok(Array.isArray(st.orchestrationRecipes) && st.orchestrationRecipes.length >= 8);
 
-  // 5d. Antigravity 2.35+ hierarchical .agents/skills.json / rules.json inspection & zero-copy manifest delivery
-  const manifestWs = join(tempRoot, 'mono-235');
+  // 5d. Antigravity 2.36+ hierarchical .agents/skills.json / rules.json / plugins.json & Rules Budget inspection
+  const manifestWs = join(tempRoot, 'mono-236');
   const pkgWs = join(manifestWs, 'packages', 'web');
   const sharedDir = join(manifestWs, 'tools', 'shared-skills');
   mkdirSync(join(manifestWs, '.git'), { recursive: true });
-  mkdirSync(join(manifestWs, '.agents'), { recursive: true });
+  mkdirSync(join(manifestWs, '.agents', 'rules'), { recursive: true });
   mkdirSync(join(pkgWs, '.agents'), { recursive: true });
   mkdirSync(join(sharedDir, 'alpha-skill'), { recursive: true });
   mkdirSync(join(sharedDir, 'experimental-beta'), { recursive: true });
@@ -281,6 +352,7 @@ Also call the Skill tool with "codebase-design".
     JSON.stringify({ entries: [{ path: 'tools/shared-skills', exclude: ['experimental-.*'] }] }, null, 2),
   );
   writeFileSync(join(manifestWs, '.agents', 'rules.json'), JSON.stringify({ entries: [] }, null, 2));
+  writeFileSync(join(manifestWs, '.agents', 'plugins.json'), JSON.stringify({ entries: [] }, null, 2));
   const sharedInhJson = join(manifestWs, 'shared-inh.json');
   writeFileSync(
     sharedInhJson,
@@ -293,9 +365,23 @@ Also call the Skill tool with "codebase-design".
   const mfInspect = inspectSkillsManifests(pkgWs, fakeHome);
   assert.equal(mfInspect.hasSkillsJson, true);
   assert.equal(mfInspect.hasRulesJson, true);
+  assert.equal(mfInspect.hasPluginsJson, true);
   assert.equal(mfInspect.ancestors.length, 2, 'Should walk upward from packages/web to .git repo root');
   assert.ok(mfInspect.resolvedSkills.some((s) => s.name === 'alpha-skill'));
   assert.equal(mfInspect.resolvedSkills.some((s) => s.name === 'experimental-beta'), false);
+
+  // 2.36+ Rules Budget check (24,000-byte per-file cap & 20,000-token aggregate budget)
+  assert.equal(RULE_FILE_MAX_BYTES, 24_000);
+  assert.equal(RULES_AGGREGATE_TOKEN_BUDGET, 20_000);
+  writeFileSync(join(manifestWs, 'AGENTS.md'), 'a'.repeat(25_000));
+  writeFileSync(join(manifestWs, '.agents', 'rules', 'huge.md'), 'b'.repeat(60_000));
+  writeFileSync(join(pkgWs, 'GEMINI.md'), '# Subdir rules\n');
+  const rb = inspectWorkspaceRulesBudget(pkgWs, fakeHome);
+  assert.equal(rb.fileCount, 3);
+  assert.equal(rb.overPerFileCount, 2);
+  assert.equal(rb.overBudget, true);
+  assert.ok(rb.files.some((f) => f.relPath === 'GEMINI.md' && !f.overCap));
+  assert.ok(store.inspectWorkspace(pkgWs).rulesBudget.overBudget === true);
 
   // Zero-copy deliver via mode: 'manifest' preserves unrelated entries & creates backup
   const customKeepDir = join(wsDir, 'custom-skills');
@@ -319,7 +405,8 @@ Also call the Skill tool with "codebase-design".
   assert.equal(writtenMf.entries.length, 2, 'Should preserve custom-skills entry and add plugin skills entry');
   assert.ok(mfDeliver.workspace.manifests.resolvedSkills.some((s) => s.name === 'local-helper'));
 
-  // 5e. Antigravity 2.35+ ConversationService HTTP+JSON client
+  // 5e. Antigravity 2.36+ ConversationService HTTP+JSON client (all 5 methods + flash_lite)
+  assert.deepEqual(CONVERSATION_MODEL_TIERS, ['flash_lite', 'flash', 'pro']);
   assert.equal(normalizeConversationServiceOrigin('localhost:56266'), 'http://127.0.0.1:56266');
   assert.equal(normalizeConversationServiceOrigin('192.168.1.50:56266'), null);
   assert.equal(createConversationClient({ env: {} }).isAvailable(), false);
@@ -330,7 +417,7 @@ Also call the Skill tool with "codebase-design".
     req.on('data', (c) => { rawBody += c; });
     req.on('end', () => {
       assert.equal(req.headers['connect-protocol-version'], '1');
-      assert.equal(req.headers['x-antigravity-csrf-token'], 'conv-secret-235');
+      assert.equal(req.headers['x-antigravity-csrf-token'], 'conv-secret-236');
       const parsedBody = rawBody ? JSON.parse(rawBody) : {};
       convRequests.push({ url: req.url, body: parsedBody });
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -339,14 +426,14 @@ Also call the Skill tool with "codebase-design".
           conversations: [{
             id: 'conv-1',
             metadata: { tags: ['mp-studio'] },
-            annotations: { title: 'Wave #1', pinned: false },
+            annotations: { title: 'Wave #1', pinned: false, starred: false },
             state: { summary: 'Wave #1', runState: 'RUN_STATE_IDLE' },
           }],
         }));
       } else if (req.url.endsWith('/CreateConversation')) {
         res.end(JSON.stringify({
           conversation: {
-            id: 'conv-created-235',
+            id: 'conv-created-236',
             metadata: { tags: parsedBody.tags || [] },
             annotations: { title: parsedBody.title || '' },
             state: { runState: 'RUN_STATE_RUNNING' },
@@ -359,6 +446,8 @@ Also call the Skill tool with "codebase-design".
             annotations: parsedBody.annotations,
           },
         }));
+      } else if (req.url.endsWith('/DeleteConversation')) {
+        res.end(JSON.stringify({}));
       } else {
         res.end('{}');
       }
@@ -370,35 +459,60 @@ Also call the Skill tool with "codebase-design".
     const convClient = createConversationClient({
       env: {
         ANTIGRAVITY_LS_ADDRESS: `localhost:${convPort}`,
-        ANTIGRAVITY_CSRF_TOKEN: 'conv-secret-235',
+        ANTIGRAVITY_CSRF_TOKEN: 'conv-secret-236',
       },
     });
     assert.equal(convClient.isAvailable(), true);
-    const listed = await convClient.listConversations({ pageSize: 10, tags: ['mp-studio'] });
+    const listed = await convClient.listConversations({ tags: ['mp-studio'] });
     assert.equal(listed.conversations.length, 1);
+    assert.equal(convRequests[0].body.pageSize, 20, 'Default pageSize matches 2.36.0 conversations spec');
     const created = await convClient.createConversation({
       title: 'Run Ticket 01',
-      model: 'flash',
+      model: 'flash_lite',
       tags: ['mp-studio'],
       prompt: '/implement .scratch/auth-flow/issues/01.md',
     });
-    assert.equal(created.conversation.id, 'conv-created-235');
+    assert.equal(created.conversation.id, 'conv-created-236');
+    assert.equal(convRequests[1].body.model, 'flash_lite');
     assert.deepEqual(convRequests[1].body.prompt, [{ text: '/implement .scratch/auth-flow/issues/01.md' }]);
     const updated = await convClient.updateConversation({
-      conversationId: 'conv-created-235',
-      annotations: { pinned: true },
+      conversationId: 'conv-created-236',
+      annotations: { pinned: true, starred: true, archived: false },
     });
     assert.equal(updated.conversation.annotations.pinned, true);
+    assert.equal(updated.conversation.annotations.starred, true);
+    await convClient.deleteConversation('conv-created-236');
+    assert.equal(convRequests[3].url, '/product.v1.ConversationService/DeleteConversation');
+    assert.equal(convRequests[3].body.conversationId, 'conv-created-236');
   } finally {
     await new Promise((r) => convServer.close(r));
   }
+
+  // 5f. Offline recompileLocalCatalog preserves companion files & theme-change hook present in app.js
+  const localRecompileRepo = join(tempRoot, 'local-recompile');
+  cpSync(join(REPO_ROOT, 'catalog'), join(localRecompileRepo, 'catalog'), { recursive: true });
+  cpSync(join(REPO_ROOT, 'overrides'), join(localRecompileRepo, 'overrides'), { recursive: true });
+  cpSync(join(REPO_ROOT, 'upstream.lock.json'), join(localRecompileRepo, 'upstream.lock.json'));
+  const recompiled = recompileLocalCatalog({ targetRepoRoot: localRecompileRepo, preserveExistingActive: false });
+  assert.equal(recompiled.skills.length >= 39, true);
+  assert.equal(
+    existsSync(join(localRecompileRepo, 'catalog', 'adapted', 'engineering', 'domain-modeling', 'GLOSSARY-FORMAT.md')),
+    true,
+    'recompileLocalCatalog must preserve companion files',
+  );
+
+  const appJsSrc = readFileSync(join(REPO_ROOT, 'sidecars', 'mp_studio', 'app.js'), 'utf-8');
+  assert.ok(appJsSrc.includes("event.data?.type !== 'theme-change'"), 'app.js must handle host theme-change postMessage');
+  assert.ok(appJsSrc.includes('payload?.themeType'), 'app.js must sync dataset.theme from payload.themeType');
+  const stylesCssSrc = readFileSync(join(REPO_ROOT, 'sidecars', 'mp_studio', 'styles.css'), 'utf-8');
+  assert.ok(stylesCssSrc.includes('--accent: var(--primary, #3b82f6);'), 'dark theme must honor host --primary token');
 
   // 6. Uninstall cleanup
   const unRes = uninstallPlugin({ target: pluginTarget });
   assert.equal(unRes.removed, true);
   assert.equal(existsSync(pluginTarget), false);
 
-  console.log('ALL TESTS PASSED (compiler, cli link/copy, store toggles, workspace delivery, setup/backup, ticket DAG)');
+  console.log('ALL TESTS PASSED (compiler, cli link/copy, store toggles, workspace delivery, setup/backup, ticket DAG, 2.36+ orchestration/conversations/rules-budget)');
 } finally {
   rmSync(tempRoot, { recursive: true, force: true });
 }

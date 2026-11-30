@@ -76,30 +76,46 @@
       deliverModeLabel: '写入方式',
       deliverCopyOpt: '复制文件（推荐，可提交 Git 团队共享）',
       deliverLinkOpt: '软链接（跟随本地插件目录实时更新）',
-      deliverManifestOpt: '写入 .agents/skills.json 清单（Antigravity 2.35+ 零复制引用）',
+      deliverManifestOpt: '写入 .agents/skills.json 清单（Antigravity 2.36+ 零复制引用）',
       deliverSingleNameLabel: '技能名称',
       cancelBtn: '取消',
       confirmDeliverBtn: '确认投递',
       deliveredToast: '已投递 {n} 个技能到项目 .agents/skills/',
-      wsManifestTitle: '2.35+ 层级声明清单（.agents/skills.json / rules.json）',
-      wsManifestSub: 'Antigravity 2.35+ 沿父目录至仓库根自动发现 skills.json，无需复制文件即可按 include_only 激活技能',
+      wsManifestTitle: '2.36+ 层级声明清单（.agents/skills.json / rules.json / plugins.json）',
+      wsManifestSub: 'Antigravity 2.36+ 沿父目录至仓库根自动发现 skills.json，无需复制文件即可按 include_only 激活技能',
       wsManifestGenBtn: '写入启用技能到 .agents/skills.json',
       wsManifestSavedToast: '已写入 .agents/skills.json 声明清单（已创建备份）',
       wsManifestResolved: '清单已解析技能 ({n})',
       wsManifestAncestors: '祖先链命中 ({n})',
       wsManifestRulesFound: '检测到 rules.json',
+      wsManifestPluginsFound: '检测到 plugins.json',
       wsManifestEmpty: '当前仓库层级中未配置 .agents/skills.json。可点击右侧按钮零复制引用已启用技能。',
-      wsConvTitle: '2.35+ 原生会话追踪（ConversationService）',
-      wsConvSub: '直连本地 Language Server 查看由 Studio 派发及当前项目的交互式会话',
+      wsRulesBudgetTitle: '2.36+ 规则体积与上下文预算（单文件 24 KB / 汇总 20K Tokens）',
+      wsRulesBudgetSub: '超 24,000 字节将按行截断；汇总超 20,000 Tokens（defaultRulesBudget）后将降级为文件路径指针',
+      wsRulesBudgetOverCap: '超 24KB 上限',
+      wsRulesBudgetOverTotal: '超 20K 总预算',
+      wsRulesBudgetEmpty: '当前目录向上至仓库根未发现 AGENTS.md / GEMINI.md / .agents/rules/*.md',
+      wsConvTitle: '2.36+ 原生会话追踪（ConversationService）',
+      wsConvSub: '直连本地 Language Server 查看、标星、置顶、归档或删除当前项目会话',
       wsConvRefreshBtn: '刷新会话',
       wsConvFilterStudio: '仅看 mp-studio',
       wsConvFilterAll: '全部项目会话',
+      wsConvFilterArchived: '含已归档',
       wsConvOpenBtn: '切换打开',
       wsConvPinBtn: '置顶',
       wsConvUnpinBtn: '取消置顶',
+      wsConvStarBtn: '标星',
+      wsConvUnstarBtn: '取消标星',
       wsConvArchiveBtn: '归档',
+      wsConvUnarchiveBtn: '取消归档',
+      wsConvDeleteBtn: '删除',
+      wsConvDeleteConfirm: '确认永久删除此会话及其全部记录？该操作不可撤销；若仅想隐藏且保留对话记录，建议改用「归档」。',
       wsConvEmpty: '暂无匹配的会话记录。点击任意技能或波次的「新会话执行」即可创建带标签的会话。',
       wsConvUpdatedToast: '已更新会话状态',
+      wsConvDeletedToast: '已永久删除会话',
+      convModelLabel: '新会话模型',
+      orchModelTierLabel: 'Workflow 模型档位',
+      orchChannelsBadge: '推荐启用 Swarm Channels (@#channel)',
       noWorkspaceErr: '请先在「项目工作台」关联一个本地项目目录',
       // Workflow tab
       wfSpineTitle: '主干研发流水线（Idea → Ship Spine）',
@@ -109,12 +125,12 @@
       wfPhaseTitle: '上下文阶段边界速查（Phase Boundaries）',
       wfPhaseSub: '决定什么时候继续、压缩、新开会话、使用 run_workflow 或多智能体 Swarm',
       wfPhaseAdvice: '阶段边界建议',
-      wfRecipesTitle: 'Antigravity 2.34 原生多智能体编排蓝图',
-      wfRecipesSub: '基于 run_workflow Python DAG、Native Swarm 共享看板与 schedule 定时任务',
+      wfRecipesTitle: 'Antigravity 2.36+ 原生多智能体编排蓝图',
+      wfRecipesSub: '基于 run_workflow Python DAG（模型档位/有状态审查/trajectory）、Native Swarm Channels 与 schedule/automation',
       previewRecipeBtn: '查看脚本',
-      orchestrateBtn: '⚡ 2.34 编排执行',
-      orchModalTitleFeature: '2.34+ 拓扑波次编排 · {name}',
-      orchModalTitleRecipe: '2.34+ 编排蓝图 · {name}',
+      orchestrateBtn: '⚡ 2.36 编排执行',
+      orchModalTitleFeature: '2.36+ 拓扑波次编排 · {name}',
+      orchModalTitleRecipe: '2.36+ 编排蓝图 · {name}',
       orchModalSubFeature: '基于 .scratch Blocked-by 依赖自动生成 run_workflow / Swarm 执行方案',
       orchCycleWarn: '检测到循环依赖或未知前置阻塞：{items}',
       waveLabel: '波次 {n} ({mode})',
@@ -228,30 +244,46 @@
       deliverModeLabel: 'Delivery Mode',
       deliverCopyOpt: 'Copy files (recommended for Git team sharing)',
       deliverLinkOpt: 'Symlink (follows local plugin updates)',
-      deliverManifestOpt: 'Write .agents/skills.json manifest (Antigravity 2.35+ zero-copy)',
+      deliverManifestOpt: 'Write .agents/skills.json manifest (Antigravity 2.36+ zero-copy)',
       deliverSingleNameLabel: 'Skill Name',
       cancelBtn: 'Cancel',
       confirmDeliverBtn: 'Deliver',
       deliveredToast: 'Delivered {n} skills to .agents/skills/',
-      wsManifestTitle: '2.35+ Hierarchical Manifests (.agents/skills.json / rules.json)',
-      wsManifestSub: 'Antigravity 2.35+ walks up to repo root to auto-load .agents/skills.json without copying skill folders',
+      wsManifestTitle: '2.36+ Hierarchical Manifests (.agents/skills.json / rules.json / plugins.json)',
+      wsManifestSub: 'Antigravity 2.36+ walks up to repo root to auto-load .agents/skills.json without copying skill folders',
       wsManifestGenBtn: 'Write Enabled Skills to .agents/skills.json',
       wsManifestSavedToast: 'Updated .agents/skills.json manifest (backup created)',
       wsManifestResolved: 'Resolved in manifest ({n})',
       wsManifestAncestors: 'Ancestor configs ({n})',
       wsManifestRulesFound: 'rules.json detected',
+      wsManifestPluginsFound: 'plugins.json detected',
       wsManifestEmpty: 'No .agents/skills.json found along ancestor chain yet. Click to link enabled skills zero-copy.',
-      wsConvTitle: '2.35+ Native Conversation Tracker (ConversationService)',
-      wsConvSub: 'Inspect and focus Studio-dispatched or workspace conversations directly on the local Language Server',
+      wsRulesBudgetTitle: '2.36+ Rules Size & Context Budget (24 KB / file · 20K tokens total)',
+      wsRulesBudgetSub: 'Rule files over 24,000 bytes are truncated on line boundaries; over 20,000 aggregate tokens demotes to path pointers',
+      wsRulesBudgetOverCap: 'Over 24KB Cap',
+      wsRulesBudgetOverTotal: 'Over 20K Budget',
+      wsRulesBudgetEmpty: 'No AGENTS.md, GEMINI.md, or .agents/rules/*.md found up to repo root.',
+      wsConvTitle: '2.36+ Native Conversation Tracker (ConversationService)',
+      wsConvSub: 'Inspect, focus, star, pin, archive, or delete workspace sessions directly on the local Language Server',
       wsConvRefreshBtn: 'Refresh',
       wsConvFilterStudio: 'mp-studio only',
       wsConvFilterAll: 'All project sessions',
+      wsConvFilterArchived: 'Include archived',
       wsConvOpenBtn: 'Open',
       wsConvPinBtn: 'Pin',
       wsConvUnpinBtn: 'Unpin',
+      wsConvStarBtn: 'Star',
+      wsConvUnstarBtn: 'Unstar',
       wsConvArchiveBtn: 'Archive',
+      wsConvUnarchiveBtn: 'Unarchive',
+      wsConvDeleteBtn: 'Delete',
+      wsConvDeleteConfirm: 'Permanently delete this conversation and its transcript? This cannot be undone — use Archive instead to keep its transcript.',
       wsConvEmpty: 'No matching conversations yet. Use New Session on any skill or wave to start a tagged session.',
       wsConvUpdatedToast: 'Conversation updated',
+      wsConvDeletedToast: 'Conversation permanently deleted',
+      convModelLabel: 'Session Model',
+      orchModelTierLabel: 'Workflow Tier',
+      orchChannelsBadge: 'Swarm Channels (@#channel) recommended',
       noWorkspaceErr: 'Please add a workspace path in Workspace Hub first',
       wfSpineTitle: 'Idea → Ship Spine',
       wfSpineSub: 'Click any stage to inspect guidance, phase-boundary advice, and copy starter prompt',
@@ -260,12 +292,12 @@
       wfPhaseTitle: 'Phase Boundaries Cheat-Sheet',
       wfPhaseSub: 'When to continue, compact, start a new conversation, run_workflow, or launch a native Swarm',
       wfPhaseAdvice: 'Phase Boundary Advice',
-      wfRecipesTitle: 'Antigravity 2.34+ Multi-Agent Orchestration Blueprints',
-      wfRecipesSub: 'Ready-to-run run_workflow Python DAGs, Native Swarm boards, and scheduled crons',
+      wfRecipesTitle: 'Antigravity 2.36+ Multi-Agent Orchestration Blueprints',
+      wfRecipesSub: 'Ready-to-run run_workflow Python DAGs (model tiers, stateful review, trajectory), Swarm Channels, and schedule/automation',
       previewRecipeBtn: 'Inspect Script',
-      orchestrateBtn: '⚡ 2.34 Orchestrate',
-      orchModalTitleFeature: '2.34+ Wave Orchestration · {name}',
-      orchModalTitleRecipe: '2.34+ Blueprint · {name}',
+      orchestrateBtn: '⚡ 2.36 Orchestrate',
+      orchModalTitleFeature: '2.36+ Wave Orchestration · {name}',
+      orchModalTitleRecipe: '2.36+ Blueprint · {name}',
       orchModalSubFeature: 'Generated runnable run_workflow / Swarm execution plan from .scratch dependency edges',
       orchCycleWarn: 'Dependency cycle or missing external blocker detected: {items}',
       waveLabel: 'Wave {n} ({mode})',
@@ -329,7 +361,8 @@
     });
   }
 
-  // Sync light/dark theme dynamically from Antigravity host CSS variables
+  // Sync light/dark theme dynamically from Antigravity 2.36+ host `theme-change`
+  // messages (`payload.themeType`) with luminance fallback for standalone mode.
   function syncTheme() {
     const probe = document.createElement('span');
     probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--background, #141517)';
@@ -343,6 +376,21 @@
     const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     document.documentElement.dataset.theme = lum < 0.5 ? 'dark' : 'light';
   }
+  function applyHostThemeType(themeType) {
+    const norm = String(themeType || '').trim().toLowerCase();
+    if (norm === 'dark' || norm === 'light') {
+      document.documentElement.dataset.theme = norm;
+      return true;
+    }
+    return false;
+  }
+  window.addEventListener('message', (event) => {
+    if (event.data?.type !== 'theme-change') return;
+    const themeType = event.data?.payload?.themeType;
+    if (!applyHostThemeType(themeType)) {
+      queueMicrotask(syncTheme);
+    }
+  });
   syncTheme();
   new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
 
@@ -391,15 +439,16 @@
     toast(t('sidecarAgentFallback'), 'warn');
   }
 
-  async function runInNewSession(prompt, title = '', tags = ['mp-studio']) {
+  async function runInNewSession(prompt, title = '', tags = ['mp-studio'], modelOverride = '') {
     if (!prompt) return;
+    const model = modelOverride || state.conversationModel || 'flash';
     if (state.data?.capabilities?.conversationService) {
       try {
         const res = await api('/api/conversations/create', {
           title: title || undefined,
           tags,
           prompt,
-          model: 'flash',
+          model,
         });
         const cid = res?.conversation?.id;
         if (cid && window.sidecar?.ui?.toggleConversation) {
@@ -450,6 +499,7 @@
     toast(t('filePaneFallback', { path: absPath }), 'warn');
   }
 
+  const storedConvModel = localStorage.getItem('mp_studio_model');
   const state = {
     data: null,
     activeTab: 'skills',      // skills | workflow | workspace | settings
@@ -463,12 +513,14 @@
     previewTab: 'adapted',    // adapted | upstream | <companion>
     selectedWorkflowId: 'grill',
     selectedWorkspace: '',
-    hostWorkspaceUris: [],    // 2.34+ dynamic workspace URIs
-    orchestrate: null,        // { plan, activeView }
+    hostWorkspaceUris: [],    // 2.36+ dynamic workspace URIs
+    orchestrate: null,        // { plan, activeView, feature, recipeId, modelTier }
     backups: [],
     conversations: [],
     conversationsAvailable: false,
     convFilter: 'mp-studio',  // 'mp-studio' | 'all'
+    convIncludeArchived: false,
+    conversationModel: ['flash_lite', 'flash', 'pro'].includes(storedConvModel) ? storedConvModel : 'flash',
     convLoaded: false,
     syncing: false,
   };
@@ -477,8 +529,8 @@
     try {
       const tags = state.convFilter === 'mp-studio' ? ['mp-studio'] : undefined;
       const res = await api('/api/conversations/query', {
-        pageSize: 15,
-        includeArchived: false,
+        pageSize: 20,
+        includeArchived: state.convIncludeArchived,
         tags,
       });
       state.conversationsAvailable = Boolean(res?.available);
@@ -1012,6 +1064,7 @@
             <div class="btn-row-compact">
               ${active.manifests?.ancestors?.length ? `<span class="badge badge-ok">${esc(t('wsManifestAncestors', { n: active.manifests.ancestors.length }))}</span>` : ''}
               ${active.manifests?.hasRulesJson ? `<span class="badge">${esc(t('wsManifestRulesFound'))}</span>` : ''}
+              ${active.manifests?.hasPluginsJson ? `<span class="badge">${esc(t('wsManifestPluginsFound'))}</span>` : ''}
               ${active.manifests?.skillsJsonPath ? `<button type="button" class="file-link-btn" data-open-file="${esc(active.manifests.skillsJsonPath)}">${esc(active.manifests.skillsJsonPath)}</button>` : ''}
             </div>
           </div>
@@ -1035,8 +1088,13 @@
               <p>${esc(t('wsConvSub'))}</p>
             </div>
             <div class="btn-row-compact">
+              <label class="orch-tier-label" for="ws-conv-model">${esc(t('convModelLabel'))}</label>
+              <select id="ws-conv-model" class="select select-xs">
+                ${(state.data?.capabilities?.conversationModelTiers || ['flash_lite', 'flash', 'pro']).map((m) => `<option value="${esc(m)}" ${state.conversationModel === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+              </select>
               <button type="button" class="chip ${state.convFilter === 'mp-studio' ? 'active' : ''}" data-conv-filter="mp-studio">${esc(t('wsConvFilterStudio'))}</button>
               <button type="button" class="chip ${state.convFilter === 'all' ? 'active' : ''}" data-conv-filter="all">${esc(t('wsConvFilterAll'))}</button>
+              <button type="button" id="btn-conv-archived" class="chip ${state.convIncludeArchived ? 'active' : ''}">${esc(t('wsConvFilterArchived'))}</button>
               <button type="button" id="btn-conv-refresh" class="btn btn-secondary btn-xs">${esc(t('wsConvRefreshBtn'))}</button>
             </div>
           </div>
@@ -1046,20 +1104,26 @@
                 ${state.conversations.map((cv) => {
                   const titleTxt = cv.annotations?.title || cv.state?.summary || cv.id;
                   const pinned = Boolean(cv.annotations?.pinned);
+                  const starred = Boolean(cv.annotations?.starred);
+                  const archived = Boolean(cv.annotations?.archived);
                   const runState = String(cv.state?.runState || '').replace('RUN_STATE_', '') || 'IDLE';
+                  const runBadgeCls = runState === 'RUNNING' ? 'badge-user' : (runState === 'CANCELLING' ? 'badge-warn' : '');
                   const tagsList = [...new Set([...(cv.metadata?.tags || []), ...(cv.annotations?.tags || [])])];
                   return `
                     <div class="skill-item">
                       <div class="skill-row">
                         <div class="skill-main">
-                          <strong style="font-size:12px;">${pinned ? '📌 ' : ''}${esc(titleTxt)}</strong>
-                          <span class="badge ${runState === 'RUNNING' ? 'badge-user' : ''}">${esc(runState)}</span>
+                          <strong style="font-size:12px;">${pinned ? '📌 ' : ''}${starred ? '★ ' : ''}${esc(titleTxt)}</strong>
+                          <span class="badge ${runBadgeCls}">${esc(runState)}</span>
+                          ${archived ? '<span class="badge badge-warn">ARCHIVED</span>' : ''}
                           ${tagsList.map((tg) => `<span class="badge">${esc(tg)}</span>`).join('')}
                         </div>
                         <div class="btn-row-compact">
                           <button type="button" class="btn btn-primary btn-xs" data-conv-open="${esc(cv.id)}">${esc(t('wsConvOpenBtn'))}</button>
+                          <button type="button" class="btn btn-secondary btn-xs" data-conv-star="${esc(cv.id)}" data-conv-starred="${starred ? '1' : '0'}">${esc(starred ? t('wsConvUnstarBtn') : t('wsConvStarBtn'))}</button>
                           <button type="button" class="btn btn-secondary btn-xs" data-conv-pin="${esc(cv.id)}" data-conv-pinned="${pinned ? '1' : '0'}">${esc(pinned ? t('wsConvUnpinBtn') : t('wsConvPinBtn'))}</button>
-                          <button type="button" class="btn btn-ghost btn-xs" data-conv-archive="${esc(cv.id)}">${esc(t('wsConvArchiveBtn'))}</button>
+                          <button type="button" class="btn btn-ghost btn-xs" data-conv-archive="${esc(cv.id)}" data-conv-archived="${archived ? '1' : '0'}">${esc(archived ? t('wsConvUnarchiveBtn') : t('wsConvArchiveBtn'))}</button>
+                          <button type="button" class="btn btn-danger btn-xs" data-conv-delete="${esc(cv.id)}">${esc(t('wsConvDeleteBtn'))}</button>
                         </div>
                       </div>
                     </div>
@@ -1078,6 +1142,33 @@
           </div>
           <span class="badge ${setup.configured ? 'badge-ok' : 'badge-warn'}">${setup.configured ? 'Configured' : 'Not Configured'}</span>
         </div>
+        ${active.rulesBudget ? (() => {
+          const rb = active.rulesBudget;
+          const totalBadgeCls = rb.overBudget ? 'badge-danger' : (rb.nearBudget ? 'badge-warn' : 'badge-ok');
+          return `
+            <div class="budget-box">
+              <div class="budget-head">
+                <strong style="font-size:12px;">${esc(t('wsRulesBudgetTitle'))}</strong>
+                <div class="btn-row-compact">
+                  <span class="badge ${totalBadgeCls}">~${esc(rb.approxTokens.toLocaleString())} / ${esc(rb.budgetTokens.toLocaleString())} tokens (${esc(rb.pctOfBudget)}%)</span>
+                  ${rb.overBudget ? `<span class="badge badge-danger">${esc(t('wsRulesBudgetOverTotal'))}</span>` : ''}
+                  ${rb.overPerFileCount > 0 ? `<span class="badge badge-danger">${esc(t('wsRulesBudgetOverCap'))}: ${esc(rb.overPerFileCount)}</span>` : ''}
+                </div>
+              </div>
+              <span class="section-sub">${esc(t('wsRulesBudgetSub'))}</span>
+              ${rb.files.length === 0
+                ? `<span class="section-sub">${esc(t('wsRulesBudgetEmpty'))}</span>`
+                : `<div class="budget-files">
+                    ${rb.files.map((f) => {
+                      const kb = (f.bytes / 1000).toFixed(1);
+                      const cls = f.overCap ? 'badge-danger' : (f.nearCap ? 'badge-warn' : '');
+                      return `<button type="button" class="badge ${cls} file-link-btn" data-open-file="${esc(f.absPath)}" title="${esc(f.relPath)} (${f.bytes} / ${rb.perFileCapBytes} bytes)">${esc(f.relPath)} · ${kb}KB${f.overCap ? ' ⚠' : ''}</button>`;
+                    }).join('')}
+                  </div>`
+              }
+            </div>
+          `;
+        })() : ''}
         <div class="field-row">
           <label class="field">
             <span class="field-label">${esc(t('wsTrackerLabel'))}</span>
@@ -1455,6 +1546,19 @@
       }
     });
 
+    $('ws-conv-model')?.addEventListener('change', (e) => {
+      state.conversationModel = e.target.value || 'flash';
+      localStorage.setItem('mp_studio_model', state.conversationModel);
+      const orchSel = $('orch-conv-model');
+      if (orchSel) orchSel.value = state.conversationModel;
+    });
+
+    $('btn-conv-archived')?.addEventListener('click', async () => {
+      state.convIncludeArchived = !state.convIncludeArchived;
+      await loadConversations();
+      renderMain();
+    });
+
     $('btn-conv-refresh')?.addEventListener('click', async () => {
       await loadConversations();
       renderMain();
@@ -1482,6 +1586,24 @@
       });
     });
 
+    document.querySelectorAll('[data-conv-star]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cid = btn.dataset.convStar;
+        const currentlyStarred = btn.dataset.convStarred === '1';
+        try {
+          await api('/api/conversations/update', {
+            conversationId: cid,
+            annotations: { starred: !currentlyStarred },
+          });
+          toast(t('wsConvUpdatedToast'));
+          await loadConversations();
+          renderMain();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      });
+    });
+
     document.querySelectorAll('[data-conv-pin]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const cid = btn.dataset.convPin;
@@ -1503,12 +1625,28 @@
     document.querySelectorAll('[data-conv-archive]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const cid = btn.dataset.convArchive;
+        const currentlyArchived = btn.dataset.convArchived === '1';
         try {
           await api('/api/conversations/update', {
             conversationId: cid,
-            annotations: { archived: true },
+            annotations: { archived: !currentlyArchived },
           });
           toast(t('wsConvUpdatedToast'));
+          await loadConversations();
+          renderMain();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-conv-delete]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cid = btn.dataset.convDelete;
+        if (!cid || !window.confirm(t('wsConvDeleteConfirm'))) return;
+        try {
+          await api('/api/conversations/delete', { conversationId: cid });
+          toast(t('wsConvDeletedToast'));
           await loadConversations();
           renderMain();
         } catch (err) {
@@ -1660,21 +1798,29 @@
     const p = o.plan;
     const tabsEl = $('orch-mode-tabs');
     const areaEl = $('orch-preview-area');
+    const tierWrap = $('orch-tier-wrap');
+    const tierSel = $('orch-model-tier');
+    const convModelSel = $('orch-conv-model');
+    if (convModelSel) convModelSel.value = state.conversationModel || 'flash';
 
     if (p.mode === 'recipe') {
       const title = lang === 'en' ? (p.recipe?.titleEn || p.recipe?.title) : p.recipe?.title;
       $('orch-title').textContent = t('orchModalTitleRecipe', { name: title || p.recipe?.id || '' });
       $('orch-sub').textContent = lang === 'en' ? (p.recipe?.summaryEn || '') : (p.recipe?.summary || '');
       tabsEl.innerHTML = '';
+      tierWrap?.classList.add('hidden');
       areaEl.innerHTML = `<pre class="code-viewer tall">${esc(p.workflowScript || p.workflowDispatchPrompt || '')}</pre>`;
       return;
     }
 
     $('orch-title').textContent = t('orchModalTitleFeature', { name: p.feature });
     $('orch-sub').textContent = t('orchModalSubFeature');
+    tierWrap?.classList.remove('hidden');
+    if (tierSel) tierSel.value = o.modelTier || p.modelTier || 'inherit';
+
     const tabs = [
       { id: 'workflow', label: 'run_workflow Python DAG' },
-      { id: 'swarm', label: 'Native Swarm + plan.json' },
+      { id: 'swarm', label: 'Native Swarm 2.36+ plan.json' },
       { id: 'tickets', label: `Per-Ticket (${p.ticketPrompts?.length || 0})` },
     ];
     tabsEl.innerHTML = tabs.map((tb) => `
@@ -1688,7 +1834,10 @@
     });
 
     if (o.activeView === 'swarm') {
-      areaEl.innerHTML = `<pre class="code-viewer tall">${esc(p.swarmDispatchPrompt || JSON.stringify(p.swarmPlanJson, null, 2))}</pre>`;
+      const chBanner = p.recommendedChannels
+        ? `<div class="alert-banner" style="margin-bottom:8px;"><span>${esc(t('orchChannelsBadge'))}</span></div>`
+        : '';
+      areaEl.innerHTML = `${chBanner}<pre class="code-viewer tall">${esc(p.swarmDispatchPrompt || JSON.stringify(p.swarmPlanJson, null, 2))}</pre>`;
     } else if (o.activeView === 'tickets') {
       areaEl.innerHTML = `
         <div class="skills-list-card" style="max-height:390px;overflow:auto;">
@@ -1721,14 +1870,15 @@
     }
   }
 
-  async function openOrchestrateModal({ feature = '', recipeId = '' } = {}) {
+  async function openOrchestrateModal({ feature = '', recipeId = '', modelTier = 'inherit', activeView = 'workflow' } = {}) {
     try {
       const plan = await api('/api/orchestrate/plan', {
         workspacePath: state.selectedWorkspace || '',
         feature,
         recipeId,
+        modelTier,
       });
-      state.orchestrate = { plan, activeView: 'workflow' };
+      state.orchestrate = { plan, activeView, feature, recipeId, modelTier: plan.modelTier || modelTier };
       renderOrchestrateModal();
       $('modal-orchestrate')?.classList.remove('hidden');
     } catch (err) {
@@ -1858,6 +2008,19 @@
     }
   });
 
+  $('orch-model-tier')?.addEventListener('change', (e) => {
+    const o = state.orchestrate;
+    if (!o || o.plan?.mode !== 'feature') return;
+    openOrchestrateModal({
+      feature: o.feature,
+      modelTier: e.target.value || 'inherit',
+      activeView: o.activeView || 'workflow',
+    });
+  });
+  $('orch-conv-model')?.addEventListener('change', (e) => {
+    state.conversationModel = e.target.value || 'flash';
+    localStorage.setItem('mp_studio_model', state.conversationModel);
+  });
   $('btn-orch-copy')?.addEventListener('click', () => {
     const { text } = currentOrchestratePayload();
     if (text) copyText(text);

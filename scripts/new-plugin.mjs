@@ -193,6 +193,12 @@ app.run();
   --fg: var(--foreground, #181a1f);
   --border-col: var(--border, rgba(15, 23, 42, 0.1));
 }
+:root[data-theme="dark"] {
+  --bg: var(--background, #141517);
+  --card-bg: var(--card, #1d2026);
+  --fg: var(--foreground, #eceff4);
+  --border-col: var(--border, rgba(255, 255, 255, 0.12));
+}
 body { margin: 0; padding: 16px; font-family: var(--font-family, system-ui, sans-serif); background: var(--bg); color: var(--fg); }
 .shell { background: var(--card-bg); border: 1px solid var(--border-col); border-radius: 12px; padding: 16px; }
 `,
@@ -200,11 +206,53 @@ body { margin: 0; padding: 16px; font-family: var(--font-family, system-ui, sans
     );
     writeFileSync(
       join(scDir, 'app.js'),
-      `(async () => {
-  const f = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
-  const res = await f('/api/health');
-  const data = await res.json();
-  document.getElementById('status').textContent = data.ok ? 'Sidecar Ready' : 'Error';
+      `(() => {
+  function applyThemeType(themeType) {
+    const norm = String(themeType || '').trim().toLowerCase();
+    if (!norm) return false;
+    if (norm.includes('dark') || norm.includes('black')) {
+      document.documentElement.dataset.theme = 'dark';
+      return true;
+    }
+    if (norm.includes('light')) {
+      document.documentElement.dataset.theme = 'light';
+      return true;
+    }
+    return false;
+  }
+
+  function syncThemeFromTokens() {
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--background, #f6f7f9)';
+    document.documentElement.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    const nums = (color.match(/[\\d.]+/g) || []).map(Number);
+    if (nums.length < 3) return;
+    const scale = color.startsWith('color(') ? 1 : 255;
+    const [r, g, b] = nums.slice(0, 3).map((v) => v / scale);
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    document.documentElement.dataset.theme = lum < 0.5 ? 'dark' : 'light';
+  }
+
+  window.addEventListener('message', (event) => {
+    if (event.data?.type !== 'theme-change') return;
+    if (!applyThemeType(event.data?.payload?.themeType)) {
+      queueMicrotask(syncThemeFromTokens);
+    }
+  });
+  syncThemeFromTokens();
+  new MutationObserver(syncThemeFromTokens).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['style'],
+  });
+
+  (async () => {
+    const f = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
+    const res = await f('/api/health');
+    const data = await res.json();
+    document.getElementById('status').textContent = data.ok ? 'Sidecar Ready' : 'Error';
+  })();
 })();
 `,
       'utf-8',

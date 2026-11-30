@@ -33,4 +33,4 @@ A workflow spec is done when an implementer agent could build it without asking 
 
 ## Antigravity Native Runtime Notes
 
-- **Antigravity 2.34+ stateful Generator ↔ Verifier loop (`run_workflow`)**: Read the `run-workflow` skill and instantiate two persistent multi-turn agents (`implementer = agent(..., workspace="share")` and `verifier = agent(...)`) inside a bounded `for i in range(max_iterations)` loop (`await implementer(...)` -> `await verifier(..., schema={"passed": boolean, "feedback": string})`), keeping iteration history across rounds without polluting the parent conversation.
+- **Antigravity 2.36+ stateful Generator ↔ Verifier loop (`run_workflow`)**: Read the `run-workflow` skill, optionally mine prior command failures with `await trajectory(tools=["run_command"], last=10)`, and instantiate two persistent multi-turn agents (`implementer = agent(..., workspace="share")` and `verifier = agent(...)`) inside a bounded `for i in range(max_iterations)` loop (`await implementer(...)` -> `await verifier(..., schema={"passed": boolean, "feedback": string})`), ending with `del implementer, verifier`.

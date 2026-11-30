@@ -16,7 +16,9 @@ const LS_RPC_ALLOWLIST = new Set([
   'GetCascadeTrajectorySteps',
   'GetUserStatus',
   'GetAvailableModels',
-  'GetAllCascadeTrajectories'
+  'GetAllCascadeTrajectories',
+  'RetrieveUserQuotaSummary',
+  'CheckDevToolsActivePort'
 ]);
 
 async function loadSidecarSdk() {
@@ -42,9 +44,9 @@ async function loadSidecarSdk() {
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.3-2';
+    return pkg.version || '0.9.3-3';
   } catch {
-    return '0.9.3-2';
+    return '0.9.3-3';
   }
 }
 
@@ -335,6 +337,10 @@ function createUiHandlers(options = {}) {
     const errors = {};
     if (conn.connectionError) errors.connection = conn.connectionError;
 
+    const portFileMeta = typeof deps.localApi?.resolveDevToolsActivePortPath === 'function'
+      ? deps.localApi.resolveDevToolsActivePortPath()
+      : null;
+
     const meta = {
       pluginVersion: readPackageVersion(),
       generatedAt: new Date().toISOString(),
@@ -343,6 +349,7 @@ function createUiHandlers(options = {}) {
       antigravityRunning: Boolean(liveWindow?.running || origin),
       cdpEnabled: Boolean(liveWindow?.cdpEnabled),
       cdpPort: liveWindow?.cdpPort || null,
+      cdpPortFileSource: portFileMeta?.source || null,
       cdpReason: liveWindow?.reason || (liveWindow?.cdpEnabled ? 'connected' : (liveWindow?.running ? 'cdp_disabled' : 'not_running')),
       pageFound: Boolean(liveWindow?.pageFound),
       topbarActive: Boolean(liveWindow?.active),

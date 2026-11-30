@@ -90,5 +90,5 @@ Reporting them separately stops one axis from masking the other.
 
 ## Antigravity Native Runtime Notes
 
-- **Subagent execution**: Dispatch `mp-standards-reviewer` and `mp-spec-reviewer` in parallel using `invoke_subagent` (`Workspace: "inherit"`). Both are read-only leaf subagents without subagent-spawning permissions, preventing recursive `/code-review` loops. Stop calling tools after dispatching and wait for Antigravity reactive wakeup.
-- **Structured `run_workflow` option (Antigravity 2.34+)**: When reviewing large branches or automating verdicts in a pipeline, you can run `parallel(["standards", "spec"], ...)` via `run_workflow` with `type_name="mp-standards-reviewer"` and `type_name="mp-spec-reviewer"` and strict JSON verdict `schema` outputs.
+- **Subagent execution**: Dispatch `mp-standards-reviewer` and `mp-spec-reviewer` in parallel using `invoke_subagent` (`Workspace: "inherit"`, optional `Model: "inherit" | "flash_lite" | "flash" | "pro"`). Both are read-only leaf subagents without subagent-spawning permissions, preventing recursive `/code-review` loops. Stop calling tools after dispatching and wait for Antigravity reactive wakeup.
+- **Structured stateful `run_workflow` option (Antigravity 2.36+)**: When reviewing large branches or automating fix-and-reverify loops, create stateful multi-turn agents (`std_rev = agent(..., type_name="mp-standards-reviewer")`, `spec_rev = agent(..., type_name="mp-spec-reviewer")`), run them via `parallel([std_rev, spec_rev], ...)`, re-verify in context after fixes, and clean up with `del std_rev, spec_rev`.

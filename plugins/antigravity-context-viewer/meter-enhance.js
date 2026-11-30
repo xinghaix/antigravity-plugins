@@ -229,6 +229,8 @@ function resolveStandaloneAgyPath(localAppData, homeDir, platform = process.plat
   const home = homeDir || os.homedir();
   if (platform === 'darwin') {
     const macCandidates = [
+      '/Applications/Gemini.app/Contents/Helpers/agy',
+      path.join(home, 'Applications', 'Gemini.app', 'Contents', 'Helpers', 'agy'),
       path.join(home, '.local', 'bin', 'agy'),
       path.join(home, '.gemini', 'bin', 'agy'),
       '/opt/homebrew/bin/agy',

@@ -175,6 +175,24 @@ export function resolveExecutable(cmd, home = homedir(), platform = process.plat
   return { found: false, resolvedPath: null };
 }
 
+export function resolveAppDataDir({
+  homeDir = homedir(),
+  executableDataDir = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR,
+  appDataDir,
+} = {}) {
+  if (typeof appDataDir === 'string' && appDataDir.trim()) {
+    return resolve(appDataDir.trim());
+  }
+  if (typeof executableDataDir === 'string' && executableDataDir.trim()) {
+    for (let d = resolve(executableDataDir.trim()); d !== dirname(d); d = dirname(d)) {
+      if (basename(d) === 'sidecar_data') {
+        return dirname(d);
+      }
+    }
+  }
+  return join(homeDir || homedir(), '.gemini', 'antigravity');
+}
+
 export function analyzeServer(name, cfg, home = homedir(), context = {}) {
   const warnings = [];
   if (!isPlainObject(cfg)) {
@@ -195,7 +213,15 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
     warnings.push({
       code: 'plugin_vars_outside_plugin',
       level: 'warn',
-      message: '检测到 ${PLUGIN_ROOT} / ${PLUGIN_DATA}：Antigravity 2.34+ 仅在插件 mcp_config.json 中自动展开这些变量，全局或工作区配置中不会展开',
+      message: '检测到 ${PLUGIN_ROOT} / ${PLUGIN_DATA}：Antigravity 2.36+ 仅在插件 mcp_config.json 中自动展开这些变量，全局或工作区配置中不会展开',
+    });
+  }
+
+  if (context?.hasPluginAuthJson && isPlainObject(cfg.oauth)) {
+    warnings.push({
+      code: 'plugin_auth_overrides_oauth',
+      level: 'info',
+      message: '该插件声明了 auth.json，Antigravity 2.36+ 会优先使用插件 auth.json 提供方并忽略 mcp_config.json 中的 oauth 客户端配置',
     });
   }
 
@@ -321,9 +347,17 @@ export function normalizeSnippetInput(input) {
 export function createStore(options = {}) {
   const home = options.homeDir || homedir();
   const configRoot = options.configRoot || join(home, '.gemini', 'config');
+  const appDataDir = resolveAppDataDir({
+    homeDir: home,
+    executableDataDir: options.executableDataDir !== undefined
+      ? options.executableDataDir
+      : process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR,
+    appDataDir: options.appDataDir,
+  });
+  const pluginDataRoot = join(appDataDir, 'plugin_data');
   const globalConfigPath = options.globalConfigPath || join(configRoot, 'mcp_config.json');
   const userPluginsDir = options.userPluginsDir || join(configRoot, 'plugins');
-  const builtinPluginsDir = options.builtinPluginsDir || join(home, '.gemini', 'antigravity', 'builtin', 'plugins');
+  const builtinPluginsDir = options.builtinPluginsDir || join(appDataDir, 'builtin', 'plugins');
   const dataDir = options.dataDir || process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || join(configRoot, 'sidecar_data', 'mcp_manager');
   const promptsFile = resolvePromptsFile({ homeDir: home, configRoot, promptsFile: options.promptsFile });
   const workspacesFile = join(dataDir, 'workspaces.json');
@@ -429,20 +463,20 @@ export function createStore(options = {}) {
       const pluginSlug = typeof manifest.name === 'string' && manifest.name.trim()
         ? manifest.name.trim()
         : dirName;
-      const pluginData = isBuiltin
-        ? join(home, '.gemini', 'antigravity', 'sidecar_data', pluginSlug)
-        : join(dirname(rootDir), 'plugin_data', pluginSlug);
+      const pluginData = join(pluginDataRoot, dirName);
+      const hasPluginAuthJson = existsSync(join(pluginDir, 'auth.json'));
       const pluginDisabled = typeof disabledOverrideMap[dirName] === 'boolean'
         ? disabledOverrideMap[dirName]
         : Boolean(manifest.disabled);
 
       const servers = Object.entries(serversObj).map(([sName, sCfg]) => ({
-        ...analyzeServer(sName, sCfg, home, { pluginRoot: pluginDir, pluginData }),
+        ...analyzeServer(sName, sCfg, home, { pluginRoot: pluginDir, pluginData, hasPluginAuthJson }),
         scope: 'plugin',
         pluginDir: dirName,
         pluginSlug,
         pluginRoot: pluginDir,
         pluginData,
+        hasPluginAuthJson,
         namespacedName: `${pluginSlug}_${sName}`,
         dirNamespacedName: `${dirName}_${sName}`,
         pluginName: manifest.displayName || manifest.name || dirName,
@@ -570,11 +604,26 @@ export function createStore(options = {}) {
 
   function enrichHostFields(entry, hostStatus) {
     const tools = Array.isArray(hostStatus?.tools) ? hostStatus.tools : [];
-    const mcpAppCount = tools.filter((t) => {
-      if (t?.isMcpApp || t?.isUiTool) return true;
+    const uiToolsFromList = new Set();
+    for (const t of tools) {
+      if (t?.isMcpApp || t?.isUiTool) {
+        uiToolsFromList.add(t.originalName || t.name);
+        continue;
+      }
       const uri = t?._meta?.ui?.resourceUri ?? t?._meta?.['ui/resourceUri'];
-      return typeof uri === 'string' && uri.startsWith('ui://');
-    }).length;
+      if (typeof uri === 'string' && uri.startsWith('ui://')) {
+        uiToolsFromList.add(t.originalName || t.name);
+      }
+    }
+    if (isPlainObject(hostStatus?.toolUiMeta)) {
+      for (const [toolKey, meta] of Object.entries(hostStatus.toolUiMeta)) {
+        const uri = typeof meta?.resourceUri === 'string' ? meta.resourceUri.trim() : '';
+        if (uri.startsWith('ui://') || (Array.isArray(meta?.entrypoints) && meta.entrypoints.length > 0)) {
+          uiToolsFromList.add(toolKey);
+        }
+      }
+    }
+    const mcpAppCount = uiToolsFromList.size;
     return {
       ...entry,
       hostStatus,
@@ -681,6 +730,7 @@ export function createStore(options = {}) {
       paths: {
         globalConfigPath,
         userPluginsDir,
+        pluginDataRoot,
         backupsDir,
         promptsFile,
       },
@@ -849,14 +899,16 @@ export function createStore(options = {}) {
     const namespacedName = `${slug}_${cleanServerKey}`;
     mkdirSync(targetDir, { recursive: true });
 
+    const displayLabel = displayName?.trim() || slug;
     const manifest = {
       name: slug,
-      displayName: displayName?.trim() || slug,
+      displayName: displayLabel,
       description: description?.trim() || `Packaged MCP plugin for ${serverName}`,
       version: '1.0.0',
       suggestedPrompts: [
-        `使用 ${displayName?.trim() || slug} 服务提供的工具完成任务`,
+        `使用 ${displayLabel} 服务提供的工具完成任务`,
         `检查 ${cleanServerKey} MCP 服务连接状态与可用工具`,
+        `查看 ${cleanServerKey} 支持的资源与工具参数示例`,
       ],
     };
     const mcpCfg = {
@@ -864,7 +916,7 @@ export function createStore(options = {}) {
         [cleanServerKey]: config,
       },
     };
-    const readme = `# ${manifest.displayName}\n\n${manifest.description}\n\nBundled MCP Server: \`${cleanServerKey}\` (Antigravity 2.34+ host ID: \`${namespacedName}\`)\n`;
+    const readme = `# ${manifest.displayName}\n\n${manifest.description}\n\nBundled MCP Server: \`${cleanServerKey}\` (Antigravity 2.36+ host ID: \`${namespacedName}\`)\n`;
 
     writeFileSync(join(targetDir, 'plugin.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf-8');
     writeFileSync(join(targetDir, 'mcp_config.json'), JSON.stringify(mcpCfg, null, 2) + '\n', { encoding: 'utf-8', mode: 0o600 });

@@ -17,4 +17,4 @@ If the user passed arguments, treat them as a description of what the next sessi
 
 ## Antigravity Native Runtime Notes
 
-- **Context reset mapping**: After writing the handoff file, instruct the user to start a **New Conversation** in Antigravity (equivalent to `/clear`) and point the new session at the generated handoff file.
+- **Context reset mapping**: After writing the handoff file, instruct the user to start a **New Conversation** in Antigravity (equivalent to `/clear`) and point the new session at the generated handoff file. Automated pipelines can also launch tagged follow-up sessions via the `conversations` skill (`product.v1.ConversationService/CreateConversation`).

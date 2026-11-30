@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.3-2';
-  const METER_DISPLAY_VERSION = 'v0.9.3-2';
+  const METER_VERSION = '0.9.3-3';
+  const METER_DISPLAY_VERSION = 'v0.9.3-3';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -17371,7 +17371,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">💬 当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.3-2</span>
+        data-i18n-title="header.versionBtn.title">v0.9.3-3</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -19862,7 +19862,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.3-2</span>
+        data-i18n-title="header.versionBtn.title">v0.9.3-3</span>
     </div>
     <div class="panel-header-actions">
       <button id="theme-toggle-tokens" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
@@ -21119,7 +21119,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">🚀 检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.3-2</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.3-3</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -27359,7 +27359,7 @@ function formatPeriodCalendarLabel(currentPeriod) {
         box.style.top = `${Math.max(0, rect.top + verticalPad)}px`;
         box.style.height = `${Math.max(0, Math.min(window.innerHeight, rect.bottom) - Math.max(0, rect.top + verticalPad) - verticalPad)}px`;
         if (id === hover) {
-          const row = Array.from(document.querySelectorAll('[data-testid="conversation-row-sidebar"][data-cascade-id]'))
+          const row = Array.from(document.querySelectorAll('[data-testid="conversation-row-sidebar"][data-cascade-id], [data-testid^="conversation-row-"][data-cascade-id]'))
             .find(node => sameRouteId(node.getAttribute('data-cascade-id'), id));
           const message = pane.content.querySelector('[data-testid="user-message"], [data-testid="user-input"], [data-testid="chat-message-user"]');
           const title = (row?.textContent?.trim() || message?.textContent?.trim() || '').replace(/[（）()]/g, '').slice(0, 180);
@@ -27566,12 +27566,12 @@ function formatPeriodCalendarLabel(currentPeriod) {
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-2';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.3-2';
+      : 'v0.9.3-3';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -29610,7 +29610,8 @@ try {
 
   function isAuxSidebarExpanded() {
     try {
-      const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]');
+      const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]')
+        || document?.querySelector?.('[data-testid="mobile-toggle-aux-sidebar"]');
       if (auxToggle?.getAttribute?.('aria-expanded') === 'true') return true;
       if (document?.querySelector?.('[data-side-panel-open="true"], [data-aux-pane-open="true"]')) return true;
       return Boolean(findAuxSidebarContainer());
@@ -29620,7 +29621,8 @@ try {
   async function ensureAuxSidebarExpanded({ timeoutMs = 1000 } = {}) {
     const existing = findAuxSidebarContainer();
     if (existing) return existing;
-    const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]');
+    const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]')
+      || document?.querySelector?.('[data-testid="mobile-toggle-aux-sidebar"]');
     if (auxToggle && !isAuxSidebarExpanded()) {
       try { auxToggle.click(); } catch { }
     }
@@ -31156,7 +31158,7 @@ try {
           const rightGroup = host.parentElement;
           if (rightGroup && rightGroup !== titlebar) {
             const auxOpen = typeof document.querySelector === 'function' && Boolean(
-              document.querySelector('[data-testid="aux-pane-sash"], [data-aux-pane-open="true"], [data-side-panel-open="true"], [data-testid="toggle-aux-sidebar"][aria-expanded="true"]')
+              document.querySelector('[data-testid="sash-drag-handle"], [data-testid="sash-drag-shield"], [data-testid="aux-pane-sash"], [data-aux-pane-open="true"], [data-side-panel-open="true"], [data-testid="toggle-aux-sidebar"][aria-expanded="true"], [data-testid="mobile-toggle-aux-sidebar"][aria-expanded="true"]')
             );
             const root = typeof document.querySelector === 'function'
               ? document.querySelector('div.h-screen.w-screen, .agy-layout-vars')
@@ -39672,11 +39674,31 @@ let activeCnyTimerId = null;
       rawEffortAttr = effortEl.getAttribute?.('data-effort') || effortEl.textContent?.trim() || null;
     }
 
+    const attrModelLabel = typeof trigger.getAttribute === 'function'
+      ? String(trigger.getAttribute('data-model-label') || '').trim()
+      : '';
+    const attrContextWindow = typeof trigger.getAttribute === 'function'
+      ? (String(trigger.getAttribute('data-context-window') || '').trim() || null)
+      : null;
+
     const clone = trigger.cloneNode ? trigger.cloneNode(true) : trigger;
     const svgs = clone.querySelectorAll ? clone.querySelectorAll('svg, [aria-hidden="true"]') : [];
     if (svgs && svgs.forEach) svgs.forEach(s => s.remove());
-    const rawText = (clone.textContent || '').trim();
+    const rawText = (clone.textContent || '').trim() || attrModelLabel;
     if (!rawText) return null;
+
+    // Antigravity 2.36.0+ model-selector-trigger 会在尾部附加 ` · <contextWindow>`（如 `Claude Opus 5.5 High · 1M`）
+    let parsedText = rawText;
+    let detectedContextWindow = attrContextWindow;
+    if (attrContextWindow) {
+      const escCw = attrContextWindow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      parsedText = parsedText.replace(new RegExp(`\\s*[·•]\\s*${escCw}\\s*$`, 'i'), '').trim() || parsedText;
+    }
+    const cwTrailMatch = parsedText.match(/^(.*?)\s*[·•]\s*(\d+(?:\.\d+)?\s*[kKmM](?:\s*(?:ctx|context|tokens?))?)\s*$/);
+    if (cwTrailMatch && cwTrailMatch[1].trim()) {
+      parsedText = cwTrailMatch[1].trim();
+      if (!detectedContextWindow) detectedContextWindow = cwTrailMatch[2].trim();
+    }
 
     const effortCaseMap = {
       'extra high': 'Extra High',
@@ -39691,7 +39713,7 @@ let activeCnyTimerId = null;
     };
     const MODEL_SERIES_PAREN_RE = /^(?:carbon|argon|neon|orchestrator|hydrogen|flash|pro|preview|thinking|beta)$/i;
 
-    let baseText = rawText;
+    let baseText = parsedText;
     let effortToken = rawEffortAttr;
     let hasExplicitUnknownEffort = false;
 
@@ -39703,19 +39725,19 @@ let activeCnyTimerId = null;
       }
     }
 
-    const mParen = rawText.match(/^(.*?)\s*[（(](Extra High|XHigh|Low|Medium|High|Extra|Minimal|Max)[)）]\s*$/i);
+    const mParen = parsedText.match(/^(.*?)\s*[（(](Extra High|XHigh|Low|Medium|High|Extra|Minimal|Max)[)）]\s*$/i);
     if (mParen) {
-      baseText = mParen[1].trim() || rawText;
+      baseText = mParen[1].trim() || parsedText;
       if (!effortToken && !hasExplicitUnknownEffort) effortToken = mParen[2];
     } else {
-      const mTrail = rawText.match(/^(.*?)\s+(Extra High|XHigh|Low|Medium|High|Minimal|Max)\s*$/i);
+      const mTrail = parsedText.match(/^(.*?)\s+(Extra High|XHigh|Low|Medium|High|Minimal|Max)\s*$/i);
       if (mTrail) {
-        baseText = mTrail[1].trim() || rawText;
+        baseText = mTrail[1].trim() || parsedText;
         if (!effortToken && !hasExplicitUnknownEffort) effortToken = mTrail[2];
       } else {
-        const mAnyParen = rawText.match(/^(.*?)\s*[（(]([^()]{1,24})[)）]\s*$/);
+        const mAnyParen = parsedText.match(/^(.*?)\s*[（(]([^()]{1,24})[)）]\s*$/);
         if (mAnyParen && !MODEL_SERIES_PAREN_RE.test(mAnyParen[2].trim())) {
-          baseText = mAnyParen[1].trim() || rawText;
+          baseText = mAnyParen[1].trim() || parsedText;
           hasExplicitUnknownEffort = true;
         }
       }
@@ -39723,7 +39745,7 @@ let activeCnyTimerId = null;
     const normEffort = effortToken
       ? (effortCaseMap[String(effortToken).trim().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').toLowerCase()] || effortToken)
       : null;
-    const parenLabel = (normEffort && baseText && !/[（(][^()]+[)）]\s*$/.test(baseText)) ? `${baseText} (${normEffort})` : rawText;
+    const parenLabel = (normEffort && baseText && !/[（(][^()]+[)）]\s*$/.test(baseText)) ? `${baseText} (${normEffort})` : parsedText;
 
     const configs = Array.isArray(state.cascadeModelConfigs)
       ? state.cascadeModelConfigs
@@ -39736,7 +39758,7 @@ let activeCnyTimerId = null;
       if (c1) knownIdSet.add(c1);
       if (c2) knownIdSet.add(c2);
     }
-    const BUILTIN_MODEL_RE = /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?m(?:40[0-5]|41[7-9]|427|437|438|52[5-8]|53[0-7]|578|66[7-9]|670|681)|m(?:40[0-5]|41[7-9]|427|437|438|52[5-8]|53[0-7]|578|66[7-9]|670|681)|gemini-flash-worker-agy|gemini[-.\s_]*(?:4|3\.8|3\.5|3\.1)[-\s_]*(?:neon|hydrogen|argon|carbon|flash|pro)|claude[-.\s_]*(?:opus|sonnet)[-\s_]*5[._-]5|gpt[-.\s_]*oss[-.\s_]*120b|orchestrator\s*[（(](?:neon|argon|carbon|hydrogen)[)）])(?=$|[^a-z0-9])/i;
+    const BUILTIN_MODEL_RE = /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?m(?:18|21|50|198|31[89]|32[02]|40[0-5]|41[7-9]|427|437|438|52[5-8]|53[0-7]|578|66[7-9]|670|681)|m(?:18|21|50|198|31[89]|32[02]|40[0-5]|41[7-9]|427|437|438|52[5-8]|53[0-7]|578|66[7-9]|670|681)|(?:model_)?openai_gpt_oss_120b_medium|gemini-flash-worker-agy|gemini-pro-orchestrator(?:-(?:neon|argon|carbon))?|gemini[-.\s_]*(?:4|3\.8|3\.5|3\.1|3)[-\s_]*(?:neon|hydrogen|argon|carbon|flash(?:[-\s_]*(?:lite|image))?|pro)|claude[-.\s_]*(?:opus|sonnet)[-\s_]*5[._-]5|gpt[-.\s_]*oss[-.\s_]*120b|orchestrator\s*[（(](?:neon|argon|carbon|hydrogen)[)）])(?=$|[^a-z0-9])/i;
 
     const resolveConfigMatchOnly = (cand) => {
       if (!cand) return null;
@@ -39844,6 +39866,7 @@ let activeCnyTimerId = null;
         effort: normEffort || null,
         effortUnknown: hasExplicitUnknownEffort,
         isUnknownModel: true,
+        contextWindow: detectedContextWindow || null,
         role,
         source: 'dom_trigger'
       };
@@ -39877,6 +39900,7 @@ let activeCnyTimerId = null;
       effort: resolvedEffort,
       effortUnknown,
       isUnknownModel: false,
+      contextWindow: detectedContextWindow || null,
       role,
       source: 'dom_trigger'
     };
@@ -50570,7 +50594,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-2';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -50764,7 +50788,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       if (state.disposed) return;
       if (res && res.ok) {
-        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-2';
+        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
         const nextVer = res.version || res.targetVersion || res.installedVersion || cachedLatestRelease?.latestVersion || fallbackVer;
         const nextDisplayVer = formatDisplayVersion(nextVer);
         lastApplyUpdateResult = res;
@@ -58045,7 +58069,7 @@ function createHostSettingsController(deps = {}) {
     );
   }
 
-  const SETTINGS_SECTION_LABEL_RE = /^(general|browser|account|models|editor|agent|customizations?|extensions?|mcp|notifications?|privacy|appearance|shortcuts?|keybindings?|terminal|workspace|通用|常规|常規|应用|應用|浏览器|瀏覽器|账号|帳號|账户|帳戶|模型|编辑器|編輯器|通知|隐私|隱私|外观|外觀|快捷键|快捷鍵)$/i;
+  const SETTINGS_SECTION_LABEL_RE = /^(general|browser|account|models|editor|agent|agents|projects?|environments?|app|application|credentials?|developer|running|jetski\s*chat|customizations?|extensions?|mcp|notifications?|privacy|appearance|shortcuts?|keybindings?|terminal|workspace|通用|常规|常規|应用|應用|项目|項目|智能体|环境|環境|凭证|憑證|开发者|開發者|运行中|執行中|浏览器|瀏覽器|账号|帳號|账户|帳戶|模型|编辑器|編輯器|通知|隐私|隱私|外观|外觀|快捷键|快捷鍵)$/i;
   const SETTINGS_DIALOG_LABEL_RE = /^(settings|preferences|设置|設定|偏好设置|偏好設定)$/i;
 
   function isHostNavTestId(node) {
@@ -58161,12 +58185,48 @@ function createHostSettingsController(deps = {}) {
       }
     }
     const items = getNavButtons(navList);
+    if (!items.length) return null;
+    // 优先紧贴 Browser（若 2.36+ showBrowserSettingsScreen=false 隐藏 Browser，则按宿主顺序平滑回退）
+    const preferredOrder = [
+      'Browser',
+      'Customizations',
+      'Credentials',
+      'Models',
+      'Notifications',
+      'Shortcuts',
+      'Appearance',
+      'App',
+      'General'
+    ];
+    for (const screenName of preferredOrder) {
+      const hit = items.find((b) => (
+        b.id === `settings-nav-item-${screenName}` ||
+        b.getAttribute?.('data-testid') === `settings-nav-item-${screenName}`
+      ));
+      if (hit) return hit;
+    }
     return (
-      items.find((b) => b.id === 'settings-nav-item-Browser' || b.getAttribute?.('data-testid') === 'settings-nav-item-Browser') ||
       items.find((b) => /browser|浏览器|瀏覽器/i.test(String(b.textContent || b.id || b.getAttribute?.('data-testid') || ''))) ||
       items[items.length - 1] ||
       null
     );
+  }
+
+  function isFullscreenDrawerOverlay(node) {
+    if (!node || isExplicitSettingsModalNode(node)) return false;
+    const cls = String(node.className || '');
+    return /\bsurface-opaque\b/.test(cls) && /\babsolute\b/.test(cls) && /\bleft-0\b/.test(cls);
+  }
+
+  function isSettingsContentCandidate(child) {
+    if (!child || isProtectedNativeNode(child)) return false;
+    const cls = String(child.className || '');
+    if (/\bw-px\b|\bw-\[1px\]|\bdivider\b/i.test(cls) && !(child.children && child.children.length)) return false;
+    // 排除 2.36+ 全屏抽屉遮罩 (bg-black/45 inset-0) 与顶部面包屑栏 (h-12 shrink-0)
+    if (/\bbg-black\//.test(cls) && /\binset-0\b/.test(cls) && !(child.children && child.children.length)) return false;
+    if (/\bh-12\b/.test(cls) && /\bshrink-0\b/.test(cls) && !/\bflex-1\b/.test(cls)) return false;
+    const childCount = child.children ? child.children.length : 0;
+    return /\bflex-1\b|\bflex-grow\b|\boverflow-auto\b|\boverflow-y-auto\b|\boverflow-hidden\b/.test(cls) || childCount > 0 || String(child.textContent || '').trim().length > 0;
   }
 
   function findRealSidebarAndGroup() {
@@ -58195,43 +58255,97 @@ function createHostSettingsController(deps = {}) {
         return btns.some((b) => (
           b.id === 'settings-nav-item-Browser' ||
           b.id === 'settings-nav-item-General' ||
+          b.id === 'settings-nav-item-Appearance' ||
+          b.id === 'settings-nav-item-Models' ||
+          b.id === 'settings-nav-item-App' ||
           b.getAttribute?.('data-testid') === 'settings-nav-item-Browser' ||
           b.getAttribute?.('data-testid') === 'settings-nav-item-General' ||
-          /general|browser|通用|应用|浏览器|瀏覽器/i.test(String(b.textContent || b.id || b.getAttribute?.('data-testid') || ''))
+          b.getAttribute?.('data-testid') === 'settings-nav-item-Appearance' ||
+          b.getAttribute?.('data-testid') === 'settings-nav-item-Models' ||
+          b.getAttribute?.('data-testid') === 'settings-nav-item-App' ||
+          /general|browser|appearance|models|通用|应用|浏览器|瀏覽器|外观|模型/i.test(String(b.textContent || b.id || b.getAttribute?.('data-testid') || ''))
         ));
       }) || groups.find((grp) => getNavButtons(grp).length > 0) || null;
     }
     const navList = targetGroup || listRoot || sidebar;
     if (!browserBtn) browserBtn = findBrowserAnchorButton(navList, null);
-    const splitRow = sidebar.closest?.('.relative.flex.w-full.h-full') || sidebar.parentElement || null;
+
+    // 兼容 Antigravity 2.36.0 全屏设置抽屉模式 (modalFullScreen: lhc 挂载于 surface-opaque 绝对定位抽屉中)
+    let drawerHost = null;
+    let cursor = sidebar.parentElement;
+    for (let hop = 0; cursor && hop < 4; hop += 1) {
+      if (isFullscreenDrawerOverlay(cursor)) {
+        drawerHost = cursor;
+        break;
+      }
+      cursor = cursor.parentElement;
+    }
+
+    let splitRow = null;
     let rightPane = null;
-    if (splitRow) {
-      const sibs = Array.from(splitRow.children || []).filter((child) => (
+    let modal = null;
+
+    if (drawerHost && drawerHost.parentElement) {
+      const settingsRoot = drawerHost.parentElement;
+      splitRow = settingsRoot;
+      const sibs = Array.from(settingsRoot.children || []).filter((child) => (
         child &&
-        child !== sidebar &&
+        child !== drawerHost &&
         !child.contains?.(sidebar) &&
         !isProtectedNativeNode(child)
       ));
       rightPane = sibs.find((child) => (
         child.getAttribute?.('data-settings-content-pane') === 'true'
         || Boolean(child.querySelector?.('[data-settings-content-pane="true"]'))
-      )) || sibs.find((child) => {
-        const cls = String(child.className || '');
-        if (/\bw-px\b|\bw-\[1px\]|\bdivider\b/i.test(cls) && !(child.children && child.children.length)) return false;
-        const childCount = child.children ? child.children.length : 0;
-        return /\bflex-1\b|\boverflow-y-auto\b|\boverflow-hidden\b/.test(cls) || childCount > 0 || String(child.textContent || '').trim().length > 0;
-      }) || sibs[0] || null;
+      )) || sibs.find(isSettingsContentCandidate) || null;
       if (rightPane && rightPane.getAttribute?.('data-settings-content-pane') !== 'true') {
         const innerExplicit = rightPane.querySelector?.('[data-settings-content-pane="true"]');
         if (innerExplicit && !innerExplicit.contains?.(sidebar)) rightPane = innerExplicit;
       }
-    }
-    const modal = splitRow?.closest?.('.settings-modal-container, [role="dialog"]') || splitRow?.parentElement || splitRow || sidebar;
-    if (!rightPane) {
-      rightPane = findContentPane(modal, sidebar);
+      modal = settingsRoot.closest?.('.settings-modal-container, [role="dialog"]') || settingsRoot;
+    } else {
+      splitRow = sidebar.closest?.('.relative.flex.w-full.h-full') || sidebar.parentElement || null;
+      if (splitRow) {
+        const sibs = Array.from(splitRow.children || []).filter((child) => (
+          child &&
+          child !== sidebar &&
+          !child.contains?.(sidebar) &&
+          !isProtectedNativeNode(child)
+        ));
+        rightPane = sibs.find((child) => (
+          child.getAttribute?.('data-settings-content-pane') === 'true'
+          || Boolean(child.querySelector?.('[data-settings-content-pane="true"]'))
+        )) || sibs.find(isSettingsContentCandidate) || sibs[0] || null;
+        if (rightPane && rightPane.getAttribute?.('data-settings-content-pane') !== 'true') {
+          const innerExplicit = rightPane.querySelector?.('[data-settings-content-pane="true"]');
+          if (innerExplicit && !innerExplicit.contains?.(sidebar)) rightPane = innerExplicit;
+        }
+      }
+      // 兼容独立设置窗口与 2.36.0 thc 分栏包装层（无 .settings-modal-container 时向上探测 settings 根容器）
+      modal = splitRow?.closest?.('.settings-modal-container, [role="dialog"]')
+        || sidebar.closest?.('.relative.w-full.h-full.flex.flex-col.overflow-hidden')
+        || splitRow?.parentElement
+        || splitRow
+        || sidebar;
+      if (!rightPane) {
+        rightPane = findContentPane(modal, sidebar);
+      }
+      if (!rightPane && modal && modal.parentElement) {
+        const widerRoot = modal.closest?.('.settings-modal-container, [role="dialog"]')
+          || modal.closest?.('.relative.w-full.h-full.flex.flex-col.overflow-hidden')
+          || modal.parentElement;
+        if (widerRoot && widerRoot !== modal) {
+          const fallbackPane = findContentPane(widerRoot, sidebar);
+          if (fallbackPane) {
+            modal = widerRoot;
+            rightPane = fallbackPane;
+            splitRow = fallbackPane.parentElement || splitRow;
+          }
+        }
+      }
     }
     if (!navList || !rightPane) return null;
-    return { modal, sidebar, navList, splitRow, anchorBtn: browserBtn, contentPane: rightPane };
+    return { modal, sidebar, navList, splitRow, anchorBtn: browserBtn, contentPane: rightPane, drawerHost };
   }
 
   function findContentPane(modal, navListOrSidebar) {
@@ -59089,8 +59203,16 @@ function createHostSettingsController(deps = {}) {
     return true;
   }
 
+  function findFullscreenSettingsDrawerTrigger() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
+    const btn = document.querySelector('button[aria-label="Open settings menu"], button[aria-label="打开设置菜单"], button[aria-label="開啟設定選單"]');
+    return (btn && !isPluginOwnedNode(btn)) ? btn : null;
+  }
+
   function findNativeSettingsTriggerButton() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return null;
+    const drawerTrigger = findFullscreenSettingsDrawerTrigger();
+    if (drawerTrigger) return drawerTrigger;
     const explicit = Array.from(document.querySelectorAll('button[data-testid*="settings" i], button[aria-label*="Settings" i], button[aria-label*="设置" i], button[aria-label*="設定" i]') || []);
     const hitExplicit = explicit.find((btn) => btn && !isPluginOwnedNode(btn));
     if (hitExplicit) return hitExplicit;
@@ -67074,7 +67196,8 @@ function initCrossSessionInsightsControls() {
         state.requestBusy = false;
         const latestRecNow = resolveLatestSessionCallRecord();
         const isStreamingNow = Boolean((latestRecNow && latestRecNow.status === 'streaming') || state.compacting);
-        const nextDelay = document.hidden ? 15000 : (isStreamingNow ? 1000 : 3000);
+        const awaitingAuthBootstrap = !getRendererCsrfToken();
+        const nextDelay = awaitingAuthBootstrap ? 800 : (document.hidden ? 15000 : (isStreamingNow ? 1000 : 3000));
         state.requestNext = Date.now() + nextDelay;
         render();
       }
@@ -67270,6 +67393,32 @@ function initCrossSessionInsightsControls() {
         const maxOutputTokens = d.maxOutputTokens != null && Number.isSafeInteger(Number(d.maxOutputTokens)) && Number(d.maxOutputTokens) >= 0
           ? Number(d.maxOutputTokens)
           : null;
+        const rawThinking = d.thinkingLevel ?? d.thinking_level;
+        const thinkingLevel = typeof rawThinking === 'string'
+          ? (rawThinking.trim() || null)
+          : (typeof rawThinking === 'number' && Number.isInteger(rawThinking) && rawThinking > 0
+            ? ({ 1: 'LOW', 2: 'MEDIUM', 3: 'HIGH', 4: 'XHIGH', 100: 'XHIGH' }[rawThinking] || String(rawThinking))
+            : null);
+        let experimentCheckpointerMaxTokens = null;
+        let experimentCheckpointerVariants = null;
+        const rawExps = d.modelExperiments?.experiments;
+        if (rawExps && typeof rawExps === 'object') {
+          const variants = [];
+          for (const [expKey, expVal] of Object.entries(rawExps)) {
+            if (!/^CASCADE_USE_EXPERIMENT_CHECKPOINTER(?:\/|$)/.test(expKey)) continue;
+            const strVal = typeof expVal === 'string' ? expVal : expVal?.stringValue;
+            if (typeof strVal !== 'string') continue;
+            try {
+              const p = JSON.parse(strVal);
+              const lim = Number(p?.max_token_limit ?? p?.maxTokenLimit);
+              if (Number.isSafeInteger(lim) && lim > 0) {
+                if (expKey === 'CASCADE_USE_EXPERIMENT_CHECKPOINTER') experimentCheckpointerMaxTokens = lim;
+                else variants.push({ variant: expKey.slice('CASCADE_USE_EXPERIMENT_CHECKPOINTER/'.length), maxTokenLimit: lim });
+              }
+            } catch { }
+          }
+          if (variants.length > 0) experimentCheckpointerVariants = variants;
+        }
         const rec = {
           modelId: rawId,
           displayName: d.displayName || null,
@@ -67277,7 +67426,11 @@ function initCrossSessionInsightsControls() {
           maxOutputTokens,
           thinkingBudget: d.thinkingBudget ?? null,
           minThinkingBudget: d.minThinkingBudget ?? null,
-          thinkingLevel: d.thinkingLevel || null,
+          thinkingLevel,
+          supportsAdaptiveThinking: typeof d.supportsAdaptiveThinking === 'boolean' ? d.supportsAdaptiveThinking : null,
+          ...(Array.isArray(d.contextWindowOptions) && d.contextWindowOptions.length > 0 ? { contextWindowOptions: d.contextWindowOptions } : {}),
+          ...(experimentCheckpointerMaxTokens !== null ? { experimentCheckpointerMaxTokens } : {}),
+          ...(experimentCheckpointerVariants ? { experimentCheckpointerVariants } : {}),
           supportsModelInfoOverride: typeof d.supportsModelInfoOverride === 'boolean' ? d.supportsModelInfoOverride : null,
           capabilitySource: 'get_available_models'
         };
@@ -72579,7 +72732,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '674ef41d44d05492',
+    buildId: 'f7e039b07c2df934',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {

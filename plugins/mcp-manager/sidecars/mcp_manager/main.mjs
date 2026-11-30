@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Response, SidecarApp } from 'sidecar_sdk';
-import { callServerTool, extractMcpAppMeta, probeServer } from './mcp_probe.mjs';
+import {
+  fetchHostMcpAppResource,
+  fetchHostMcpExtras,
+  fetchHostMcpStates,
+  launchHostMcpApp,
+  refreshHostMcpServers,
+  toggleHostMcpServer,
+} from './host_bridge.mjs';
+import { callServerTool, probeServer } from './mcp_probe.mjs';
 import { createStore } from './mcp_store.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -61,92 +69,20 @@ function detectHostWorkspaces(data) {
   return [...new Set(list)];
 }
 
-async function callLsRpc(method, body = {}, timeoutMs = 1500) {
-  const addr = process.env.ANTIGRAVITY_LS_ADDRESS;
-  if (!addr) return null;
-  try {
-    const res = await fetch(`http://${addr}/exa.language_server_pb.LanguageServerService/${method}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-codeium-csrf-token': process.env.ANTIGRAVITY_CSRF_TOKEN || '',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) return null;
-    const text = await res.text();
-    return text.trim() ? JSON.parse(text) : {};
-  } catch {
-    return null;
-  }
-}
-
-async function fetchHostMcpStates() {
-  const payload = await callLsRpc('GetMcpServerStates', {}, 1200);
-  if (!payload) return {};
-  const map = {};
-  for (const st of payload?.states || []) {
-    const name = st?.spec?.serverName || st?.name;
-    if (!name) continue;
-    const status = st.status || '';
-    map[name] = {
-      status,
-      ready: status === 'MCP_SERVER_STATUS_READY',
-      serverInfo: st.serverInfo || null,
-      tools: Array.isArray(st.tools)
-        ? st.tools.map((t) => ({
-            name: t.name,
-            title: t.title || '',
-            description: t.description || '',
-            inputSchema: t.inputSchema || null,
-            annotations: t.annotations || null,
-            ...extractMcpAppMeta(t),
-          }))
-        : [],
-      resources: Array.isArray(st.resources) ? st.resources : [],
-      hasToolErrors: Array.isArray(st.toolErrors) && st.toolErrors.some(Boolean),
-    };
-  }
-  return map;
-}
-
-async function fetchHostMcpExtras() {
-  if (!process.env.ANTIGRAVITY_LS_ADDRESS) return null;
-  const [resRes, promptsRes, authRes] = await Promise.allSettled([
-    callLsRpc('ListMcpResources', {}, 1000),
-    callLsRpc('ListMcpPrompts', {}, 1000),
-    callLsRpc('ListPluginAuthProviders', {}, 1000),
-  ]);
-  const resPayload = resRes.status === 'fulfilled' ? resRes.value : null;
-  const promptPayload = promptsRes.status === 'fulfilled' ? promptsRes.value : null;
-  const authPayload = authRes.status === 'fulfilled' ? authRes.value : null;
-  return {
-    connected: Boolean(resPayload || promptPayload || authPayload),
-    resourcesCount: Array.isArray(resPayload?.resources) ? resPayload.resources.length : 0,
-    promptsCount: Array.isArray(promptPayload?.prompts) ? promptPayload.prompts.length : 0,
-    authProviders: Array.isArray(authPayload?.providers) ? authPayload.providers : [],
-  };
-}
-
-async function refreshHostMcpServers(serverName = '') {
-  const cleanName = typeof serverName === 'string' ? serverName.trim() : '';
-  const body = cleanName ? { serverName: cleanName } : {};
-  const res = await callLsRpc('RefreshMcpServers', body, 2500);
-  return {
-    available: Boolean(process.env.ANTIGRAVITY_LS_ADDRESS),
-    refreshed: res !== null,
-    serverName: cleanName || null,
-  };
-}
-
 async function buildFullState(data) {
   const hostWs = detectHostWorkspaces(data);
-  const [hostStates, hostExtra] = await Promise.all([
+  const [hostStatesRes, hostExtra] = await Promise.all([
     fetchHostMcpStates(),
     fetchHostMcpExtras(),
   ]);
-  return { ok: true, ...store.getState(hostWs, hostStates, { hostExtra }) };
+  const mergedHostExtra = hostExtra || hostStatesRes.connected
+    ? {
+        ...(hostExtra || { resourcesCount: 0, promptsCount: 0, authProviders: [] }),
+        connected: Boolean(hostStatesRes.connected || hostExtra?.connected),
+        isLoading: Boolean(hostStatesRes.isLoading),
+      }
+    : null;
+  return { ok: true, ...store.getState(hostWs, hostStatesRes.states, { hostExtra: mergedHostExtra }) };
 }
 
 app.page('/', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
@@ -161,11 +97,44 @@ app.api('/api/state/query', handle(async (data) => buildFullState(data)));
 
 app.api('/api/host/refresh', handle(async (data) => {
   const refresh = await refreshHostMcpServers(data?.serverName || '');
-  const [hostStates, hostExtra] = await Promise.all([
+  const [hostStatesRes, hostExtra] = await Promise.all([
     fetchHostMcpStates(),
     fetchHostMcpExtras(),
   ]);
-  return { ok: true, refresh, hostStates, hostSummary: hostExtra };
+  const hostSummary = hostExtra || hostStatesRes.connected
+    ? {
+        ...(hostExtra || { resourcesCount: 0, promptsCount: 0, authProviders: [] }),
+        connected: Boolean(hostStatesRes.connected || hostExtra?.connected),
+        isLoading: Boolean(hostStatesRes.isLoading),
+      }
+    : null;
+  return { ok: true, refresh, hostStates: hostStatesRes.states, hostSummary };
+}));
+
+app.api('/api/host/toggle', handle(async (data) => {
+  const toggle = await toggleHostMcpServer(data?.serverName || data?.name || '', Boolean(data?.enabled));
+  if (!toggle.toggled) {
+    throw new Error(toggle.error || '宿主 ToggleMcpServer 调用失败');
+  }
+  return { ok: true, toggle };
+}));
+
+app.api('/api/host/mcp-app/resource', handle(async (data) => {
+  const resource = await fetchHostMcpAppResource({
+    serverName: data?.serverName,
+    uri: data?.uri,
+  });
+  return { ok: true, resource };
+}));
+
+app.api('/api/host/mcp-app/launch', handle(async (data) => {
+  const call = await launchHostMcpApp({
+    serverName: data?.serverName,
+    toolName: data?.toolName,
+    args: data?.args || {},
+    cascadeId: data?.cascadeId || app.config?.conversationId || '',
+  });
+  return { ok: true, call };
 }));
 
 app.api('/api/backups', handle(() => ({ ok: true, backups: store.listBackups() })), 'GET');
@@ -192,10 +161,21 @@ app.api('/api/server/save', handle((data) => {
   return res;
 }));
 
-app.api('/api/server/toggle', handle((data) => {
+app.api('/api/server/toggle', handle(async (data) => {
+  if (data?.scope === 'plugin') {
+    const targetName = data?.namespacedName || data?.serverName || data?.name || '';
+    const toggle = await toggleHostMcpServer(targetName, !data?.disabled);
+    if (!toggle.toggled) {
+      throw new Error(toggle.error || '宿主 ToggleMcpServer 不可用，无法热切换插件 MCP');
+    }
+    return { ok: true, name: data?.name || targetName, disabled: Boolean(data?.disabled), hostToggled: true };
+  }
   const res = store.toggleServer(data);
-  void refreshHostMcpServers(data?.name || '');
-  return res;
+  const hostToggle = await toggleHostMcpServer(data?.name || '', !data?.disabled).catch(() => null);
+  if (!hostToggle?.toggled) {
+    void refreshHostMcpServers(data?.name || '');
+  }
+  return { ...res, hostToggled: Boolean(hostToggle?.toggled) };
 }));
 
 app.api('/api/server/delete', handle((data) => {
