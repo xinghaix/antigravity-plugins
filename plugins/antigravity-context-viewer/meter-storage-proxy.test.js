@@ -1356,3 +1356,95 @@ test('免改盘代理运行态探测、启动器回读与 live-host /modules-sta
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('内置 Sidecar (Electron Helper) 全新安装生成免改盘 .sh 启动器绝不误把 Electron Helper 写入 AG_NODE_BIN', () => {
+  const {
+    generatePosixNoTunLauncher,
+    inspectStandaloneNoTunLauncher,
+    createStandaloneNoTunLauncher
+  } = require('./meter-proxy');
+  const { resolvePatchlessNodeBinPath } = require('./live-host');
+
+  const helperBin = '/Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper';
+
+  // 1. generatePosixNoTunLauncher 拒绝写入非 node 可执行文件，并包含 Homebrew 回退探测
+  const shFromHelper = generatePosixNoTunLauncher({
+    exePath: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
+    proxyUrl: 'http://127.0.0.1:7897',
+    noProxy: 'localhost',
+    cdpPort: 0,
+    injectScriptPath: '/Users/test/.gemini/config/plugins/antigravity-context-viewer/sidecar-live.js',
+    nodeBinPath: helperBin
+  });
+  assert.doesNotMatch(shFromHelper, /Antigravity Helper/);
+  assert.match(shFromHelper, /command -v node/);
+  assert.match(shFromHelper, /\/opt\/homebrew\/bin\/node/);
+  assert.match(shFromHelper, /\/usr\/local\/bin\/node/);
+
+  // 2. resolvePatchlessNodeBinPath 在 Electron 运行时跳过 Helper 并探测真实 node（或安全返回 null）
+  const mockFsWithHomebrew = { existsSync: (p) => p === helperBin || p === '/opt/homebrew/bin/node' };
+  assert.equal(
+    resolvePatchlessNodeBinPath(null, {
+      platform: 'darwin',
+      execPath: helperBin,
+      versions: { node: '22.0.0', electron: '35.0.0' },
+      env: { PATH: '/usr/bin:/bin' },
+      fs: mockFsWithHomebrew
+    }),
+    '/opt/homebrew/bin/node'
+  );
+
+  const mockFsNoNode = { existsSync: (p) => p === helperBin };
+  assert.equal(
+    resolvePatchlessNodeBinPath(null, {
+      platform: 'darwin',
+      execPath: helperBin,
+      versions: { node: '22.0.0', electron: '35.0.0' },
+      env: { PATH: '/usr/bin:/bin' },
+      fs: mockFsNoNode
+    }),
+    null
+  );
+
+  // 3. 保留已有启动器里的自定义 node 路径，并在标准 Node 运行时直接采用 execPath
+  const mockFsCustom = { existsSync: (p) => p === '/custom/bin/node' || p === helperBin };
+  assert.equal(
+    resolvePatchlessNodeBinPath({ nodeBinPath: '/custom/bin/node' }, {
+      platform: 'darwin',
+      execPath: helperBin,
+      versions: { node: '22.0.0', electron: '35.0.0' },
+      env: { PATH: '' },
+      fs: mockFsCustom
+    }),
+    '/custom/bin/node'
+  );
+  assert.equal(
+    resolvePatchlessNodeBinPath(null, {
+      platform: 'darwin',
+      execPath: '/custom/bin/node',
+      versions: { node: '22.0.0' },
+      env: { PATH: '' },
+      fs: mockFsCustom
+    }),
+    '/custom/bin/node'
+  );
+
+  // 4. inspectStandaloneNoTunLauncher 正确回读合法 nodeBinPath
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-nodebin-read-'));
+  try {
+    const fakeExe = path.join(tempDir, 'Antigravity');
+    fs.writeFileSync(fakeExe, 'stub', 'utf8');
+    createStandaloneNoTunLauncher({
+      platform: 'darwin',
+      exePath: fakeExe,
+      proxyUrl: 'http://127.0.0.1:7897',
+      injectScriptPath: '/tmp/sidecar-live.js',
+      nodeBinPath: '/custom/bin/node',
+      outDir: tempDir
+    });
+    const parsed = inspectStandaloneNoTunLauncher({ platform: 'darwin', outDir: tempDir });
+    assert.equal(parsed.nodeBinPath, '/custom/bin/node');
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

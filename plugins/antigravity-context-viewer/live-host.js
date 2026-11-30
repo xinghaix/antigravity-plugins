@@ -29,6 +29,7 @@ const {
   normalizeBypassListForCompare,
   parseAndValidateProxyUrl,
   redactProxyUrl,
+  isStandaloneNodeExecutable,
   inspectRunningHostProxy,
   inspectStandaloneNoTunLauncher,
   createStandaloneNoTunLauncher
@@ -133,6 +134,46 @@ function resolvePatchlessScriptPaths(existingLauncher = null) {
     try { return fs.existsSync(p); } catch { return false; }
   }) || null;
   return { injectScriptPath, recoverCliPath };
+}
+
+function resolvePatchlessNodeBinPath(existingLauncher = null, options = {}) {
+  const platform = options.platform || process.platform;
+  const execPath = options.execPath !== undefined ? options.execPath : process.execPath;
+  const versions = options.versions !== undefined ? options.versions : process.versions;
+  const env = options.env !== undefined ? options.env : process.env;
+  const fsImpl = options.fs || fs;
+  const exists = (p) => {
+    try { return Boolean(p && fsImpl.existsSync(p)); } catch { return false; }
+  };
+
+  if (existingLauncher?.nodeBinPath && isStandaloneNodeExecutable(existingLauncher.nodeBinPath) && exists(existingLauncher.nodeBinPath)) {
+    return existingLauncher.nodeBinPath;
+  }
+
+  const isElectronRuntime = Boolean(versions && versions.electron);
+  if (!isElectronRuntime && isStandaloneNodeExecutable(execPath) && exists(execPath)) {
+    return execPath;
+  }
+
+  // 在 Antigravity 内置 Sidecar (Electron Helper) 运行时绝不将 Helper 可执行路径当作 node 写入 .sh
+  const binName = platform === 'win32' ? 'node.exe' : 'node';
+  const pathSep = platform === 'win32' ? ';' : ':';
+  const pathDirs = String(env?.PATH || env?.Path || '').split(pathSep).map(s => s.trim()).filter(Boolean);
+  const candidates = [];
+  for (const dir of pathDirs) {
+    candidates.push(platform === 'win32' ? path.win32.join(dir, binName) : path.posix.join(dir, binName));
+  }
+  if (platform === 'darwin') {
+    candidates.push('/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node');
+  } else if (platform !== 'win32') {
+    candidates.push('/usr/local/bin/node', '/usr/bin/node');
+  }
+  for (const cand of candidates) {
+    if (isStandaloneNodeExecutable(cand) && exists(cand)) {
+      return cand;
+    }
+  }
+  return null;
 }
 
 function buildLiveRuntimeModulesMeta(cfg, customAsarPath = null, opts = {}) {
@@ -657,7 +698,7 @@ function createLiveRequestHandler(arg1, arg2) {
                   noProxy: bypassList,
                   cdpPort: 0,
                   injectScriptPath: scriptPaths.injectScriptPath,
-                  nodeBinPath: process.execPath,
+                  nodeBinPath: resolvePatchlessNodeBinPath(existingLauncher),
                   recoverCliPath: scriptPaths.recoverCliPath,
                   createShortcut: extra.createShortcut !== false
                 });
@@ -1378,6 +1419,7 @@ module.exports = {
   LIVE_CAPABILITIES,
   LIVE_HOST_BUILD_ID,
   buildLiveRuntimeModulesMeta,
+  resolvePatchlessNodeBinPath,
   createLiveRequestHandler,
   parseInitialOriginsEnv,
   startLiveHost,

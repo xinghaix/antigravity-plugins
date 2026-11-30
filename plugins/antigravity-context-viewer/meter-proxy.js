@@ -1047,6 +1047,13 @@ function generateWindowsNoTunVbs({ exePath, proxyUrl, noProxy, recoverCliPath = 
   ].join('\r\n');
 }
 
+function isStandaloneNodeExecutable(execPath) {
+  const raw = String(execPath || '').trim();
+  if (!raw) return false;
+  const base = path.posix.basename(raw.replace(/\\/g, '/'));
+  return /^node(\.exe)?$/i.test(base);
+}
+
 /**
  * 生成 macOS / Linux 免改盘独立免 TUN 启动脚本 (.sh)。
  */
@@ -1059,16 +1066,21 @@ function generatePosixNoTunLauncher({ exePath, proxyUrl, noProxy, recoverCliPath
   const resolvedCdpPort = normalizeOptionalCdpPort(cdpPort);
   const chromiumProxy = checked.value.replace(/^socks5h:\/\//i, 'socks5://');
   const bypass = noProxy !== undefined && noProxy !== null ? String(noProxy).trim() : DEFAULT_NO_PROXY;
+  const safeNodeBin = (typeof nodeBinPath === 'string' && isStandaloneNodeExecutable(nodeBinPath))
+    ? nodeBinPath.trim()
+    : '';
   const recoverLine = (typeof recoverCliPath === 'string' && recoverCliPath.trim())
     ? `if command -v node >/dev/null 2>&1 && [ -f ${escapePosixSingleQuote(recoverCliPath.trim())} ]; then node ${escapePosixSingleQuote(recoverCliPath.trim())} recover --silent >/dev/null 2>&1 || true; fi`
     : null;
   const injectLines = (typeof injectScriptPath === 'string' && injectScriptPath.trim())
     ? [
       'AG_NODE_BIN=""',
-      ...(typeof nodeBinPath === 'string' && nodeBinPath.trim()
-        ? [`if [ -x ${escapePosixSingleQuote(nodeBinPath.trim())} ]; then AG_NODE_BIN=${escapePosixSingleQuote(nodeBinPath.trim())}; fi`]
+      ...(safeNodeBin
+        ? [`if [ -x ${escapePosixSingleQuote(safeNodeBin)} ]; then AG_NODE_BIN=${escapePosixSingleQuote(safeNodeBin)}; fi`]
         : []),
       'if [ -z "$AG_NODE_BIN" ] && command -v node >/dev/null 2>&1; then AG_NODE_BIN="$(command -v node)"; fi',
+      'if [ -z "$AG_NODE_BIN" ] && [ -x /opt/homebrew/bin/node ]; then AG_NODE_BIN=/opt/homebrew/bin/node; fi',
+      'if [ -z "$AG_NODE_BIN" ] && [ -x /usr/local/bin/node ]; then AG_NODE_BIN=/usr/local/bin/node; fi',
       `if [ -n "$AG_NODE_BIN" ] && [ -f ${escapePosixSingleQuote(injectScriptPath.trim())} ]; then nohup "$AG_NODE_BIN" ${escapePosixSingleQuote(injectScriptPath.trim())} --once --timeout-ms 30000 >/dev/null 2>&1 & fi`
     ]
     : [];
@@ -1383,7 +1395,8 @@ function inspectStandaloneNoTunLauncher(options = {}) {
     proxyUrl: null,
     bypassList: null,
     injectScriptPath: null,
-    recoverCliPath: null
+    recoverCliPath: null,
+    nodeBinPath: null
   };
   try {
     if (!fsImpl.existsSync(launcherPath)) return empty;
@@ -1392,6 +1405,7 @@ function inspectStandaloneNoTunLauncher(options = {}) {
     let bypassList = null;
     let injectScriptPath = null;
     let recoverCliPath = null;
+    let nodeBinPath = null;
 
     if (platform === 'win32') {
       const mProxy = content.match(/^proxyUrl\s*=\s*(.+)$/m);
@@ -1410,10 +1424,15 @@ function inspectStandaloneNoTunLauncher(options = {}) {
         || content.match(new RegExp(`--proxy-bypass-list=${sq}`));
       const mInject = content.match(new RegExp(`nohup\\s+"\\$AG_NODE_BIN"\\s+${sq}\\s+--once`));
       const mRecover = content.match(new RegExp(`\\bnode\\s+${sq}\\s+recover\\s+--silent`));
+      const mNodeBin = content.match(new RegExp(`AG_NODE_BIN=${sq}`));
       if (mProxy) rawProxy = unescapePosixSingleQuoted(mProxy[1]).trim();
       if (mBypass) bypassList = unescapePosixSingleQuoted(mBypass[1]).trim();
       if (mInject) injectScriptPath = unescapePosixSingleQuoted(mInject[1]).trim() || null;
       if (mRecover) recoverCliPath = unescapePosixSingleQuoted(mRecover[1]).trim() || null;
+      if (mNodeBin) {
+        const parsedNode = unescapePosixSingleQuoted(mNodeBin[1]).trim();
+        if (isStandaloneNodeExecutable(parsedNode)) nodeBinPath = parsedNode;
+      }
     }
 
     const checked = rawProxy ? parseAndValidateProxyUrl(rawProxy) : { ok: false };
@@ -1423,7 +1442,8 @@ function inspectStandaloneNoTunLauncher(options = {}) {
       proxyUrl: checked.ok ? checked.value : null,
       bypassList,
       injectScriptPath,
-      recoverCliPath
+      recoverCliPath,
+      nodeBinPath
     };
   } catch {
     return empty;
@@ -1438,6 +1458,7 @@ module.exports = {
   parseAndValidateProxyUrl,
   matchesNoProxy,
   isLoopbackHost,
+  isStandaloneNodeExecutable,
   openSocks5Tunnel,
   openHttpConnectTunnel,
   classifyRequestTimeoutPhase,
