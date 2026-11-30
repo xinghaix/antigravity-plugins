@@ -539,6 +539,7 @@ function persistCockpitLayout(layoutObj, { persistHost = true } = {}) {
     };
   }
   if (persistHost && (typeof window?.contextMeterAPI?.saveSettings === 'function' || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge()))) {
+    try { if (typeof userActionSeq === 'number') userActionSeq++; } catch { }
     if (typeof saveSettingsPayloadBridge === 'function') {
       void saveSettingsPayloadBridge({ sessionCockpitLayout: clean });
     }

@@ -1,0 +1,833 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const { EventEmitter } = require('node:events');
+
+const collector = require('./meter-collector');
+const core = require('./meter-core');
+const modulesConfig = require('./modules-config');
+const liveHost = require('./live-host');
+const installMod = require('./install');
+const cliUi = require('./meter-cli-ui');
+const { createAccountsManager } = require('./meter-accounts');
+const { startSidecarUiServer } = require('./sidecars/live-loader/ui-server');
+
+const RENDERER_SOURCE = fs.readFileSync(path.join(__dirname, 'meter-renderer.js'), 'utf8');
+const SIDECAR_APP_SOURCE = fs.readFileSync(path.join(__dirname, 'sidecars', 'live-loader', 'app.js'), 'utf8');
+const INSTALL_SOURCE = fs.readFileSync(path.join(__dirname, 'install.js'), 'utf8');
+
+function createRendererHarness({ seedStorage = null, settingsSnapshot = null, ipcSettings = null, modulesStatus = null, liveMode = false } = {}) {
+  const elements = new Map();
+  const docElements = new Map();
+  const listeners = new Map();
+  const savedPayloads = [];
+  const moduleToggleCalls = [];
+  const sidecarChineseCalls = [];
+  let hostSettingsStore = ipcSettings ? JSON.parse(JSON.stringify(ipcSettings)) : null;
+
+  const makeEl = () => {
+    const attrs = new Map();
+    const props = new Map();
+    const el = {
+      style: {
+        display: '',
+        opacity: '',
+        position: '',
+        top: '',
+        left: '',
+        right: '',
+        bottom: '',
+        setProperty(k, v) { props.set(k, v); },
+        removeProperty(k) { props.delete(k); },
+        getPropertyValue(k) { return props.get(k) || ''; }
+      },
+      children: [],
+      hidden: false,
+      disabled: false,
+      checked: false,
+      value: '',
+      textContent: '',
+      get id() { return attrs.get('id') || ''; },
+      set id(v) { attrs.set('id', String(v)); if (v) docElements.set(String(v), el); },
+      get className() { return attrs.get('class') || ''; },
+      set className(v) { attrs.set('class', String(v || '')); },
+      classList: {
+        add(c) {
+          const cur = (attrs.get('class') || '').split(/\s+/).filter(Boolean);
+          if (!cur.includes(c)) cur.push(c);
+          attrs.set('class', cur.join(' '));
+        },
+        remove(c) {
+          const cur = (attrs.get('class') || '').split(/\s+/).filter(x => x && x !== c);
+          attrs.set('class', cur.join(' '));
+        },
+        toggle(c, on) {
+          if (on === undefined) on = !this.contains(c);
+          if (on) this.add(c); else this.remove(c);
+        },
+        contains(c) {
+          return (attrs.get('class') || '').split(/\s+/).includes(c);
+        }
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(el)) listeners.set(el, new Map());
+        listeners.get(el).set(type, fn);
+      },
+      removeEventListener(type) { listeners.get(el)?.delete(type); },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'id' && v) docElements.set(String(v), el);
+      },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      removeAttribute(k) { attrs.delete(k); },
+      remove() {},
+      appendChild(x) {
+        if (x) {
+          x.parentElement = this;
+          this.children.push(x);
+          const xId = x.id || (typeof x.getAttribute === 'function' ? x.getAttribute('id') : null);
+          if (xId) docElements.set(xId, x);
+        }
+      },
+      querySelectorAll() { return []; },
+      querySelector() { return null; },
+      closest() { return null; },
+      replaceChildren() { this.children = []; },
+      click() { listeners.get(el)?.get('click')?.({ target: el, stopPropagation() {}, preventDefault() {} }); },
+      trigger(type, ev = {}) { listeners.get(el)?.get(type)?.(ev); },
+      getBoundingClientRect() { return { left: 100, top: 100, width: 80, height: 28, right: 180, bottom: 128 }; }
+    };
+    return el;
+  };
+
+  const host = makeEl();
+  host.attachShadow = () => ({
+    set innerHTML(_v) {},
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, makeEl());
+      return elements.get(id);
+    },
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+    addEventListener(type, fn) {
+      if (!listeners.has(host)) listeners.set(host, new Map());
+      listeners.get(host).set(type, fn);
+    },
+    removeEventListener() {}
+  });
+
+  const storageMap = new Map();
+  if (seedStorage && typeof seedStorage === 'object') {
+    for (const [k, v] of Object.entries(seedStorage)) storageMap.set(k, String(v));
+  }
+  const lStore = {
+    get length() { return storageMap.size; },
+    key(i) { return Array.from(storageMap.keys())[i] ?? null; },
+    getItem(k) { return storageMap.has(k) ? storageMap.get(k) : null; },
+    setItem(k, v) { storageMap.set(k, String(v)); },
+    removeItem(k) { storageMap.delete(k); },
+    clear() { storageMap.clear(); }
+  };
+
+  const scans = [];
+  const docEl = {
+    dataset: {},
+    style: {},
+    classList: { contains: () => false },
+    getAttribute(k) { return k === 'data-theme' ? (this.dataset.theme || null) : null; },
+    appendChild() {}
+  };
+
+  const contextMeterAPI = {
+    scan: id => new Promise(resolve => scans.push({ id, resolve })),
+    getSettings: async () => (hostSettingsStore ? JSON.parse(JSON.stringify(hostSettingsStore)) : { ok: true, uiPreferences: {} }),
+    saveSettings: async (payload) => {
+      savedPayloads.push(JSON.parse(JSON.stringify(payload)));
+      return { ok: true, customPlan: payload.customPlan || null, uiPreferences: payload.uiPreferences || payload };
+    },
+    ...(!liveMode ? {
+      getModulesStatus: async () => modulesStatus || {
+        ok: true,
+        data: { modules: { chinese: { enabled: false, language: 'en', brandTitle: 'english' }, proxy: { enabled: false } } },
+        disk: { chineseReady: true, proxyReady: true, meterReady: true },
+        runtime: { chineseActive: false, proxyActive: false }
+      },
+      toggleModule: async (name, enable, opts) => {
+        moduleToggleCalls.push({ name, enable, opts });
+        return { ok: true, status: 'config_toggled', data: { modules: { chinese: { enabled: Boolean(enable), language: enable ? 'zh-CN' : 'en', brandTitle: opts?.brandTitle || 'english' }, proxy: { enabled: Boolean(enable) } } }, restartRequired: false };
+      }
+    } : {})
+  };
+
+  const winObj = {
+    innerWidth: 1200,
+    innerHeight: 800,
+    __APP_CONFIG__: { csrfToken: 'test' },
+    contextMeterAPI,
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  if (settingsSnapshot) winObj.__AGContextMeterSettings = JSON.parse(JSON.stringify(settingsSnapshot));
+  if (liveMode) {
+    winObj.__AGContextMeterLive = {
+      port: 49123,
+      token: 'live-tok',
+      version: '0.9.3-4',
+      capabilities: { settings: true, modules: true, sidecarChineseToggle: true }
+    };
+  }
+
+  let first = true;
+  const sandbox = {
+    location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111' },
+    document: {
+      body: { classList: { contains: () => false }, appendChild() {} },
+      head: { appendChild() {} },
+      documentElement: docEl,
+      createElement: () => {
+        if (first) { first = false; return host; }
+        return makeEl();
+      },
+      getElementById: id => docElements.get(id) || null,
+      addEventListener() {},
+      removeEventListener() {},
+      querySelectorAll() { return []; },
+      querySelector() { return null; },
+      hidden: false
+    },
+    window: winObj,
+    localStorage: lStore,
+    __AGContextMeterCore: core,
+    AbortController,
+    Date,
+    setTimeout: () => 1,
+    clearTimeout() {},
+    setInterval: () => 1,
+    clearInterval() {},
+    fetch: async (url, init = {}) => {
+      const u = String(url || '');
+      const body = init.body ? JSON.parse(init.body) : {};
+      if (u.endsWith('/save-settings')) {
+        savedPayloads.push(body);
+        return { ok: true, status: 200, json: async () => ({ ok: true, customPlan: body.customPlan || null, uiPreferences: body.uiPreferences || body }) };
+      }
+      if (u.endsWith('/get-settings')) {
+        return { ok: true, status: 200, json: async () => (hostSettingsStore ? JSON.parse(JSON.stringify(hostSettingsStore)) : { ok: true, uiPreferences: {} }) };
+      }
+      if (u.endsWith('/modules-status')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => (modulesStatus || {
+            ok: true,
+            data: { modules: { chinese: { enabled: false, language: 'en', brandTitle: 'translated' }, proxy: { enabled: false } } },
+            disk: { chineseReady: false, proxyReady: false, meterReady: false },
+            runtime: { chineseActive: false, proxyActive: false }
+          })
+        };
+      }
+      if (u.endsWith('/toggle-module')) {
+        moduleToggleCalls.push(body);
+        return { ok: true, status: 200, json: async () => ({ ok: true, status: 'config_toggled', data: { modules: { chinese: { enabled: false, language: 'en', brandTitle: body.opts?.brandTitle || 'english' }, proxy: { enabled: Boolean(body.enable) } } }, restartRequired: false }) };
+      }
+      if (u.endsWith('/sidecar-chinese-toggle')) {
+        sidecarChineseCalls.push(body);
+        return { ok: true, status: 200, json: async () => ({ ok: false, error: 'simulated_disk_fail' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+  };
+  sandbox.globalThis = sandbox;
+  winObj.localStorage = lStore;
+
+  vm.createContext(sandbox);
+  vm.runInContext(RENDERER_SOURCE, sandbox);
+
+  return {
+    sandbox,
+    host,
+    elements,
+    storageMap,
+    savedPayloads,
+    moduleToggleCalls,
+    sidecarChineseCalls,
+    docEl,
+    flush: () => new Promise(resolve => setImmediate(resolve))
+  };
+}
+
+function invokeLiveHandler(handler, route, body, { origin = 'https://127.0.0.1:51000', secret = 'sec' } = {}) {
+  return new Promise((resolve) => {
+    const req = new EventEmitter();
+    req.method = 'POST';
+    req.url = route;
+    req.headers = { origin, 'x-ag-context-token': secret, 'content-type': 'application/json' };
+    req.destroy = () => {};
+    const chunks = [];
+    const res = {
+      statusCode: 200,
+      setHeader() {},
+      writeHead(code) { this.statusCode = code; },
+      end(chunk) {
+        if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8'));
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve({ statusCode: this.statusCode, json: text ? JSON.parse(text) : null });
+      }
+    };
+    Promise.resolve(handler(req, res));
+    req.emit('data', Buffer.from(JSON.stringify(body || {}), 'utf8'));
+    req.emit('end');
+  });
+}
+
+test('P0+P1 backend: customColors, heatPreset, P2 prefs, quickMenuStyle auto-sync, customPlan clear & resetCustomPaid cleanup', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-persist-backend-'));
+  try {
+    // 1. Save customColors (3-char & 6-char hex + invalid rejected) & heatPreset
+    const r1 = collector.savePluginSettings({
+      customColors: { panelBg: '#ABC', tokenAccent: '#123456', speedText: 'not-a-color', unknownSlot: '#ffffff' },
+      heatPreset: 'blue',
+      tokenSource: 'cli',
+      activeContextTab: 'models',
+      sidecarAutoRefresh: false,
+      preRestartSnapshot: { requestedAt: '2026-11-30T00:00:00.000Z', observations: { 'product:google:gemini': { budget: 200000, ts: 12345 } } },
+      quotaCalibrationScope: 'acct_test',
+      quotaCalibration: { 'shared_gemini_main::5h': { cycleKey: 'c1', offset: 1200 } }
+    }, { agDir: tmpDir });
+    assert.equal(r1.ok, true);
+
+    const g1 = collector.getPluginSettings({ agDir: tmpDir });
+    assert.deepEqual(g1.customColors, { panelBg: '#aabbcc', tokenAccent: '#123456' });
+    assert.equal(g1.heatPreset, 'blue');
+    assert.equal(g1.tokenSource, 'cli');
+    assert.equal(g1.activeContextTab, 'models');
+    assert.equal(g1.sidecarAutoRefresh, false);
+    assert.equal(g1.preRestartSnapshot.observations['product:google:gemini'].budget, 200000);
+    assert.equal(g1.quotaCalibrationByAccount.acct_test['shared_gemini_main::5h'].offset, 1200);
+
+    // 2. Resetting customColors to {} clears previously saved slots, and clearing preRestartSnapshot removes it
+    const r2 = collector.savePluginSettings({ customColors: {}, preRestartSnapshot: null }, { agDir: tmpDir });
+    assert.equal(r2.ok, true);
+    const g2 = collector.getPluginSettings({ agDir: tmpDir });
+    assert.deepEqual(g2.customColors, {});
+    assert.equal(g2.preRestartSnapshot, null);
+
+    // 3. Radial switches auto-sync quickMenuStyle without stale bottombar drift
+    collector.savePluginSettings({ quickMenuStyle: 'bottombar', radialBottombarEnabled: true }, { agDir: tmpDir });
+    collector.savePluginSettings({ radialBottombarEnabled: false }, { agDir: tmpDir });
+    const g3 = collector.getPluginSettings({ agDir: tmpDir });
+    assert.equal(g3.radialBottombarEnabled, false);
+    assert.equal(g3.quickMenuStyle, 'classic', 'turning off the last radial switch must sync quickMenuStyle to classic');
+
+    // 4. customPlan: free tier preserves isZeroExtraCost=true & strips resetCustomPaid; explicit null clears region/country/acquisitionSourceName
+    collector.savePluginSettings({
+      email: 'alice@example.com',
+      customPlan: {
+        country: 'US 美国',
+        subscriptionCountry: 'JP 日本',
+        subscriptionRegion: 'JP 日本',
+        region: 'JP 日本',
+        acquisitionSource: 'official_promo',
+        acquisitionSourceName: 'Google Promo',
+        priceMode: 'preset',
+        isZeroExtraCost: true,
+        resetCustomPaid: true
+      }
+    }, { agDir: tmpDir });
+    const rawSaved1 = JSON.parse(fs.readFileSync(path.join(tmpDir, 'custom_plan_v1.json'), 'utf8'));
+    assert.equal(rawSaved1.accounts['alice@example.com'].isZeroExtraCost, true, 'free/zero preset must preserve isZeroExtraCost=true');
+    assert.equal(rawSaved1.accounts['alice@example.com'].resetCustomPaid, undefined, 'resetCustomPaid must not leak into saved JSON');
+
+    collector.savePluginSettings({
+      email: 'alice@example.com',
+      customPlan: {
+        country: null,
+        accountRegion: null,
+        subscriptionCountry: null,
+        subscriptionRegion: null,
+        region: null,
+        acquisitionSourceName: null
+      }
+    }, { agDir: tmpDir });
+    const g4 = collector.getPluginSettings({ agDir: tmpDir, email: 'alice@example.com' });
+    assert.equal(g4.customPlan.country, undefined);
+    assert.equal(g4.customPlan.accountRegion, undefined);
+    assert.equal(g4.customPlan.subscriptionCountry, undefined);
+    assert.equal(g4.customPlan.subscriptionRegion, undefined);
+    assert.equal(g4.customPlan.region, undefined);
+    assert.equal(g4.customPlan.acquisitionSourceName, undefined);
+
+    // 5. No leftover lock file
+    assert.equal(fs.existsSync(path.join(tmpDir, 'custom_plan_v1.json.lock')), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('P0+P1 backend: modulesConfig.mutateModulesConfig & meter-accounts store locking leave no lock files and preserve data', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-persist-locks-'));
+  try {
+    modulesConfig.mutateModulesConfig((cfg) => {
+      cfg.modules.chinese.brandTitle = 'translated';
+    }, { stateDir: tmpDir, allowLegacyMigration: false });
+    modulesConfig.mutateModulesConfig((cfg) => {
+      cfg.modules.proxy.proxyUrl = 'http://127.0.0.1:8888';
+    }, { stateDir: tmpDir, allowLegacyMigration: false });
+
+    const loadedMod = modulesConfig.loadModulesConfig({ stateDir: tmpDir, allowLegacyMigration: false });
+    assert.equal(loadedMod.modules.chinese.brandTitle, 'translated');
+    assert.equal(loadedMod.modules.proxy.proxyUrl, 'http://127.0.0.1:8888');
+    assert.equal(fs.existsSync(path.join(tmpDir, 'modules.json.lock')), false);
+
+    const mgr = createAccountsManager({ stateDir: tmpDir });
+    const up = mgr.updateAutoSwitchConfig({
+      enabled: false,
+      poolKey: 'shared_gemini_main',
+      windowKey: '5h',
+      thresholdPct: 18
+    });
+    assert.equal(up.ok, true);
+    assert.equal(mgr.loadStore().autoSwitch.thresholdPct, 18);
+    assert.equal(fs.existsSync(path.join(tmpDir, 'accounts_v1.json.lock')), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('P0 install.js: tryHotInject does not pass stateDir as agDir in production & getChineseLiveScript supports brandTitle-only mode', () => {
+  assert.equal(
+    INSTALL_SOURCE.includes('getPluginSettings({ agDir: stateDir })'),
+    false,
+    'install.js must not read custom_plan_v1.json from stateDir unconditionally'
+  );
+  const brandOnlyScript = installMod.getChineseLiveScript({ enabled: false, brandTitle: 'translated' });
+  assert.ok(brandOnlyScript, 'brandTitle-only live script must be generated');
+  assert.ok(brandOnlyScript.includes('"enabled":false'), 'brandTitle-only script must keep i18n disabled');
+  assert.ok(brandOnlyScript.includes('"brandTitle":"translated"'), 'brandTitle-only script must embed translated brandTitle');
+});
+
+test('P0+P1 live-host: brandTitleOnly saves without ASAR/clobbering sidecarChinese, patchless disable keeps proxyUrl, and agDir scopes settings', async () => {
+  const tmpAg = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-livehost-ag-'));
+  const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-livehost-state-'));
+  const prevStateEnv = process.env.AG_METER_STATE_DIR;
+  process.env.AG_METER_STATE_DIR = tmpState;
+  try {
+    collector.savePluginSettings({ sidecarChinese: true }, { agDir: tmpAg });
+    modulesConfig.mutateModulesConfig((c) => {
+      c.modules.chinese.enabled = false;
+      c.modules.chinese.language = 'en';
+      c.modules.chinese.brandTitle = 'english';
+    }, { stateDir: tmpState, allowLegacyMigration: false });
+
+    const handler = liveHost.createLiveRequestHandler({
+      api: { origin: 'https://127.0.0.1:51000', origins: ['https://127.0.0.1:51000'] },
+      secret: 'sec',
+      agDir: tmpAg,
+      managed: false
+    });
+
+    // 1. brandTitleOnly works even when managed=false and disk has no ASAR Chinese injection, and does NOT clobber sidecarChinese=true
+    const brandRes = await invokeLiveHandler(handler, '/toggle-module', {
+      name: 'chinese',
+      enable: false,
+      opts: { language: 'en', brandTitle: 'hidden', brandTitleOnly: true, asarPath: path.join(tmpState, 'missing.asar') }
+    });
+    assert.equal(brandRes.json.ok, true);
+    assert.equal(brandRes.json.data.modules.chinese.brandTitle, 'hidden');
+    assert.equal(collector.getPluginSettings({ agDir: tmpAg }).sidecarChinese, true, 'brandTitleOnly must not clobber sidecarChinese');
+
+    // 2. Patchless proxy disable persists edited proxyUrl & bypassList
+    const proxyRes = await invokeLiveHandler(handler, '/toggle-module', {
+      name: 'proxy',
+      enable: false,
+      opts: {
+        patchlessLauncher: true,
+        proxyUrl: 'http://127.0.0.1:10809',
+        bypassList: 'localhost,127.0.0.1',
+        asarPath: path.join(tmpState, 'missing.asar')
+      }
+    });
+    assert.equal(proxyRes.json.ok, true);
+    const modAfter = modulesConfig.loadModulesConfig({ stateDir: tmpState, allowLegacyMigration: false });
+    assert.equal(modAfter.modules.proxy.enabled, false);
+    assert.equal(modAfter.modules.proxy.proxyUrl, 'http://127.0.0.1:10809');
+    assert.equal(modAfter.modules.proxy.bypassList, 'localhost,127.0.0.1');
+
+    // 3. /save-settings & /get-settings via live-host respect agDir option
+    const saveRes = await invokeLiveHandler(handler, '/save-settings', { heatPreset: 'green', customColors: { panelBg: '#112233' } });
+    assert.equal(saveRes.json.ok, true);
+    const getRes = await invokeLiveHandler(handler, '/get-settings', {});
+    assert.equal(getRes.json.heatPreset, 'green');
+    assert.deepEqual(getRes.json.customColors, { panelBg: '#112233' });
+  } finally {
+    if (prevStateEnv === undefined) delete process.env.AG_METER_STATE_DIR;
+    else process.env.AG_METER_STATE_DIR = prevStateEnv;
+    fs.rmSync(tmpAg, { recursive: true, force: true });
+    fs.rmSync(tmpState, { recursive: true, force: true });
+  }
+});
+
+test('P0+P1 Sidecar ui-server & app.js: btn-lang & btn-auto persist, sidecarChinese syncs modules.json, syncTheme respects explicit themeMode, and failed saves revert', async () => {
+  const tmpAg = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sidecar-persist-ag-'));
+  const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sidecar-persist-state-'));
+  fs.mkdirSync(path.join(tmpAg, 'conversations'), { recursive: true });
+  const posts = new Map();
+  class MockResponse { constructor(body, init = {}) { this.body = body; this.init = init; } }
+  class MockSidecarApp {
+    page() {}
+    api(route, handler, method = 'POST') { if (method !== 'GET') posts.set(route, handler); }
+    run() { return { port: 49991, async close() {} }; }
+  }
+
+  try {
+    const srv = await startSidecarUiServer({
+      agDir: tmpAg,
+      stateDir: tmpState,
+      importSidecarSdk: async () => ({ SidecarApp: MockSidecarApp, Response: MockResponse }),
+      deps: {
+        localApi: { normalizeLoopbackOrigin: v => v, connect: async () => null },
+        collector,
+        modulesConfig,
+        cli: { queryLiveWindow: async () => ({ running: true, cdpEnabled: false }) },
+        sidecarLive: { getSidecarPluginStatus: () => ({ installed: true, scriptExists: true, runtimeLog: { tail: [] } }) },
+        asarEngine: { getStateDir: () => tmpState },
+        autostart: { getAutostartStatus: () => ({ supported: true, enabled: false, platform: 'darwin', kind: 'launchagent' }) },
+        liveHost
+      }
+    });
+
+    const saveResp = await posts.get('/api/settings')({
+      sidecarChinese: false,
+      sidecarAutoRefresh: false,
+      panelLanguage: 'en',
+      themeMode: 'light'
+    });
+    assert.equal(saveResp.ok, true);
+    assert.equal(saveResp.settings.sidecarChinese, false);
+    assert.equal(saveResp.settings.sidecarAutoRefresh, false);
+    assert.equal(saveResp.settings.panelLanguage, 'en');
+    assert.equal(saveResp.settings.themeMode, 'light');
+
+    const modCfg = modulesConfig.loadModulesConfig({ stateDir: tmpState, allowLegacyMigration: false });
+    assert.equal(modCfg.modules.chinese.enabled, false, 'ui-server /api/settings sidecarChinese must sync modules.json');
+    assert.equal(modCfg.modules.chinese.language, 'en');
+
+    await srv.close();
+  } finally {
+    fs.rmSync(tmpAg, { recursive: true, force: true });
+    fs.rmSync(tmpState, { recursive: true, force: true });
+  }
+
+  // Test Sidecar app.js runtime behaviors in vm sandbox
+  const domNodes = new Map();
+  const makeNode = (id) => {
+    const ls = new Map();
+    const n = {
+      id,
+      textContent: '',
+      innerHTML: '',
+      checked: false,
+      hidden: false,
+      value: '',
+      style: {},
+      className: '',
+      classList: { add() {}, remove() {}, toggle() {} },
+      setAttribute() {},
+      getAttribute() { return null; },
+      appendChild() {},
+      remove() {},
+      querySelectorAll() { return []; },
+      addEventListener(type, fn) { ls.set(type, fn); },
+      trigger(type, ev = {}) { ls.get(type)?.(ev); }
+    };
+    domNodes.set(id, n);
+    return n;
+  };
+  for (const id of ['lbl-conv', 'lbl-tab-context', 'lbl-tab-quota', 'lbl-tab-tokens', 'lbl-tab-diagnostics', 'btn-hot-inject', 'btn-lang', 'btn-auto', 'btn-refresh', 'mode-pill', 'conv-select', 'panel-embed', 'panel-diagnostics', 'version-badge', 'toast-root', 'embed-loading']) {
+    makeNode(id);
+  }
+  const apiCalls = [];
+  let failSettingsSave = false;
+  const messageHandlers = [];
+  const syncHostThemeCalls = [];
+  const setThemeCalls = [];
+  const setPanelLangCalls = [];
+  let currentMode = 'light';
+  const docEl = { dataset: {}, appendChild() {} };
+
+  const sandbox = {
+    document: {
+      hidden: false,
+      documentElement: docEl,
+      head: { appendChild() {} },
+      getElementById: (id) => domNodes.get(id) || null,
+      createElement: () => makeNode(`tmp-${Math.random()}`),
+      querySelector: () => null,
+      querySelectorAll: () => []
+    },
+    window: {
+      __AGContextMeter: {
+        getThemeMode: () => currentMode,
+        syncHostTheme: (th) => syncHostThemeCalls.push(th),
+        setTheme: (th) => setThemeCalls.push(th),
+        setPanelLanguage: (lang, opts) => setPanelLangCalls.push({ lang, opts }),
+        restoreSettingsFromHost: async () => {}
+      },
+      addEventListener(type, fn) { if (type === 'message') messageHandlers.push(fn); },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      fetch: async (url, init = {}) => {
+        const body = init.body ? JSON.parse(init.body) : {};
+        apiCalls.push({ url, body });
+        if (url === '/api/settings' && failSettingsSave) {
+          return { ok: false, status: 500, json: async () => ({ ok: false, error: 'disk_err' }) };
+        }
+        if (url === '/api/settings') {
+          return { ok: true, status: 200, json: async () => ({ ok: true, settings: { panelLanguage: body.panelLanguage || 'zh-CN', sidecarAutoRefresh: body.sidecarAutoRefresh ?? true, themeMode: currentMode } }) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ok: true,
+            meta: { pluginVersion: '0.9.3-4', cdpEnabled: false, antigravityRunning: true },
+            conversations: [],
+            settings: { panelLanguage: 'zh-CN', sidecarAutoRefresh: false, themeMode: 'light' }
+          })
+        };
+      }
+    },
+    location: { search: '' },
+    getComputedStyle: () => ({ color: 'rgb(20, 20, 20)' }),
+    MutationObserver: class { observe() {} },
+    URLSearchParams,
+    setTimeout: () => 1,
+    clearTimeout() {},
+    setInterval: () => 1,
+    clearInterval() {},
+    requestAnimationFrame: () => 1
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(SIDECAR_APP_SOURCE, sandbox);
+  await new Promise(resolve => setImmediate(resolve));
+
+  // 1. Explicit themeMode='light' must NOT be overwritten by host dark theme-change
+  for (const fn of messageHandlers) {
+    fn({ data: { type: 'theme-change', payload: { themeType: 'dark' } } });
+  }
+  assert.equal(setThemeCalls.length, 0, 'explicit light themeMode must not be overwritten via setTheme');
+  assert.equal(syncHostThemeCalls.length, 0, 'explicit light themeMode must not invoke syncHostTheme');
+
+  // When themeMode='auto', host theme-change invokes syncHostTheme (preserving 'auto')
+  currentMode = 'auto';
+  for (const fn of messageHandlers) {
+    fn({ data: { type: 'theme-change', payload: { themeType: 'light' } } });
+  }
+  assert.equal(syncHostThemeCalls[syncHostThemeCalls.length - 1], 'light');
+  assert.equal(setThemeCalls.length, 0);
+
+  // 2. Clicking #btn-lang persists panelLanguage via /api/settings
+  domNodes.get('btn-lang').trigger('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(apiCalls.some(c => c.url === '/api/settings' && c.body.panelLanguage === 'en'), 'btn-lang must persist panelLanguage via /api/settings');
+
+  // 3. Clicking #btn-auto persists sidecarAutoRefresh via /api/settings (and rolls back on failure)
+  domNodes.get('btn-auto').trigger('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(apiCalls.some(c => c.url === '/api/settings' && typeof c.body.sidecarAutoRefresh === 'boolean'), 'btn-auto must persist sidecarAutoRefresh');
+
+  failSettingsSave = true;
+  const beforeLangLabel = domNodes.get('btn-lang').textContent;
+  domNodes.get('btn-lang').trigger('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(domNodes.get('btn-lang').textContent, beforeLangLabel, 'failed btn-lang save must revert language');
+});
+
+test('P0+P1+P2 renderer: customColors/heatPreset/cycleTheme/tokenSource/activeContextTab/dock-back/brandTitle/country-clear/localStorage-resync', async () => {
+  // 1. Cold start from host settings with empty localStorage (simulating Antigravity restart on new ephemeral port)
+  const hostSnap = {
+    ok: true,
+    customColors: { panelBg: '#223344', tokenAccent: '#ff00aa' },
+    heatPreset: 'green',
+    themeMode: 'dark',
+    tokenSource: 'cli',
+    activeContextTab: 'models',
+    showTurnFooterStats: false,
+    showComposerQuotaSummary: true,
+    nextPromptEnabled: true,
+    autoHideTopbarOnDockedPanel: true,
+    auxWidthPx: 420,
+    radialOrbPos: { x: 111, y: 222 },
+    panelLanguage: 'en',
+    panelLanguageExplicit: true,
+    topbarMode: 'compact',
+    panelDockMode: 'page',
+    uiPreferences: {
+      customColors: { panelBg: '#223344', tokenAccent: '#ff00aa' },
+      heatPreset: 'green',
+      themeMode: 'dark',
+      tokenSource: 'cli',
+      activeContextTab: 'models',
+      showTurnFooterStats: false,
+      showComposerQuotaSummary: true,
+      nextPromptEnabled: true,
+      autoHideTopbarOnDockedPanel: true,
+      auxWidthPx: 420,
+      radialOrbPos: { x: 111, y: 222 },
+      panelLanguage: 'en',
+      topbarMode: 'compact',
+      panelDockMode: 'page'
+    }
+  };
+  const h = createRendererHarness({ ipcSettings: hostSnap });
+  const api = h.sandbox.__AGContextMeter;
+  try {
+    await h.flush();
+    await h.flush();
+
+    // Restored from host and synced back to localStorage
+    assert.equal(api.getCustomColors().panelBg, '#223344');
+    assert.equal(api.getCustomColors().tokenAccent, '#ff00aa');
+    assert.equal(api.getHeatPreset(), 'green');
+    assert.equal(api.getThemeMode(), 'dark');
+    assert.equal(h.storageMap.get('ag_theme_mode'), 'dark', 'ag_theme_mode must be synced back to localStorage on restore');
+    assert.equal(h.storageMap.get('ag_heat_preset_v1'), 'green');
+    assert.equal(h.storageMap.get('ag_token_source_v1'), 'cli');
+    assert.equal(h.storageMap.get('ag_ctx_active_tab'), 'models');
+    assert.equal(h.storageMap.get('ag_show_turn_footer_stats'), 'false');
+    assert.equal(h.storageMap.get('ag_show_composer_quota'), 'true');
+    assert.equal(h.storageMap.get('ag_next_prompt_enabled'), 'true');
+    assert.equal(h.storageMap.get('ag_panel_language'), 'en');
+    assert.equal(h.storageMap.get('ag_autohide_topbar_docked'), 'true');
+    assert.equal(h.storageMap.get('ag_aux_width_px'), '420');
+    assert.equal(h.storageMap.get('ag_radial_orb_pos'), JSON.stringify({ x: 111, y: 222 }));
+
+    // 2. setCustomColor & setHeatPreset persist to host saveSettings
+    h.savedPayloads.length = 0;
+    api.setCustomColor('panelBg', '#112233');
+    api.setHeatPreset('red');
+    assert.ok(h.savedPayloads.some(p => p.customColors?.panelBg === '#112233'), 'setCustomColor must persist to host');
+    assert.ok(h.savedPayloads.some(p => p.heatPreset === 'red'), 'setHeatPreset must persist to host');
+
+    // 3. cycleTheme (#theme-toggle click) persists themeMode to host
+    h.savedPayloads.length = 0;
+    h.elements.get('theme-toggle').click();
+    assert.equal(api.getThemeMode(), 'auto');
+    assert.ok(h.savedPayloads.some(p => p.themeMode === 'auto'), 'cycleTheme must persist themeMode to host');
+
+    // 4. btn-dock-page-back returns to popover WITHOUT resetting topbarMode='compact' to 'full'
+    h.savedPayloads.length = 0;
+    h.elements.get('btn-dock-page-back').click();
+    assert.equal(api.getPanelDockMode(), 'popover');
+    assert.equal(api.getTopbarMode(), 'compact', 'btn-dock-page-back must preserve topbarMode=compact');
+    assert.equal(h.savedPayloads.some(p => p.topbarMode === 'full'), false, 'btn-dock-page-back must not overwrite topbarMode to full');
+
+    // 5. Clearing country via setCountry('未知') sends explicit null so backend deletes it, and preserves __AGContextMeterSettings.uiPreferences
+    h.savedPayloads.length = 0;
+    api.setCountry('未知');
+    await h.flush();
+    const countryPayload = h.savedPayloads.find(p => p.customPlan && 'country' in p.customPlan);
+    assert.ok(countryPayload, 'setCountry("未知") must persist to host');
+    assert.equal(countryPayload.customPlan.country, null);
+    assert.equal(countryPayload.customPlan.accountRegion, null);
+    assert.ok(h.sandbox.window.__AGContextMeterSettings?.uiPreferences, 'persistSettingsToHost must not wipe uiPreferences from __AGContextMeterSettings');
+  } finally {
+    api.dispose();
+  }
+});
+
+test('P0+P1 renderer Live mode: brandTitle restores from /modules-status & saves with brandTitleOnly=true; failed live chinese toggle reverts', async () => {
+  const h = createRendererHarness({
+    liveMode: true,
+    modulesStatus: {
+      ok: true,
+      data: { modules: { chinese: { enabled: false, language: 'en', brandTitle: 'translated' }, proxy: { enabled: false } } },
+      disk: { chineseReady: false, proxyReady: false, meterReady: false },
+      runtime: { chineseActive: false, proxyActive: false }
+    }
+  });
+  const api = h.sandbox.__AGContextMeter;
+  try {
+    await h.flush();
+    await h.flush();
+    assert.equal(h.elements.get('btn-brand-translated').getAttribute('aria-pressed'), 'true', 'Live mode must restore brandTitle=translated from /modules-status');
+
+    // Clicking brandTitle sends brandTitleOnly=true
+    h.elements.get('btn-brand-hidden').click();
+    await h.flush();
+    assert.ok(
+      h.moduleToggleCalls.some(c => c.name === 'chinese' && c.opts?.brandTitle === 'hidden' && c.opts?.brandTitleOnly === true),
+      'applyBrandTitleSetting must pass brandTitleOnly: true'
+    );
+
+    // Failed /sidecar-chinese-toggle reverts checkbox & localStorage
+    const chk = h.elements.get('check-live-chinese');
+    chk.checked = false;
+    chk.trigger('change', { target: { checked: false } });
+    await h.flush();
+    await h.flush();
+    assert.equal(h.sidecarChineseCalls.length, 1);
+    assert.equal(chk.checked, true, 'failed /sidecar-chinese-toggle must revert checkbox');
+    assert.equal(h.storageMap.get('ag_ui_sidecar_chinese'), '1', 'failed /sidecar-chinese-toggle must revert localStorage');
+  } finally {
+    api.dispose();
+  }
+});
+
+test('P2 meter-cli-ui: standalone dashboard HTML persists and restores theme in localStorage', () => {
+  const html = cliUi.renderDashboardHtml();
+  assert.ok(html.includes("localStorage.getItem('ag_cli_ui_theme')"), 'CLI UI must restore ag_cli_ui_theme on boot');
+  assert.ok(html.includes("localStorage.setItem('ag_cli_ui_theme', next)"), 'CLI UI must persist ag_cli_ui_theme on toggle');
+});
+
+test('P0+P1 renderer: heatPreset-only restore without customColors, userActionSeq race protection, and Native Settings brandTitle/radial/billingRegion/applyProxy', async () => {
+  // 1. heatPreset-only restore works even when customColors is absent
+  const hHeat = createRendererHarness({
+    ipcSettings: {
+      ok: true,
+      heatPreset: 'yellow',
+      uiPreferences: { heatPreset: 'yellow' }
+    }
+  });
+  try {
+    await hHeat.flush();
+    await hHeat.flush();
+    assert.equal(hHeat.sandbox.__AGContextMeter.getHeatPreset(), 'yellow', 'heatPreset must restore even without customColors');
+    assert.equal(hHeat.storageMap.get('ag_heat_preset_v1'), 'yellow');
+  } finally {
+    hHeat.sandbox.__AGContextMeter.dispose();
+  }
+
+  // 2. Static & contract checks for Native Settings fixes in built meter-renderer.js
+  assert.equal(RENDERER_SOURCE.includes("el('chk-radial-orb-enabled')"), false, 'invalid chk-radial-orb-enabled ID must be removed');
+  assert.equal(RENDERER_SOURCE.includes("el('chk-radial-topbar-enabled')"), false, 'invalid chk-radial-topbar-enabled ID must be removed');
+  assert.equal(RENDERER_SOURCE.includes("el('chk-radial-bottombar-enabled')"), false, 'invalid chk-radial-bottombar-enabled ID must be removed');
+  assert.ok(RENDERER_SOURCE.includes("localStorageKey: 'ag_radial_orb_enabled'"), 'Native Settings radialOrb must sync ag_radial_orb_enabled');
+  assert.ok(RENDERER_SOURCE.includes("localStorageKey: 'ag_radial_topbar_enabled'"), 'Native Settings radialTopbar must sync ag_radial_topbar_enabled');
+  assert.ok(RENDERER_SOURCE.includes("localStorageKey: 'ag_radial_bottombar_enabled'"), 'Native Settings radialBottombar must sync ag_radial_bottombar_enabled');
+  assert.ok(RENDERER_SOURCE.includes('subscriptionCountry: null,'), 'Native Settings billingRegion reset must send explicit nulls');
+  assert.ok(RENDERER_SOURCE.includes("if (res?.ok) {\n              showNativeSettingsToast(t('prefs.saved'));"), 'Native Settings applyProxy must only toast saved when res.ok is true');
+
+  // 3. IPC mode brandTitle restore updates BOTH currentBrandTitle and selectedBrandTitle
+  const hIpc = createRendererHarness({
+    modulesStatus: {
+      ok: true,
+      data: { modules: { chinese: { enabled: false, language: 'en', brandTitle: 'translated' }, proxy: { enabled: false } } },
+      disk: { chineseReady: true, proxyReady: true, meterReady: true },
+      runtime: { chineseActive: false, proxyActive: false }
+    }
+  });
+  try {
+    await hIpc.flush();
+    await hIpc.flush();
+    assert.equal(hIpc.elements.get('btn-brand-translated').getAttribute('aria-pressed'), 'true');
+    assert.equal(hIpc.elements.get('btn-brand-english').getAttribute('aria-pressed'), 'false');
+  } finally {
+    hIpc.sandbox.__AGContextMeter.dispose();
+  }
+});

@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.3-3';
-  const METER_DISPLAY_VERSION = 'v0.9.3-3';
+  const METER_VERSION = '0.9.3-4';
+  const METER_DISPLAY_VERSION = 'v0.9.3-4';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -17371,7 +17371,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">💬 当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.3-3</span>
+        data-i18n-title="header.versionBtn.title">v0.9.3-4</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -19862,7 +19862,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.3-3</span>
+        data-i18n-title="header.versionBtn.title">v0.9.3-4</span>
     </div>
     <div class="panel-header-actions">
       <button id="theme-toggle-tokens" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
@@ -21119,7 +21119,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">🚀 检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.3-3</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.3-4</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -27566,12 +27566,12 @@ function formatPeriodCalendarLabel(currentPeriod) {
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-4';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.3-3';
+      : 'v0.9.3-4';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -27860,25 +27860,88 @@ try {
   if (savedPreset && HEAT_PRESETS[savedPreset]) heatPreset = savedPreset;
 } catch { }
 
-function saveCustomColors() {
+let customColorsSaveTimer = null;
+let customColorsSavePending = false;
+
+function flushCustomColorsHostPersist() {
+  if (customColorsSaveTimer) {
+    clearTimeout(customColorsSaveTimer);
+    customColorsSaveTimer = null;
+  }
+  if (!customColorsSavePending) return;
+  customColorsSavePending = false;
+  if (typeof saveSettingsPayloadBridge !== 'function') return;
+  const hasBridge = Boolean(
+    (typeof window !== 'undefined' && typeof window.contextMeterAPI?.saveSettings === 'function')
+    || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge())
+  );
+  if (!hasBridge) return;
+  void saveSettingsPayloadBridge({
+    customColors: { ...customColors },
+    heatPreset
+  });
+}
+
+function saveCustomColors(opts = {}) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(COLOR_STORAGE_KEY, JSON.stringify({ ...customColors, heatPreset }));
       localStorage.setItem(HEAT_PRESET_STORAGE_KEY, heatPreset);
     }
   } catch { }
+  try {
+    if (typeof window !== 'undefined' && window.__AGContextMeterSettings?.ok) {
+      window.__AGContextMeterSettings = {
+        ...window.__AGContextMeterSettings,
+        customColors: { ...customColors },
+        heatPreset,
+        uiPreferences: {
+          ...(window.__AGContextMeterSettings.uiPreferences || {}),
+          customColors: { ...customColors },
+          heatPreset
+        }
+      };
+    }
+  } catch { }
+  if (opts.persistHost === false) return;
+  try {
+    if (typeof userActionSeq === 'number') userActionSeq++;
+  } catch { }
+  customColorsSavePending = true;
+  if (opts.debounce === true && typeof setTimeout === 'function') {
+    if (customColorsSaveTimer) clearTimeout(customColorsSaveTimer);
+    customColorsSaveTimer = setTimeout(() => {
+      customColorsSaveTimer = null;
+      flushCustomColorsHostPersist();
+    }, 160);
+    return;
+  }
+  flushCustomColorsHostPersist();
 }
 
 function restoreAppearancePreferences(prefs) {
   if (!prefs || typeof prefs !== 'object') return;
+  let colorsChanged = false;
   if (prefs.customColors && typeof prefs.customColors === 'object') {
     for (const key of Object.keys(COLOR_SLOTS)) customColors[key] = normalizeHex(prefs.customColors[key]) || '';
-    if (HEAT_PRESETS[prefs.heatPreset]) heatPreset = prefs.heatPreset;
+    colorsChanged = true;
+  }
+  if (typeof prefs.heatPreset === 'string' && HEAT_PRESETS[prefs.heatPreset]) {
+    heatPreset = prefs.heatPreset;
+    colorsChanged = true;
+  }
+  if (colorsChanged) {
+    saveCustomColors({ persistHost: false });
     applyCustomColors();
   }
-  if (['auto', 'light', 'dark'].includes(prefs.themeMode) && prefs.themeMode !== currentThemeMode) {
-    currentThemeMode = prefs.themeMode;
-    applyTheme();
+  if (['auto', 'light', 'dark'].includes(prefs.themeMode)) {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', prefs.themeMode);
+    } catch { }
+    if (prefs.themeMode !== currentThemeMode) {
+      currentThemeMode = prefs.themeMode;
+      applyTheme();
+    }
   }
 }
 
@@ -28115,6 +28178,9 @@ function getSystemTheme() {
   try {
     const body = document.body;
     const doc = document.documentElement;
+    const docThemeAttr = doc?.dataset?.theme || (typeof doc?.getAttribute === 'function' ? doc.getAttribute('data-theme') : '');
+    if (docThemeAttr === 'light') return 'light';
+    if (docThemeAttr === 'dark') return 'dark';
     if (body?.classList?.contains('theme-light') || body?.classList?.contains('light') || doc?.classList?.contains('light') || body?.classList?.contains('vscode-light')) return 'light';
     if (body?.classList?.contains('theme-dark') || body?.classList?.contains('dark') || doc?.classList?.contains('dark') || body?.classList?.contains('vscode-dark')) return 'dark';
     if (doc?.style?.colorScheme === 'light') return 'light';
@@ -28362,14 +28428,14 @@ function applyCustomColors() {
   } catch { }
 }
 
-function setCustomColor(key, value) {
+function setCustomColor(key, value, opts = {}) {
   if (!Object.prototype.hasOwnProperty.call(COLOR_SLOTS, key)) return;
   const raw = value ? String(value).trim() : '';
   const norm = raw ? (normalizeHex(raw) || raw) : '';
   customColors[key] = norm;
   if (key === 'heatLow' && norm) customColors.heatLvl0 = '';
   if (key === 'heatHigh' && norm) customColors.heatLvl4 = '';
-  saveCustomColors();
+  saveCustomColors(opts);
   applyCustomColors();
 }
 
@@ -28605,9 +28671,20 @@ function cycleTheme() {
   else if (currentThemeMode === 'light') currentThemeMode = 'dark';
   else currentThemeMode = 'auto';
   try {
+    if (typeof userActionSeq === 'number') userActionSeq++;
+  } catch { }
+  try {
     if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', currentThemeMode);
   } catch { }
   applyTheme();
+  try {
+    if (typeof saveSettingsPayloadBridge === 'function'
+      && ((typeof window !== 'undefined' && typeof window.contextMeterAPI?.saveSettings === 'function')
+        || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge()))) {
+      void saveSettingsPayloadBridge({ themeMode: currentThemeMode });
+    }
+    if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
+  } catch { }
 }
 
 let themeObserver = null;
@@ -28648,6 +28725,7 @@ try {
   }
   if (typeof activeDisposers?.add === 'function') {
     activeDisposers.add(() => {
+      if (customColorsSaveTimer) { clearTimeout(customColorsSaveTimer); customColorsSaveTimer = null; }
       for (const tid of overlaySyncTimers) clearTimeout(tid);
       overlaySyncTimers.length = 0;
       if (overlayMediaCleanup) { overlayMediaCleanup(); overlayMediaCleanup = null; }
@@ -28982,7 +29060,7 @@ function updateSvFromPointer(e) {
   cpHsv.s = Math.round(s);
   cpHsv.v = Math.round(v);
   const hex = syncPickerUiFromHsv();
-  if (activePickerSlot) setCustomColor(activePickerSlot, hex);
+  if (activePickerSlot) setCustomColor(activePickerSlot, hex, { debounce: true });
 }
 
 function updateHueFromPointer(e) {
@@ -28992,7 +29070,7 @@ function updateHueFromPointer(e) {
   const h = clampNum(((e.clientX - r.left) / r.width) * 360, 0, 360);
   cpHsv.h = Math.round(h);
   const hex = syncPickerUiFromHsv();
-  if (activePickerSlot) setCustomColor(activePickerSlot, hex);
+  if (activePickerSlot) setCustomColor(activePickerSlot, hex, { debounce: true });
 }
 
 svAreaEl?.addEventListener('mousedown', e => {
@@ -29008,8 +29086,10 @@ const onPointerMove = e => {
   else if (draggingHue) updateHueFromPointer(e);
 };
 const onPointerUp = () => {
+  const wasDragging = draggingSv || draggingHue;
   draggingSv = false;
   draggingHue = false;
+  if (wasDragging) flushCustomColorsHostPersist();
 };
 try {
   window.addEventListener?.('mousemove', onPointerMove);
@@ -29719,6 +29799,7 @@ try {
       updateResponsiveLayout(true);
     }
     if (persist && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
       void saveSettingsPayloadBridge({ auxWidthPx: clamped });
     }
     return clamped;
@@ -29794,6 +29875,7 @@ try {
       restoreAuxPanelScrolls();
     }
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
       void saveSettingsPayloadBridge({ auxViewTab });
     }
     return auxViewTab;
@@ -29812,6 +29894,7 @@ try {
       restoreAuxPanelScrolls();
     }
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
       void saveSettingsPayloadBridge({ auxCollapsed });
     }
     return auxCollapsed;
@@ -30027,6 +30110,7 @@ try {
     ensureHostDocked();
     syncDockPositionUi();
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
       void saveSettingsPayloadBridge({
         topbarMode,
         hideTopbar: isTopbarHidden,
@@ -30062,6 +30146,7 @@ try {
     syncDockPositionUi();
     syncDockedPanelsAttribute();
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
       void saveSettingsPayloadBridge({
         panelDockMode,
         dockPosition: persistDock
@@ -30078,6 +30163,7 @@ try {
     syncDockCollapsedTopbar();
     syncDockPositionUi();
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
       void saveSettingsPayloadBridge({
         autoHideTopbarOnDockedPanel
       });
@@ -32649,6 +32735,7 @@ try {
   function persistRadialSwitches(opts = {}) {
     if (opts.persist === false) return;
     if (!(typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) return;
+    userActionSeq++;
     void saveSettingsPayloadBridge({
       radialOrbEnabled,
       radialTopbarEnabled,
@@ -32747,6 +32834,7 @@ try {
     if (state.radialMenuOpen) closeRadialMenu(true);
     syncQuickMenuStyleUi();
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
       void saveSettingsPayloadBridge({
         quickMenuStyle: next,
         radialOrbEnabled,
@@ -33283,6 +33371,7 @@ try {
           if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_orb_pos', JSON.stringify(radialOrbPos));
         } catch { }
         if (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge()) {
+          userActionSeq++;
           void saveSettingsPayloadBridge({ radialOrbPos });
         }
       }
@@ -33398,7 +33487,6 @@ try {
   });
   el('btn-dock-page-back')?.addEventListener('click', () => {
     setPanelDockMode('popover', { persist: true });
-    setDockPosition('flow', { persist: true });
   });
   el('btn-dock-aux-back')?.addEventListener('click', () => {
     restoreAuxHostSiblings();
@@ -33568,9 +33656,12 @@ try {
     checkboxEl,
     statusId,
     localStorageKey = '',
+    extraPayload = null,
+    onLocalStorageSync = null,
     onApplyState,
     onUiSync
   }) {
+    userActionSeq++;
     const tracker = prefToggleTracker.get(payloadKey) || { seq: 0, inFlight: 0, lastConfirmed: Boolean(prev) };
     if (tracker.inFlight === 0) {
       tracker.lastConfirmed = Boolean(prev);
@@ -33590,6 +33681,9 @@ try {
       try {
         if (typeof localStorage !== 'undefined') localStorage.setItem(localStorageKey, targetVal ? 'true' : 'false');
       } catch { }
+    }
+    if (typeof onLocalStorageSync === 'function') {
+      try { onLocalStorageSync(targetVal); } catch { }
     }
     const savingText = t('prefs.saving');
     prefToggleFeedbackMap.set(payloadKey, { busy: true, tone: 'busy', text: savingText });
@@ -33612,7 +33706,11 @@ try {
     }
     let res = { ok: false, error: t('msg.noHostBridge') };
     try {
-      res = await saveSettingsPayloadBridge({ [payloadKey]: targetVal });
+      const extra = typeof extraPayload === 'function' ? extraPayload(targetVal) : extraPayload;
+      const saveBody = (extra && typeof extra === 'object')
+        ? { ...extra, [payloadKey]: targetVal }
+        : { [payloadKey]: targetVal };
+      res = await saveSettingsPayloadBridge(saveBody);
     } catch (err) {
       res = { ok: false, error: err?.message || t('msg.unknownErr') };
     } finally {
@@ -33633,6 +33731,9 @@ try {
         try {
           if (typeof localStorage !== 'undefined') localStorage.setItem(localStorageKey, revertVal ? 'true' : 'false');
         } catch { }
+      }
+      if (typeof onLocalStorageSync === 'function') {
+        try { onLocalStorageSync(revertVal); } catch { }
       }
       const failText = t('prefs.toggleFailed', { reason });
       prefToggleFeedbackMap.set(payloadKey, { busy: false, tone: 'error', text: failText });
@@ -34620,7 +34721,11 @@ async function persistSettingsToHost(payload = {}) {
     if (payload.clearPlan) {
       lastSavedCustomPlan = null;
       if (typeof window !== 'undefined') {
-        window.__AGContextMeterSettings = { ok: true, customPlan: null };
+        window.__AGContextMeterSettings = {
+          ...(window.__AGContextMeterSettings || {}),
+          ok: true,
+          customPlan: null
+        };
       }
       try {
         if (email && email !== 'default') localStorage?.removeItem('ag_custom_plan_' + String(email).toLowerCase());
@@ -34630,7 +34735,11 @@ async function persistSettingsToHost(payload = {}) {
       const savedPlan = res.customPlan || customObj;
       lastSavedCustomPlan = { ...savedPlan };
       if (typeof window !== 'undefined') {
-        window.__AGContextMeterSettings = { ok: true, customPlan: { ...savedPlan } };
+        window.__AGContextMeterSettings = {
+          ...(window.__AGContextMeterSettings || {}),
+          ok: true,
+          customPlan: { ...savedPlan }
+        };
       }
       try {
         const jsonStr = JSON.stringify(savedPlan);
@@ -34882,7 +34991,10 @@ function applyDirectCountrySelection(newCountryVal) {
   });
 
   applyCustomPlanObjectLocally(customObj, email);
-  void persistSettingsToHost({ email, customPlan: customObj });
+  const hostCustomObj = cleanCountry
+    ? customObj
+    : { ...customObj, accountRegion: null, country: null };
+  void persistSettingsToHost({ email, customPlan: hostCustomObj });
 }
 
 // 用户单独修改「订阅币种」：独立更新结算币种与符号，严格保持账号所在地区和订阅国家不变
@@ -35851,10 +35963,20 @@ el('btn-custom-plan-save')?.addEventListener('click', () => {
     delete customObj.subscriptionRegion;
     delete customObj.region;
   }
+  if (!acqName) {
+    delete customObj.acquisitionSourceName;
+  }
+
+  const hostCustomObj = {
+    ...customObj,
+    ...(!countryVal ? { accountRegion: null, country: null } : {}),
+    ...(!reg ? { subscriptionCountry: null, subscriptionRegion: null, region: null } : {}),
+    ...(!acqName ? { acquisitionSourceName: null } : {})
+  };
 
   applyCustomPlanObjectLocally(customObj, email);
   togglePlanCustomForm(false);
-  void persistSettingsToHost({ email, customPlan: customObj });
+  void persistSettingsToHost({ email, customPlan: hostCustomObj });
 });
 
 el('btn-custom-plan-clear')?.addEventListener('click', () => {
@@ -36371,7 +36493,17 @@ let activeCnyTimerId = null;
   }
 
   // 数据源切换（全部 / 桌面 / CLI）与分账号账本筛选
-  let activeTokenSource = 'all';
+  let activeTokenSource = (() => {
+    try {
+      const preSrc = typeof window !== 'undefined'
+        ? (window.__AGContextMeterSettings?.tokenSource || window.__AGContextMeterSettings?.uiPreferences?.tokenSource)
+        : null;
+      if (preSrc === 'all' || preSrc === 'desktop' || preSrc === 'cli') return preSrc;
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_token_source_v1') : null;
+      if (saved === 'all' || saved === 'desktop' || saved === 'cli') return saved;
+    } catch { }
+    return 'all';
+  })();
   let activeTokenAccountFilter = 'all'; // 'all' | 'unattributed' | 'acct_xxx'
   const accountsUiState = {
     overview: null,
@@ -36406,7 +36538,8 @@ let activeCnyTimerId = null;
     modelUsageHoveredKey = null;
     if (typeof resetCumSelectionState === 'function') resetCumSelectionState();
   }
-  function switchTokenSource(src) {
+  function switchTokenSource(src, opts = {}) {
+    if (src !== 'all' && src !== 'desktop' && src !== 'cli') return;
     activeTokenSource = src;
     try { localStorage?.setItem('ag_token_source_v1', src); } catch { }
     if (typeof resetCumSelectionState === 'function') resetCumSelectionState();
@@ -36429,7 +36562,14 @@ let activeCnyTimerId = null;
     if (activeTokenView === 'requests') {
       renderRequestsLiveView({ force: true });
     }
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ tokenSource: src });
+    }
   }
+  setPillActive(el('src-tab-all'), activeTokenSource === 'all');
+  setPillActive(el('src-tab-desktop'), activeTokenSource === 'desktop');
+  setPillActive(el('src-tab-cli'), activeTokenSource === 'cli');
   el('src-tab-all')?.addEventListener('click', () => switchTokenSource('all'));
   el('src-tab-desktop')?.addEventListener('click', () => switchTokenSource('desktop'));
   el('src-tab-cli')?.addEventListener('click', () => switchTokenSource('cli'));
@@ -38770,6 +38910,7 @@ let activeCnyTimerId = null;
       renderQuotaBoard(Date.now(), { animate: false });
     }
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
       void saveSettingsPayloadBridge({ quotaBadgeWindowMode: next });
     }
     return quotaBadgeWindowMode;
@@ -41424,9 +41565,10 @@ let activeCnyTimerId = null;
     if (typeof renderQuotaBoard === 'function') renderQuotaBoard(Date.now(), { animate: false });
   }
 
-  function switchContextTab(tabName) {
+  function switchContextTab(tabName, opts = {}) {
     const normTab = tabName === 'settings' ? 'settings' : tabName;
     if (normTab !== 'session' && normTab !== 'models' && normTab !== 'speed' && normTab !== 'accounts' && normTab !== 'settings') return;
+    const prevTab = activeContextTab;
     if (normTab !== 'session') closeCockpitWidgetManager();
     if (activeContextTab !== 'settings' && normTab === 'settings') {
       prevTabBeforeSettings = activeContextTab;
@@ -41440,6 +41582,10 @@ let activeCnyTimerId = null;
         localStorage?.setItem(CTX_ACTIVE_TAB_KEY, normTab);
       }
     } catch { }
+    if (normTab !== 'settings' && normTab !== prevTab && opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ activeContextTab: normTab });
+    }
     applyContextViewVisibility();
     if (normTab === 'session') {
       if (dockPosition === 'aux' && !dockFallbackReason && !state.historyDrawerOpen && state.route && state.ctxAutoExpandedAuxRoute !== state.route) {
@@ -44229,12 +44375,15 @@ let activeCnyTimerId = null;
     if (btnModalRestartConfirm) btnModalRestartConfirm.disabled = true;
     if (btnRestartConfirmGo) btnRestartConfirmGo.disabled = true;
 
-    // 记录重启前的观测快照（不保存草稿）
+    // 记录重启前的观测快照（同步写入 localStorage 与宿主持久化配置，避免重启换端口丢失）
     try {
       const obsObj = budgetTracker ? { ...budgetTracker.exportAllObservationsByProduct() } : {};
       for (const [mid, val] of observedByModelId.entries()) obsObj[mid] = val;
       preRestartSnapshot = { requestedAt: new Date().toISOString(), observations: obsObj };
       localStorage?.setItem(CTX_PRE_RESTART_OBS_KEY, JSON.stringify(preRestartSnapshot));
+      if (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge()) {
+        await saveSettingsPayloadBridge({ preRestartSnapshot });
+      }
     } catch { }
 
     const feedbackEl = fromModal ? modalRestartFeedback : (modalRestartFeedback || ctxRestartFeedback);
@@ -46186,7 +46335,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const enhanceDetailsArrow = el('enhance-details-arrow');
   const enhanceBinaryList = el('enhance-binary-list');
 
-  let currentBrandTitle = 'english';
+  let currentBrandTitle = (() => {
+    try {
+      const cand = (typeof window !== 'undefined' && (window.__AGY_CHINESE_CONFIG__?.brandTitle || window.__AGY_I18N_CONFIG__?.brandTitle)) || '';
+      if (cand === 'hidden' || cand === 'translated' || cand === 'english') return cand;
+    } catch { }
+    return 'english';
+  })();
   let currentEnhanceStatus = null;
   let selectedEnhanceTier = 0;
   let enhanceTitleDraft = false;
@@ -47534,14 +47689,18 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       await yieldForSettingsPaint();
       const res = await invokeModulesApi('toggle', 'chinese', currentChineseEnabled, {
         language: currentChineseEnabled ? 'zh-CN' : 'en',
-        brandTitle: modeKey
+        brandTitle: modeKey,
+        brandTitleOnly: true
       });
       if (!res || !res.ok) {
+        selectedBrandTitle = currentBrandTitle;
+        syncBrandTitleButtons(currentBrandTitle);
+        syncHostSettingsUi();
         const errPayload = res;
         const resolveErr = () => t('enhance.brand.saveFailErr', { err: resolveSettingsErrorText(errPayload, 'msg.saveFail') });
         showBrandFeedback(modeKey, false, resolveErr, false);
         showEnhanceResultBox(false, resolveErr);
-        return;
+        return { ok: false, error: resolveSettingsErrorText(errPayload, 'msg.saveFail') };
       }
       currentBrandTitle = modeKey;
       selectedBrandTitle = modeKey;
@@ -47714,6 +47873,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       const hasIpcModulesApi = Boolean(typeof window !== 'undefined' && typeof window.contextMeterAPI?.getModulesStatus === 'function');
       if (!hasIpcModulesApi) {
         currentChineseEnabled = sidecarChineseEnabled;
+        if (!isClientLangBusy && !clientLangExplicitlyPicked) {
+          selectedClientLanguage = currentChineseEnabled ? 'zh-CN' : 'en';
+        }
         const isDomTranslated = detectHostDomTranslated(null);
         if (chineseBadge) {
           if (currentChineseEnabled && isDomTranslated) {
@@ -47777,6 +47939,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const liveCfg = liveModRes.data;
         const liveDisk = liveModRes.disk || {};
         const liveRuntimeMeta = liveModRes.runtime && typeof liveModRes.runtime === 'object' ? liveModRes.runtime : null;
+        if (liveCfg?.modules?.chinese?.brandTitle) {
+          currentBrandTitle = liveCfg.modules.chinese.brandTitle;
+          selectedBrandTitle = currentBrandTitle;
+          syncBrandTitleButtons(currentBrandTitle);
+          syncRuntimeBrandConfig(currentBrandTitle);
+          applyBrandTitleToDom(currentBrandTitle);
+        }
         const liveProxyDiskReady = liveDisk.proxyReady !== undefined ? Boolean(liveDisk.proxyReady) : Boolean(liveDisk.proxy);
         if (!liveProxyDiskReady) {
           applyPatchlessProxyStatusUI(liveCfg, liveRuntimeMeta, { forceProxySync });
@@ -47875,6 +48044,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       syncRecommendedCheckboxes();
       currentBrandTitle = cfg.modules?.chinese?.brandTitle || 'english';
+      selectedBrandTitle = currentBrandTitle;
       syncBrandTitleButtons(currentBrandTitle);
       syncRuntimeBrandConfig(currentBrandTitle);
       applyBrandTitleToDom(currentBrandTitle);
@@ -48117,6 +48287,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
     }
 
+    const prevSidecarChinese = sidecarChineseEnabled;
+    const prevCurrentChinese = currentChineseEnabled;
+    const prevSelectedClientLang = selectedClientLanguage;
     ++userActionSeq;
     sidecarChineseEnabled = wantChinese;
     currentChineseEnabled = sidecarChineseEnabled;
@@ -48134,11 +48307,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     showEnhanceResultBox(true, () => t('mod.zh.submitting'), { needsHostRestart: false });
     syncHostSettingsUi();
+    const revertLiveChineseState = () => {
+      sidecarChineseEnabled = prevSidecarChinese;
+      currentChineseEnabled = prevCurrentChinese;
+      selectedClientLanguage = prevSelectedClientLang;
+      syncChineseCheckboxes(sidecarChineseEnabled);
+      syncClientLanguageButtons();
+      try {
+        localStorage?.setItem('ag_ui_sidecar_chinese', sidecarChineseEnabled ? '1' : '0');
+      } catch { }
+    };
     try {
       const email = ANTIGRAVITY_TOKEN_DATA.planStatus?.email || 'default';
+      let saveResp = null;
       if (hasLiveHttpBridge()) {
-        const resp = await postLiveHttpEndpoint('/sidecar-chinese-toggle', { enable: sidecarChineseEnabled, email });
-        if (resp && resp.ok !== false) {
+        saveResp = await postLiveHttpEndpoint('/sidecar-chinese-toggle', { enable: sidecarChineseEnabled, email });
+        if (saveResp && saveResp.ok !== false) {
           const prev = (window.__AGContextMeterSettings && typeof window.__AGContextMeterSettings === 'object')
             ? window.__AGContextMeterSettings
             : { ok: true };
@@ -48151,12 +48335,21 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           };
         }
       } else {
-        await persistUiSettings({ sidecarChinese: sidecarChineseEnabled });
+        saveResp = await persistUiSettings({ sidecarChinese: sidecarChineseEnabled });
+      }
+      if (!saveResp || saveResp.ok === false) {
+        revertLiveChineseState();
+        const errText = resolveSettingsErrorText(saveResp, 'mod.zh.toggleFail');
+        const failMsg = `${t('mod.zh.toggleFail')}: ${errText}`;
+        clientLangFeedbackState = { ok: false, text: failMsg };
+        showEnhanceResultBox(false, () => failMsg);
+        return { ok: false, error: errText };
       }
       clientLangFeedbackState = { ok: true, text: t(sidecarChineseEnabled ? 'mod.zh.liveBtnOn' : 'mod.zh.liveBtnOff') };
       clientLangExplicitlyPicked = false;
       return { ok: true, sidecarChinese: sidecarChineseEnabled };
     } catch (e) {
+      revertLiveChineseState();
       const failMsg = `${t('mod.zh.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
       clientLangFeedbackState = { ok: false, text: failMsg };
       showEnhanceResultBox(false, () => failMsg);
@@ -48197,8 +48390,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   });
 
   async function applyProxyModuleUpdate(enableTarget) {
-    if (isProxyBusy) return;
+    if (isProxyBusy) return { ok: false, busy: true };
     isProxyBusy = true;
+    let updateOutcome = { ok: false, error: '' };
     const patchlessMode = Boolean(isPatchlessProxyMode);
     const rawUrl = String(inputProxyUrl?.value ?? '').trim();
     const rawBypass = String(inputProxyBypass?.value ?? '').trim();
@@ -48227,9 +48421,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (!res || !res.ok) {
         const errPayload = res;
         const resolveErr = () => resolveSettingsErrorText(errPayload, 'mod.proxy.toggleFail');
+        updateOutcome = { ok: false, error: resolveErr() };
         showEnhanceResultBox(false, resolveErr);
         if (patchlessMode) showProxyInlineResult(false, resolveErr());
       } else {
+        updateOutcome = { ok: true };
         proxyInputDirty = false;
         const needRestart = Boolean(res.runtime?.proxyNeedsRestart ?? res.restartRequired);
         if (needRestart) needsRestartAfterApply = true;
@@ -48261,10 +48457,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       isProxyBusy = false;
       await refreshModulesDisplay({ forceProxySync: true });
+      return updateOutcome;
     } catch (e) {
       const resolveErr = () => `${t('mod.proxy.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
+      updateOutcome = { ok: false, error: resolveErr() };
       showEnhanceResultBox(false, resolveErr);
       if (patchlessMode) showProxyInlineResult(false, resolveErr());
+      return updateOutcome;
     } finally {
       isProxyBusy = false;
       if (btnToggleProxyModule) {
@@ -49918,6 +50117,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   let saveDefaultFeedbackTimers = new Map();
   async function saveCurrentViewAsDefault(triggerBtnId = null) {
+    userActionSeq++;
     const prefs = collectCurrentViewPrefs();
     defaultViewPrefs = prefs;
     try {
@@ -49995,12 +50195,31 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
 
       if (settingsRes?.ok) {
-        restoreAppearancePreferences(settingsRes.uiPreferences || {});
+        const mergedAppearancePrefs = {
+          ...(settingsRes.uiPreferences || {}),
+          ...(settingsRes.customColors ? { customColors: settingsRes.customColors } : {}),
+          ...(settingsRes.heatPreset ? { heatPreset: settingsRes.heatPreset } : {}),
+          ...(settingsRes.themeMode ? { themeMode: settingsRes.themeMode } : {})
+        };
+        restoreAppearancePreferences(mergedAppearancePrefs);
         if (!compactPrefsEditInFlight) {
           const p = settingsRes.uiPreferences || {};
           autoCompactEnabled = p.autoCompactEnabled === true;
           autoCompactThreshold = normalizeAutoCompactThreshold(p.autoCompactThreshold);
           syncCompactPreferencesControls();
+        }
+        const savedPreRestart = settingsRes.preRestartSnapshot || settingsRes.uiPreferences?.preRestartSnapshot;
+        if (savedPreRestart && typeof savedPreRestart === 'object' && savedPreRestart.observations) {
+          preRestartSnapshot = savedPreRestart;
+          try { localStorage?.setItem(CTX_PRE_RESTART_OBS_KEY, JSON.stringify(preRestartSnapshot)); } catch { }
+        }
+        const savedQuotaCalMap = settingsRes.quotaCalibrationByAccount || settingsRes.uiPreferences?.quotaCalibrationByAccount;
+        if (savedQuotaCalMap && typeof savedQuotaCalMap === 'object' && !Array.isArray(savedQuotaCalMap)) {
+          hostQuotaCalibrationByAccount = { ...savedQuotaCalMap };
+          if (quotaCalibrationScope && hostQuotaCalibrationByAccount[quotaCalibrationScope] && Object.keys(quotaCalibrationMap || {}).length === 0) {
+            quotaCalibrationMap = { ...hostQuotaCalibrationByAccount[quotaCalibrationScope] };
+            try { localStorage?.setItem(`${QUOTA_CAL_STORAGE_PREFIX}${quotaCalibrationScope}`, JSON.stringify(quotaCalibrationMap)); } catch { }
+          }
         }
         if (settingsRes.uiPreferences?.restartVerification && typeof settingsRes.uiPreferences.restartVerification === 'object') {
           pendingRestartVerification = { ...settingsRes.uiPreferences.restartVerification };
@@ -50068,16 +50287,19 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           setAllowBetaUpdatesState(savedAllowBeta === true, { persist: false });
         }
         const savedThemeMode = settingsRes.uiPreferences?.themeMode || settingsRes.themeMode;
-        if (savedThemeMode && ['auto', 'light', 'dark'].includes(savedThemeMode) && savedThemeMode !== currentThemeMode) {
-          currentThemeMode = savedThemeMode;
+        if (savedThemeMode && ['auto', 'light', 'dark'].includes(savedThemeMode)) {
           try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', savedThemeMode); } catch { }
-          if (typeof applyTheme === 'function') applyTheme();
+          if (savedThemeMode !== currentThemeMode) {
+            currentThemeMode = savedThemeMode;
+            if (typeof applyTheme === 'function') applyTheme();
+          }
         }
         const savedTopbarMode = settingsRes.topbarMode || settingsRes.uiPreferences?.topbarMode;
         const savedPanelDockMode = settingsRes.panelDockMode || settingsRes.uiPreferences?.panelDockMode;
         const savedAutoHideCol = settingsRes.autoHideTopbarOnDockedPanel ?? settingsRes.uiPreferences?.autoHideTopbarOnDockedPanel;
         if (savedAutoHideCol !== undefined) {
           autoHideTopbarOnDockedPanel = savedAutoHideCol !== false;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_autohide_topbar_docked', autoHideTopbarOnDockedPanel ? 'true' : 'false'); } catch { }
         }
         const savedAuxViewTab = settingsRes.auxViewTab || settingsRes.uiPreferences?.auxViewTab;
         if (savedAuxViewTab === 'browser' || savedAuxViewTab === 'plugin') {
@@ -50090,6 +50312,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const savedAuxWidth = settingsRes.auxWidthPx ?? settingsRes.uiPreferences?.auxWidthPx;
         if (Number.isFinite(Number(savedAuxWidth)) && Number(savedAuxWidth) >= 260) {
           auxWidthPx = clampAuxWidthPx(savedAuxWidth);
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_aux_width_px', String(auxWidthPx)); } catch { }
         }
         if (savedTopbarMode && VALID_TOPBAR_MODES.includes(savedTopbarMode)) {
           setTopbarMode(savedTopbarMode, { persist: false });
@@ -50129,6 +50352,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const savedOrbPos = settingsRes.radialOrbPos !== undefined ? settingsRes.radialOrbPos : settingsRes.uiPreferences?.radialOrbPos;
         if (savedOrbPos && typeof savedOrbPos === 'object' && Number.isFinite(Number(savedOrbPos.x)) && Number.isFinite(Number(savedOrbPos.y))) {
           radialOrbPos = { x: Math.round(Number(savedOrbPos.x)), y: Math.round(Number(savedOrbPos.y)) };
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_orb_pos', JSON.stringify(radialOrbPos)); } catch { }
         }
         // 无损迁移：优先读三开关新字段，缺失时回退旧 quickMenuStyle 单选与 floatingOrbHidden
         const readSwitchPref = (topKey, nestedKey) => {
@@ -50174,6 +50398,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           || (settingsRes.panelLanguageExplicit !== false ? settingsRes.panelLanguage : null);
         if (savedLang && ['zh-CN', 'zh-TW', 'en'].includes(savedLang)) {
           hasExplicitPanelLanguage = true;
+          try { localStorage?.setItem('ag_panel_language', savedLang); } catch { }
           if (savedLang !== currentPanelLanguage) {
             await applyPanelLanguage(savedLang, { persist: false });
           }
@@ -50191,6 +50416,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const savedTurnFooter = settingsRes.showTurnFooterStats ?? settingsRes.uiPreferences?.showTurnFooterStats;
         if (savedTurnFooter !== undefined) {
           showTurnFooterStats = savedTurnFooter !== false;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_show_turn_footer_stats', showTurnFooterStats ? 'true' : 'false'); } catch { }
           const chkTurnFooter = el('chk-show-turn-footer-stats');
           if (chkTurnFooter) chkTurnFooter.checked = showTurnFooterStats;
           setToggleFeedbackUi('status-turn-footer', 'idle', showTurnFooterStats ? t('prefs.stateOn') : t('prefs.stateOff'));
@@ -50199,6 +50425,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const savedComposerQuota = settingsRes.showComposerQuotaSummary ?? settingsRes.uiPreferences?.showComposerQuotaSummary;
         if (savedComposerQuota !== undefined) {
           showComposerQuotaSummary = savedComposerQuota !== false;
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_show_composer_quota', showComposerQuotaSummary ? 'true' : 'false'); } catch { }
           const chkCompQuota = el('chk-show-composer-quota');
           if (chkCompQuota) chkCompQuota.checked = showComposerQuotaSummary;
           setToggleFeedbackUi('status-composer-quota', 'idle', showComposerQuotaSummary ? t('prefs.stateOn') : t('prefs.stateOff'));
@@ -50210,7 +50437,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         cleanupLegacyModelPickerArtifacts();
         const savedNextPrompt = settingsRes.nextPromptEnabled ?? settingsRes.uiPreferences?.nextPromptEnabled;
         if (savedNextPrompt !== undefined) {
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_next_prompt_enabled', savedNextPrompt === true ? 'true' : 'false'); } catch { }
           setNextPromptEnabledState(savedNextPrompt === true, { persist: false });
+        }
+        const savedTokenSource = settingsRes.uiPreferences?.tokenSource || settingsRes.tokenSource;
+        if (savedTokenSource && ['all', 'desktop', 'cli'].includes(savedTokenSource)) {
+          try { localStorage?.setItem('ag_token_source_v1', savedTokenSource); } catch { }
+          if (savedTokenSource !== activeTokenSource) {
+            switchTokenSource(savedTokenSource, { persist: false });
+          }
+        }
+        const savedCtxTab = settingsRes.uiPreferences?.activeContextTab || settingsRes.activeContextTab;
+        if (!preserveSessionView && !isContextSettingsView && savedCtxTab && ['session', 'models', 'speed', 'accounts'].includes(savedCtxTab)) {
+          try { localStorage?.setItem(CTX_ACTIVE_TAB_KEY, savedCtxTab); } catch { }
+          if (savedCtxTab !== activeContextTab) {
+            switchContextTab(savedCtxTab, { persist: false });
+          }
         }
         const savedCockpitLayout = settingsRes.sessionCockpitLayout || settingsRes.uiPreferences?.sessionCockpitLayout;
         if (savedCockpitLayout && typeof persistCockpitLayout === 'function') {
@@ -50594,7 +50836,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-4';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -50788,7 +51030,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       if (state.disposed) return;
       if (res && res.ok) {
-        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-3';
+        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-4';
         const nextVer = res.version || res.targetVersion || res.installedVersion || cachedLatestRelease?.latestVersion || fallbackVer;
         const nextDisplayVer = formatDisplayVersion(nextVer);
         lastApplyUpdateResult = res;
@@ -50894,13 +51136,24 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   el('check-live-chinese-tokens')?.addEventListener('change', handleSidecarChineseCheckboxChange);
 
   function handleShowCliCheckboxChange(e) {
-    ++userActionSeq;
+    const prev = showCliButton;
     const visible = Boolean(e?.target?.checked);
-    applyCliButtonVisibility(visible);
-    try {
-      localStorage?.setItem('ag_ui_show_cli', visible ? '1' : '0');
-    } catch { }
-    void persistUiSettings({ showCliButton: visible });
+    void persistBooleanPreferenceToggle({
+      payloadKey: 'showCliButton',
+      next: visible,
+      prev,
+      checkboxEl: el('check-show-cli'),
+      statusId: '',
+      onLocalStorageSync: (val) => {
+        try { localStorage?.setItem('ag_ui_show_cli', val ? '1' : '0'); } catch { }
+      },
+      onApplyState: (val) => { applyCliButtonVisibility(val); },
+      onUiSync: () => {
+        const chk2 = el('check-show-cli-tokens');
+        if (chk2) chk2.checked = showCliButton;
+        syncHostSettingsUi();
+      }
+    });
   }
   el('check-show-cli')?.addEventListener('change', handleShowCliCheckboxChange);
   el('check-show-cli-tokens')?.addEventListener('change', handleShowCliCheckboxChange);
@@ -52922,6 +53175,7 @@ function persistCockpitLayout(layoutObj, { persistHost = true } = {}) {
     };
   }
   if (persistHost && (typeof window?.contextMeterAPI?.saveSettings === 'function' || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge()))) {
+    try { if (typeof userActionSeq === 'number') userActionSeq++; } catch { }
     if (typeof saveSettingsPayloadBridge === 'function') {
       void saveSettingsPayloadBridge({ sessionCockpitLayout: clean });
     }
@@ -59604,6 +59858,7 @@ function createHostSettingsController(deps = {}) {
       onNativeSettingChange: (key, value) => {
         if (key === 'themeMode') {
           if (['auto', 'light', 'dark'].includes(value)) {
+            userActionSeq++;
             currentThemeMode = value;
             try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', value); } catch { }
             if (typeof applyTheme === 'function') applyTheme();
@@ -59641,8 +59896,21 @@ function createHostSettingsController(deps = {}) {
             payloadKey: 'radialOrbEnabled',
             next: Boolean(value),
             prev,
-            checkboxEl: el('chk-radial-orb-enabled'),
+            checkboxEl: el('chk-radial-orb'),
             statusId: '',
+            localStorageKey: 'ag_radial_orb_enabled',
+            onLocalStorageSync: (val) => {
+              try {
+                if (typeof localStorage !== 'undefined') {
+                  localStorage.setItem('ag_radial_orb_hidden', val ? 'false' : 'true');
+                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
+                }
+              } catch { }
+            },
+            extraPayload: (val) => ({
+              floatingOrbHidden: !val,
+              quickMenuStyle: deriveLegacyQuickMenuStyle()
+            }),
             onApplyState: (val) => { setRadialOrbHidden(!val, { persist: false }); },
             onUiSync: () => { syncHostSettingsUi(); }
           });
@@ -59654,8 +59922,17 @@ function createHostSettingsController(deps = {}) {
             payloadKey: 'radialTopbarEnabled',
             next: Boolean(value),
             prev,
-            checkboxEl: el('chk-radial-topbar-enabled'),
+            checkboxEl: el('chk-radial-topbar'),
             statusId: '',
+            localStorageKey: 'ag_radial_topbar_enabled',
+            onLocalStorageSync: () => {
+              try {
+                if (typeof localStorage !== 'undefined') {
+                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
+                }
+              } catch { }
+            },
+            extraPayload: () => ({ quickMenuStyle: deriveLegacyQuickMenuStyle() }),
             onApplyState: (val) => { setRadialTopbarEnabled(val, { persist: false }); },
             onUiSync: () => { syncHostSettingsUi(); }
           });
@@ -59667,8 +59944,17 @@ function createHostSettingsController(deps = {}) {
             payloadKey: 'radialBottombarEnabled',
             next: Boolean(value),
             prev,
-            checkboxEl: el('chk-radial-bottombar-enabled'),
+            checkboxEl: el('chk-radial-bottombar'),
             statusId: '',
+            localStorageKey: 'ag_radial_bottombar_enabled',
+            onLocalStorageSync: () => {
+              try {
+                if (typeof localStorage !== 'undefined') {
+                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
+                }
+              } catch { }
+            },
+            extraPayload: () => ({ quickMenuStyle: deriveLegacyQuickMenuStyle() }),
             onApplyState: (val) => { setRadialBottombarEnabled(val, { persist: false }); },
             onUiSync: () => { syncHostSettingsUi(); }
           });
@@ -59816,7 +60102,15 @@ function createHostSettingsController(deps = {}) {
             delete cleanObj.subscriptionRegion;
             delete cleanObj.region;
             applyCustomPlanObjectLocally(cleanObj, email);
-            void persistSettingsToHost({ email, customPlan: cleanObj });
+            void persistSettingsToHost({
+              email,
+              customPlan: {
+                ...cleanObj,
+                subscriptionCountry: null,
+                subscriptionRegion: null,
+                region: null
+              }
+            });
           }
           syncHostSettingsUi();
           return;
@@ -59934,7 +60228,13 @@ function createHostSettingsController(deps = {}) {
         } else if (actionName === 'applyProxy') {
           const urlVal = payload?.proxyUrl ?? inputProxyUrl?.value ?? '';
           if (inputProxyUrl) inputProxyUrl.value = String(urlVal);
-          void applyProxyModuleUpdate(true).then(() => showNativeSettingsToast(t('prefs.saved')));
+          void applyProxyModuleUpdate(true).then((res) => {
+            if (res?.ok) {
+              showNativeSettingsToast(t('prefs.saved'));
+            } else if (!res?.busy) {
+              showNativeSettingsToast(res?.error || t('mod.proxy.toggleFail'));
+            }
+          });
         } else if (actionName === 'copyDiag') {
           const strict = recomputeStrictUpdateState();
           const diagPayload = JSON.stringify({
@@ -67495,6 +67795,16 @@ function initCrossSessionInsightsControls() {
   const quotaNodeRefsMap = new WeakMap();
   let quotaCalibrationScope = null;
   let quotaCalibrationMap = {};
+  let hostQuotaCalibrationByAccount = (() => {
+    try {
+      const m = typeof window !== 'undefined'
+        ? (window.__AGContextMeterSettings?.quotaCalibrationByAccount || window.__AGContextMeterSettings?.uiPreferences?.quotaCalibrationByAccount)
+        : null;
+      if (m && typeof m === 'object' && !Array.isArray(m)) return { ...m };
+    } catch { }
+    return {};
+  })();
+  const lastPersistedQuotaCalJsonByScope = new Map();
   let quotaLastEstComputeSig = '';
   let quotaCachedEstByKey = null;
   let quotaLastSnapshotSig = null;
@@ -67634,15 +67944,27 @@ function initCrossSessionInsightsControls() {
     if (quotaCalibrationScope === clean) return quotaCalibrationMap;
     quotaCalibrationScope = clean;
     quotaCalibrationMap = {};
+    let loaded = false;
     try {
       if (typeof localStorage !== 'undefined') {
         const raw = localStorage.getItem(`${QUOTA_CAL_STORAGE_PREFIX}${clean}`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') quotaCalibrationMap = parsed;
+          if (parsed && typeof parsed === 'object') {
+            quotaCalibrationMap = parsed;
+            loaded = Object.keys(parsed).length > 0;
+          }
         }
       }
     } catch { }
+    if (!loaded && hostQuotaCalibrationByAccount && hostQuotaCalibrationByAccount[clean] && typeof hostQuotaCalibrationByAccount[clean] === 'object') {
+      quotaCalibrationMap = { ...hostQuotaCalibrationByAccount[clean] };
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(`${QUOTA_CAL_STORAGE_PREFIX}${clean}`, JSON.stringify(quotaCalibrationMap));
+        }
+      } catch { }
+    }
     return quotaCalibrationMap;
   }
 
@@ -67650,11 +67972,23 @@ function initCrossSessionInsightsControls() {
     const clean = scopeKey ? String(scopeKey).trim() : 'anonymous';
     quotaCalibrationScope = clean;
     quotaCalibrationMap = nextMap && typeof nextMap === 'object' ? nextMap : {};
+    let serialized = '';
     try {
+      serialized = JSON.stringify(quotaCalibrationMap);
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(`${QUOTA_CAL_STORAGE_PREFIX}${clean}`, JSON.stringify(quotaCalibrationMap));
+        localStorage.setItem(`${QUOTA_CAL_STORAGE_PREFIX}${clean}`, serialized);
       }
     } catch { }
+    hostQuotaCalibrationByAccount[clean] = { ...quotaCalibrationMap };
+    if (serialized && serialized !== '{}' && lastPersistedQuotaCalJsonByScope.get(clean) !== serialized) {
+      lastPersistedQuotaCalJsonByScope.set(clean, serialized);
+      if (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge()) {
+        void saveSettingsPayloadBridge({
+          quotaCalibrationScope: clean,
+          quotaCalibration: quotaCalibrationMap
+        });
+      }
+    }
   }
 
   // 仅在值实际改变时写入 DOM，避免重复替换 Text 节点或重设属性引发重排与闪烁
@@ -72700,9 +73034,9 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     if (saved.openPanel && saved.openPanel !== 'none') {
       showPanel(saved.openPanel);
       if (saved.openPanel === 'context' && saved.activeContextTab) {
-        switchContextTab(saved.activeContextTab === 'settings' ? 'accounts' : saved.activeContextTab);
+        switchContextTab(saved.activeContextTab === 'settings' ? 'accounts' : saved.activeContextTab, { persist: false });
       } else if (saved.openPanel === 'context' && saved.isContextSettingsView) {
-        switchContextTab('accounts');
+        switchContextTab('accounts', { persist: false });
       }
     }
     if (Array.isArray(saved.openDrawers)) {
@@ -72732,7 +73066,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'f7e039b07c2df934',
+    buildId: '83e8209c5882ba30',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -72742,7 +73076,18 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       return true;
     },
     theme: () => resolveTheme(),
-    setTheme: mode => { currentThemeMode = mode; try { localStorage.setItem('ag_theme_mode', mode); } catch { }; applyTheme(); },
+    getThemeMode: () => currentThemeMode,
+    syncHostTheme: () => { if (currentThemeMode === 'auto') applyTheme(); },
+    setTheme: (mode, opts = {}) => {
+      if (!['auto', 'light', 'dark'].includes(mode)) return;
+      currentThemeMode = mode;
+      try { localStorage.setItem('ag_theme_mode', mode); } catch { }
+      applyTheme();
+      if (opts?.persist === true && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+        userActionSeq++;
+        void saveSettingsPayloadBridge({ themeMode: mode });
+      }
+    },
     getCustomColors: () => ({ ...customColors }),
     setCustomColor,
     resetCustomColors,
@@ -72862,7 +73207,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     getBudgetTrackerTracesForTest: () => (budgetTracker && typeof budgetTracker.exportDiagnosticTraces === 'function')
       ? budgetTracker.exportDiagnosticTraces()
       : [],
-    switchContextTabForTest: (tab) => switchContextTab(tab),
+    switchContextTabForTest: (tab, opts = { persist: false }) => switchContextTab(tab, opts),
     openContextSettingsForTest: (opts) => openContextSettings(opts),
     setSpeedRecordsForTest: (records, calls = []) => {
       ANTIGRAVITY_TOKEN_DATA.speedRecords = Array.isArray(records) ? records : [];

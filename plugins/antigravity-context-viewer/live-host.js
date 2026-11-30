@@ -348,6 +348,7 @@ function createLiveRequestHandler(arg1, arg2) {
   const {
     api,
     secret,
+    agDir = null,
     getAllowedOrigins = null,
     onShutdown = null,
     startedAt = LIVE_HOST_STARTED_AT,
@@ -356,6 +357,7 @@ function createLiveRequestHandler(arg1, arg2) {
     _inspectStandaloneNoTunLauncher = null,
     _createStandaloneNoTunLauncher = createStandaloneNoTunLauncher
   } = opts;
+  const settingsDirOpts = agDir ? { agDir } : {};
   const runtimeMetaOpts = (disk) => ({
     disk,
     ...(_inspectRunningHostProxy ? { inspectHostProxy: _inspectRunningHostProxy } : {}),
@@ -463,13 +465,16 @@ function createLiveRequestHandler(arg1, arg2) {
           return;
         }
         if (req.url === '/get-settings') {
-          const result = getPluginSettings(request);
+          const getReq = agDir && !request?.targetDir && !request?.agDir && !request?.stateDir
+            ? { ...(request || {}), agDir }
+            : request;
+          const result = getPluginSettings(getReq);
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(result));
           return;
         }
         if (req.url === '/save-settings') {
-          const result = savePluginSettings(request);
+          const result = savePluginSettings(request, settingsDirOpts);
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(result));
           return;
@@ -591,19 +596,19 @@ function createLiveRequestHandler(arg1, arg2) {
         }
         if (req.url === '/sidecar-chinese-toggle') {
           const enable = Boolean(request?.enable);
-          const saveRes = savePluginSettings({ sidecarChinese: enable, email: request?.email });
+          const saveRes = savePluginSettings({ sidecarChinese: enable, email: request?.email }, settingsDirOpts);
           if (!saveRes || !saveRes.ok) {
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ ok: false, error: saveRes?.error || '保存汉化设置失败' }));
             return;
           }
           try {
-            const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
-            const cfg = loadModulesConfig();
-            cfg.modules.chinese.enabled = enable;
-            cfg.modules.chinese.language = enable ? 'zh-CN' : 'en';
-            cfg.modules.chinese.lastUpdated = new Date().toISOString();
-            saveModulesConfig(cfg);
+            const { mutateModulesConfig } = require('./modules-config');
+            mutateModulesConfig((cfg) => {
+              cfg.modules.chinese.enabled = enable;
+              cfg.modules.chinese.language = enable ? 'zh-CN' : 'en';
+              cfg.modules.chinese.lastUpdated = new Date().toISOString();
+            });
           } catch {}
           let injected = false;
           if (enable) {
@@ -621,7 +626,7 @@ function createLiveRequestHandler(arg1, arg2) {
           return;
         }
         if (req.url === '/toggle-module') {
-          const { loadModulesConfig, saveModulesConfig, inspectDiskModules, normalizeBrandTitle, normalizeClientLanguage } = require('./modules-config');
+          const { loadModulesConfig, mutateModulesConfig, inspectDiskModules, normalizeBrandTitle, normalizeClientLanguage } = require('./modules-config');
           const cfg = loadModulesConfig();
           const mod = request?.name;
           if (!cfg.modules[mod]) {
@@ -636,17 +641,38 @@ function createLiveRequestHandler(arg1, arg2) {
           const hasDiskCapability = mod === 'chinese'
             ? Boolean(disk.chineseReady)
             : (mod === 'proxy' ? Boolean(disk.proxyReady) : Boolean(disk.meterReady));
+          const isExplicitBrandOnly = mod === 'chinese' && extra.brandTitle !== undefined && extra.brandTitleOnly === true;
+
+          // 仅修改左上角品牌标题：只落盘 modules.chinese.brandTitle，不改汉化开关/sidecarChinese，也不因未改 ASAR 报错
+          if (isExplicitBrandOnly) {
+            const savedCfg = mutateModulesConfig((c) => {
+              c.modules.chinese.brandTitle = normalizeBrandTitle(extra.brandTitle);
+              c.modules.chinese.lastUpdated = new Date().toISOString();
+            });
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({
+              ok: true,
+              status: 'config_toggled',
+              data: savedCfg,
+              disk,
+              runtime: buildLiveRuntimeModulesMeta(savedCfg, customAsarPath, runtimeMetaOpts(disk)),
+              restartRequired: false,
+              message: '已保存并热同步品牌标题设置'
+            }));
+            return;
+          }
 
           // Sidecar 免改盘托管模式下，若客户端 ASAR 未注入汉化但用户点击语言切换，直接走 Sidecar 运行时热注入与设置保存
           if (isManagedSidecar && mod === 'chinese' && !hasDiskCapability && !customAsarPath) {
             const nextLang = normalizeClientLanguage(extra.language, targetEnable);
             const nextEnabled = nextLang === 'zh-CN';
-            cfg.modules.chinese.language = nextLang;
-            cfg.modules.chinese.enabled = nextEnabled;
-            if (extra.brandTitle !== undefined) cfg.modules.chinese.brandTitle = normalizeBrandTitle(extra.brandTitle);
-            cfg.modules.chinese.lastUpdated = new Date().toISOString();
-            saveModulesConfig(cfg);
-            savePluginSettings({ sidecarChinese: nextEnabled });
+            const savedCfg = mutateModulesConfig((c) => {
+              c.modules.chinese.language = nextLang;
+              c.modules.chinese.enabled = nextEnabled;
+              if (extra.brandTitle !== undefined) c.modules.chinese.brandTitle = normalizeBrandTitle(extra.brandTitle);
+              c.modules.chinese.lastUpdated = new Date().toISOString();
+            });
+            savePluginSettings({ sidecarChinese: nextEnabled }, settingsDirOpts);
             let injected = false;
             if (nextEnabled) {
               const { tryHotInject } = require('./install');
@@ -656,9 +682,9 @@ function createLiveRequestHandler(arg1, arg2) {
             res.end(JSON.stringify({
               ok: true,
               status: 'config_toggled',
-              data: cfg,
+              data: savedCfg,
               disk,
-              runtime: buildLiveRuntimeModulesMeta(cfg, null, runtimeMetaOpts(disk)),
+              runtime: buildLiveRuntimeModulesMeta(savedCfg, null, runtimeMetaOpts(disk)),
               injected,
               restartRequired: !nextEnabled,
               message: nextEnabled ? '已启用免改盘中文界面并触发即时注入' : '已关闭中文界面，重启或重载后恢复英文'
@@ -714,17 +740,18 @@ function createLiveRequestHandler(arg1, arg2) {
                 }));
                 return;
               }
-              cfg.modules.proxy.enabled = true;
-              cfg.modules.proxy.proxyUrl = check.value;
-              cfg.modules.proxy.bypassList = bypassList;
-              cfg.modules.proxy.lastUpdated = new Date().toISOString();
-              saveModulesConfig(cfg);
-              const runtime = buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk));
+              const savedCfg = mutateModulesConfig((c) => {
+                c.modules.proxy.enabled = true;
+                c.modules.proxy.proxyUrl = check.value;
+                c.modules.proxy.bypassList = bypassList;
+                c.modules.proxy.lastUpdated = new Date().toISOString();
+              });
+              const runtime = buildLiveRuntimeModulesMeta(savedCfg, customAsarPath, runtimeMetaOpts(disk));
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({
                 ok: true,
                 status: 'patchless_launcher_updated',
-                data: cfg,
+                data: savedCfg,
                 disk,
                 runtime,
                 launcher: {
@@ -738,15 +765,23 @@ function createLiveRequestHandler(arg1, arg2) {
               }));
               return;
             }
-            cfg.modules.proxy.enabled = false;
-            cfg.modules.proxy.lastUpdated = new Date().toISOString();
-            saveModulesConfig(cfg);
-            const runtime = buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk));
+            const savedCfg = mutateModulesConfig((c) => {
+              c.modules.proxy.enabled = false;
+              if (typeof extra.proxyUrl === 'string' && extra.proxyUrl.trim()) {
+                const checkUrl = parseAndValidateProxyUrl(extra.proxyUrl);
+                if (checkUrl.ok) c.modules.proxy.proxyUrl = checkUrl.value;
+              }
+              if (typeof extra.bypassList === 'string') {
+                c.modules.proxy.bypassList = extra.bypassList.trim();
+              }
+              c.modules.proxy.lastUpdated = new Date().toISOString();
+            });
+            const runtime = buildLiveRuntimeModulesMeta(savedCfg, customAsarPath, runtimeMetaOpts(disk));
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({
               ok: true,
               status: 'patchless_proxy_disabled',
-              data: cfg,
+              data: savedCfg,
               disk,
               runtime,
               restartRequired: Boolean(runtime.proxyActive)
@@ -778,41 +813,49 @@ function createLiveRequestHandler(arg1, arg2) {
           resolveLiveBootChineseSnapshot(customAsarPath);
           const prevChineseEnabled = Boolean(cfg.modules.chinese?.enabled);
           const prevChineseLang = cfg.modules.chinese?.language || (prevChineseEnabled ? 'zh-CN' : 'en');
-          if (mod === 'chinese') {
-            const nextLang = normalizeClientLanguage(extra.language, targetEnable);
-            cfg.modules.chinese.language = nextLang;
-            cfg.modules.chinese.enabled = nextLang === 'zh-CN';
-            if (extra.brandTitle !== undefined) cfg.modules.chinese.brandTitle = normalizeBrandTitle(extra.brandTitle);
-            cfg.modules.chinese.lastUpdated = new Date().toISOString();
-          } else {
-            if (mod === 'proxy' && extra.proxyUrl !== undefined) {
-              const check = parseAndValidateProxyUrl(extra.proxyUrl);
-              if (!check.ok) {
-                res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify({
-                  ok: false,
-                  status: 'invalid_config',
-                  error: check.error,
-                  data: cfg,
-                  runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk))
-                }));
-                return;
-              }
-              cfg.modules.proxy.proxyUrl = check.value;
+          let validatedProxyUrl = null;
+          if (mod === 'proxy' && extra.proxyUrl !== undefined) {
+            const check = parseAndValidateProxyUrl(extra.proxyUrl);
+            if (!check.ok) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({
+                ok: false,
+                status: 'invalid_config',
+                error: check.error,
+                data: cfg,
+                runtime: buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk))
+              }));
+              return;
             }
-            cfg.modules[mod].enabled = targetEnable;
-            if (mod === 'proxy') {
-              if (typeof extra.bypassList === 'string') {
-                cfg.modules.proxy.bypassList = extra.bypassList.trim();
-              }
-              cfg.modules.proxy.lastUpdated = new Date().toISOString();
-            }
+            validatedProxyUrl = check.value;
           }
-          saveModulesConfig(cfg);
-          const runtime = buildLiveRuntimeModulesMeta(cfg, customAsarPath, runtimeMetaOpts(disk));
+          const savedCfg = mutateModulesConfig((c) => {
+            if (mod === 'chinese') {
+              const nextLang = normalizeClientLanguage(extra.language, targetEnable);
+              c.modules.chinese.language = nextLang;
+              c.modules.chinese.enabled = nextLang === 'zh-CN';
+              if (extra.brandTitle !== undefined) c.modules.chinese.brandTitle = normalizeBrandTitle(extra.brandTitle);
+              c.modules.chinese.lastUpdated = new Date().toISOString();
+            } else {
+              if (mod === 'proxy' && validatedProxyUrl !== null) {
+                c.modules.proxy.proxyUrl = validatedProxyUrl;
+              }
+              c.modules[mod].enabled = targetEnable;
+              if (mod === 'proxy') {
+                if (typeof extra.bypassList === 'string') {
+                  c.modules.proxy.bypassList = extra.bypassList.trim();
+                }
+                c.modules.proxy.lastUpdated = new Date().toISOString();
+              }
+            }
+          });
+          if (mod === 'chinese') {
+            try { savePluginSettings({ sidecarChinese: Boolean(savedCfg.modules.chinese.enabled) }, settingsDirOpts); } catch {}
+          }
+          const runtime = buildLiveRuntimeModulesMeta(savedCfg, customAsarPath, runtimeMetaOpts(disk));
           const langChanged = mod === 'chinese' && (
-            Boolean(cfg.modules.chinese.enabled) !== prevChineseEnabled ||
-            cfg.modules.chinese.language !== prevChineseLang
+            Boolean(savedCfg.modules.chinese.enabled) !== prevChineseEnabled ||
+            savedCfg.modules.chinese.language !== prevChineseLang
           );
           const brandOnlyUpdate = mod === 'chinese' && extra.brandTitle !== undefined && !langChanged;
           const restartRequired = mod === 'proxy'
@@ -822,7 +865,7 @@ function createLiveRequestHandler(arg1, arg2) {
           res.end(JSON.stringify({
             ok: true,
             status: 'config_toggled',
-            data: cfg,
+            data: savedCfg,
             disk,
             runtime,
             restartRequired

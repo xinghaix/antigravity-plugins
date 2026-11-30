@@ -15,12 +15,12 @@ const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 const { getStateDir, isIsolatedTestPath } = require('./asar-engine');
-const { safeWriteJsonSync } = require('./meter-storage');
+const { safeWriteJsonSync, withFileLockSync } = require('./meter-storage');
 const { parseAndValidateProxyUrl } = require('./meter-proxy');
 
 const SCHEMA_VERSION = '0.9.0';
-const FALLBACK_PROJECT_VERSION = '0.9.3-3';
-const FALLBACK_DISPLAY_VERSION = 'v0.9.3-3';
+const FALLBACK_PROJECT_VERSION = '0.9.3-4';
+const FALLBACK_DISPLAY_VERSION = 'v0.9.3-4';
 
 function resolveProjectVersion() {
   for (const pkgPath of [
@@ -337,32 +337,55 @@ function loadModulesConfig(options = {}) {
 }
 
 /**
- * 持久化保存统一配置（使用同目录临时文件 + 读回校验 + 原子替换，防止半写入文件；原文件已损坏时先留存 .corrupt.*.bak）
+ * 持久化保存统一配置（使用跨进程文件锁 + 同目录临时文件 + 读回校验 + 原子替换，防止半写入或并发覆盖；原文件已损坏时先留存 .corrupt.*.bak）
  */
 function saveModulesConfig(cfg, options = {}) {
   const cfgPath = getModulesConfigPath(options);
-  fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
-  if (fs.existsSync(cfgPath)) {
-    try {
-      const existingRaw = fs.readFileSync(cfgPath, 'utf8');
-      const parsed = existingRaw && existingRaw.trim() ? JSON.parse(existingRaw) : null;
-      if (!parsed || !validateModulesSchema(parsed).ok) {
-        const bakPath = `${cfgPath}.corrupt.${Date.now()}.bak`;
-        fs.copyFileSync(cfgPath, bakPath);
-      }
-    } catch {
+  const writeUnlocked = () => {
+    fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+    if (fs.existsSync(cfgPath)) {
       try {
-        const bakPath = `${cfgPath}.corrupt.${Date.now()}.bak`;
-        fs.copyFileSync(cfgPath, bakPath);
-      } catch { }
+        const existingRaw = fs.readFileSync(cfgPath, 'utf8');
+        const parsed = existingRaw && existingRaw.trim() ? JSON.parse(existingRaw) : null;
+        if (!parsed || !validateModulesSchema(parsed).ok) {
+          const bakPath = `${cfgPath}.corrupt.${Date.now()}.bak`;
+          fs.copyFileSync(cfgPath, bakPath);
+        }
+      } catch {
+        try {
+          const bakPath = `${cfgPath}.corrupt.${Date.now()}.bak`;
+          fs.copyFileSync(cfgPath, bakPath);
+        } catch { }
+      }
     }
+    const res = safeWriteJsonSync(cfgPath, cfg, {
+      validate: (data) => isPlainObject(data) && validateModulesSchema(data).ok
+    });
+    if (!res.ok) {
+      throw new Error(`保存模块配置失败 (${res.phase || 'write'}): ${res.error || '未知错误'}`);
+    }
+  };
+  if (options && options._lockHeld === true) {
+    writeUnlocked();
+    return;
   }
-  const res = safeWriteJsonSync(cfgPath, cfg, {
-    validate: (data) => isPlainObject(data) && validateModulesSchema(data).ok
+  withFileLockSync(cfgPath, writeUnlocked);
+}
+
+/**
+ * 持跨进程写锁执行原子的 load -> mutate -> save，避免多进程并发改写 modules.json 互相覆盖
+ */
+function mutateModulesConfig(mutator, options = {}) {
+  const cfgPath = getModulesConfigPath(options);
+  return withFileLockSync(cfgPath, () => {
+    const cfg = loadModulesConfig({ ...options, _lockHeld: true });
+    if (typeof mutator === 'function') {
+      const outcome = mutator(cfg);
+      if (outcome === false) return cfg;
+    }
+    saveModulesConfig(cfg, { ...options, _lockHeld: true });
+    return cfg;
   });
-  if (!res.ok) {
-    throw new Error(`保存模块配置失败 (${res.phase || 'write'}): ${res.error || '未知错误'}`);
-  }
 }
 
 /**
@@ -836,6 +859,7 @@ module.exports = {
   getModulesConfigPath,
   loadModulesConfig,
   saveModulesConfig,
+  mutateModulesConfig,
   detectAndMigrateLegacyConfigs,
   testProxyHealth,
   acquireFileLock,

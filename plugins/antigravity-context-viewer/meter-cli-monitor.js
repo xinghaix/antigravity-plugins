@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const core = require('./meter-core');
 const collector = require('./meter-collector');
-const { getStateDir } = require('./asar-engine');
+const { getStateDir, isIsolatedTestPath } = require('./asar-engine');
 const { extractWorkspaceFromTranscriptFile } = require('./meter-cli-launcher');
 
 function parseCliWindowString(raw) {
@@ -703,6 +703,7 @@ function saveCliModelContextPreference({
   limitTokens = null,
   clear = false,
   syncCliSettings = false,
+  agDir = null,
   stateDir = null,
   agCliDir = null,
   homeDir = null
@@ -725,7 +726,13 @@ function saveCliModelContextPreference({
         }
       };
 
-  const saveRes = collector.savePluginSettings(payload, { stateDir });
+  const hasStateCustomPlan = Boolean(stateDir && fs.existsSync(path.join(stateDir, 'custom_plan_v1.json')));
+  const saveTargetOpts = agDir
+    ? { agDir }
+    : (stateDir && (isIsolatedTestPath(stateDir) || hasStateCustomPlan)
+      ? { stateDir }
+      : (homeDir ? { agDir: path.join(homeDir, '.gemini', 'antigravity') } : {}));
+  const saveRes = collector.savePluginSettings(payload, saveTargetOpts);
   if (!saveRes || !saveRes.ok) {
     return { ok: false, error: saveRes?.error || '保存按模型上下文偏好失败' };
   }

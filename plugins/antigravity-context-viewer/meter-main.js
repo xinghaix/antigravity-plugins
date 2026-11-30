@@ -494,12 +494,14 @@ async function handleToggleModule(event, moduleName, enable, extraOpts = {}) {
 
       if (moduleName === 'chinese') {
         const { normalizeBrandTitle, normalizeClientLanguage } = require('./modules-config');
-        const nextLang = normalizeClientLanguage(extraOpts?.language, targetEnable);
         const nextBrand = extraOpts?.brandTitle !== undefined
           ? normalizeBrandTitle(extraOpts.brandTitle)
           : cfg.modules.chinese.brandTitle;
-        cfg.modules.chinese.language = nextLang;
-        cfg.modules.chinese.enabled = nextLang === 'zh-CN';
+        if (extraOpts?.brandTitleOnly !== true) {
+          const nextLang = normalizeClientLanguage(extraOpts?.language, targetEnable);
+          cfg.modules.chinese.language = nextLang;
+          cfg.modules.chinese.enabled = nextLang === 'zh-CN';
+        }
         cfg.modules.chinese.brandTitle = nextBrand;
         cfg.modules.chinese.lastUpdated = new Date().toISOString();
       } else {
@@ -507,6 +509,9 @@ async function handleToggleModule(event, moduleName, enable, extraOpts = {}) {
       }
 
       saveModulesConfig(cfg);
+      if (moduleName === 'chinese' && extraOpts?.brandTitleOnly !== true) {
+        try { savePluginSettings({ sidecarChinese: Boolean(cfg.modules.chinese.enabled) }); } catch { }
+      }
       if (moduleName === 'chinese' && extraOpts?.brandTitle !== undefined) {
         try {
           const utils = require('./utils');
@@ -570,6 +575,9 @@ async function handleToggleModule(event, moduleName, enable, extraOpts = {}) {
         cfg.modules.proxy.lastUpdated = new Date().toISOString();
       }
       saveModulesConfig(cfg);
+      if (moduleName === 'chinese' && extraOpts?.brandTitleOnly !== true) {
+        try { savePluginSettings({ sidecarChinese: false }); } catch { }
+      }
       if (moduleName === 'chinese' && extraOpts?.brandTitle !== undefined) {
         try {
           const utils = require('./utils');
@@ -1274,6 +1282,7 @@ function registerMeterIpcHandlers(ipcMain) {
     handleToggleModule(event, name, enable, {
       language: options?.language,
       brandTitle: options?.brandTitle,
+      brandTitleOnly: options?.brandTitleOnly === true,
       proxyUrl: options?.proxyUrl,
       bypassList: options?.bypassList
     }));

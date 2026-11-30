@@ -1,11 +1,11 @@
 ---
 name: context-viewer
-description: "Inspect and manage the modified Antigravity Context Viewer & Token Dashboard plugin (v0.9.3-3: full-feature Aux Pane Sidecar UI for Antigravity 2.33+–2.36+, native Settings integration with full-screen drawer/standalone support, AGY_BROWSER_ACTIVE_PORT_FILE & Gemini.app agy CLI discovery, 2.36 model catalog, CDP auto-loader, and optional modules)."
+description: "Inspect and manage the modified Antigravity Context Viewer & Token Dashboard plugin (v0.9.3-4: full-feature Aux Pane Sidecar UI for Antigravity 2.33+–2.36+, native Settings integration with full-screen drawer/standalone support, full cross-restart settings persistence & write locking, AGY_BROWSER_ACTIVE_PORT_FILE & Gemini.app agy CLI discovery, 2.36 model catalog, CDP auto-loader, and optional modules)."
 ---
 
 # Antigravity Context Viewer (`antigravity-context-viewer`)
 
-This plugin is a modified edition (`v0.9.3-3`, synced to upstream `v0.9.3`) of upstream [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer), packaged as a native Antigravity plugin with the `live-loader` background Sidecar.
+This plugin is a modified edition (`v0.9.3-4`, synced to upstream `v0.9.3`) of upstream [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer), packaged as a native Antigravity plugin with the `live-loader` background Sidecar.
 
 ## How It Works
 

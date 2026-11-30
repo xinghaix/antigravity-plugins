@@ -1,3 +1,22 @@
+## v0.9.3-4
+
+全链路排查并修复设置持久化遗漏、跨进程并发写锁与多入口状态漂移问题：
+
+- **修复 P0 设置持久化遗漏与路径错位**（`install.js`、`meter-collector.js`、`live-host.js`、`src/renderer/{colors.js,dropdown.js,main.js}`、`sidecars/live-loader/app.js`）：
+  - 修复 `install.js` `tryHotInject()` 误将 `stateDir` 作为 `agDir` 传给 `getPluginSettings()`，导致每次 CDP 热注入向 `window.__AGContextMeterSettings` 灌入空白默认值的 Bug，并在 CLI 启动器与监视器中统一规范路径解析；
+  - 补齐 14 个自定义颜色槽（`customColors`）与热力图色阶预设（`heatPreset`）的宿主持久化与跨端口冷启动恢复（拖拽防抖 + 松手 flush），修复 `restoreAppearancePreferences()` 中 `heatPreset` 恢复被误嵌套在 `if (prefs.customColors)` 内的问题；
+  - 修复面板主题切换按钮 `cycleTheme()` 未落盘的问题，并修复 Sidecar `syncTheme()` 在启动及宿主主题切换时强行覆写用户显式固定 `light`/`dark` `themeMode` 的问题（`auto` 模式改走 `syncHostTheme()`）；
+  - 修复清空账号地区、订阅国家或活动来源名称时前端 `delete` 字段导致后端浅合并保留旧值、刷新反弹的问题（改为发送显式 `null`）；
+  - 修复左上角品牌标题 `brandTitle` 在原生设置始终回显 `english`、Live/Sidecar 模式未从 `/modules-status` 恢复、免 ASAR 保存报错及 `sidecarChinese=false` 时 CDP 不注入品牌配置的问题（新增 `brandTitleOnly` 专用更新路径与品牌单注模式）；
+  - 修复 Sidecar 顶栏语言切换 `#btn-lang` 传入 `{ persist: false }` 且不落盘的问题，并补齐自动刷新开关 `#btn-auto` 的持久化。
+- **修复 P1/P2 状态漂移、假成功提示、竞态覆盖与跨进程并发写锁**（`modules-config.js`、`meter-accounts.js`、`meter-main.js`、`meter-enhance.js`、`meter-rehydrate.js`、`sidecars/live-loader/{ui-server.js,app.js}`、`meter-cli-ui.js`）：
+  - 为 `custom_plan_v1.json`、`modules.json`（新增 `mutateModulesConfig`）、`accounts_v1.json` 补齐基于 `withFileLockSync` + `safeWriteJsonSync` 的跨进程原子读-改-写互斥锁；
+  - 统一 `custom_plan_v1.json` 的 `sidecarChinese` 与 `modules.json` 的 `modules.chinese.enabled` 双向同步，修复 Live 汉化切换与原生设置 `applyProxy` 失败仍假报成功的问题，并补齐 Sidecar 诊断页复选框失败回滚与成功后同步内嵌仪表盘；
+  - 修复原生设置径向开关 DOM ID 错配（`chk-radial-*-enabled` → `chk-radial-*`）、`localStorage` 不更新及 `quickMenuStyle` 残留脏值；修复 `btn-dock-page-back`（「返回聊天」）误将 `topbarMode` 重置为 `full`；修复 `dropdown.js` `persistSettingsToHost` 覆盖 `window.__AGContextMeterSettings` 与免费档 `isZeroExtraCost` 被覆写 / 泄漏 `resetCustomPaid`；
+  - 修复 `restoreSettingsFromHost()` 中 `ag_theme_mode` 死代码并补齐全部设置回灌 `localStorage` 与 `userActionSeq` 防竞态递增；补齐 `tokenSource`（修复此前只写不读）、`activeContextTab`、`preRestartSnapshot`、`quotaCalibrationByAccount` 的宿主持久化以及 CLI 独立网页看板主题持久化；新增 `meter-settings-persistence.test.js` 全覆盖回归测试。
+
+---
+
 ## v0.9.3-3
 
 全面适配 **Google Antigravity `2.36.0`** 桌面端、Language Server 与 Sidecar 运行时变更，并同步高价值 2.36.0 优化：

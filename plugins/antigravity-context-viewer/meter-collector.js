@@ -4049,6 +4049,7 @@ function sanitizeAccountPlanEntry(entry, accountKey = 'default') {
     }
   }
 
+  delete out.resetCustomPaid;
   return out;
 }
 
@@ -4199,35 +4200,49 @@ function saveCustomPlanSettings(settings, overridePathOrDir) {
 
 function setCustomPlanForAccount(accountKey, customData = {}, overridePathOrDir) {
   if (!accountKey) return false;
-  const settings = loadCustomPlanSettings(overridePathOrDir);
-  const key = String(accountKey).trim().toLowerCase();
-  const merged = sanitizeAccountPlanEntry({
-    ...(settings.accounts[key] || {}),
-    ...customData,
-    account: key,
-    updatedAt: new Date().toISOString()
-  }, key);
-  if (!merged) return false;
-  settings.accounts[key] = merged;
-  // 同步 default 槽位与最近活跃账号，供启动早期尚未取得邮箱时读取
-  settings.accounts['default'] = {
-    ...(settings.accounts['default'] || {}),
-    ...merged,
-    account: 'default'
-  };
-  if (key !== 'default') settings.lastAccount = key;
-  settings.updatedAt = new Date().toISOString();
-  return saveCustomPlanSettings(settings, overridePathOrDir);
+  const p = getCustomPlanPath(overridePathOrDir);
+  try {
+    return withFileLockSync(p, () => {
+      const settings = loadCustomPlanSettings(overridePathOrDir);
+      const key = String(accountKey).trim().toLowerCase();
+      const merged = sanitizeAccountPlanEntry({
+        ...(settings.accounts[key] || {}),
+        ...customData,
+        account: key,
+        updatedAt: new Date().toISOString()
+      }, key);
+      if (!merged) return false;
+      settings.accounts[key] = merged;
+      // 同步 default 槽位与最近活跃账号，供启动早期尚未取得邮箱时读取
+      settings.accounts['default'] = {
+        ...(settings.accounts['default'] || {}),
+        ...merged,
+        account: 'default'
+      };
+      if (key !== 'default') settings.lastAccount = key;
+      settings.updatedAt = new Date().toISOString();
+      return saveCustomPlanSettings(settings, overridePathOrDir);
+    });
+  } catch {
+    return false;
+  }
 }
 
 function clearCustomPlanForAccount(accountKey, overridePathOrDir) {
   if (!accountKey) return false;
-  const settings = loadCustomPlanSettings(overridePathOrDir);
-  const key = String(accountKey).trim().toLowerCase();
-  delete settings.accounts[key];
-  delete settings.accounts['default'];
-  settings.updatedAt = new Date().toISOString();
-  return saveCustomPlanSettings(settings, overridePathOrDir);
+  const p = getCustomPlanPath(overridePathOrDir);
+  try {
+    return withFileLockSync(p, () => {
+      const settings = loadCustomPlanSettings(overridePathOrDir);
+      const key = String(accountKey).trim().toLowerCase();
+      delete settings.accounts[key];
+      delete settings.accounts['default'];
+      settings.updatedAt = new Date().toISOString();
+      return saveCustomPlanSettings(settings, overridePathOrDir);
+    });
+  } catch {
+    return false;
+  }
 }
 
 function resolveAccountCustomPlan(customSettingsAll, currentAccountKey) {
@@ -4449,6 +4464,89 @@ function sanitizeSessionCockpitLayout(raw, includePresets = true) {
   return result;
 }
 
+const VALID_COLOR_SLOT_KEYS = Object.freeze([
+  'panelBg', 'ringUsed', 'ringTrack', 'contextText', 'speedText', 'tokenTotal', 'tokenAccent',
+  'heatLow', 'heatHigh', 'heatLvl0', 'heatLvl1', 'heatLvl2', 'heatLvl3', 'heatLvl4'
+]);
+const VALID_HEAT_PRESETS = new Set(['purple', 'yellow', 'green', 'blue', 'red']);
+const VALID_TOKEN_SOURCES = new Set(['all', 'desktop', 'cli']);
+const VALID_CONTEXT_TABS = new Set(['session', 'models', 'speed', 'accounts']);
+
+function sanitizeHexColorStrict(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const m = trimmed.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return '';
+  const hex = m[1].length === 3
+    ? m[1].split('').map(c => c + c).join('')
+    : m[1];
+  return `#${hex.toLowerCase()}`;
+}
+
+function sanitizeCustomColorsMap(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  for (const key of VALID_COLOR_SLOT_KEYS) {
+    const clean = sanitizeHexColorStrict(raw[key]);
+    if (clean) out[key] = clean;
+  }
+  return out;
+}
+
+function sanitizePreRestartSnapshot(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const requestedAt = typeof raw.requestedAt === 'string' && raw.requestedAt.trim()
+    ? raw.requestedAt.trim().slice(0, 64)
+    : new Date().toISOString();
+  const srcObs = raw.observations && typeof raw.observations === 'object' && !Array.isArray(raw.observations)
+    ? raw.observations
+    : {};
+  const observations = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(srcObs)) {
+    if (count >= 128) break;
+    const key = String(k || '').trim();
+    if (!key || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+    const entry = {};
+    if (Number.isFinite(Number(v.budget)) && Number(v.budget) > 0) entry.budget = Math.round(Number(v.budget));
+    if (Number.isFinite(Number(v.serviceLimit)) && Number(v.serviceLimit) > 0) entry.serviceLimit = Math.round(Number(v.serviceLimit));
+    if (Number.isFinite(Number(v.ts)) && Number(v.ts) > 0) entry.ts = Math.round(Number(v.ts));
+    if (typeof v.modelId === 'string' && v.modelId.trim()) entry.modelId = v.modelId.trim().slice(0, 128);
+    if (Object.keys(entry).length > 0) {
+      observations[key.slice(0, 160)] = entry;
+      count += 1;
+    }
+  }
+  return { requestedAt, observations };
+}
+
+function sanitizeQuotaCalibrationEntry(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  try {
+    const serialized = JSON.stringify(raw);
+    if (!serialized || serialized.length > 32768) return null;
+    const parsed = JSON.parse(serialized);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeQuotaCalibrationByAccount(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  const entries = Object.entries(raw).slice(-16);
+  for (const [scopeKey, val] of entries) {
+    const cleanScope = String(scopeKey || '').trim().slice(0, 128);
+    if (!cleanScope) continue;
+    const cleanVal = sanitizeQuotaCalibrationEntry(val);
+    if (cleanVal) out[cleanScope] = cleanVal;
+  }
+  return out;
+}
+
 function getPluginSettings(options = {}) {
   const targetDir = typeof options === 'string'
     ? options
@@ -4472,6 +4570,12 @@ function getPluginSettings(options = {}) {
     ? { x: Math.round(Number(uiPrefs.radialOrbPos.x)), y: Math.round(Number(uiPrefs.radialOrbPos.y)) }
     : null;
   const sessionCockpitLayout = sanitizeSessionCockpitLayout(uiPrefs.sessionCockpitLayout) || null;
+  const customColors = uiPrefs.customColors && typeof uiPrefs.customColors === 'object'
+    ? sanitizeCustomColorsMap(uiPrefs.customColors)
+    : null;
+  const heatPreset = VALID_HEAT_PRESETS.has(uiPrefs.heatPreset) ? uiPrefs.heatPreset : null;
+  const preRestartSnapshot = sanitizePreRestartSnapshot(uiPrefs.preRestartSnapshot);
+  const quotaCalibrationByAccount = sanitizeQuotaCalibrationByAccount(uiPrefs.quotaCalibrationByAccount);
 
   // 正交双字段及无损旧字段映射
   const resolvedTopbarMode = (() => {
@@ -4513,6 +4617,13 @@ function getPluginSettings(options = {}) {
     savedHeatView: uiPrefs.savedHeatView || defaultViewPrefs.heatView,
     defaultViewPrefs,
     sessionCockpitLayout,
+    customColors,
+    heatPreset,
+    tokenSource: VALID_TOKEN_SOURCES.has(uiPrefs.tokenSource) ? uiPrefs.tokenSource : 'all',
+    activeContextTab: VALID_CONTEXT_TABS.has(uiPrefs.activeContextTab) ? uiPrefs.activeContextTab : null,
+    sidecarAutoRefresh: uiPrefs.sidecarAutoRefresh !== false,
+    preRestartSnapshot,
+    quotaCalibrationByAccount,
     autoCheckUpdate: uiPrefs.autoCheckUpdate === true,
     allowBetaUpdates: uiPrefs.allowBetaUpdates === true,
     dockPosition: validDockPositions.has(uiPrefs.dockPosition) ? uiPrefs.dockPosition : 'flow',
@@ -4555,397 +4666,487 @@ function savePluginSettings(payload = {}, options = {}) {
   const targetDir = typeof options === 'string'
     ? options
     : (options?.targetDir || options?.agDir || options?.stateDir || payload?.targetDir || payload?.agDir || payload?.stateDir);
-  const settings = loadCustomPlanSettings(targetDir);
-  const rawKey = payload.account || payload.email || cachedTokenHistory?.planStatus?.email || settings.lastAccount || 'default';
-  const key = String(rawKey).trim().toLowerCase() || 'default';
+  const settingsFilePath = getCustomPlanPath(targetDir);
 
-  if (payload.clearPlan === true) {
-    delete settings.accounts[key];
-    if (key === 'default' || settings.lastAccount === key) {
-      delete settings.accounts['default'];
-      settings.lastAccount = 'default';
-    }
-  } else if (payload.customPlan && typeof payload.customPlan === 'object') {
-    // 账号隔离约束：新账号独立初始化，禁止从默认配置继承以避免跨账号数据污染
-    const prev = settings.accounts[key] || {};
-    const inputPlan = payload.customPlan;
-    const mergedRaw = {
-      ...prev,
-      ...inputPlan,
-      account: key,
-      updatedAt: new Date().toISOString()
-    };
+  let lockOutcome;
+  try {
+    lockOutcome = withFileLockSync(settingsFilePath, () => {
+      const settings = loadCustomPlanSettings(targetDir);
+      const rawKey = payload.account || payload.email || cachedTokenHistory?.planStatus?.email || settings.lastAccount || 'default';
+      const key = String(rawKey).trim().toLowerCase() || 'default';
 
-    // 兼容层双向同步：若更新了兼容字段（如 currency），同步更新规范字段，防止被 prev 中的旧规范字段覆盖
-    if (inputPlan.currency && !inputPlan.subscriptionCurrency) {
-      mergedRaw.subscriptionCurrency = inputPlan.currency;
-    }
-    if (inputPlan.subscriptionCurrency && !inputPlan.currency) {
-      mergedRaw.currency = inputPlan.subscriptionCurrency;
-    }
-    if (inputPlan.country && !inputPlan.accountRegion) {
-      mergedRaw.accountRegion = inputPlan.country;
-    }
-    if (inputPlan.accountRegion && !inputPlan.country) {
-      mergedRaw.country = inputPlan.accountRegion;
-    }
-    if (inputPlan.subscriptionRegion && !inputPlan.subscriptionCountry) {
-      mergedRaw.subscriptionCountry = inputPlan.subscriptionRegion;
-    }
-    if (inputPlan.subscriptionCountry && !inputPlan.subscriptionRegion) {
-      mergedRaw.subscriptionRegion = inputPlan.subscriptionCountry;
-      mergedRaw.region = inputPlan.subscriptionCountry;
-    }
+      if (payload.clearPlan === true) {
+        delete settings.accounts[key];
+        if (key === 'default' || settings.lastAccount === key) {
+          delete settings.accounts['default'];
+          settings.lastAccount = 'default';
+        }
+      } else if (payload.customPlan && typeof payload.customPlan === 'object') {
+        // 账号隔离约束：新账号独立初始化，禁止从默认配置继承以避免跨账号数据污染
+        const prev = settings.accounts[key] || {};
+        const inputPlan = payload.customPlan;
+        const mergedRaw = {
+          ...prev,
+          ...inputPlan,
+          account: key,
+          updatedAt: new Date().toISOString()
+        };
 
-    // 传入 null 或空字符串时，从合并对象中删除对应字段
-    if (inputPlan.country === null || inputPlan.country === '' || inputPlan.accountRegion === null || inputPlan.accountRegion === '') {
-      delete mergedRaw.country;
-      delete mergedRaw.accountRegion;
-    }
-    if (inputPlan.subscriptionRegion === null || inputPlan.subscriptionRegion === '' || inputPlan.subscriptionCountry === null || inputPlan.subscriptionCountry === '' || inputPlan.region === null || inputPlan.region === '') {
-      delete mergedRaw.subscriptionRegion;
-      delete mergedRaw.subscriptionCountry;
-      delete mergedRaw.region;
-    }
-    if (inputPlan.currency === null || inputPlan.currency === '' || inputPlan.subscriptionCurrency === null || inputPlan.subscriptionCurrency === '') {
-      delete mergedRaw.currency;
-      delete mergedRaw.subscriptionCurrency;
-      delete mergedRaw.currencySymbol;
-    }
-    if (inputPlan.planTierOverride === null || inputPlan.planTierOverride === '' || String(inputPlan.planTierOverride).toLowerCase() === 'auto') {
-      delete mergedRaw.planTierOverride;
-    }
-    if (inputPlan.priceMode === 'preset' && (inputPlan.actualPricePaid === null || inputPlan.actualPricePaid === undefined || inputPlan.resetCustomPaid === true)) {
-      delete mergedRaw.actualPricePaid;
-      delete mergedRaw.customActualPrice;
-      mergedRaw.isZeroExtraCost = false;
-    }
+        // 兼容层双向同步：若更新了兼容字段（如 currency），同步更新规范字段，防止被 prev 中的旧规范字段覆盖
+        if (inputPlan.currency && !inputPlan.subscriptionCurrency) {
+          mergedRaw.subscriptionCurrency = inputPlan.currency;
+        }
+        if (inputPlan.subscriptionCurrency && !inputPlan.currency) {
+          mergedRaw.currency = inputPlan.subscriptionCurrency;
+        }
+        if (inputPlan.country && !inputPlan.accountRegion) {
+          mergedRaw.accountRegion = inputPlan.country;
+        }
+        if (inputPlan.accountRegion && !inputPlan.country) {
+          mergedRaw.country = inputPlan.accountRegion;
+        }
+        if (inputPlan.subscriptionRegion && !inputPlan.subscriptionCountry) {
+          mergedRaw.subscriptionCountry = inputPlan.subscriptionRegion;
+        }
+        if (inputPlan.subscriptionCountry && !inputPlan.subscriptionRegion) {
+          mergedRaw.subscriptionRegion = inputPlan.subscriptionCountry;
+          mergedRaw.region = inputPlan.subscriptionCountry;
+        }
 
-    const sanitized = sanitizeAccountPlanEntry(mergedRaw, key);
-    if (!sanitized) {
-      return { ok: false, error: '订阅设置格式无效' };
-    }
-    settings.accounts[key] = sanitized;
-    if (key === 'default') {
-      settings.accounts['default'] = { ...sanitized, account: 'default' };
-    } else {
-      settings.lastAccount = key;
-      settings.accounts['default'] = { ...sanitized, account: 'default' };
-    }
-  }
+        // 传入 null 或空字符串时，从合并对象中删除对应字段
+        if (inputPlan.country === null || inputPlan.country === '' || inputPlan.accountRegion === null || inputPlan.accountRegion === '') {
+          delete mergedRaw.country;
+          delete mergedRaw.accountRegion;
+        }
+        if (inputPlan.subscriptionRegion === null || inputPlan.subscriptionRegion === '' || inputPlan.subscriptionCountry === null || inputPlan.subscriptionCountry === '' || inputPlan.region === null || inputPlan.region === '') {
+          delete mergedRaw.subscriptionRegion;
+          delete mergedRaw.subscriptionCountry;
+          delete mergedRaw.region;
+        }
+        if (inputPlan.currency === null || inputPlan.currency === '' || inputPlan.subscriptionCurrency === null || inputPlan.subscriptionCurrency === '') {
+          delete mergedRaw.currency;
+          delete mergedRaw.subscriptionCurrency;
+          delete mergedRaw.currencySymbol;
+        }
+        if (inputPlan.acquisitionSourceName === null || inputPlan.acquisitionSourceName === '') {
+          delete mergedRaw.acquisitionSourceName;
+        }
+        if (inputPlan.planTierOverride === null || inputPlan.planTierOverride === '' || String(inputPlan.planTierOverride).toLowerCase() === 'auto') {
+          delete mergedRaw.planTierOverride;
+        }
+        if (inputPlan.priceMode === 'preset' && (inputPlan.actualPricePaid === null || inputPlan.actualPricePaid === undefined || inputPlan.resetCustomPaid === true)) {
+          delete mergedRaw.actualPricePaid;
+          delete mergedRaw.customActualPrice;
+          if (inputPlan.isZeroExtraCost !== true) {
+            mergedRaw.isZeroExtraCost = false;
+          }
+        }
+        delete mergedRaw.resetCustomPaid;
 
-  const topLevelUiPrefs = {};
-  if (typeof payload.savedHeatView === 'string' && payload.savedHeatView) {
-    topLevelUiPrefs.savedHeatView = payload.savedHeatView;
-  }
-  const validPanelLanguages = new Set(['zh-CN', 'zh-TW', 'en']);
-  const validDockPositions = new Set(['flow', 'compact', 'fixed', 'aux', 'page', 'hide']);
-  const validTopbarModes = new Set(['full', 'compact', 'hidden']);
-  const validPanelDockModes = new Set(['popover', 'aux', 'page']);
-  const validThemeModes = new Set(['auto', 'light', 'dark']);
-  const validQuotaWindowModes = new Set(['auto', '5h', 'weekly', 'both']);
-  const validQuickMenuStyles = new Set(['floating', 'topbar', 'bottombar', 'classic']);
-  if (typeof payload.themeMode === 'string' && validThemeModes.has(payload.themeMode)) {
-    topLevelUiPrefs.themeMode = payload.themeMode;
-  }
-  if (typeof payload.autoCheckUpdate === 'boolean') {
-    topLevelUiPrefs.autoCheckUpdate = payload.autoCheckUpdate;
-  }
-  if (typeof payload.allowBetaUpdates === 'boolean') {
-    topLevelUiPrefs.allowBetaUpdates = payload.allowBetaUpdates;
-    cachedUpdateCheck = null;
-    cachedUpdateCheckAt = 0;
-  }
-  const hasExplicitTopbarMode = typeof payload.topbarMode === 'string' && validTopbarModes.has(payload.topbarMode);
-  const hasExplicitPanelDockMode = typeof payload.panelDockMode === 'string' && validPanelDockModes.has(payload.panelDockMode);
-  const existingTopbarMode = settings.uiPreferences?.topbarMode;
-  const existingPanelDockMode = settings.uiPreferences?.panelDockMode;
-  if (hasExplicitTopbarMode) {
-    topLevelUiPrefs.topbarMode = payload.topbarMode;
-    topLevelUiPrefs.hideTopbar = payload.topbarMode === 'hidden';
-    const effPanelDock = hasExplicitPanelDockMode ? payload.panelDockMode : existingPanelDockMode;
-    if (effPanelDock === 'aux') {
-      topLevelUiPrefs.dockPosition = 'aux';
-    } else if (effPanelDock === 'page') {
-      topLevelUiPrefs.dockPosition = 'flow';
-    } else if (payload.topbarMode === 'compact') {
-      topLevelUiPrefs.dockPosition = 'compact';
-    } else if (payload.topbarMode === 'full') {
-      topLevelUiPrefs.dockPosition = 'flow';
-    }
-  }
-  if (hasExplicitPanelDockMode) {
-    topLevelUiPrefs.panelDockMode = payload.panelDockMode;
-    const effTopbar = hasExplicitTopbarMode ? payload.topbarMode : existingTopbarMode;
-    if (payload.panelDockMode === 'aux') {
-      topLevelUiPrefs.dockPosition = 'aux';
-    } else if (payload.panelDockMode === 'page') {
-      topLevelUiPrefs.dockPosition = payload.dockPosition === 'flow' ? 'flow' : 'page';
-    } else {
-      topLevelUiPrefs.dockPosition = effTopbar === 'compact' ? 'compact' : 'flow';
-    }
-  }
-  if (typeof payload.autoHideTopbarOnDockedPanel === 'boolean') {
-    topLevelUiPrefs.autoHideTopbarOnDockedPanel = payload.autoHideTopbarOnDockedPanel;
-  }
-  if (typeof payload.dockPosition === 'string' && validDockPositions.has(payload.dockPosition)) {
-    if (!hasExplicitTopbarMode && !hasExplicitPanelDockMode) {
-      topLevelUiPrefs.dockPosition = payload.dockPosition;
-      // 仅对纯旧版 dockPosition 写入做兼容映射，绝不覆盖显式传入的正交字段
-      if (payload.dockPosition === 'compact' || payload.dockPosition === 'fixed') {
-        topLevelUiPrefs.topbarMode = 'compact';
-        topLevelUiPrefs.panelDockMode = 'popover';
-      } else if (payload.dockPosition === 'aux') {
-        topLevelUiPrefs.panelDockMode = 'aux';
-      } else if (payload.dockPosition === 'page') {
-        topLevelUiPrefs.panelDockMode = 'page';
-      } else if (payload.dockPosition === 'hide') {
-        topLevelUiPrefs.topbarMode = 'hidden';
-        topLevelUiPrefs.hideTopbar = true;
-      } else if (payload.dockPosition === 'flow') {
-        topLevelUiPrefs.topbarMode = 'full';
-        topLevelUiPrefs.panelDockMode = 'popover';
+        const sanitized = sanitizeAccountPlanEntry(mergedRaw, key);
+        if (!sanitized) {
+          return { ok: false, error: '订阅设置格式无效' };
+        }
+        settings.accounts[key] = sanitized;
+        if (key === 'default') {
+          settings.accounts['default'] = { ...sanitized, account: 'default' };
+        } else {
+          settings.lastAccount = key;
+          settings.accounts['default'] = { ...sanitized, account: 'default' };
+        }
       }
-    }
-  }
-  if (typeof payload.hideTopbar === 'boolean') {
-    topLevelUiPrefs.hideTopbar = payload.hideTopbar;
-    if (!hasExplicitTopbarMode) {
-      if (payload.hideTopbar) {
-        topLevelUiPrefs.topbarMode = 'hidden';
-      } else if (topLevelUiPrefs.topbarMode === 'hidden' || existingTopbarMode === 'hidden') {
-        topLevelUiPrefs.topbarMode = 'full';
+
+      const topLevelUiPrefs = {};
+      if (typeof payload.savedHeatView === 'string' && payload.savedHeatView) {
+        topLevelUiPrefs.savedHeatView = payload.savedHeatView;
       }
-    }
-  }
-  if (typeof payload.quickMenuStyle === 'string' && validQuickMenuStyles.has(payload.quickMenuStyle)) {
-    topLevelUiPrefs.quickMenuStyle = payload.quickMenuStyle;
-  }
-  if (typeof payload.radialOrbEnabled === 'boolean' || typeof payload.floatingOrbHidden === 'boolean') {
-    const orbEnabled = typeof payload.radialOrbEnabled === 'boolean'
-      ? payload.radialOrbEnabled
-      : !payload.floatingOrbHidden;
-    topLevelUiPrefs.radialOrbEnabled = orbEnabled;
-    topLevelUiPrefs.floatingOrbHidden = !orbEnabled;
-  }
-  if (typeof payload.radialTopbarEnabled === 'boolean') {
-    topLevelUiPrefs.radialTopbarEnabled = payload.radialTopbarEnabled;
-  }
-  if (typeof payload.radialBottombarEnabled === 'boolean') {
-    topLevelUiPrefs.radialBottombarEnabled = payload.radialBottombarEnabled;
-  }
-  if (payload.radialOrbPos && typeof payload.radialOrbPos === 'object'
-    && Number.isFinite(Number(payload.radialOrbPos.x)) && Number.isFinite(Number(payload.radialOrbPos.y))) {
-    topLevelUiPrefs.radialOrbPos = {
-      x: Math.round(Number(payload.radialOrbPos.x)),
-      y: Math.round(Number(payload.radialOrbPos.y))
-    };
-  } else if (payload.radialOrbPos === null) {
-    topLevelUiPrefs.radialOrbPos = null;
-  }
-  if (typeof payload.quotaBadgeWindowMode === 'string' && validQuotaWindowModes.has(payload.quotaBadgeWindowMode)) {
-    topLevelUiPrefs.quotaBadgeWindowMode = payload.quotaBadgeWindowMode;
-  }
-  if (typeof payload.panelLanguage === 'string' && validPanelLanguages.has(payload.panelLanguage)) {
-    topLevelUiPrefs.panelLanguage = payload.panelLanguage;
-  }
-  if (typeof payload.showCliButton === 'boolean') {
-    topLevelUiPrefs.showCliButton = payload.showCliButton;
-  }
-  if (typeof payload.sidecarChinese === 'boolean') {
-    topLevelUiPrefs.sidecarChinese = payload.sidecarChinese;
-  }
-  if (typeof payload.showTurnFooterStats === 'boolean') {
-    topLevelUiPrefs.showTurnFooterStats = payload.showTurnFooterStats;
-  }
-  if (typeof payload.showComposerQuotaSummary === 'boolean') {
-    topLevelUiPrefs.showComposerQuotaSummary = payload.showComposerQuotaSummary;
-  }
-  if (typeof payload.simplifiedModelPickerEnabled === 'boolean') {
-    topLevelUiPrefs.simplifiedModelPickerEnabled = payload.simplifiedModelPickerEnabled;
-  }
-  if (typeof payload.nextPromptEnabled === 'boolean') {
-    topLevelUiPrefs.nextPromptEnabled = payload.nextPromptEnabled;
-  }
-  if (typeof payload.cliAccountEmail === 'string') {
-    topLevelUiPrefs.cliAccountEmail = payload.cliAccountEmail.trim() || null;
-  } else if (payload.cliAccountEmail === null) {
-    topLevelUiPrefs.cliAccountEmail = null;
-  }
-  if (payload.auxViewTab === 'plugin' || payload.auxViewTab === 'browser') {
-    topLevelUiPrefs.auxViewTab = payload.auxViewTab;
-  }
-  if (typeof payload.auxCollapsed === 'boolean') {
-    topLevelUiPrefs.auxCollapsed = payload.auxCollapsed;
-  }
-  if (payload.auxWidthPx !== undefined) {
-    const aw = Number(payload.auxWidthPx);
-    if (payload.auxWidthPx === null) {
-      topLevelUiPrefs.auxWidthPx = null;
-    } else if (Number.isFinite(aw) && aw >= 260 && aw <= 1200) {
-      topLevelUiPrefs.auxWidthPx = Math.round(aw);
-    }
-  }
-  const rawViewPrefs = (payload.defaultViewPrefs && typeof payload.defaultViewPrefs === 'object' && !Array.isArray(payload.defaultViewPrefs))
-    ? payload.defaultViewPrefs
-    : ((payload.uiPreferences?.defaultViewPrefs && typeof payload.uiPreferences.defaultViewPrefs === 'object' && !Array.isArray(payload.uiPreferences.defaultViewPrefs))
-      ? payload.uiPreferences.defaultViewPrefs
-      : null);
-  if (rawViewPrefs) {
-    const mergedRaw = {
-      ...(settings.uiPreferences?.defaultViewPrefs || {}),
-      ...rawViewPrefs
-    };
-    const sanitizedViews = sanitizeDefaultViewPrefs(mergedRaw, topLevelUiPrefs.savedHeatView || settings.uiPreferences?.savedHeatView);
-    topLevelUiPrefs.defaultViewPrefs = sanitizedViews;
-    topLevelUiPrefs.savedHeatView = sanitizedViews.heatView;
-  }
-  const rawCockpitLayout = payload.sessionCockpitLayout !== undefined
-    ? payload.sessionCockpitLayout
-    : payload.uiPreferences?.sessionCockpitLayout;
-  if (rawCockpitLayout !== undefined) {
-    const cleanLayout = sanitizeSessionCockpitLayout(rawCockpitLayout);
-    if (cleanLayout) {
-      topLevelUiPrefs.sessionCockpitLayout = cleanLayout;
-    } else if (rawCockpitLayout === null) {
-      topLevelUiPrefs.sessionCockpitLayout = null;
-    }
-  }
-  const rawObjUiPrefs = (payload.uiPreferences && typeof payload.uiPreferences === 'object' && !Array.isArray(payload.uiPreferences))
-    ? { ...payload.uiPreferences }
-    : null;
-  if (rawObjUiPrefs && 'showCliButton' in rawObjUiPrefs) {
-    rawObjUiPrefs.showCliButton = rawObjUiPrefs.showCliButton === true;
-  }
-  if (rawObjUiPrefs && 'sidecarChinese' in rawObjUiPrefs) {
-    rawObjUiPrefs.sidecarChinese = rawObjUiPrefs.sidecarChinese !== false;
-  }
-  const incomingUiPrefs = rawObjUiPrefs
-    ? { ...rawObjUiPrefs, ...topLevelUiPrefs }
-    : (Object.keys(topLevelUiPrefs).length > 0 ? topLevelUiPrefs : null);
-
-  if (incomingUiPrefs) {
-    if (incomingUiPrefs.autoCompactEnabled !== undefined && typeof incomingUiPrefs.autoCompactEnabled !== 'boolean') {
-      return { ok: false, error: '无效的自动压缩开关' };
-    }
-    if (incomingUiPrefs.autoCompactThreshold !== undefined && (!Number.isInteger(incomingUiPrefs.autoCompactThreshold)
-      || incomingUiPrefs.autoCompactThreshold < 50 || incomingUiPrefs.autoCompactThreshold > 99)) {
-      return { ok: false, error: '自动压缩阈值必须为 50 到 99 的整数' };
-    }
-    if (incomingUiPrefs.panelLanguage !== undefined && !validPanelLanguages.has(incomingUiPrefs.panelLanguage)) {
-      delete incomingUiPrefs.panelLanguage;
-    }
-    if (incomingUiPrefs.defaultViewPrefs && !topLevelUiPrefs.defaultViewPrefs) {
-      incomingUiPrefs.defaultViewPrefs = sanitizeDefaultViewPrefs(incomingUiPrefs.defaultViewPrefs, incomingUiPrefs.savedHeatView || settings.uiPreferences?.savedHeatView);
-    }
-    if (incomingUiPrefs.sessionCockpitLayout && !topLevelUiPrefs.sessionCockpitLayout) {
-      const cleanUiLayout = sanitizeSessionCockpitLayout(incomingUiPrefs.sessionCockpitLayout);
-      if (cleanUiLayout) incomingUiPrefs.sessionCockpitLayout = cleanUiLayout;
-      else delete incomingUiPrefs.sessionCockpitLayout;
-    }
-    const nextUi = {
-      ...(settings.uiPreferences || {}),
-      ...incomingUiPrefs,
-      updatedAt: new Date().toISOString()
-    };
-    if (nextUi.restartVerification === null) {
-      delete nextUi.restartVerification;
-    }
-    if (nextUi.sessionCockpitLayout === null) {
-      delete nextUi.sessionCockpitLayout;
-    }
-    settings.uiPreferences = nextUi;
-  }
-
-  if (!settings.contextPreferences || typeof settings.contextPreferences !== 'object') {
-    settings.contextPreferences = {};
-  }
-
-  if (Array.isArray(payload.clearContextPreferences)) {
-    for (const rawKey of payload.clearContextPreferences) {
-      if (typeof rawKey !== 'string' || !rawKey.trim()) continue;
-      const kNorm = rawKey.trim().toLowerCase();
-      delete settings.contextPreferences[kNorm];
-      const resolvedK = resolveStableModelId(rawKey);
-      if (resolvedK) delete settings.contextPreferences[resolvedK];
-    }
-  }
-
-  if (payload.clearContextPreference === true) {
-    const rawTargetModel = payload.productKey || payload.modelId || payload.contextPreference?.productKey || payload.contextPreference?.modelId;
-    if (!rawTargetModel || typeof rawTargetModel !== 'string' || !rawTargetModel.trim()) {
-      return { ok: false, error: '恢复模型默认偏好时缺少模型标识' };
-    }
-    const trimmed = rawTargetModel.trim().toLowerCase();
-    delete settings.contextPreferences[trimmed];
-    if (!trimmed.startsWith('product:')) {
-      const stableKey = resolveStableModelId(rawTargetModel);
-      if (stableKey) delete settings.contextPreferences[stableKey];
-    }
-  } else if (payload.contextPreference !== undefined) {
-    const cp = payload.contextPreference;
-    if (!cp || typeof cp !== 'object' || Array.isArray(cp)) {
-      return { ok: false, error: '无效的模型上下文偏好参数格式' };
-    }
-    const isProd = cp.scope === 'product' || (typeof cp.productKey === 'string' && cp.productKey.trim());
-    const idField = isProd ? (cp.productKey || cp.modelId) : cp.modelId;
-    if (!idField || typeof idField !== 'string' || !idField.trim()) {
-      return { ok: false, error: '按模型保存偏好时必须提供模型标识' };
-    }
-    const modeRaw = String(cp.mode || 'default').trim().toLowerCase();
-    if (modeRaw !== 'default' && modeRaw !== 'fixed' && modeRaw !== 'dynamic') {
-      return { ok: false, error: `不支持的上下文偏好模式: ${cp.mode}` };
-    }
-    if (modeRaw === 'fixed') {
-      const valCheck = validateContextLimit(cp.limitTokens);
-      if (!valCheck.ok) {
-        return { ok: false, error: valCheck.error };
+      const validPanelLanguages = new Set(['zh-CN', 'zh-TW', 'en']);
+      const validDockPositions = new Set(['flow', 'compact', 'fixed', 'aux', 'page', 'hide']);
+      const validTopbarModes = new Set(['full', 'compact', 'hidden']);
+      const validPanelDockModes = new Set(['popover', 'aux', 'page']);
+      const validThemeModes = new Set(['auto', 'light', 'dark']);
+      const validQuotaWindowModes = new Set(['auto', '5h', 'weekly', 'both']);
+      const validQuickMenuStyles = new Set(['floating', 'topbar', 'bottombar', 'classic']);
+      if (typeof payload.themeMode === 'string' && validThemeModes.has(payload.themeMode)) {
+        topLevelUiPrefs.themeMode = payload.themeMode;
       }
-    }
-    const sanitizedPref = sanitizeContextPreferenceEntry({
-      ...cp,
-      modelId: idField,
-      mode: modeRaw,
-      updatedAt: new Date().toISOString()
+      const rawCustomColors = payload.customColors !== undefined
+        ? payload.customColors
+        : payload.uiPreferences?.customColors;
+      if (rawCustomColors !== undefined) {
+        if (rawCustomColors === null) {
+          topLevelUiPrefs.customColors = {};
+        } else {
+          const cleanColors = sanitizeCustomColorsMap(rawCustomColors);
+          if (cleanColors) topLevelUiPrefs.customColors = cleanColors;
+        }
+      }
+      const rawHeatPreset = payload.heatPreset !== undefined
+        ? payload.heatPreset
+        : payload.uiPreferences?.heatPreset;
+      if (typeof rawHeatPreset === 'string' && VALID_HEAT_PRESETS.has(rawHeatPreset)) {
+        topLevelUiPrefs.heatPreset = rawHeatPreset;
+      }
+      if (typeof payload.tokenSource === 'string' && VALID_TOKEN_SOURCES.has(payload.tokenSource)) {
+        topLevelUiPrefs.tokenSource = payload.tokenSource;
+      }
+      if (typeof payload.activeContextTab === 'string' && VALID_CONTEXT_TABS.has(payload.activeContextTab)) {
+        topLevelUiPrefs.activeContextTab = payload.activeContextTab;
+      }
+      if (typeof payload.sidecarAutoRefresh === 'boolean') {
+        topLevelUiPrefs.sidecarAutoRefresh = payload.sidecarAutoRefresh;
+      }
+      if (payload.preRestartSnapshot !== undefined) {
+        if (payload.preRestartSnapshot === null) {
+          topLevelUiPrefs.preRestartSnapshot = null;
+        } else {
+          const cleanPre = sanitizePreRestartSnapshot(payload.preRestartSnapshot);
+          if (cleanPre) topLevelUiPrefs.preRestartSnapshot = cleanPre;
+        }
+      }
+      if (payload.quotaCalibration !== undefined && payload.quotaCalibration && typeof payload.quotaCalibration === 'object') {
+        const cleanScope = String(payload.quotaCalibrationScope || payload.quotaCalibrationAccount || key || 'anonymous').trim().slice(0, 128) || 'anonymous';
+        const cleanCal = sanitizeQuotaCalibrationEntry(payload.quotaCalibration);
+        if (cleanCal) {
+          const prevMap = sanitizeQuotaCalibrationByAccount(settings.uiPreferences?.quotaCalibrationByAccount);
+          topLevelUiPrefs.quotaCalibrationByAccount = sanitizeQuotaCalibrationByAccount({
+            ...prevMap,
+            [cleanScope]: cleanCal
+          });
+        }
+      } else if (payload.quotaCalibrationByAccount !== undefined && payload.quotaCalibrationByAccount && typeof payload.quotaCalibrationByAccount === 'object') {
+        topLevelUiPrefs.quotaCalibrationByAccount = sanitizeQuotaCalibrationByAccount(payload.quotaCalibrationByAccount);
+      }
+      if (typeof payload.autoCheckUpdate === 'boolean') {
+        topLevelUiPrefs.autoCheckUpdate = payload.autoCheckUpdate;
+      }
+      if (typeof payload.allowBetaUpdates === 'boolean') {
+        topLevelUiPrefs.allowBetaUpdates = payload.allowBetaUpdates;
+        cachedUpdateCheck = null;
+        cachedUpdateCheckAt = 0;
+      }
+      const hasExplicitTopbarMode = typeof payload.topbarMode === 'string' && validTopbarModes.has(payload.topbarMode);
+      const hasExplicitPanelDockMode = typeof payload.panelDockMode === 'string' && validPanelDockModes.has(payload.panelDockMode);
+      const existingTopbarMode = settings.uiPreferences?.topbarMode;
+      const existingPanelDockMode = settings.uiPreferences?.panelDockMode;
+      if (hasExplicitTopbarMode) {
+        topLevelUiPrefs.topbarMode = payload.topbarMode;
+        topLevelUiPrefs.hideTopbar = payload.topbarMode === 'hidden';
+        const effPanelDock = hasExplicitPanelDockMode ? payload.panelDockMode : existingPanelDockMode;
+        if (effPanelDock === 'aux') {
+          topLevelUiPrefs.dockPosition = 'aux';
+        } else if (effPanelDock === 'page') {
+          topLevelUiPrefs.dockPosition = 'flow';
+        } else if (payload.topbarMode === 'compact') {
+          topLevelUiPrefs.dockPosition = 'compact';
+        } else if (payload.topbarMode === 'full') {
+          topLevelUiPrefs.dockPosition = 'flow';
+        }
+      }
+      if (hasExplicitPanelDockMode) {
+        topLevelUiPrefs.panelDockMode = payload.panelDockMode;
+        const effTopbar = hasExplicitTopbarMode ? payload.topbarMode : existingTopbarMode;
+        if (payload.panelDockMode === 'aux') {
+          topLevelUiPrefs.dockPosition = 'aux';
+        } else if (payload.panelDockMode === 'page') {
+          topLevelUiPrefs.dockPosition = payload.dockPosition === 'flow' ? 'flow' : 'page';
+        } else {
+          topLevelUiPrefs.dockPosition = effTopbar === 'compact' ? 'compact' : 'flow';
+        }
+      }
+      if (typeof payload.autoHideTopbarOnDockedPanel === 'boolean') {
+        topLevelUiPrefs.autoHideTopbarOnDockedPanel = payload.autoHideTopbarOnDockedPanel;
+      }
+      if (typeof payload.dockPosition === 'string' && validDockPositions.has(payload.dockPosition)) {
+        if (!hasExplicitTopbarMode && !hasExplicitPanelDockMode) {
+          topLevelUiPrefs.dockPosition = payload.dockPosition;
+          // 仅对纯旧版 dockPosition 写入做兼容映射，绝不覆盖显式传入的正交字段
+          if (payload.dockPosition === 'compact' || payload.dockPosition === 'fixed') {
+            topLevelUiPrefs.topbarMode = 'compact';
+            topLevelUiPrefs.panelDockMode = 'popover';
+          } else if (payload.dockPosition === 'aux') {
+            topLevelUiPrefs.panelDockMode = 'aux';
+          } else if (payload.dockPosition === 'page') {
+            topLevelUiPrefs.panelDockMode = 'page';
+          } else if (payload.dockPosition === 'hide') {
+            topLevelUiPrefs.topbarMode = 'hidden';
+            topLevelUiPrefs.hideTopbar = true;
+          } else if (payload.dockPosition === 'flow') {
+            topLevelUiPrefs.topbarMode = 'full';
+            topLevelUiPrefs.panelDockMode = 'popover';
+          }
+        }
+      }
+      if (typeof payload.hideTopbar === 'boolean') {
+        topLevelUiPrefs.hideTopbar = payload.hideTopbar;
+        if (!hasExplicitTopbarMode) {
+          if (payload.hideTopbar) {
+            topLevelUiPrefs.topbarMode = 'hidden';
+          } else if (topLevelUiPrefs.topbarMode === 'hidden' || existingTopbarMode === 'hidden') {
+            topLevelUiPrefs.topbarMode = 'full';
+          }
+        }
+      }
+      const hasExplicitQuickMenuStyle = typeof payload.quickMenuStyle === 'string' && validQuickMenuStyles.has(payload.quickMenuStyle);
+      if (hasExplicitQuickMenuStyle) {
+        topLevelUiPrefs.quickMenuStyle = payload.quickMenuStyle;
+      }
+      let radialSwitchUpdated = false;
+      if (typeof payload.radialOrbEnabled === 'boolean' || typeof payload.floatingOrbHidden === 'boolean') {
+        const orbEnabled = typeof payload.radialOrbEnabled === 'boolean'
+          ? payload.radialOrbEnabled
+          : !payload.floatingOrbHidden;
+        topLevelUiPrefs.radialOrbEnabled = orbEnabled;
+        topLevelUiPrefs.floatingOrbHidden = !orbEnabled;
+        radialSwitchUpdated = true;
+      }
+      if (typeof payload.radialTopbarEnabled === 'boolean') {
+        topLevelUiPrefs.radialTopbarEnabled = payload.radialTopbarEnabled;
+        radialSwitchUpdated = true;
+      }
+      if (typeof payload.radialBottombarEnabled === 'boolean') {
+        topLevelUiPrefs.radialBottombarEnabled = payload.radialBottombarEnabled;
+        radialSwitchUpdated = true;
+      }
+      if (radialSwitchUpdated && !hasExplicitQuickMenuStyle) {
+        const prevUi = settings.uiPreferences || {};
+        const prevLegacy = validQuickMenuStyles.has(prevUi.quickMenuStyle) ? prevUi.quickMenuStyle : 'classic';
+        const effOrb = topLevelUiPrefs.radialOrbEnabled !== undefined
+          ? topLevelUiPrefs.radialOrbEnabled
+          : (typeof prevUi.radialOrbEnabled === 'boolean' ? prevUi.radialOrbEnabled : (typeof prevUi.floatingOrbHidden === 'boolean' ? !prevUi.floatingOrbHidden : prevLegacy === 'floating'));
+        const effTop = topLevelUiPrefs.radialTopbarEnabled !== undefined
+          ? topLevelUiPrefs.radialTopbarEnabled
+          : (typeof prevUi.radialTopbarEnabled === 'boolean' ? prevUi.radialTopbarEnabled : prevLegacy === 'topbar');
+        const effBot = topLevelUiPrefs.radialBottombarEnabled !== undefined
+          ? topLevelUiPrefs.radialBottombarEnabled
+          : (typeof prevUi.radialBottombarEnabled === 'boolean' ? prevUi.radialBottombarEnabled : prevLegacy === 'bottombar');
+        topLevelUiPrefs.quickMenuStyle = effOrb ? 'floating' : (effTop ? 'topbar' : (effBot ? 'bottombar' : 'classic'));
+      }
+      if (payload.radialOrbPos && typeof payload.radialOrbPos === 'object'
+        && Number.isFinite(Number(payload.radialOrbPos.x)) && Number.isFinite(Number(payload.radialOrbPos.y))) {
+        topLevelUiPrefs.radialOrbPos = {
+          x: Math.round(Number(payload.radialOrbPos.x)),
+          y: Math.round(Number(payload.radialOrbPos.y))
+        };
+      } else if (payload.radialOrbPos === null) {
+        topLevelUiPrefs.radialOrbPos = null;
+      }
+      if (typeof payload.quotaBadgeWindowMode === 'string' && validQuotaWindowModes.has(payload.quotaBadgeWindowMode)) {
+        topLevelUiPrefs.quotaBadgeWindowMode = payload.quotaBadgeWindowMode;
+      }
+      if (typeof payload.panelLanguage === 'string' && validPanelLanguages.has(payload.panelLanguage)) {
+        topLevelUiPrefs.panelLanguage = payload.panelLanguage;
+      }
+      if (typeof payload.showCliButton === 'boolean') {
+        topLevelUiPrefs.showCliButton = payload.showCliButton;
+      }
+      if (typeof payload.sidecarChinese === 'boolean') {
+        topLevelUiPrefs.sidecarChinese = payload.sidecarChinese;
+      }
+      if (typeof payload.showTurnFooterStats === 'boolean') {
+        topLevelUiPrefs.showTurnFooterStats = payload.showTurnFooterStats;
+      }
+      if (typeof payload.showComposerQuotaSummary === 'boolean') {
+        topLevelUiPrefs.showComposerQuotaSummary = payload.showComposerQuotaSummary;
+      }
+      if (typeof payload.simplifiedModelPickerEnabled === 'boolean') {
+        topLevelUiPrefs.simplifiedModelPickerEnabled = payload.simplifiedModelPickerEnabled;
+      }
+      if (typeof payload.nextPromptEnabled === 'boolean') {
+        topLevelUiPrefs.nextPromptEnabled = payload.nextPromptEnabled;
+      }
+      if (typeof payload.cliAccountEmail === 'string') {
+        topLevelUiPrefs.cliAccountEmail = payload.cliAccountEmail.trim() || null;
+      } else if (payload.cliAccountEmail === null) {
+        topLevelUiPrefs.cliAccountEmail = null;
+      }
+      if (payload.auxViewTab === 'plugin' || payload.auxViewTab === 'browser') {
+        topLevelUiPrefs.auxViewTab = payload.auxViewTab;
+      }
+      if (typeof payload.auxCollapsed === 'boolean') {
+        topLevelUiPrefs.auxCollapsed = payload.auxCollapsed;
+      }
+      if (payload.auxWidthPx !== undefined) {
+        const aw = Number(payload.auxWidthPx);
+        if (payload.auxWidthPx === null) {
+          topLevelUiPrefs.auxWidthPx = null;
+        } else if (Number.isFinite(aw) && aw >= 260 && aw <= 1200) {
+          topLevelUiPrefs.auxWidthPx = Math.round(aw);
+        }
+      }
+      const rawViewPrefs = (payload.defaultViewPrefs && typeof payload.defaultViewPrefs === 'object' && !Array.isArray(payload.defaultViewPrefs))
+        ? payload.defaultViewPrefs
+        : ((payload.uiPreferences?.defaultViewPrefs && typeof payload.uiPreferences.defaultViewPrefs === 'object' && !Array.isArray(payload.uiPreferences.defaultViewPrefs))
+          ? payload.uiPreferences.defaultViewPrefs
+          : null);
+      if (rawViewPrefs) {
+        const mergedRaw = {
+          ...(settings.uiPreferences?.defaultViewPrefs || {}),
+          ...rawViewPrefs
+        };
+        const sanitizedViews = sanitizeDefaultViewPrefs(mergedRaw, topLevelUiPrefs.savedHeatView || settings.uiPreferences?.savedHeatView);
+        topLevelUiPrefs.defaultViewPrefs = sanitizedViews;
+        topLevelUiPrefs.savedHeatView = sanitizedViews.heatView;
+      }
+      const rawCockpitLayout = payload.sessionCockpitLayout !== undefined
+        ? payload.sessionCockpitLayout
+        : payload.uiPreferences?.sessionCockpitLayout;
+      if (rawCockpitLayout !== undefined) {
+        const cleanLayout = sanitizeSessionCockpitLayout(rawCockpitLayout);
+        if (cleanLayout) {
+          topLevelUiPrefs.sessionCockpitLayout = cleanLayout;
+        } else if (rawCockpitLayout === null) {
+          topLevelUiPrefs.sessionCockpitLayout = null;
+        }
+      }
+      const rawObjUiPrefs = (payload.uiPreferences && typeof payload.uiPreferences === 'object' && !Array.isArray(payload.uiPreferences))
+        ? { ...payload.uiPreferences }
+        : null;
+      if (rawObjUiPrefs && 'showCliButton' in rawObjUiPrefs) {
+        rawObjUiPrefs.showCliButton = rawObjUiPrefs.showCliButton === true;
+      }
+      if (rawObjUiPrefs && 'sidecarChinese' in rawObjUiPrefs) {
+        rawObjUiPrefs.sidecarChinese = rawObjUiPrefs.sidecarChinese !== false;
+      }
+      const incomingUiPrefs = rawObjUiPrefs
+        ? { ...rawObjUiPrefs, ...topLevelUiPrefs }
+        : (Object.keys(topLevelUiPrefs).length > 0 ? topLevelUiPrefs : null);
+
+      if (incomingUiPrefs) {
+        if (incomingUiPrefs.autoCompactEnabled !== undefined && typeof incomingUiPrefs.autoCompactEnabled !== 'boolean') {
+          return { ok: false, error: '无效的自动压缩开关' };
+        }
+        if (incomingUiPrefs.autoCompactThreshold !== undefined && (!Number.isInteger(incomingUiPrefs.autoCompactThreshold)
+          || incomingUiPrefs.autoCompactThreshold < 50 || incomingUiPrefs.autoCompactThreshold > 99)) {
+          return { ok: false, error: '自动压缩阈值必须为 50 到 99 的整数' };
+        }
+        if (incomingUiPrefs.panelLanguage !== undefined && !validPanelLanguages.has(incomingUiPrefs.panelLanguage)) {
+          delete incomingUiPrefs.panelLanguage;
+        }
+        if (incomingUiPrefs.defaultViewPrefs && !topLevelUiPrefs.defaultViewPrefs) {
+          incomingUiPrefs.defaultViewPrefs = sanitizeDefaultViewPrefs(incomingUiPrefs.defaultViewPrefs, incomingUiPrefs.savedHeatView || settings.uiPreferences?.savedHeatView);
+        }
+        if (incomingUiPrefs.sessionCockpitLayout && !topLevelUiPrefs.sessionCockpitLayout) {
+          const cleanUiLayout = sanitizeSessionCockpitLayout(incomingUiPrefs.sessionCockpitLayout);
+          if (cleanUiLayout) incomingUiPrefs.sessionCockpitLayout = cleanUiLayout;
+          else delete incomingUiPrefs.sessionCockpitLayout;
+        }
+        const nextUi = {
+          ...(settings.uiPreferences || {}),
+          ...incomingUiPrefs,
+          updatedAt: new Date().toISOString()
+        };
+        if (nextUi.restartVerification === null) {
+          delete nextUi.restartVerification;
+        }
+        if (nextUi.sessionCockpitLayout === null) {
+          delete nextUi.sessionCockpitLayout;
+        }
+        if (nextUi.preRestartSnapshot === null) {
+          delete nextUi.preRestartSnapshot;
+        }
+        settings.uiPreferences = nextUi;
+      }
+
+      if (!settings.contextPreferences || typeof settings.contextPreferences !== 'object') {
+        settings.contextPreferences = {};
+      }
+
+      if (Array.isArray(payload.clearContextPreferences)) {
+        for (const rawKey of payload.clearContextPreferences) {
+          if (typeof rawKey !== 'string' || !rawKey.trim()) continue;
+          const kNorm = rawKey.trim().toLowerCase();
+          delete settings.contextPreferences[kNorm];
+          const resolvedK = resolveStableModelId(rawKey);
+          if (resolvedK) delete settings.contextPreferences[resolvedK];
+        }
+      }
+
+      if (payload.clearContextPreference === true) {
+        const rawTargetModel = payload.productKey || payload.modelId || payload.contextPreference?.productKey || payload.contextPreference?.modelId;
+        if (!rawTargetModel || typeof rawTargetModel !== 'string' || !rawTargetModel.trim()) {
+          return { ok: false, error: '恢复模型默认偏好时缺少模型标识' };
+        }
+        const trimmed = rawTargetModel.trim().toLowerCase();
+        delete settings.contextPreferences[trimmed];
+        if (!trimmed.startsWith('product:')) {
+          const stableKey = resolveStableModelId(rawTargetModel);
+          if (stableKey) delete settings.contextPreferences[stableKey];
+        }
+      } else if (payload.contextPreference !== undefined) {
+        const cp = payload.contextPreference;
+        if (!cp || typeof cp !== 'object' || Array.isArray(cp)) {
+          return { ok: false, error: '无效的模型上下文偏好参数格式' };
+        }
+        const isProd = cp.scope === 'product' || (typeof cp.productKey === 'string' && cp.productKey.trim());
+        const idField = isProd ? (cp.productKey || cp.modelId) : cp.modelId;
+        if (!idField || typeof idField !== 'string' || !idField.trim()) {
+          return { ok: false, error: '按模型保存偏好时必须提供模型标识' };
+        }
+        const modeRaw = String(cp.mode || 'default').trim().toLowerCase();
+        if (modeRaw !== 'default' && modeRaw !== 'fixed' && modeRaw !== 'dynamic') {
+          return { ok: false, error: `不支持的上下文偏好模式: ${cp.mode}` };
+        }
+        if (modeRaw === 'fixed') {
+          const valCheck = validateContextLimit(cp.limitTokens);
+          if (!valCheck.ok) {
+            return { ok: false, error: valCheck.error };
+          }
+        }
+        const sanitizedPref = sanitizeContextPreferenceEntry({
+          ...cp,
+          modelId: idField,
+          mode: modeRaw,
+          updatedAt: new Date().toISOString()
+        });
+        if (!sanitizedPref) {
+          return { ok: false, error: '模型上下文偏好参数校验失败' };
+        }
+        if (Array.isArray(cp.clearLegacyKeys)) {
+          for (const lk of cp.clearLegacyKeys) {
+            if (typeof lk !== 'string' || !lk.trim()) continue;
+            delete settings.contextPreferences[lk.trim().toLowerCase()];
+            const rk = resolveStableModelId(lk);
+            if (rk) delete settings.contextPreferences[rk];
+          }
+        }
+        settings.contextPreferences[sanitizedPref.modelId] = sanitizedPref;
+      }
+
+      if (payload.contextScopeMode === 'unified' || payload.contextScopeMode === 'per_model') {
+        settings.contextScopeMode = payload.contextScopeMode;
+      }
+      if (payload.contextUnifiedPreference !== undefined) {
+        if (payload.contextUnifiedPreference === null) {
+          delete settings.contextUnifiedPreference;
+        } else if (typeof payload.contextUnifiedPreference === 'object') {
+          const sanitizedUnified = sanitizeContextPreferenceEntry({
+            ...payload.contextUnifiedPreference,
+            modelId: 'unified',
+            updatedAt: new Date().toISOString()
+          });
+          if (sanitizedUnified) {
+            settings.contextUnifiedPreference = sanitizedUnified;
+          }
+        }
+      }
+
+      delete settings.recoveredFromCorruption;
+      settings.updatedAt = new Date().toISOString();
+      const writeRes = saveCustomPlanSettingsDetailed(settings, targetDir);
+      if (!writeRes.ok) {
+        return { ok: false, error: writeRes.error || '配置落盘失败' };
+      }
+      return { ok: true, settings, key, writeRes };
     });
-    if (!sanitizedPref) {
-      return { ok: false, error: '模型上下文偏好参数校验失败' };
-    }
-    if (Array.isArray(cp.clearLegacyKeys)) {
-      for (const lk of cp.clearLegacyKeys) {
-        if (typeof lk !== 'string' || !lk.trim()) continue;
-        delete settings.contextPreferences[lk.trim().toLowerCase()];
-        const rk = resolveStableModelId(lk);
-        if (rk) delete settings.contextPreferences[rk];
-      }
-    }
-    settings.contextPreferences[sanitizedPref.modelId] = sanitizedPref;
+  } catch (lockErr) {
+    return { ok: false, error: lockErr?.message || '获取配置写锁失败' };
   }
 
-  if (payload.contextScopeMode === 'unified' || payload.contextScopeMode === 'per_model') {
-    settings.contextScopeMode = payload.contextScopeMode;
+  if (!lockOutcome || !lockOutcome.ok) {
+    return lockOutcome || { ok: false, error: '配置落盘失败' };
   }
-  if (payload.contextUnifiedPreference !== undefined) {
-    if (payload.contextUnifiedPreference === null) {
-      delete settings.contextUnifiedPreference;
-    } else if (typeof payload.contextUnifiedPreference === 'object') {
-      const sanitizedUnified = sanitizeContextPreferenceEntry({
-        ...payload.contextUnifiedPreference,
-        modelId: 'unified',
-        updatedAt: new Date().toISOString()
-      });
-      if (sanitizedUnified) {
-        settings.contextUnifiedPreference = sanitizedUnified;
-      }
-    }
-  }
-
-  delete settings.recoveredFromCorruption;
-  settings.updatedAt = new Date().toISOString();
-  const writeRes = saveCustomPlanSettingsDetailed(settings, targetDir);
-  if (!writeRes.ok) {
-    return { ok: false, error: writeRes.error || '配置落盘失败' };
-  }
+  const { settings, key, writeRes } = lockOutcome;
 
   const activeCustom = resolveAccountCustomPlan(settings, key === 'default' ? null : key);
   const baseLive = cachedTokenHistory?.rawPlanStatus || cachedTokenHistory?.planStatus || null;

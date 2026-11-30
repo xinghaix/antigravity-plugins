@@ -731,7 +731,11 @@ async function persistSettingsToHost(payload = {}) {
     if (payload.clearPlan) {
       lastSavedCustomPlan = null;
       if (typeof window !== 'undefined') {
-        window.__AGContextMeterSettings = { ok: true, customPlan: null };
+        window.__AGContextMeterSettings = {
+          ...(window.__AGContextMeterSettings || {}),
+          ok: true,
+          customPlan: null
+        };
       }
       try {
         if (email && email !== 'default') localStorage?.removeItem('ag_custom_plan_' + String(email).toLowerCase());
@@ -741,7 +745,11 @@ async function persistSettingsToHost(payload = {}) {
       const savedPlan = res.customPlan || customObj;
       lastSavedCustomPlan = { ...savedPlan };
       if (typeof window !== 'undefined') {
-        window.__AGContextMeterSettings = { ok: true, customPlan: { ...savedPlan } };
+        window.__AGContextMeterSettings = {
+          ...(window.__AGContextMeterSettings || {}),
+          ok: true,
+          customPlan: { ...savedPlan }
+        };
       }
       try {
         const jsonStr = JSON.stringify(savedPlan);
@@ -993,7 +1001,10 @@ function applyDirectCountrySelection(newCountryVal) {
   });
 
   applyCustomPlanObjectLocally(customObj, email);
-  void persistSettingsToHost({ email, customPlan: customObj });
+  const hostCustomObj = cleanCountry
+    ? customObj
+    : { ...customObj, accountRegion: null, country: null };
+  void persistSettingsToHost({ email, customPlan: hostCustomObj });
 }
 
 // 用户单独修改「订阅币种」：独立更新结算币种与符号，严格保持账号所在地区和订阅国家不变
@@ -1962,10 +1973,20 @@ el('btn-custom-plan-save')?.addEventListener('click', () => {
     delete customObj.subscriptionRegion;
     delete customObj.region;
   }
+  if (!acqName) {
+    delete customObj.acquisitionSourceName;
+  }
+
+  const hostCustomObj = {
+    ...customObj,
+    ...(!countryVal ? { accountRegion: null, country: null } : {}),
+    ...(!reg ? { subscriptionCountry: null, subscriptionRegion: null, region: null } : {}),
+    ...(!acqName ? { acquisitionSourceName: null } : {})
+  };
 
   applyCustomPlanObjectLocally(customObj, email);
   togglePlanCustomForm(false);
-  void persistSettingsToHost({ email, customPlan: customObj });
+  void persistSettingsToHost({ email, customPlan: hostCustomObj });
 });
 
 el('btn-custom-plan-clear')?.addEventListener('click', () => {

@@ -18,7 +18,7 @@ const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
 const { getStateDir } = require('./asar-engine');
-const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
+const { loadModulesConfig, mutateModulesConfig } = require('./modules-config');
 
 const HOOK_NAME = 'post-compact-rehydrate';
 const SCRIPT_FILENAME = 'rehydrate_after_compact.py';
@@ -511,24 +511,24 @@ function readRehydrateModuleState(options = {}) {
 
 function writeRehydrateModuleState(patch, options = {}) {
   const cfgOpts = getRehydrateCfgOpts(options);
-  const cfg = loadModulesConfig(cfgOpts);
-  if (cfg && cfg.__configCorrupted) {
-    throw new Error(CORRUPT_MODULES_CFG_ERR);
-  }
-  if (!cfg.modules) cfg.modules = {};
-  cfg.modules.rehydrate = {
-    enabled: false,
-    managed: false,
-    baselineCaptured: false,
-    hadPreexistingHook: false,
-    preexistingHook: null,
-    hadPreexistingScript: false,
-    preexistingScriptBackupPath: null,
-    ...(cfg.modules.rehydrate || {}),
-    ...patch,
-    lastUpdated: new Date().toISOString()
-  };
-  saveModulesConfig(cfg, cfgOpts);
+  mutateModulesConfig((cfg) => {
+    if (cfg && cfg.__configCorrupted) {
+      throw new Error(CORRUPT_MODULES_CFG_ERR);
+    }
+    if (!cfg.modules) cfg.modules = {};
+    cfg.modules.rehydrate = {
+      enabled: false,
+      managed: false,
+      baselineCaptured: false,
+      hadPreexistingHook: false,
+      preexistingHook: null,
+      hadPreexistingScript: false,
+      preexistingScriptBackupPath: null,
+      ...(cfg.modules.rehydrate || {}),
+      ...patch,
+      lastUpdated: new Date().toISOString()
+    };
+  }, cfgOpts);
 }
 
 function isPluginManagedHookEntry(entry) {

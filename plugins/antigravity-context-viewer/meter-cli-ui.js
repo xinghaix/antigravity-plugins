@@ -1266,11 +1266,18 @@ function renderDashboardHtml(initialData = {}) {
       }
     };
 
+    try {
+      const savedTheme = localStorage.getItem('ag_cli_ui_theme');
+      if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'auto') {
+        document.documentElement.setAttribute('data-theme', savedTheme);
+      }
+    } catch {}
     document.getElementById('btn-refresh').onclick = loadData;
     document.getElementById('btn-toggle-theme').onclick = () => {
       const cur = document.documentElement.getAttribute('data-theme') || 'dark';
       const next = cur === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('ag_cli_ui_theme', next); } catch {}
     };
 
     loadData();
@@ -1528,6 +1535,7 @@ async function startCliUiServer(options = {}) {
                 limitTokens: parsed.limitTokens ? Number(parsed.limitTokens) : null,
                 clear: Boolean(parsed.clear),
                 syncCliSettings: parsed.syncCliSettings !== false,
+                agDir: options.agDir,
                 stateDir: options.stateDir,
                 agCliDir: options.agCliDir
               });

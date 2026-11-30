@@ -78,6 +78,7 @@ const testFiles = [
   'meter-v092-batch01-followup.test.js',
   'meter-host-settings-browser.test.js',
   'sidecar-live.test.js',
+  'meter-settings-persistence.test.js',
 ];
 
 for (const tf of testFiles) {

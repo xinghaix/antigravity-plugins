@@ -5,6 +5,18 @@ const path = require('path');
 const { fileURLToPath } = require('url');
 const { spawn, spawnSync, execFile } = require('child_process');
 const { buildCliProxyEnv } = require('./meter-proxy');
+const { isIsolatedTestPath } = require('./asar-engine');
+
+function resolveLauncherSettingsTargetOpts(options = {}) {
+  if (options.agDir) return { agDir: options.agDir };
+  if (options.stateDir && (isIsolatedTestPath(options.stateDir) || fs.existsSync(path.join(options.stateDir, 'custom_plan_v1.json')))) {
+    return { stateDir: options.stateDir };
+  }
+  if (options.homeDir) {
+    return { agDir: path.join(options.homeDir, '.gemini', 'antigravity') };
+  }
+  return {};
+}
 
 const windowsTerminalPlacement = `
 using System;
@@ -705,7 +717,7 @@ async function resolveCliAccountProfile(accountQuery, options = {}) {
   if (!targetAccount) {
     try {
       const { getPluginSettings } = require('./meter-collector');
-      const settingsSnap = getPluginSettings({ stateDir: options.stateDir });
+      const settingsSnap = getPluginSettings(resolveLauncherSettingsTargetOpts(options));
       if (settingsSnap?.cliAccountEmail) {
         targetAccount = settingsSnap.cliAccountEmail;
       }
@@ -843,7 +855,7 @@ async function launchCliSession(options = {}, ownerHwnd = 0) {
   let modelContextPreference = null;
   try {
     const { getPluginSettings } = require('./meter-collector');
-    const settingsSnap = getPluginSettings({ stateDir: options.stateDir });
+    const settingsSnap = getPluginSettings(resolveLauncherSettingsTargetOpts(options));
     const prefs = settingsSnap?.contextPreferences || {};
     const mLower = model.toLowerCase();
     for (const [k, pref] of Object.entries(prefs)) {

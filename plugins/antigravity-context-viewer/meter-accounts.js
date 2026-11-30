@@ -16,6 +16,7 @@ const { URL } = require('url');
 const { execFileSync, spawnSync } = require('child_process');
 
 const { getStateDir, getAppDataDir } = require('./asar-engine');
+const { safeWriteJsonSync, withFileLockSync } = require('./meter-storage');
 const { buildModelQuotaSnapshot, selectPrimaryQuotaBucket, getModelPoolKey, getSharedQuotaGroupKey } = require('./meter-core');
 const {
   applyProxyEnvironment,
@@ -622,9 +623,12 @@ function ensureDir(dirPath) {
 
 function atomicWriteJson(filePath, obj) {
   ensureDir(path.dirname(filePath));
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(obj, null, 2), 'utf8');
-  fs.renameSync(tmpPath, filePath);
+  const res = safeWriteJsonSync(filePath, obj, {
+    validate: (data) => Boolean(data && typeof data === 'object')
+  });
+  if (!res.ok) {
+    throw new Error(res.error || `写入 JSON 文件失败: ${filePath}`);
+  }
 }
 
 function readJsonSafe(filePath, fallback = null) {
@@ -1827,8 +1831,26 @@ function createAccountsManager(options = {}) {
     return clean;
   }
 
+  let storeLockDepth = 0;
+
+  function withStoreLock(fn) {
+    if (storeLockDepth > 0) {
+      return fn();
+    }
+    return withFileLockSync(storePath, () => {
+      storeLockDepth += 1;
+      try {
+        return fn();
+      } finally {
+        storeLockDepth -= 1;
+      }
+    });
+  }
+
   function saveStore(store) {
-    atomicWriteJson(storePath, store);
+    withStoreLock(() => {
+      atomicWriteJson(storePath, store);
+    });
   }
 
   function acquireSimpleLock(lockPath, ttlMs = 15000) {
@@ -3453,66 +3475,68 @@ function createAccountsManager(options = {}) {
     // =========================================================================
 
     function updateAutoSwitchConfig(patch = {}) {
-      const store = loadStore();
-      const prev = store.autoSwitch || DEFAULT_AUTO_SWITCH_CONFIG;
-      const prevEnabled = Boolean(prev.enabled);
-      const next = {
-        ...prev,
-        enabled: patch.enabled !== undefined ? Boolean(patch.enabled) : prev.enabled,
-        metricMode: patch.metricMode === 'used_pct' ? 'used_pct' : (patch.metricMode === 'remaining_pct' ? 'remaining_pct' : prev.metricMode),
-        poolKey: patch.poolKey ? String(patch.poolKey).trim() : prev.poolKey,
-        windowKey: ['primary', '5h', '7d', '24h'].includes(patch.windowKey) ? patch.windowKey : prev.windowKey,
-        thresholdPct: patch.thresholdPct !== undefined && Number.isFinite(Number(patch.thresholdPct)) ? Math.max(1, Math.min(95, Number(patch.thresholdPct))) : prev.thresholdPct,
-        debounceSec: patch.debounceSec !== undefined && Number.isFinite(Number(patch.debounceSec)) ? Math.max(0, Math.min(300, Number(patch.debounceSec))) : prev.debounceSec,
-        cooldownSec: patch.cooldownSec !== undefined && Number.isFinite(Number(patch.cooldownSec)) ? Math.max(10, Math.min(3600, Number(patch.cooldownSec))) : prev.cooldownSec,
-        waitUntilIdle: patch.waitUntilIdle !== undefined ? Boolean(patch.waitUntilIdle) : prev.waitUntilIdle,
-        strategy: patch.strategy === 'candidate_order' ? 'candidate_order' : (patch.strategy === 'highest_quota' ? 'highest_quota' : prev.strategy),
-        candidates: Array.isArray(patch.candidates)
-          ? Array.from(new Set(patch.candidates.map(normalizeEmail).filter(Boolean)))
-          : prev.candidates
-      };
-      const targetCheck = validateAutoSwitchQuotaTarget(next.poolKey, next.windowKey);
-      if (next.enabled && !targetCheck.valid) {
-        // 保留原有配置与候选账号，但阻止旧规则进入监控状态
-        store.autoSwitchStatus = {
-          ...(store.autoSwitchStatus || {}),
-          state: 'blocked_legacy_rule',
-          blockedReason: 'legacy_rule_needs_migration',
-          blockedMeta: { poolKey: next.poolKey, windowKey: next.windowKey },
-          needsRuleMigration: true
+      return withStoreLock(() => {
+        const store = loadStore();
+        const prev = store.autoSwitch || DEFAULT_AUTO_SWITCH_CONFIG;
+        const prevEnabled = Boolean(prev.enabled);
+        const next = {
+          ...prev,
+          enabled: patch.enabled !== undefined ? Boolean(patch.enabled) : prev.enabled,
+          metricMode: patch.metricMode === 'used_pct' ? 'used_pct' : (patch.metricMode === 'remaining_pct' ? 'remaining_pct' : prev.metricMode),
+          poolKey: patch.poolKey ? String(patch.poolKey).trim() : prev.poolKey,
+          windowKey: ['primary', '5h', '7d', '24h'].includes(patch.windowKey) ? patch.windowKey : prev.windowKey,
+          thresholdPct: patch.thresholdPct !== undefined && Number.isFinite(Number(patch.thresholdPct)) ? Math.max(1, Math.min(95, Number(patch.thresholdPct))) : prev.thresholdPct,
+          debounceSec: patch.debounceSec !== undefined && Number.isFinite(Number(patch.debounceSec)) ? Math.max(0, Math.min(300, Number(patch.debounceSec))) : prev.debounceSec,
+          cooldownSec: patch.cooldownSec !== undefined && Number.isFinite(Number(patch.cooldownSec)) ? Math.max(10, Math.min(3600, Number(patch.cooldownSec))) : prev.cooldownSec,
+          waitUntilIdle: patch.waitUntilIdle !== undefined ? Boolean(patch.waitUntilIdle) : prev.waitUntilIdle,
+          strategy: patch.strategy === 'candidate_order' ? 'candidate_order' : (patch.strategy === 'highest_quota' ? 'highest_quota' : prev.strategy),
+          candidates: Array.isArray(patch.candidates)
+            ? Array.from(new Set(patch.candidates.map(normalizeEmail).filter(Boolean)))
+            : prev.candidates
         };
-        debounceState.clear();
+        const targetCheck = validateAutoSwitchQuotaTarget(next.poolKey, next.windowKey);
+        if (next.enabled && !targetCheck.valid) {
+          // 保留原有配置与候选账号，但阻止旧规则进入监控状态
+          store.autoSwitchStatus = {
+            ...(store.autoSwitchStatus || {}),
+            state: 'blocked_legacy_rule',
+            blockedReason: 'legacy_rule_needs_migration',
+            blockedMeta: { poolKey: next.poolKey, windowKey: next.windowKey },
+            needsRuleMigration: true
+          };
+          debounceState.clear();
+          saveStore(store);
+          return {
+            ok: false,
+            reason: 'legacy_rule_needs_migration',
+            error: '当前规则使用了旧版监控池或未指定周期，请先从四项具体监控额度中选择一项并保存',
+            autoSwitch: store.autoSwitch,
+            autoSwitchStatus: store.autoSwitchStatus
+          };
+        }
+        const ruleChanged = prev.poolKey !== next.poolKey
+          || prev.windowKey !== next.windowKey
+          || prev.metricMode !== next.metricMode
+          || prev.thresholdPct !== next.thresholdPct
+          || JSON.stringify(prev.candidates || []) !== JSON.stringify(next.candidates || []);
+        store.autoSwitch = next;
+        if (!next.enabled) {
+          store.autoSwitchStatus.state = 'disabled';
+          store.autoSwitchStatus.blockedReason = null;
+          store.autoSwitchStatus.blockedMeta = null;
+          store.autoSwitchStatus.needsRuleMigration = !targetCheck.valid;
+          debounceState.clear();
+        } else if (!prevEnabled || ruleChanged || store.autoSwitchStatus.state === 'blocked_legacy_rule') {
+          store.autoSwitchStatus.state = 'watching';
+          store.autoSwitchStatus.lastError = null;
+          store.autoSwitchStatus.blockedReason = null;
+          store.autoSwitchStatus.blockedMeta = null;
+          store.autoSwitchStatus.needsRuleMigration = false;
+          debounceState.clear();
+        }
         saveStore(store);
-        return {
-          ok: false,
-          reason: 'legacy_rule_needs_migration',
-          error: '当前规则使用了旧版监控池或未指定周期，请先从四项具体监控额度中选择一项并保存',
-          autoSwitch: store.autoSwitch,
-          autoSwitchStatus: store.autoSwitchStatus
-        };
-      }
-      const ruleChanged = prev.poolKey !== next.poolKey
-        || prev.windowKey !== next.windowKey
-        || prev.metricMode !== next.metricMode
-        || prev.thresholdPct !== next.thresholdPct
-        || JSON.stringify(prev.candidates || []) !== JSON.stringify(next.candidates || []);
-      store.autoSwitch = next;
-      if (!next.enabled) {
-        store.autoSwitchStatus.state = 'disabled';
-        store.autoSwitchStatus.blockedReason = null;
-        store.autoSwitchStatus.blockedMeta = null;
-        store.autoSwitchStatus.needsRuleMigration = !targetCheck.valid;
-        debounceState.clear();
-      } else if (!prevEnabled || ruleChanged || store.autoSwitchStatus.state === 'blocked_legacy_rule') {
-        store.autoSwitchStatus.state = 'watching';
-        store.autoSwitchStatus.lastError = null;
-        store.autoSwitchStatus.blockedReason = null;
-        store.autoSwitchStatus.blockedMeta = null;
-        store.autoSwitchStatus.needsRuleMigration = false;
-        debounceState.clear();
-      }
-      saveStore(store);
-      return { ok: true, autoSwitch: next, autoSwitchStatus: store.autoSwitchStatus };
+        return { ok: true, autoSwitch: next, autoSwitchStatus: store.autoSwitchStatus };
+      });
     }
 
   /**

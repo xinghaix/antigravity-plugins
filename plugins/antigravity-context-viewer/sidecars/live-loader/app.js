@@ -129,8 +129,10 @@
 
   const state = {
     lang: 'zh',
+    langInitialized: false,
     tab: 'context',
     autoRefresh: true,
+    autoRefreshInitialized: false,
     timerId: null,
     summaryTimerId: null,
     loading: false,
@@ -175,8 +177,18 @@
     if (state.lastTheme !== nextTheme) {
       state.lastTheme = nextTheme;
       try {
-        if (window.__AGContextMeter?.setTheme) {
-          window.__AGContextMeter.setTheme(nextTheme);
+        const meter = window.__AGContextMeter;
+        if (meter) {
+          const savedMode = typeof meter.getThemeMode === 'function'
+            ? meter.getThemeMode()
+            : (state.data?.settings?.themeMode || 'auto');
+          if (savedMode === 'light' || savedMode === 'dark') {
+            // 用户显式固定了浅色/深色主题，宿主主题变化不得覆盖
+          } else if (typeof meter.syncHostTheme === 'function') {
+            meter.syncHostTheme(nextTheme);
+          } else if (typeof meter.setTheme === 'function') {
+            meter.setTheme(nextTheme);
+          }
         }
       } catch { }
     }
@@ -235,7 +247,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.3-3',
+      version: '0.9.3-4',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -347,9 +359,6 @@
 
     if (window.__AGContextMeter) {
       syncTheme();
-      try {
-        window.__AGContextMeter.setTheme(state.lastTheme || detectHostTheme());
-      } catch { }
       if (activeConv) {
         try { window.__AGContextMeter.setSidecarRoute(activeConv); } catch { }
       }
@@ -602,20 +611,40 @@
     el.querySelectorAll('.copy-cmd').forEach((btn) => {
       btn.addEventListener('click', () => copyCommand(btn.getAttribute('data-cmd') || ''));
     });
-    $('chk-sidecar-zh')?.addEventListener('change', (ev) => saveSetting({ sidecarChinese: ev.target.checked }));
-    $('chk-show-cli')?.addEventListener('change', (ev) => saveSetting({ showCliButton: ev.target.checked }));
-    $('chk-show-composer-bar')?.addEventListener('change', (ev) => saveSetting({ showComposerQuotaSummary: ev.target.checked }));
-    $('chk-show-turn-footer')?.addEventListener('change', (ev) => saveSetting({ showTurnFooterStats: ev.target.checked }));
-    $('chk-next-prompt')?.addEventListener('change', (ev) => saveSetting({ nextPromptEnabled: ev.target.checked }));
+    const bindSettingsCheckbox = (id, key) => {
+      const node = $(id);
+      node?.addEventListener('change', (ev) => {
+        const nextVal = Boolean(ev.target.checked);
+        const prevVal = !nextVal;
+        void saveSetting({ [key]: nextVal }, {
+          revertFn: () => {
+            if (node) node.checked = prevVal;
+          }
+        });
+      });
+    };
+    bindSettingsCheckbox('chk-sidecar-zh', 'sidecarChinese');
+    bindSettingsCheckbox('chk-show-cli', 'showCliButton');
+    bindSettingsCheckbox('chk-show-composer-bar', 'showComposerQuotaSummary');
+    bindSettingsCheckbox('chk-show-turn-footer', 'showTurnFooterStats');
+    bindSettingsCheckbox('chk-next-prompt', 'nextPromptEnabled');
   }
 
-  async function saveSetting(patch) {
+  async function saveSetting(patch, opts = {}) {
     try {
       const res = await api('/api/settings', patch);
       if (state.data) state.data.settings = res.settings;
+      if (opts.syncEmbedded !== false && window.__AGContextMeter?.restoreSettingsFromHost) {
+        try { void window.__AGContextMeter.restoreSettingsFromHost({ preserveSessionView: true }); } catch { }
+      }
       toast(t('saveOk'), 'ok');
+      return true;
     } catch (err) {
+      if (typeof opts.revertFn === 'function') {
+        try { opts.revertFn(); } catch { }
+      }
       toast(err.message, 'error');
+      return false;
     }
   }
 
@@ -639,6 +668,18 @@
   }
 
   function render() {
+    if (state.data?.settings) {
+      if (!state.langInitialized && typeof state.data.settings.panelLanguage === 'string') {
+        const pl = state.data.settings.panelLanguage;
+        state.lang = pl === 'zh-TW' ? 'zh-TW' : (pl === 'en' ? 'en' : 'zh');
+        state.langInitialized = true;
+      }
+      if (!state.autoRefreshInitialized && typeof state.data.settings.sidecarAutoRefresh === 'boolean') {
+        state.autoRefresh = state.data.settings.sidecarAutoRefresh;
+        state.autoRefreshInitialized = true;
+        resetAutoTimer();
+      }
+    }
     applyStaticLabels();
     if (!state.data) return;
     if (state.data.meta?.pluginVersion) {
@@ -727,17 +768,40 @@
 
     $('btn-refresh')?.addEventListener('click', () => refresh(true));
     $('btn-lang')?.addEventListener('click', () => {
+      const prevLang = state.lang;
+      const prevMapped = prevLang === 'en' ? 'en' : (prevLang === 'zh-TW' ? 'zh-TW' : 'zh-CN');
       state.lang = state.lang === 'en' ? 'zh' : 'en';
+      state.langInitialized = true;
       const mapped = state.lang === 'en' ? 'en' : (state.lang === 'zh-TW' ? 'zh-TW' : 'zh-CN');
       if (window.__AGContextMeter?.setPanelLanguage) {
         try { void window.__AGContextMeter.setPanelLanguage(mapped, { persist: false }); } catch { }
       }
       render();
+      void saveSetting({ panelLanguage: mapped }, {
+        syncEmbedded: false,
+        revertFn: () => {
+          state.lang = prevLang;
+          if (window.__AGContextMeter?.setPanelLanguage) {
+            try { void window.__AGContextMeter.setPanelLanguage(prevMapped, { persist: false }); } catch { }
+          }
+          render();
+        }
+      });
     });
     $('btn-auto')?.addEventListener('click', () => {
+      const prevAuto = state.autoRefresh;
       state.autoRefresh = !state.autoRefresh;
+      state.autoRefreshInitialized = true;
       applyStaticLabels();
       resetAutoTimer();
+      void saveSetting({ sidecarAutoRefresh: state.autoRefresh }, {
+        syncEmbedded: false,
+        revertFn: () => {
+          state.autoRefresh = prevAuto;
+          applyStaticLabels();
+          resetAutoTimer();
+        }
+      });
     });
     $('conv-select')?.addEventListener('change', (ev) => {
       const nextId = ev.target.value || null;

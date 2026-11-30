@@ -3136,6 +3136,7 @@ async function main() {
       limitTokens: parsedLimit,
       clear: clearFlag,
       syncCliSettings: syncCli,
+      agDir: getVal('--ag-dir') || undefined,
       stateDir: getVal('--state-dir') || undefined,
       agCliDir: getVal('--cli-dir') || undefined
     });
@@ -3156,14 +3157,20 @@ async function main() {
       return idx >= 0 ? args[idx + 1] : null;
     };
     const modelArg = getVal('--model');
+    const agDirArg = getVal('--ag-dir') || undefined;
     const stateDirArg = getVal('--state-dir') || undefined;
     const cliDirArg = getVal('--cli-dir') || undefined;
     const wantJson = args.includes('--json');
     const cliBin = detectCliBinary(null);
     const cliGate = cliBin ? await analyzeBinaryAsync(cliBin) : null;
-    const settingsSnap = getPluginSettings({ stateDir: stateDirArg });
+    const statusSettingsOpts = agDirArg
+      ? { agDir: agDirArg }
+      : (stateDirArg && (isIsolatedTestPath(stateDirArg) || fs.existsSync(path.join(stateDirArg, 'custom_plan_v1.json')))
+        ? { stateDir: stateDirArg }
+        : {});
+    const settingsSnap = getPluginSettings(statusSettingsOpts);
     const resolved = modelArg
-      ? resolveCliModelContextBudget(modelArg, { stateDir: stateDirArg, agCliDir: cliDirArg })
+      ? resolveCliModelContextBudget(modelArg, { agDir: agDirArg, stateDir: stateDirArg, agCliDir: cliDirArg })
       : null;
     const report = {
       ok: true,

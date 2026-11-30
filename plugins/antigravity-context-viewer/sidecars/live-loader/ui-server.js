@@ -44,9 +44,9 @@ async function loadSidecarSdk() {
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.3-3';
+    return pkg.version || '0.9.3-4';
   } catch {
-    return '0.9.3-3';
+    return '0.9.3-4';
   }
 }
 
@@ -127,6 +127,11 @@ function sanitizeSettingsPayload(settings) {
   if (!settings || typeof settings !== 'object') return null;
   return {
     panelLanguage: settings.panelLanguage || 'zh-CN',
+    panelLanguageExplicit: settings.panelLanguageExplicit === true,
+    themeMode: settings.themeMode || null,
+    customColors: settings.customColors || null,
+    heatPreset: settings.heatPreset || null,
+    sidecarAutoRefresh: settings.sidecarAutoRefresh !== false,
     showCliButton: settings.showCliButton === true,
     sidecarChinese: settings.sidecarChinese !== false,
     showComposerQuotaSummary: settings.showComposerQuotaSummary === true,
@@ -175,6 +180,7 @@ function createDefaultDeps() {
   const sidecarLive = require(path.join(PLUGIN_ROOT, 'sidecar-live'));
   const asarEngine = require(path.join(PLUGIN_ROOT, 'asar-engine'));
   const liveHost = require(path.join(PLUGIN_ROOT, 'live-host'));
+  const modulesConfig = require(path.join(PLUGIN_ROOT, 'modules-config'));
   let autostart = null;
   try {
     autostart = require(path.join(PLUGIN_ROOT, 'autostart'));
@@ -186,6 +192,7 @@ function createDefaultDeps() {
     sidecarLive,
     asarEngine,
     liveHost,
+    modulesConfig,
     autostart
   };
 }
@@ -484,6 +491,10 @@ function createUiHandlers(options = {}) {
     if (typeof data.showComposerQuotaSummary === 'boolean') patch.showComposerQuotaSummary = data.showComposerQuotaSummary;
     if (typeof data.showTurnFooterStats === 'boolean') patch.showTurnFooterStats = data.showTurnFooterStats;
     if (typeof data.nextPromptEnabled === 'boolean') patch.nextPromptEnabled = data.nextPromptEnabled;
+    if (typeof data.sidecarAutoRefresh === 'boolean') patch.sidecarAutoRefresh = data.sidecarAutoRefresh;
+    if (typeof data.themeMode === 'string' && ['auto', 'light', 'dark'].includes(data.themeMode)) {
+      patch.themeMode = data.themeMode;
+    }
     if (typeof data.panelLanguage === 'string' && ['zh-CN', 'zh-TW', 'en'].includes(data.panelLanguage)) {
       patch.panelLanguage = data.panelLanguage;
     }
@@ -493,6 +504,16 @@ function createUiHandlers(options = {}) {
     const res = deps.collector.savePluginSettings(patch, { agDir: options.agDir });
     if (res && res.ok === false) {
       throw new Error(res.error || '保存设置失败');
+    }
+    if (typeof patch.sidecarChinese === 'boolean' && typeof deps.modulesConfig?.mutateModulesConfig === 'function') {
+      try {
+        const modStateDir = options.stateDir || deps.asarEngine?.getStateDir?.();
+        deps.modulesConfig.mutateModulesConfig((cfg) => {
+          cfg.modules.chinese.enabled = patch.sidecarChinese;
+          cfg.modules.chinese.language = patch.sidecarChinese ? 'zh-CN' : 'en';
+          cfg.modules.chinese.lastUpdated = new Date().toISOString();
+        }, modStateDir ? { stateDir: modStateDir } : {});
+      } catch { }
     }
     return {
       ok: true,
@@ -517,6 +538,7 @@ function createUiHandlers(options = {}) {
       cachedLiveHandler = liveHostMod.createLiveRequestHandler({
         api: { origin: livePrimaryOrigin, origins: Array.from(liveAllowedOrigins) },
         secret: internalSecret,
+        agDir: options.agDir || null,
         getAllowedOrigins: () => Array.from(liveAllowedOrigins),
         managed: true
       });

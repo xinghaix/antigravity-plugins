@@ -18,7 +18,7 @@ const { execFile, execFileSync, fork } = require('child_process');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const { getStateDir, isIsolatedTestPath } = require('./asar-engine');
 const contextUnlock = require('./meter-context-unlock');
-const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
+const { loadModulesConfig, mutateModulesConfig } = require('./modules-config');
 const {
   isMachO64Buffer,
   parseMachO64,
@@ -1540,16 +1540,16 @@ function saveSavedEnhancePreference(pref, options = {}) {
     return false;
   }
   try {
-    const cfg = loadModulesConfig(options);
-    const prev = cfg.modules.enhance || {};
-    const mergedBuilds = Object.assign({}, prev.targetBuilds || {}, pref.targetBuilds || {});
-    cfg.modules.enhance = {
-      promptTier: [0, 1, 2, 3, 4].includes(pref.promptTier) ? pref.promptTier : (prev.promptTier ?? null),
-      chineseTitle: typeof pref.chineseTitle === 'boolean' ? pref.chineseTitle : (typeof prev.chineseTitle === 'boolean' ? prev.chineseTitle : null),
-      lastAppliedAt: pref.lastAppliedAt || new Date().toISOString(),
-      targetBuilds: mergedBuilds
-    };
-    saveModulesConfig(cfg, options);
+    mutateModulesConfig((cfg) => {
+      const prev = cfg.modules.enhance || {};
+      const mergedBuilds = Object.assign({}, prev.targetBuilds || {}, pref.targetBuilds || {});
+      cfg.modules.enhance = {
+        promptTier: [0, 1, 2, 3, 4].includes(pref.promptTier) ? pref.promptTier : (prev.promptTier ?? null),
+        chineseTitle: typeof pref.chineseTitle === 'boolean' ? pref.chineseTitle : (typeof prev.chineseTitle === 'boolean' ? prev.chineseTitle : null),
+        lastAppliedAt: pref.lastAppliedAt || new Date().toISOString(),
+        targetBuilds: mergedBuilds
+      };
+    }, options);
     return true;
   } catch {
     return false;

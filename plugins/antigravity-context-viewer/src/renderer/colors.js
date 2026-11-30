@@ -75,25 +75,88 @@ try {
   if (savedPreset && HEAT_PRESETS[savedPreset]) heatPreset = savedPreset;
 } catch { }
 
-function saveCustomColors() {
+let customColorsSaveTimer = null;
+let customColorsSavePending = false;
+
+function flushCustomColorsHostPersist() {
+  if (customColorsSaveTimer) {
+    clearTimeout(customColorsSaveTimer);
+    customColorsSaveTimer = null;
+  }
+  if (!customColorsSavePending) return;
+  customColorsSavePending = false;
+  if (typeof saveSettingsPayloadBridge !== 'function') return;
+  const hasBridge = Boolean(
+    (typeof window !== 'undefined' && typeof window.contextMeterAPI?.saveSettings === 'function')
+    || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge())
+  );
+  if (!hasBridge) return;
+  void saveSettingsPayloadBridge({
+    customColors: { ...customColors },
+    heatPreset
+  });
+}
+
+function saveCustomColors(opts = {}) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(COLOR_STORAGE_KEY, JSON.stringify({ ...customColors, heatPreset }));
       localStorage.setItem(HEAT_PRESET_STORAGE_KEY, heatPreset);
     }
   } catch { }
+  try {
+    if (typeof window !== 'undefined' && window.__AGContextMeterSettings?.ok) {
+      window.__AGContextMeterSettings = {
+        ...window.__AGContextMeterSettings,
+        customColors: { ...customColors },
+        heatPreset,
+        uiPreferences: {
+          ...(window.__AGContextMeterSettings.uiPreferences || {}),
+          customColors: { ...customColors },
+          heatPreset
+        }
+      };
+    }
+  } catch { }
+  if (opts.persistHost === false) return;
+  try {
+    if (typeof userActionSeq === 'number') userActionSeq++;
+  } catch { }
+  customColorsSavePending = true;
+  if (opts.debounce === true && typeof setTimeout === 'function') {
+    if (customColorsSaveTimer) clearTimeout(customColorsSaveTimer);
+    customColorsSaveTimer = setTimeout(() => {
+      customColorsSaveTimer = null;
+      flushCustomColorsHostPersist();
+    }, 160);
+    return;
+  }
+  flushCustomColorsHostPersist();
 }
 
 function restoreAppearancePreferences(prefs) {
   if (!prefs || typeof prefs !== 'object') return;
+  let colorsChanged = false;
   if (prefs.customColors && typeof prefs.customColors === 'object') {
     for (const key of Object.keys(COLOR_SLOTS)) customColors[key] = normalizeHex(prefs.customColors[key]) || '';
-    if (HEAT_PRESETS[prefs.heatPreset]) heatPreset = prefs.heatPreset;
+    colorsChanged = true;
+  }
+  if (typeof prefs.heatPreset === 'string' && HEAT_PRESETS[prefs.heatPreset]) {
+    heatPreset = prefs.heatPreset;
+    colorsChanged = true;
+  }
+  if (colorsChanged) {
+    saveCustomColors({ persistHost: false });
     applyCustomColors();
   }
-  if (['auto', 'light', 'dark'].includes(prefs.themeMode) && prefs.themeMode !== currentThemeMode) {
-    currentThemeMode = prefs.themeMode;
-    applyTheme();
+  if (['auto', 'light', 'dark'].includes(prefs.themeMode)) {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', prefs.themeMode);
+    } catch { }
+    if (prefs.themeMode !== currentThemeMode) {
+      currentThemeMode = prefs.themeMode;
+      applyTheme();
+    }
   }
 }
 
@@ -330,6 +393,9 @@ function getSystemTheme() {
   try {
     const body = document.body;
     const doc = document.documentElement;
+    const docThemeAttr = doc?.dataset?.theme || (typeof doc?.getAttribute === 'function' ? doc.getAttribute('data-theme') : '');
+    if (docThemeAttr === 'light') return 'light';
+    if (docThemeAttr === 'dark') return 'dark';
     if (body?.classList?.contains('theme-light') || body?.classList?.contains('light') || doc?.classList?.contains('light') || body?.classList?.contains('vscode-light')) return 'light';
     if (body?.classList?.contains('theme-dark') || body?.classList?.contains('dark') || doc?.classList?.contains('dark') || body?.classList?.contains('vscode-dark')) return 'dark';
     if (doc?.style?.colorScheme === 'light') return 'light';
@@ -577,14 +643,14 @@ function applyCustomColors() {
   } catch { }
 }
 
-function setCustomColor(key, value) {
+function setCustomColor(key, value, opts = {}) {
   if (!Object.prototype.hasOwnProperty.call(COLOR_SLOTS, key)) return;
   const raw = value ? String(value).trim() : '';
   const norm = raw ? (normalizeHex(raw) || raw) : '';
   customColors[key] = norm;
   if (key === 'heatLow' && norm) customColors.heatLvl0 = '';
   if (key === 'heatHigh' && norm) customColors.heatLvl4 = '';
-  saveCustomColors();
+  saveCustomColors(opts);
   applyCustomColors();
 }
 
@@ -820,9 +886,20 @@ function cycleTheme() {
   else if (currentThemeMode === 'light') currentThemeMode = 'dark';
   else currentThemeMode = 'auto';
   try {
+    if (typeof userActionSeq === 'number') userActionSeq++;
+  } catch { }
+  try {
     if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', currentThemeMode);
   } catch { }
   applyTheme();
+  try {
+    if (typeof saveSettingsPayloadBridge === 'function'
+      && ((typeof window !== 'undefined' && typeof window.contextMeterAPI?.saveSettings === 'function')
+        || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge()))) {
+      void saveSettingsPayloadBridge({ themeMode: currentThemeMode });
+    }
+    if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
+  } catch { }
 }
 
 let themeObserver = null;
@@ -863,6 +940,7 @@ try {
   }
   if (typeof activeDisposers?.add === 'function') {
     activeDisposers.add(() => {
+      if (customColorsSaveTimer) { clearTimeout(customColorsSaveTimer); customColorsSaveTimer = null; }
       for (const tid of overlaySyncTimers) clearTimeout(tid);
       overlaySyncTimers.length = 0;
       if (overlayMediaCleanup) { overlayMediaCleanup(); overlayMediaCleanup = null; }
@@ -1197,7 +1275,7 @@ function updateSvFromPointer(e) {
   cpHsv.s = Math.round(s);
   cpHsv.v = Math.round(v);
   const hex = syncPickerUiFromHsv();
-  if (activePickerSlot) setCustomColor(activePickerSlot, hex);
+  if (activePickerSlot) setCustomColor(activePickerSlot, hex, { debounce: true });
 }
 
 function updateHueFromPointer(e) {
@@ -1207,7 +1285,7 @@ function updateHueFromPointer(e) {
   const h = clampNum(((e.clientX - r.left) / r.width) * 360, 0, 360);
   cpHsv.h = Math.round(h);
   const hex = syncPickerUiFromHsv();
-  if (activePickerSlot) setCustomColor(activePickerSlot, hex);
+  if (activePickerSlot) setCustomColor(activePickerSlot, hex, { debounce: true });
 }
 
 svAreaEl?.addEventListener('mousedown', e => {
@@ -1223,8 +1301,10 @@ const onPointerMove = e => {
   else if (draggingHue) updateHueFromPointer(e);
 };
 const onPointerUp = () => {
+  const wasDragging = draggingSv || draggingHue;
   draggingSv = false;
   draggingHue = false;
+  if (wasDragging) flushCustomColorsHostPersist();
 };
 try {
   window.addEventListener?.('mousemove', onPointerMove);

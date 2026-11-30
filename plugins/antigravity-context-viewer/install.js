@@ -155,31 +155,40 @@ function resolveChineseAssetPaths() {
   return { dictPath, runtimePath };
 }
 
-function getChineseLiveScript() {
+function getChineseLiveScript(opts = {}) {
   const assets = resolveChineseAssetPaths();
   if (!assets) return null;
   try {
     const dictStat = fs.statSync(assets.dictPath);
     const rtStat = fs.statSync(assets.runtimePath);
-    let brandTitle = 'english';
-    try {
-      brandTitle = loadModulesConfig()?.modules?.chinese?.brandTitle || 'english';
-    } catch {}
-    const key = `${assets.dictPath}:${dictStat.size}:${Math.trunc(dictStat.mtimeMs)}|${assets.runtimePath}:${rtStat.size}:${Math.trunc(rtStat.mtimeMs)}|${brandTitle}`;
+    const enabled = opts.enabled !== false;
+    let brandTitle = typeof opts.brandTitle === 'string' && opts.brandTitle ? opts.brandTitle : 'english';
+    if (!opts.brandTitle) {
+      try {
+        brandTitle = loadModulesConfig(opts.stateDir ? { stateDir: opts.stateDir } : {})?.modules?.chinese?.brandTitle || 'english';
+      } catch {}
+    }
+    const key = `${assets.dictPath}:${dictStat.size}:${Math.trunc(dictStat.mtimeMs)}|${assets.runtimePath}:${rtStat.size}:${Math.trunc(rtStat.mtimeMs)}|${enabled ? '1' : '0'}|${brandTitle}`;
     if (cachedChineseLive.key === key && cachedChineseLive.script) {
       return cachedChineseLive.script;
     }
     const dictContent = fs.readFileSync(assets.dictPath, 'utf8');
     const runtimeContent = fs.readFileSync(assets.runtimePath, 'utf8');
-    const cfgObj = { enabled: true, language: 'zh-CN', brandTitle };
+    const cfgObj = { enabled, language: enabled ? 'zh-CN' : 'en', brandTitle };
     const script = `(function() {
   try {
     var _cfg = ${JSON.stringify(cfgObj)};
+    var _prevCfg = (typeof window !== 'undefined' && window.__AGY_I18N_CONFIG__) || null;
+    var _wasEnabled = Boolean(_prevCfg && _prevCfg.enabled !== false && _prevCfg.language !== 'en');
+    var _nextEnabled = Boolean(_cfg.enabled !== false && _cfg.language !== 'en');
     if (typeof window !== 'undefined') window.__AGY_I18N_CONFIG__ = _cfg;
     if (typeof globalThis !== 'undefined') globalThis.__AGY_I18N_CONFIG__ = _cfg;
-    if (typeof window !== 'undefined' && window.__AGY_TRANSLATE_EL__ && window.__AGY_I18N_DATA__) {
+    if (typeof window !== 'undefined' && window.__AGY_TRANSLATE_EL__ && window.__AGY_I18N_DATA__ && _wasEnabled === _nextEnabled) {
       if (typeof window.__AGY_RUN_FULL_SCAN__ === 'function') window.__AGY_RUN_FULL_SCAN__();
       return true;
+    }
+    if (typeof window !== 'undefined' && _nextEnabled && !_wasEnabled) {
+      window.__AGY_I18N_INITIALIZED__ = false;
     }
     var _dictData = ${dictContent.trim()};
     if (typeof window !== 'undefined') window.__AGY_I18N_DATA__ = _dictData;
@@ -240,9 +249,20 @@ async function tryHotInjectDetailed(options = {}) {
       return report;
     }
 
+    const stateDir = options.stateDir || getStateDir();
+    let cachedChineseConfig = null;
+    try {
+      const modCfg = loadModulesConfig({ stateDir });
+      if (modCfg?.modules?.chinese) cachedChineseConfig = modCfg.modules.chinese;
+    } catch { }
+    const savedBrandTitle = cachedChineseConfig?.brandTitle || 'english';
+
     const onlyChinese = options.onlyChinese === true;
     const wantChinese = onlyChinese || options.injectChinese === true;
-    const chineseScript = wantChinese ? getChineseLiveScript() : null;
+    const wantBrandScript = !onlyChinese && !wantChinese && savedBrandTitle !== 'english';
+    const chineseScript = (wantChinese || wantBrandScript)
+      ? getChineseLiveScript({ enabled: wantChinese, stateDir, brandTitle: savedBrandTitle })
+      : null;
     if (onlyChinese && !chineseScript) {
       report.reason = 'chinese_assets_missing';
       return report;
@@ -252,7 +272,6 @@ async function tryHotInjectDetailed(options = {}) {
     try {
       pkgVersion = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version || null;
     } catch { }
-    const stateDir = options.stateDir || getStateDir();
     const livePath = fs.existsSync(path.join(stateDir, '.live-session.json'))
       ? path.join(stateDir, '.live-session.json')
       : path.join(__dirname, '.live-session.json');
@@ -280,15 +299,16 @@ async function tryHotInjectDetailed(options = {}) {
 
     let cachedSettings = null;
     let cachedHistory = null;
-    let cachedChineseConfig = null;
     if (!onlyChinese) {
       try {
         const { collectTokenHistoryAsync, getPluginSettings } = require('./meter-collector');
-        const { loadModulesConfig } = require('./modules-config');
-        const settingsSnap = getPluginSettings({ agDir: stateDir });
+        const settingsOpts = options.agDir
+          ? { agDir: options.agDir }
+          : (options.stateDir && (isIsolatedTestPath(options.stateDir) || fs.existsSync(path.join(options.stateDir, 'custom_plan_v1.json')))
+            ? { agDir: options.stateDir }
+            : {});
+        const settingsSnap = getPluginSettings(settingsOpts);
         if (settingsSnap && settingsSnap.ok) cachedSettings = settingsSnap;
-        const modCfg = loadModulesConfig({ stateDir });
-        if (modCfg?.modules?.chinese) cachedChineseConfig = modCfg.modules.chinese;
         const historyData = await collectTokenHistoryAsync({ force: true });
         if (historyData && !historyData.loading) cachedHistory = historyData;
       } catch { }
@@ -382,7 +402,7 @@ async function tryHotInjectDetailed(options = {}) {
                 }
               }
             } catch { }
-            if (wantChinese && chineseScript) {
+            if ((wantChinese || wantBrandScript) && chineseScript) {
               try { await evalExpr(chineseScript); } catch {}
             }
           } else {
@@ -1126,6 +1146,7 @@ if (require.main === module) {
 module.exports = {
   install,
   findAsarPath,
+  getChineseLiveScript,
   tryHotInject,
   tryHotInjectDetailed,
   probeLiveHostRuntimeInfo,
