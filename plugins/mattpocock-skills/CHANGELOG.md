@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.1] - 2026-12-02
+
+### Added & Changed
+- **Synced Upstream `mattpocock/skills` (`v1.3.2` @ `fe3b143`, +16 commits since `abeeaf95`)**:
+  - **`implement` (`#1478`)**: Reordered close-out flow to commit work to the current branch **before** running `code-review`, then commit any review fixes on top.
+  - **`domain-modeling` (`#1485`, `#1507`)**: Updated `GLOSSARY-FORMAT.md` to bold cross-referenced glossary terms inside definitions to make term relationships explicit; updated `ADR-FORMAT.md` to remove the `Status` frontmatter bullet and add `When a decision changes` (write a new ADR referencing the dropped approach under `Considered Options` and delete the superseded ADR).
+  - **`to-tickets` (`#1495`, `#1505`)**: Updated the issue template to `## Parent (optional)` requiring the parent issue title alongside its tracker reference, and omitting the section when there is no parent issue.
+  - **`setup-matt-pocock-skills` (`#1508`)**: Updated the Wayfinder GitHub frontier query in `issue-tracker-github.md` to read open unblocked unassigned sub-issues directly via `gh api --paginate repos/{owner}/{repo}/issues/<map>/sub_issues`.
+  - **`chief-of-staff` (`#1473`, `#1474`)**: Refocused the experimental skill around delegating work to fresh subagents and maintaining a dated historical wiki, with friction-only convention improvement offers while keeping Antigravity 2.36+ `schedule`/`automation`/`swarm` native runtime notes.
+  - **New Experimental Skill `perfect-docs` (`#1510`, `#1511`)**: Compiled into `catalog/adapted/in-progress/perfect-docs/` (40 total catalog skills, 27 promoted enabled by default) with all 6 companion topic files (`examples.md`, `guides.md`, `learn.md`, `links.md`, `reference.md`, `style.md`), stripped Codex `agents/openai.yaml`, and added bilingual Studio metadata in `overrides/metadata.mjs`.
+
 ## [1.3.0] - 2026-11-30
 
 ### Fixed

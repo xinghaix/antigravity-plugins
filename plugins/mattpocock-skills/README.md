@@ -33,7 +33,7 @@
 ## Sidecar 可视化控制台（`sidecar://mattpocock-skills/mp_studio/`）
 
 1. **技能编排 (`Skills`)**：
-   - **2x2 分桶卡片开关**：`Engineering (20)`、`Productivity (7)`、`In-Progress (8)`、`Misc (4)` 一键启停，支持「标准 27 / 精简主干 / 全量」预设包。
+   - **2x2 分桶卡片开关**：`Engineering (20)`、`Productivity (7)`、`In-Progress (9)`、`Misc (4)` 一键启停，支持「标准 27 / 精简主干 / 全量」预设包。
    - **多维筛选与内联预览**：按分桶、触发方式（用户命令 / 自动加载）、启用状态、7 大二级场景（采访与建模、架构与原型、规格与领航、TDD 与实施、审查与门禁、交接与自动化、教学与写作）筛选；点击「预览」同屏对比 **Antigravity 原生指令** 与 **上游原版** 及附属文档。
 2. **流程领航 (`Workflow`)**：可视化 Idea → Ship 主干流、三大入口（`Triage` / `Diagnosing-Bugs` / `Wayfinder`）及上下文阶段边界速查。
 3. **项目工作台 (`Workspace Hub`)**：

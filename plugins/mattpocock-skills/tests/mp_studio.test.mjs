@@ -125,7 +125,13 @@ Also call the Skill tool with "codebase-design".
   });
 
   let st = store.getState([wsDir]);
-  assert.equal(st.skills.length >= 39, true);
+  assert.equal(st.skills.length >= 40, true);
+  const perfectDocs = st.skills.find((s) => s.name === 'perfect-docs');
+  assert.ok(perfectDocs, 'perfect-docs should be present in compiled catalog');
+  assert.equal(perfectDocs.bucket, 'in-progress');
+  assert.equal(perfectDocs.enabled, false);
+  assert.equal(perfectDocs.companionFiles.length, 6);
+  assert.ok(perfectDocs.zhSummary.includes('文档站'));
   assert.equal(st.skills.find((s) => s.name === 'grill-with-docs')?.enabled, true);
   assert.equal(st.skills.find((s) => s.name === 'loop-me')?.enabled, false);
 
@@ -320,6 +326,19 @@ Also call the Skill tool with "codebase-design".
 
   const chiefPreview = store.getSkillPreview({ name: 'chief-of-staff' });
   assert.ok(chiefPreview.adaptedSkillMd.includes('CRON_TZ='));
+  assert.ok(chiefPreview.adaptedSkillMd.includes('## Remember'));
+
+  const implementSkillMd = readFileSync(join(REPO_ROOT, 'skills', 'implement', 'SKILL.md'), 'utf-8');
+  assert.ok(
+    implementSkillMd.indexOf('commit your work to the current branch') < implementSkillMd.indexOf('code-review'),
+    'implement should commit before calling code-review (#1478)',
+  );
+  const toTicketsSkillMd = readFileSync(join(REPO_ROOT, 'skills', 'to-tickets', 'SKILL.md'), 'utf-8');
+  assert.ok(toTicketsSkillMd.includes('## Parent (optional)'));
+  const adrFormatMd = readFileSync(join(REPO_ROOT, 'skills', 'domain-modeling', 'ADR-FORMAT.md'), 'utf-8');
+  assert.ok(adrFormatMd.includes('## When a decision changes'));
+  const ghTrackerMd = readFileSync(join(REPO_ROOT, 'skills', 'setup-matt-pocock-skills', 'issue-tracker-github.md'), 'utf-8');
+  assert.ok(ghTrackerMd.includes('/sub_issues'));
 
   const recipePlan = buildOrchestrationPlan({ recipeId: 'code-review-dual-axis' });
   assert.equal(recipePlan.mode, 'recipe');

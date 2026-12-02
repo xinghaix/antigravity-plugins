@@ -11,6 +11,6 @@ Read and follow [tdd](../tdd/SKILL.md) via `read_file` where possible, at pre-ag
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
-Once done, read and follow [code-review](../code-review/SKILL.md) via `read_file` to review the work.
+Once done, commit your work to the current branch.
 
-Commit your work to the current branch.
+Then read and follow [code-review](../code-review/SKILL.md) via `read_file` to review the work. Commit any fixes on top.

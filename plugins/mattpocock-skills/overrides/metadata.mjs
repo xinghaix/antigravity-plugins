@@ -21,8 +21,8 @@ export const BUCKETS = [
     id: 'in-progress',
     titleZh: 'In-Progress · 演进实验',
     titleEn: 'In-Progress · Experimental',
-    descZh: '包含软件工厂 (/software-factory)、多线幕僚长 (/chief-of-staff)、双轨循环对撞 (/loop-me)、TS 深模块门禁与三阶段长文写作。',
-    descEn: 'Public beta skills seeking feedback: software-factory, chief-of-staff, loop-me, TS deep-module checks, and long-form writing.',
+    descZh: '包含软件工厂 (/software-factory)、多线幕僚长 (/chief-of-staff)、双轨循环对撞 (/loop-me)、文档站蓝图 (perfect-docs)、TS 深模块门禁与三阶段长文写作。',
+    descEn: 'Public beta skills seeking feedback: software-factory, chief-of-staff, loop-me, perfect-docs, TS deep-module checks, and long-form writing.',
     defaultEnabled: false,
     order: 3,
   },
@@ -340,12 +340,12 @@ export const SKILL_META = {
     samplePrompt: 'Review this SKILL.md using writing-for-agents principles',
   },
 
-  // === In-Progress (8) ===
+  // === In-Progress (9) ===
   'chief-of-staff': {
     scenario: 'handoff-automation',
     workflowStage: 'beta',
-    zhSummary: '个人/团队多线幕僚长：借助 Antigravity 2.36+ schedule / automation 定时任务与 swarm 分频道统筹优先级与跟进',
-    enSummary: 'Multi-stream chief-of-staff orchestrating priorities via 2.36+ schedule/automation crons & channelized swarm/run_workflow.',
+    zhSummary: '个人/团队多线幕僚长：委派新上下文子代理干活并用带日期的 Wiki 沉淀记忆，结合 2.36+ schedule/automation 与 swarm 统筹跟进',
+    enSummary: 'Delegate work to fresh subagents and remember findings in a dated wiki, mapped to 2.36+ schedule/automation & channelized swarm.',
     dependsOnSkills: [],
     usesAgents: [],
     orchestration: { mode: 'schedule', engineLabel: 'schedule + automation' },
@@ -369,6 +369,15 @@ export const SKILL_META = {
     usesAgents: [],
     orchestration: { mode: 'workflow-loop', engineLabel: 'run_workflow stateful agent()' },
     samplePrompt: '/loop-me Fix all failing integration tests until green',
+  },
+  'perfect-docs': {
+    scenario: 'teaching-writing',
+    workflowStage: 'beta',
+    zhSummary: '文档站终极目标规范：Quick Start / Learn / Guides / Reference 分层、学习图谱顺序、单一事实归属、代码示例编译校验与 5 项 CI 自动化门禁',
+    enSummary: 'Target state for a library docs site: mode quick starts, Learn/Guides/Reference, learning-graph order, checked examples, coverage, cross-links & redirects.',
+    dependsOnSkills: [],
+    usesAgents: [],
+    samplePrompt: 'Audit our documentation site against perfect-docs and list the highest-impact gaps',
   },
   'setup-ts-deep-modules': {
     scenario: 'arch-prototype',
