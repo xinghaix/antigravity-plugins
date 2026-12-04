@@ -617,6 +617,7 @@
           <span>${esc(t('optTopbarBar'))}</span>
           <input id="chk-show-topbar" type="checkbox"${settings.topbarMode !== 'hidden' ? ' checked' : ''}>
         </label>
+        <div id="sidecar-bar-editor-topbar" class="bar-ed-block"></div>
         <label class="toggle-row">
           <span>${esc(t('optComposerBar'))}</span>
           <input id="chk-show-composer-bar" type="checkbox"${settings.showComposerQuotaSummary !== false ? ' checked' : ''}>
@@ -628,6 +629,7 @@
             <option value="below"${settings.composerBarPosition === 'below' ? ' selected' : ''}>${esc(t('optComposerBarPosBelow'))}</option>
           </select>
         </label>
+        <div id="sidecar-bar-editor-composer" class="bar-ed-block"></div>
         <label class="toggle-row">
           <span>${esc(t('optTurnFooter'))}</span>
           <input id="chk-show-turn-footer" type="checkbox"${settings.showTurnFooterStats !== false ? ' checked' : ''}>
@@ -652,8 +654,6 @@
           <span>${esc(t('optNextPrompt'))}</span>
           <input id="chk-next-prompt" type="checkbox"${settings.nextPromptEnabled === true ? ' checked' : ''}>
         </label>
-        <div id="sidecar-bar-editor-topbar" class="bar-ed-block"></div>
-        <div id="sidecar-bar-editor-composer" class="bar-ed-block"></div>
       </div>
 
       <div class="card">
@@ -733,14 +733,26 @@
         titleKey: 'optComposerBlocks',
         defaultOrder: ['status', 'speed', 'tokens', 'context', 'quota'],
         defaultHidden: [],
+        modeKeys: ['speed', 'quota'],
         labels: {
           status: { 'zh-CN': '运行状态', 'zh-TW': '執行狀態', en: 'Status', sample: '● 生成中' },
-          speed: { 'zh-CN': '轮步与速度', 'zh-TW': '輪步與速度', en: 'Speed', sample: '6轮77步 · 173 tok/s' },
+          speed: { 'zh-CN': '轮步与速度', 'zh-TW': '輪步與速度', en: 'Speed', sample: '6轮77步 · 173 tok/s', compactSample: '173 tok/s' },
           tokens: { 'zh-CN': '用量与缓存', 'zh-TW': '用量與快取', en: 'Tokens', sample: '857K · 缓存 84%' },
           context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '17%' },
-          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% 7d 87%' }
+          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% 7d 87% · 偏快', compactSample: '5h 84% 7d 87%' }
         }
       }
+    };
+
+    const QUOTA_MODE_LABELS = {
+      auto: { 'zh-CN': '自动最紧缩', 'zh-TW': '自動最緊縮', en: 'Auto' },
+      '5h': { 'zh-CN': '5h 窗口', 'zh-TW': '5h 視窗', en: '5h Window' },
+      weekly: { 'zh-CN': '周额度', 'zh-TW': '週額度', en: 'Weekly' },
+      both: { 'zh-CN': '5h 与周双显', 'zh-TW': '5h 與週雙顯', en: '5h + Weekly' }
+    };
+    const MODE_LABELS = {
+      full: { 'zh-CN': '完整', 'zh-TW': '完整', en: 'Full' },
+      compact: { 'zh-CN': '精简', 'zh-TW': '精簡', en: 'Compact' }
     };
 
     const renderSidecarBarEditor = (containerId, kind, initialCfg) => {
@@ -754,24 +766,54 @@
         }
         for (const k of spec.defaultOrder) if (!order.includes(k)) order.push(k);
         const hidden = (Array.isArray(raw?.hidden) ? raw.hidden : spec.defaultHidden).filter((k) => spec.defaultOrder.includes(k));
-        return { order, hidden };
+        const modes = {};
+        if (Array.isArray(spec.modeKeys) && raw?.modes && typeof raw.modes === 'object') {
+          for (const mk of spec.modeKeys) {
+            if (raw.modes[mk] === 'compact') modes[mk] = 'compact';
+          }
+        }
+        return Object.keys(modes).length ? { order, hidden, modes } : { order, hidden };
       };
       let cur = norm(initialCfg);
+      let quotaMode = ['auto', '5h', 'weekly', 'both'].includes(settings.quotaBadgeWindowMode) ? settings.quotaBadgeWindowMode : 'auto';
+      const sampleFor = (k) => {
+        if (kind === 'topbar' && k === 'quota') {
+          if (quotaMode === 'both') return '5h 84% · 7d 87%';
+          if (quotaMode === 'weekly') return '7d 87%';
+          return '5h 84%';
+        }
+        if (kind === 'composer' && cur.modes?.[k] === 'compact' && spec.labels[k].compactSample) {
+          return spec.labels[k].compactSample;
+        }
+        return spec.labels[k].sample;
+      };
       const paint = () => {
         const visible = cur.order.filter((k) => !cur.hidden.includes(k));
         const previewHtml = visible.length
-          ? visible.map((k) => `<button type="button" class="bar-ed-chip" data-sc-be="toggle" data-sc-key="${esc(k)}">${esc(spec.labels[k].sample)}</button>`).join('')
+          ? visible.map((k) => `<button type="button" class="bar-ed-chip" data-sc-be="toggle" data-sc-key="${esc(k)}">${esc(sampleFor(k))}</button>`).join('')
           : `<span class="empty-note" style="padding:0">${esc(t('optAllHidden'))}</span>`;
+        const fullLbl = MODE_LABELS.full[state.lang] || MODE_LABELS.full['zh-CN'];
+        const compactLbl = MODE_LABELS.compact[state.lang] || MODE_LABELS.compact['zh-CN'];
         const rowsHtml = cur.order.map((k, idx) => {
           const hid = cur.hidden.includes(k);
           const lbl = spec.labels[k][state.lang] || spec.labels[k]['zh-CN'];
+          let extraCtl = '';
+          if (kind === 'topbar' && k === 'quota') {
+            extraCtl = `<select class="bar-ed-select" data-sc-be="quotaMode">${
+              ['auto', '5h', 'weekly', 'both'].map((m) => `<option value="${m}"${quotaMode === m ? ' selected' : ''}>${esc(QUOTA_MODE_LABELS[m][state.lang] || QUOTA_MODE_LABELS[m]['zh-CN'])}</option>`).join('')
+            }</select>`;
+          } else if (kind === 'composer' && Array.isArray(spec.modeKeys) && spec.modeKeys.includes(k)) {
+            const isCompact = cur.modes?.[k] === 'compact';
+            extraCtl = `<span class="bar-ed-mode-seg"><button type="button" class="bar-ed-mode-btn${!isCompact ? ' is-active' : ''}" data-sc-be="mode" data-sc-key="${esc(k)}" data-sc-mode="full">${esc(fullLbl)}</button><button type="button" class="bar-ed-mode-btn${isCompact ? ' is-active' : ''}" data-sc-be="mode" data-sc-key="${esc(k)}" data-sc-mode="compact">${esc(compactLbl)}</button></span>`;
+          }
           return `
             <div class="bar-ed-row${hid ? ' is-hidden' : ''}">
               <div class="bar-ed-left">
                 <span class="bar-ed-name">${esc(lbl)}</span>
-                <span class="bar-ed-sample">${esc(spec.labels[k].sample)}</span>
+                <span class="bar-ed-sample">${esc(sampleFor(k))}</span>
               </div>
               <div class="bar-ed-actions">
+                ${extraCtl}
                 <button type="button" class="bar-ed-btn" data-sc-be="up" data-sc-key="${esc(k)}"${idx === 0 ? ' disabled' : ''}>↑</button>
                 <button type="button" class="bar-ed-btn" data-sc-be="down" data-sc-key="${esc(k)}"${idx === cur.order.length - 1 ? ' disabled' : ''}>↓</button>
                 <input type="checkbox" data-sc-be="toggle" data-sc-key="${esc(k)}"${hid ? '' : ' checked'}>
@@ -797,13 +839,21 @@
       };
       box.addEventListener('click', (ev) => {
         const actEl = ev.target?.closest?.('[data-sc-be]');
-        if (!actEl || actEl.tagName === 'INPUT') return;
+        if (!actEl || actEl.tagName === 'INPUT' || actEl.tagName === 'SELECT') return;
         const act = actEl.getAttribute('data-sc-be');
         const key = actEl.getAttribute('data-sc-key') || '';
         if (act === 'reset') { commit({ order: [...spec.defaultOrder], hidden: [...spec.defaultHidden] }); return; }
+        if (act === 'mode' && key) {
+          const nextMode = actEl.getAttribute('data-sc-mode') === 'compact' ? 'compact' : 'full';
+          const nextModes = { ...(cur.modes || {}) };
+          if (nextMode === 'compact') nextModes[key] = 'compact';
+          else delete nextModes[key];
+          commit({ order: [...cur.order], hidden: [...cur.hidden], modes: nextModes });
+          return;
+        }
         if (act === 'toggle' && key) {
           const nextHidden = cur.hidden.includes(key) ? cur.hidden.filter((x) => x !== key) : [...cur.hidden, key];
-          commit({ order: [...cur.order], hidden: nextHidden });
+          commit({ order: [...cur.order], hidden: nextHidden, modes: cur.modes });
           return;
         }
         if ((act === 'up' || act === 'down') && key) {
@@ -812,16 +862,26 @@
           const j = act === 'up' ? i - 1 : i + 1;
           if (i >= 0 && j >= 0 && j < ord.length) {
             [ord[i], ord[j]] = [ord[j], ord[i]];
-            commit({ order: ord, hidden: [...cur.hidden] });
+            commit({ order: ord, hidden: [...cur.hidden], modes: cur.modes });
           }
         }
       });
       box.addEventListener('change', (ev) => {
+        const sel = ev.target?.closest?.('select[data-sc-be="quotaMode"]');
+        if (sel) {
+          const prevMode = quotaMode;
+          quotaMode = ['auto', '5h', 'weekly', 'both'].includes(sel.value) ? sel.value : 'auto';
+          paint();
+          void saveSetting({ quotaBadgeWindowMode: quotaMode }, {
+            revertFn: () => { quotaMode = prevMode; paint(); }
+          });
+          return;
+        }
         const inp = ev.target?.closest?.('input[data-sc-be="toggle"]');
         if (!inp) return;
         const key = inp.getAttribute('data-sc-key') || '';
         const nextHidden = inp.checked ? cur.hidden.filter((x) => x !== key) : (cur.hidden.includes(key) ? [...cur.hidden] : [...cur.hidden, key]);
-        commit({ order: [...cur.order], hidden: nextHidden });
+        commit({ order: [...cur.order], hidden: nextHidden, modes: cur.modes });
       });
       paint();
     };

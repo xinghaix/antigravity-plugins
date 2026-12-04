@@ -144,6 +144,7 @@ function sanitizeSettingsPayload(settings) {
     showTurnFooterStats: settings.showTurnFooterStats !== false,
     nextPromptEnabled: settings.nextPromptEnabled === true,
     topbarMode: settings.topbarMode || 'full',
+    quotaBadgeWindowMode: ['auto', '5h', 'weekly', 'both'].includes(settings.quotaBadgeWindowMode) ? settings.quotaBadgeWindowMode : 'auto',
     panelDockMode: settings.panelDockMode || 'popover',
     contextScopeMode: settings.contextScopeMode || 'unified',
     contextUnifiedPreference: settings.contextUnifiedPreference || { mode: 'default', limitTokens: null },
@@ -496,6 +497,9 @@ function createUiHandlers(options = {}) {
     if (typeof data.topbarMode === 'string' && ['full', 'compact', 'hidden'].includes(data.topbarMode)) {
       patch.topbarMode = data.topbarMode;
       patch.hideTopbar = data.topbarMode === 'hidden';
+    }
+    if (typeof data.quotaBadgeWindowMode === 'string' && ['auto', '5h', 'weekly', 'both'].includes(data.quotaBadgeWindowMode)) {
+      patch.quotaBadgeWindowMode = data.quotaBadgeWindowMode;
     }
     if (typeof data.showCliButton === 'boolean') patch.showCliButton = data.showCliButton;
     if (typeof data.showComposerQuotaSummary === 'boolean') patch.showComposerQuotaSummary = data.showComposerQuotaSummary;

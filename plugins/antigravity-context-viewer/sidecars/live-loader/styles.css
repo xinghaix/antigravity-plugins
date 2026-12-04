@@ -607,6 +607,41 @@ body {
 .bar-ed-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .bar-ed-sample { font-size: 10px; color: var(--fg-muted); font-family: var(--mono); white-space: nowrap; }
 .bar-ed-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.bar-ed-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 1px;
+  border-radius: 5px;
+  border: 1px solid var(--border-col);
+  background: transparent;
+}
+.bar-ed-mode-btn {
+  height: 18px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3.5px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+.bar-ed-mode-btn.is-active {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--fg);
+  font-weight: 600;
+}
+.bar-ed-select {
+  height: 22px;
+  max-width: 96px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-col);
+  background: var(--bg-card);
+  color: var(--fg);
+  font-size: 10.5px;
+  cursor: pointer;
+}
 .bar-ed-btn {
   width: 22px;
   height: 22px;

@@ -4551,8 +4551,9 @@ const TOPBAR_ITEM_DEFAULT_ORDER = Object.freeze(['quota', 'context', 'speed', 't
 const TOPBAR_ITEM_DEFAULT_HIDDEN = Object.freeze(['cli']);
 const COMPOSER_BAR_ITEM_DEFAULT_ORDER = Object.freeze(['status', 'speed', 'tokens', 'context', 'quota']);
 const COMPOSER_BAR_ITEM_DEFAULT_HIDDEN = Object.freeze([]);
+const COMPOSER_BAR_ITEM_MODE_KEYS = Object.freeze(['speed', 'quota']);
 
-function sanitizeBarItemsConfig(raw, defaultOrder, defaultHidden = []) {
+function sanitizeBarItemsConfig(raw, defaultOrder, defaultHidden = [], modeKeys = []) {
   const allowed = new Set(defaultOrder);
   const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
   const order = [];
@@ -4571,7 +4572,15 @@ function sanitizeBarItemsConfig(raw, defaultOrder, defaultHidden = []) {
     const k = String(item || '').trim();
     if (allowed.has(k) && !hidden.includes(k)) hidden.push(k);
   }
-  return { order, hidden };
+  const modes = {};
+  if (Array.isArray(modeKeys) && modeKeys.length > 0 && src && src.modes && typeof src.modes === 'object' && !Array.isArray(src.modes)) {
+    for (const mk of modeKeys) {
+      if (allowed.has(mk) && src.modes[mk] === 'compact') {
+        modes[mk] = 'compact';
+      }
+    }
+  }
+  return Object.keys(modes).length > 0 ? { order, hidden, modes } : { order, hidden };
 }
 
 function getPluginSettings(options = {}) {
@@ -4609,7 +4618,8 @@ function getPluginSettings(options = {}) {
   const composerBarItemsConfig = sanitizeBarItemsConfig(
     uiPrefs.composerBarItemsConfig,
     COMPOSER_BAR_ITEM_DEFAULT_ORDER,
-    COMPOSER_BAR_ITEM_DEFAULT_HIDDEN
+    COMPOSER_BAR_ITEM_DEFAULT_HIDDEN,
+    COMPOSER_BAR_ITEM_MODE_KEYS
   );
   const heatPreset = VALID_HEAT_PRESETS.has(uiPrefs.heatPreset) ? uiPrefs.heatPreset : null;
   const preRestartSnapshot = sanitizePreRestartSnapshot(uiPrefs.preRestartSnapshot);
@@ -5030,8 +5040,8 @@ function savePluginSettings(payload = {}, options = {}) {
       }
       if (payload.composerBarItemsConfig !== undefined) {
         topLevelUiPrefs.composerBarItemsConfig = payload.composerBarItemsConfig === null
-          ? sanitizeBarItemsConfig(null, COMPOSER_BAR_ITEM_DEFAULT_ORDER, COMPOSER_BAR_ITEM_DEFAULT_HIDDEN)
-          : sanitizeBarItemsConfig(payload.composerBarItemsConfig, COMPOSER_BAR_ITEM_DEFAULT_ORDER, COMPOSER_BAR_ITEM_DEFAULT_HIDDEN);
+          ? sanitizeBarItemsConfig(null, COMPOSER_BAR_ITEM_DEFAULT_ORDER, COMPOSER_BAR_ITEM_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS)
+          : sanitizeBarItemsConfig(payload.composerBarItemsConfig, COMPOSER_BAR_ITEM_DEFAULT_ORDER, COMPOSER_BAR_ITEM_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
       }
       if (typeof payload.simplifiedModelPickerEnabled === 'boolean') {
         topLevelUiPrefs.simplifiedModelPickerEnabled = payload.simplifiedModelPickerEnabled;

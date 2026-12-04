@@ -1315,3 +1315,178 @@ test('顶栏与输入栏状态条区块可视化自定义：支持逐项显隐�
     h.sandbox.__AGContextMeter.dispose();
   }
 });
+
+test('v0.9.3-7 输入栏精简/完整融合切换、顶栏额度窗口融合及设置项位置分组回归', async () => {
+  // 1. 后端持久化与清洗：composerBarItemsConfig.modes 仅保留 speed / quota 的 compact 值并跨重启保留
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-bar-modes-persist-'));
+  try {
+    const saveRes = collector.savePluginSettings({
+      composerBarItemsConfig: {
+        order: ['status', 'tokens', 'speed', 'context', 'quota'],
+        hidden: [],
+        modes: { speed: 'compact', quota: 'compact', status: 'compact', bogus: 'compact' }
+      }
+    }, { agDir: tmpDir });
+    assert.equal(saveRes.ok, true);
+    const loaded = collector.getPluginSettings({ agDir: tmpDir });
+    assert.deepEqual(loaded.composerBarItemsConfig, {
+      order: ['status', 'tokens', 'speed', 'context', 'quota'],
+      hidden: [],
+      modes: { speed: 'compact', quota: 'compact' }
+    });
+
+    // 切回全部 full 时省略 modes 字段，保持默认结构干净
+    collector.savePluginSettings({
+      composerBarItemsConfig: {
+        order: ['status', 'speed', 'tokens', 'context', 'quota'],
+        hidden: [],
+        modes: { speed: 'full', quota: 'full' }
+      }
+    }, { agDir: tmpDir });
+    const resetLoaded = collector.getPluginSettings({ agDir: tmpDir });
+    assert.deepEqual(resetLoaded.composerBarItemsConfig, {
+      order: ['status', 'speed', 'tokens', 'context', 'quota'],
+      hidden: []
+    });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 2. 渲染层：输入栏 speed 与 quota 支持完整 / 精简即时切换且保留完整悬停提示
+  const h = createRendererHarness({
+    ipcSettings: {
+      ok: true,
+      showComposerQuotaSummary: true,
+      composerBarItemsConfig: {
+        order: ['status', 'tokens', 'speed', 'context', 'quota'],
+        hidden: [],
+        modes: {}
+      }
+    }
+  });
+  try {
+    await h.flush();
+    await h.flush();
+    const api = h.sandbox.__AGContextMeter;
+    const nowTs = Date.now();
+    // 喂入速度/轮步数据与带 7d 偏快 + 额外池 (+1) 的额度数据
+    api.setSpeedRecordsForTest([], [
+      { callId: 'c1', tps: 142, durationSec: 12, outputTokens: 1704, inputTokens: 10000, cacheReadTokens: 9600 }
+    ]);
+    api.setQuotaSnapshotForTest({
+      ok: true,
+      fetchedAtMs: nowTs,
+      snapshot: {
+        status: 'ok',
+        activePoolKey: 'gemini',
+        pools: [
+          {
+            poolKey: 'gemini',
+            title: 'Gemini Models',
+            percentText: '60%',
+            primaryBucket: { bucketId: 'b5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.60, percentText: '60%', resetTimeIso: new Date(nowTs + 3 * 3600_000).toISOString() },
+            buckets: [
+              { bucketId: 'b5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.60, percentText: '60%', resetTimeIso: new Date(nowTs + 3 * 3600_000).toISOString() },
+              {
+                bucketId: 'b7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.81, percentText: '81%',
+                resetTimeIso: new Date(nowTs + 6.8 * 86400_000).toISOString()
+              }
+            ]
+          },
+          {
+            poolKey: 'claude',
+            title: 'Claude Models',
+            percentText: '90%',
+            primaryBucket: { bucketId: 'c5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.90, percentText: '90%' },
+            buckets: [{ bucketId: 'c5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.90, percentText: '90%' }]
+          }
+        ]
+      }
+    }, nowTs);
+    api.setComposerBarItemsConfigForTest({
+      order: ['status', 'tokens', 'speed', 'context', 'quota'],
+      hidden: [],
+      modes: {}
+    }, { persist: false });
+
+    const speedTextEl = h.elements.get('csb-speed-text');
+    const speedGroupEl = h.elements.get('csb-group-speed');
+    const altWarnEl = h.elements.get('csb-quota-alt-warn');
+    const moreEl = h.elements.get('csb-quota-more');
+
+    assert.match(speedTextEl.textContent, /(?:轮.*步|turns.*steps).*142 tok\/s/, '完整模式应显示轮步与 tok/s');
+    assert.equal(altWarnEl.hidden, false, '完整模式应显示 7d 偏快预警胶囊');
+    assert.equal(moreEl.hidden, false, '完整模式应显示 +1 其余额度池计数');
+    assert.equal(moreEl.textContent, '+1');
+
+    // 切换 speed 与 quota 为精简模式
+    api.setComposerBarItemsConfigForTest({
+      order: ['status', 'tokens', 'speed', 'context', 'quota'],
+      hidden: [],
+      modes: { speed: 'compact', quota: 'compact' }
+    }, { persist: true });
+
+    assert.equal(speedTextEl.textContent, '142 tok/s', '精简模式 speed 仅显示 tok/s，隐藏轮步前缀');
+    assert.match(speedGroupEl.getAttribute('data-tooltip'), /(?:轮.*步|turns.*steps).*142 tok\/s/, '精简模式悬停提示仍保留完整轮步信息');
+    assert.equal(altWarnEl.hidden, true, '精简模式 quota 应隐藏 7d 偏快预警胶囊');
+    assert.equal(moreEl.hidden, true, '精简模式 quota 应隐藏 +1 计数');
+    assert.equal(h.elements.get('csb-quota-5h').hidden, false, '精简模式保留 5h 额度显示');
+    assert.equal(h.elements.get('csb-quota-7d').hidden, false, '精简模式保留 7d 额度显示');
+    assert.deepEqual(JSON.parse(JSON.stringify(api.getComposerBarItemsConfigForTest())).modes, {
+      speed: 'compact',
+      quota: 'compact'
+    });
+
+    // 3. 可视化编辑器融合控件断言：顶栏额度窗口融合进模型额度行；输入栏完整/精简融合进轮步与速度、模型额度行
+    const uiMod = require('./src/renderer/context-settings-ui');
+    const topBox = { innerHTML: '', addEventListener() {} };
+    uiMod.renderBarItemsEditor(topBox, 'topbar', { order: ['quota', 'context', 'speed', 'tokens', 'cli'], hidden: ['cli'] }, { quotaWindowMode: 'both' });
+    assert.ok(topBox.innerHTML.includes('data-be-quota-mode'), '顶栏模型额度行必须融合额度窗口下拉控件');
+    assert.ok(topBox.innerHTML.includes('<option value="both" selected>'), '顶栏融合下拉控件必须高亮当前额度窗口');
+    assert.ok(topBox.innerHTML.includes('5h 84% · 7d 87%'), 'both 模式下示例应展示双显额度');
+
+    const topBox5h = { innerHTML: '', addEventListener() {} };
+    uiMod.renderBarItemsEditor(topBox5h, 'topbar', { order: ['quota', 'context', 'speed', 'tokens', 'cli'], hidden: ['cli'] }, { quotaWindowMode: '5h' });
+    assert.ok(topBox5h.innerHTML.includes('<option value="5h" selected>'));
+    assert.ok(!topBox5h.innerHTML.includes('7d 87%'), '5h 模式下顶栏示例应仅展示 5h 额度');
+
+    const csbBoxFull = { innerHTML: '', addEventListener() {} };
+    uiMod.renderBarItemsEditor(csbBoxFull, 'composer', { order: ['status', 'speed', 'tokens', 'context', 'quota'], hidden: [] });
+    assert.ok(csbBoxFull.innerHTML.includes('data-be-action="mode" data-be-key="speed" data-be-mode="compact"'));
+    assert.ok(csbBoxFull.innerHTML.includes('data-be-action="mode" data-be-key="quota" data-be-mode="compact"'));
+    assert.ok(!csbBoxFull.innerHTML.includes('data-be-action="mode" data-be-key="status"'), '非目标行不得冗余渲染完整/精简控件');
+    assert.ok(csbBoxFull.innerHTML.includes('6 轮 77 步 · 173 tok/s'));
+    assert.ok(csbBoxFull.innerHTML.includes('ag-be-q-pace'));
+
+    const csbBoxCompact = { innerHTML: '', addEventListener() {} };
+    uiMod.renderBarItemsEditor(csbBoxCompact, 'composer', {
+      order: ['status', 'speed', 'tokens', 'context', 'quota'],
+      hidden: [],
+      modes: { speed: 'compact', quota: 'compact' }
+    });
+    assert.ok(!csbBoxCompact.innerHTML.includes('6 轮 77 步'), '精简模式下轮步与速度示例不得显示轮步前缀');
+    assert.ok(!csbBoxCompact.innerHTML.includes('ag-be-q-pace'), '精简模式下模型额度示例不得显示偏快预警胶囊');
+    assert.ok(!csbBoxCompact.innerHTML.includes('data-be-action="reset" disabled'), '切换为精简模式后恢复默认按钮应可用');
+
+    // 4. 设置行分组位置与去重断言（浮层设置 & 原生设置页）
+    const tplSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'template.html'), 'utf8');
+    assert.equal(tplSrc.includes('id="row-quota-mode"'), false, '浮层设置不得保留独立的顶栏额度窗口可见行');
+    const idxTopbarToggle = tplSrc.indexOf('id="row-topbar-mode"');
+    const idxTopbarEditor = tplSrc.indexOf('id="row-topbar-items-editor"');
+    const idxComposerToggle = tplSrc.indexOf('id="row-composer-quota"');
+    const idxComposerPos = tplSrc.indexOf('id="row-composer-bar-pos"');
+    const idxComposerEditor = tplSrc.indexOf('id="row-composer-items-editor"');
+    assert.ok(
+      idxTopbarToggle > 0 &&
+      idxTopbarToggle < idxTopbarEditor &&
+      idxTopbarEditor < idxComposerToggle &&
+      idxComposerToggle < idxComposerPos &&
+      idxComposerPos < idxComposerEditor,
+      '页面常驻显示行顺序必须为：顶栏开关 → 顶栏区块排序 → 输入栏开关 → 输入栏位置 → 输入栏区块排序'
+    );
+    const nativeHtml = uiMod.buildNativeSettingsPageHtml();
+    assert.equal(nativeHtml.includes('data-ag-ns-seg="quotaWindowMode"'), false, '原生设置页不得保留独立的顶栏额度窗口行');
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
+  }
+});

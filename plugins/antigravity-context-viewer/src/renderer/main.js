@@ -293,8 +293,9 @@
   const TOPBAR_ITEMS_DEFAULT_HIDDEN = ['cli'];
   const COMPOSER_BAR_ITEMS_DEFAULT_ORDER = ['status', 'speed', 'tokens', 'context', 'quota'];
   const COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN = [];
+  const COMPOSER_BAR_ITEM_MODE_KEYS = ['speed', 'quota'];
 
-  function normalizeBarItemsPref(raw, defaultOrder, defaultHidden = []) {
+  function normalizeBarItemsPref(raw, defaultOrder, defaultHidden = [], modeKeys = []) {
     const allowed = new Set(defaultOrder);
     const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
     const order = [];
@@ -313,7 +314,15 @@
       const k = String(item || '').trim();
       if (allowed.has(k) && !hidden.includes(k)) hidden.push(k);
     }
-    return { order, hidden };
+    const modes = {};
+    if (Array.isArray(modeKeys) && modeKeys.length > 0 && src && src.modes && typeof src.modes === 'object' && !Array.isArray(src.modes)) {
+      for (const mk of modeKeys) {
+        if (allowed.has(mk) && src.modes[mk] === 'compact') {
+          modes[mk] = 'compact';
+        }
+      }
+    }
+    return Object.keys(modes).length > 0 ? { order, hidden, modes } : { order, hidden };
   }
 
   let topbarItemsConfig = (() => {
@@ -339,15 +348,18 @@
       const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
       const preCfg = pre?.composerBarItemsConfig || pre?.uiPreferences?.composerBarItemsConfig;
       if (preCfg && typeof preCfg === 'object') {
-        return normalizeBarItemsPref(preCfg, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+        return normalizeBarItemsPref(preCfg, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
       }
       const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_composer_bar_items_config_v1') : null;
       if (raw) {
-        return normalizeBarItemsPref(JSON.parse(raw), COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+        return normalizeBarItemsPref(JSON.parse(raw), COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
       }
     } catch { }
-    return normalizeBarItemsPref(null, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    return normalizeBarItemsPref(null, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
   })();
+  function getComposerItemDisplayMode(key) {
+    return composerBarItemsConfig?.modes?.[key] === 'compact' ? 'compact' : 'full';
+  }
   const quotaExpandedPoolKeys = new Set();
   let lastComputedQuotaView = null;
   let tflCardPinned = false;
@@ -3966,7 +3978,7 @@
       context: 'csb-group-context',
       quota: 'csb-group-quota'
     };
-    const cfg = normalizeBarItemsPref(composerBarItemsConfig, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    const cfg = normalizeBarItemsPref(composerBarItemsConfig, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
     composerBarItemsConfig = cfg;
     const hiddenSet = new Set(cfg.hidden);
     cfg.order.forEach((key, idx) => {
@@ -3984,13 +3996,21 @@
       } else {
         node.removeAttribute?.('data-ag-user-hidden');
       }
+      if (key === 'speed' || key === 'quota') {
+        node.setAttribute?.('data-csb-display-mode', getComposerItemDisplayMode(key));
+      }
     });
   }
 
   function syncBarEditorsUi() {
     if (typeof renderBarItemsEditor !== 'function') return;
     const topEl = el('popover-bar-editor-topbar');
-    if (topEl) renderBarItemsEditor(topEl, 'topbar', topbarItemsConfig, { t });
+    if (topEl) {
+      renderBarItemsEditor(topEl, 'topbar', topbarItemsConfig, {
+        t,
+        quotaWindowMode: typeof quotaBadgeWindowMode !== 'undefined' ? quotaBadgeWindowMode : 'auto'
+      });
+    }
     const csbEl = el('popover-bar-editor-composer');
     if (csbEl) renderBarItemsEditor(csbEl, 'composer', composerBarItemsConfig, { t });
   }
@@ -4017,7 +4037,7 @@
   }
 
   function setComposerBarItemsConfig(nextRaw, opts = {}) {
-    const clean = normalizeBarItemsPref(nextRaw, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    const clean = normalizeBarItemsPref(nextRaw, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
     composerBarItemsConfig = clean;
     try {
       if (typeof localStorage !== 'undefined') {
@@ -4026,6 +4046,8 @@
     } catch { }
     applyComposerBarItemsLayout();
     ensureComposerStatusBarMounted();
+    if (typeof renderComposerStatusBar === 'function') renderComposerStatusBar();
+    if (typeof renderComposerQuotaSummary === 'function') renderComposerQuotaSummary(lastComputedQuotaView || null, Date.now());
     syncComposerStatusBarWidth();
     syncBarEditorsUi();
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
@@ -7487,21 +7509,24 @@
       : (isRemoteSpeedUnavailable
         ? (state.lastSpeedEval?.badge?.text || '远程对话')
         : (isPendingQueued ? t('composer.speedQueued') : (isPendingWait ? t('composer.speedWaiting') : '—')));
+    const fullSpeedText = t('composer.speedTurns', {
+      turns: hasTurnsData ? turnsCount : '—',
+      steps: hasStepsData ? stepsCount : '—',
+      speed: speedStr
+    });
+    const isSpeedCompact = getComposerItemDisplayMode('speed') === 'compact';
     if (speedTextEl) {
       if (state.loading && turnsCount === 0 && stepsCount === 0) {
         speedTextEl.textContent = t('badge.reading');
       } else {
-        speedTextEl.textContent = t('composer.speedTurns', {
-          turns: hasTurnsData ? turnsCount : '—',
-          steps: hasStepsData ? stepsCount : '—',
-          speed: speedStr
-        });
+        speedTextEl.textContent = isSpeedCompact ? speedStr : fullSpeedText;
       }
     }
     const speedGroupEl = el('csb-group-speed');
     if (speedGroupEl) {
       const remoteComment = isRemoteSpeedUnavailable && state.lastSpeedEval?.comment ? ` · ${state.lastSpeedEval.comment}` : '';
-      speedGroupEl.setAttribute('data-tooltip', `${speedTextEl?.textContent || '速度与轮步'}${remoteComment}`);
+      const tipMain = (state.loading && turnsCount === 0 && stepsCount === 0) ? t('badge.reading') : fullSpeedText;
+      speedGroupEl.setAttribute('data-tooltip', `${tipMain || '速度与轮步'}${remoteComment}`);
       speedGroupEl.title = '';
     }
 
@@ -8532,12 +8557,16 @@
       if (typeof localStorage !== 'undefined') localStorage.setItem('ag_quota_badge_window_mode', next);
     } catch { }
     syncQuotaWindowModeUi();
+    try { if (typeof syncBarEditorsUi === 'function') syncBarEditorsUi(); } catch { }
     if (typeof renderQuotaBoard === 'function') {
       renderQuotaBoard(Date.now(), { animate: false });
     }
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
       userActionSeq++;
       void saveSettingsPayloadBridge({ quotaBadgeWindowMode: next });
+    }
+    if (opts.syncHostSettings !== false && typeof syncHostSettingsUi === 'function') {
+      syncHostSettingsUi();
     }
     return quotaBadgeWindowMode;
   }
@@ -28197,6 +28226,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
     const altWarnEl = el('csb-quota-alt-warn');
     const moreEl = el('csb-quota-more');
+    const isQuotaCompact = getComposerItemDisplayMode('quota') === 'compact';
 
     if (pool.noPermission) {
       applyWin('csb-quota-5h', 'csb-quota-ring-5h', 'csb-quota-dot-5h', 'csb-quota-text-5h', '', null, null, true);
@@ -28221,7 +28251,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const altPace = !paceSuppressed && altBucket?.pace?.available ? altBucket.pace : null;
         const altLowOrExhausted = Boolean(altBucket && (altBucket.isExhausted || (altBucket.remainingFraction != null && altBucket.remainingFraction <= 0.2)));
         const altPaceWarn = Boolean(altPace && (altPace.tier === 3 || altPace.tier === 4));
-        if (altWarnEl && (altPaceWarn || altLowOrExhausted)) {
+        if (altWarnEl && !isQuotaCompact && (altPaceWarn || altLowOrExhausted)) {
           const warnTier = altPace ? (altPace.tier >= 3 ? altPace.tier : (altBucket.isExhausted ? 4 : 3)) : (altBucket.isExhausted ? 4 : 3);
           const warnLabel = altBucket.isExhausted
             ? t('quota.short.exhausted')
@@ -28248,7 +28278,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
     const otherPools = view.pools.filter(p => p.poolKey !== pool.poolKey);
     if (moreEl) {
-      if (otherPools.length > 0) {
+      if (!isQuotaCompact && otherPools.length > 0) {
         setQuotaHiddenIfChanged(moreEl, false);
         setQuotaTextIfChanged(moreEl, `+${otherPools.length}`);
       } else {
@@ -31995,7 +32025,11 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
     getTopbarItemsConfigForTest: () => ({ order: topbarItemsConfig.order.slice(), hidden: topbarItemsConfig.hidden.slice() }),
     setTopbarItemsConfigForTest: (cfg, opts = { persist: false }) => setTopbarItemsConfig(cfg, opts),
-    getComposerBarItemsConfigForTest: () => ({ order: composerBarItemsConfig.order.slice(), hidden: composerBarItemsConfig.hidden.slice() }),
+    getComposerBarItemsConfigForTest: () => (
+      composerBarItemsConfig.modes && Object.keys(composerBarItemsConfig.modes).length > 0
+        ? { order: composerBarItemsConfig.order.slice(), hidden: composerBarItemsConfig.hidden.slice(), modes: { ...composerBarItemsConfig.modes } }
+        : { order: composerBarItemsConfig.order.slice(), hidden: composerBarItemsConfig.hidden.slice() }
+    ),
     setComposerBarItemsConfigForTest: (cfg, opts = { persist: false }) => setComposerBarItemsConfig(cfg, opts),
     getComposerStatusBarMountStateForTest: () => {
       const bar = el('composer-status-bar');
@@ -32705,7 +32739,9 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     if (popTopbarEd) {
       initBarItemsEditor(popTopbarEd, 'topbar', {
         t,
-        onChange: (cfg) => { setTopbarItemsConfig(cfg, { persist: true }); }
+        getQuotaWindowMode: () => quotaBadgeWindowMode,
+        onChange: (cfg) => { setTopbarItemsConfig(cfg, { persist: true }); },
+        onQuotaWindowModeChange: (mode) => { setQuotaBadgeWindowMode(mode, { persist: true }); }
       });
     }
     const popCsbEd = el('popover-bar-editor-composer');

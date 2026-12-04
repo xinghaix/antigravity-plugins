@@ -293,8 +293,9 @@
   const TOPBAR_ITEMS_DEFAULT_HIDDEN = ['cli'];
   const COMPOSER_BAR_ITEMS_DEFAULT_ORDER = ['status', 'speed', 'tokens', 'context', 'quota'];
   const COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN = [];
+  const COMPOSER_BAR_ITEM_MODE_KEYS = ['speed', 'quota'];
 
-  function normalizeBarItemsPref(raw, defaultOrder, defaultHidden = []) {
+  function normalizeBarItemsPref(raw, defaultOrder, defaultHidden = [], modeKeys = []) {
     const allowed = new Set(defaultOrder);
     const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
     const order = [];
@@ -313,7 +314,15 @@
       const k = String(item || '').trim();
       if (allowed.has(k) && !hidden.includes(k)) hidden.push(k);
     }
-    return { order, hidden };
+    const modes = {};
+    if (Array.isArray(modeKeys) && modeKeys.length > 0 && src && src.modes && typeof src.modes === 'object' && !Array.isArray(src.modes)) {
+      for (const mk of modeKeys) {
+        if (allowed.has(mk) && src.modes[mk] === 'compact') {
+          modes[mk] = 'compact';
+        }
+      }
+    }
+    return Object.keys(modes).length > 0 ? { order, hidden, modes } : { order, hidden };
   }
 
   let topbarItemsConfig = (() => {
@@ -339,15 +348,18 @@
       const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
       const preCfg = pre?.composerBarItemsConfig || pre?.uiPreferences?.composerBarItemsConfig;
       if (preCfg && typeof preCfg === 'object') {
-        return normalizeBarItemsPref(preCfg, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+        return normalizeBarItemsPref(preCfg, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
       }
       const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_composer_bar_items_config_v1') : null;
       if (raw) {
-        return normalizeBarItemsPref(JSON.parse(raw), COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+        return normalizeBarItemsPref(JSON.parse(raw), COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
       }
     } catch { }
-    return normalizeBarItemsPref(null, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    return normalizeBarItemsPref(null, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
   })();
+  function getComposerItemDisplayMode(key) {
+    return composerBarItemsConfig?.modes?.[key] === 'compact' ? 'compact' : 'full';
+  }
   const quotaExpandedPoolKeys = new Set();
   let lastComputedQuotaView = null;
   let tflCardPinned = false;
@@ -18055,23 +18067,12 @@
                 </div>
               </div>
 
-              <div class="ctx-prefs-row" id="row-quota-mode">
+              <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-topbar-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
                 <div class="ctx-prefs-row-main">
-                  <div class="ctx-prefs-row-title" data-i18n="settings.quotaBadgeMode.label">顶栏额度窗口</div>
-                  <div class="ctx-prefs-row-sub" data-i18n="settings.quotaBadgeMode.desc">支持右键或 Alt 加点击切换.</div>
+                  <div class="ctx-prefs-row-title" data-i18n="barEdit.topbar.title">顶栏区块显示与排序</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="barEdit.topbar.desc">自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
                 </div>
-                <div class="ctx-prefs-row-ctl">
-                  <div id="quota-mode-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="顶栏额度窗口">
-                    <button id="btn-quota-mode-auto" class="ctx-seg-btn active" type="button"
-                      data-quota-window-mode="auto" data-i18n="settings.quotaBadgeMode.auto">自动最紧缩</button>
-                    <button id="btn-quota-mode-5h" class="ctx-seg-btn" type="button" data-quota-window-mode="5h"
-                      data-i18n="settings.quotaBadgeMode.5h">5h 窗口</button>
-                    <button id="btn-quota-mode-weekly" class="ctx-seg-btn" type="button" data-quota-window-mode="weekly"
-                      data-i18n="settings.quotaBadgeMode.weekly">周额度</button>
-                    <button id="btn-quota-mode-both" class="ctx-seg-btn" type="button" data-quota-window-mode="both"
-                      data-i18n="settings.quotaBadgeMode.both">5h 与周双显</button>
-                  </div>
-                </div>
+                <div id="popover-bar-editor-topbar" class="ag-be-host"></div>
               </div>
 
               <div class="ctx-prefs-row" id="row-composer-quota">
@@ -18103,14 +18104,6 @@
                       data-i18n="settings.composerBarPos.below">输入框下方</button>
                   </div>
                 </div>
-              </div>
-
-              <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-topbar-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
-                <div class="ctx-prefs-row-main">
-                  <div class="ctx-prefs-row-title" data-i18n="barEdit.topbar.title">顶栏区块显示与排序</div>
-                  <div class="ctx-prefs-row-sub" data-i18n="barEdit.topbar.desc">自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
-                </div>
-                <div id="popover-bar-editor-topbar" class="ag-be-host"></div>
               </div>
 
               <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-composer-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
@@ -18224,6 +18217,12 @@
             <button id="btn-dock-compact" data-dock-mode="compact"></button>
             <button id="btn-dock-aux" data-dock-mode="aux"></button>
             <button id="btn-dock-page" data-dock-mode="page"></button>
+          </div>
+          <div id="quota-mode-segmented" style="display:none" hidden>
+            <button id="btn-quota-mode-auto" type="button" data-quota-window-mode="auto"></button>
+            <button id="btn-quota-mode-5h" type="button" data-quota-window-mode="5h"></button>
+            <button id="btn-quota-mode-weekly" type="button" data-quota-window-mode="weekly"></button>
+            <button id="btn-quota-mode-both" type="button" data-quota-window-mode="both"></button>
           </div>
           <div id="dock-mode-desc" style="display:none" hidden></div>
           <div style="display:none" hidden>
@@ -23215,6 +23214,10 @@ const PANEL_I18N = {
   'barEdit.item.composer.tokens': { 'zh-CN': '用量与缓存', 'zh-TW': '用量與快取', en: 'Tokens & Cache' },
   'barEdit.item.composer.context': { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context %' },
   'barEdit.item.composer.quota': { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Model Quota' },
+  'barEdit.mode.full': { 'zh-CN': '完整', 'zh-TW': '完整', en: 'Full' },
+  'barEdit.mode.compact': { 'zh-CN': '精简', 'zh-TW': '精簡', en: 'Compact' },
+  'barEdit.modeTip': { 'zh-CN': '切换完整或精简显示', 'zh-TW': '切換完整或精簡顯示', en: 'Switch full or compact display' },
+  'barEdit.quotaModeAria': { 'zh-CN': '顶栏额度窗口', 'zh-TW': '頂欄額度視窗', en: 'Topbar quota window' },
   'ns.turnFooter.desc': { 'zh-CN': '在助手回复操作栏末尾显示本轮模型、用量与耗时微标', 'zh-TW': '在助手回覆操作欄末尾顯示本輪模型、用量與耗時微標', en: 'Shows per-turn model, token usage, and latency badge in reply actions' },
   'ns.nextPrompt.desc': { 'zh-CN': '默认关闭 · 开启后每轮结束会调用当前账号模型并消耗额外额度，按 Tab 填入草稿', 'zh-TW': '預設關閉 · 開啟後每輪結束會呼叫目前帳號模型並消耗額外額度，按 Tab 填入草稿', en: 'Off by default · queries active model after each turn using quota; press Tab to insert' },
   'ns.autoSwitch.desc': { 'zh-CN': '达阈值后等待当前生成空闲且单窗口时切往备选账号', 'zh-TW': '達閾值後等待目前生成空閒且單視窗時切往備選帳號', en: 'Switches to a candidate account once threshold hits, idle, and single window' },
@@ -30634,7 +30637,7 @@ try {
       context: 'csb-group-context',
       quota: 'csb-group-quota'
     };
-    const cfg = normalizeBarItemsPref(composerBarItemsConfig, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    const cfg = normalizeBarItemsPref(composerBarItemsConfig, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
     composerBarItemsConfig = cfg;
     const hiddenSet = new Set(cfg.hidden);
     cfg.order.forEach((key, idx) => {
@@ -30652,13 +30655,21 @@ try {
       } else {
         node.removeAttribute?.('data-ag-user-hidden');
       }
+      if (key === 'speed' || key === 'quota') {
+        node.setAttribute?.('data-csb-display-mode', getComposerItemDisplayMode(key));
+      }
     });
   }
 
   function syncBarEditorsUi() {
     if (typeof renderBarItemsEditor !== 'function') return;
     const topEl = el('popover-bar-editor-topbar');
-    if (topEl) renderBarItemsEditor(topEl, 'topbar', topbarItemsConfig, { t });
+    if (topEl) {
+      renderBarItemsEditor(topEl, 'topbar', topbarItemsConfig, {
+        t,
+        quotaWindowMode: typeof quotaBadgeWindowMode !== 'undefined' ? quotaBadgeWindowMode : 'auto'
+      });
+    }
     const csbEl = el('popover-bar-editor-composer');
     if (csbEl) renderBarItemsEditor(csbEl, 'composer', composerBarItemsConfig, { t });
   }
@@ -30685,7 +30696,7 @@ try {
   }
 
   function setComposerBarItemsConfig(nextRaw, opts = {}) {
-    const clean = normalizeBarItemsPref(nextRaw, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    const clean = normalizeBarItemsPref(nextRaw, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN, COMPOSER_BAR_ITEM_MODE_KEYS);
     composerBarItemsConfig = clean;
     try {
       if (typeof localStorage !== 'undefined') {
@@ -30694,6 +30705,8 @@ try {
     } catch { }
     applyComposerBarItemsLayout();
     ensureComposerStatusBarMounted();
+    if (typeof renderComposerStatusBar === 'function') renderComposerStatusBar();
+    if (typeof renderComposerQuotaSummary === 'function') renderComposerQuotaSummary(lastComputedQuotaView || null, Date.now());
     syncComposerStatusBarWidth();
     syncBarEditorsUi();
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
@@ -36167,21 +36180,24 @@ let activeCnyTimerId = null;
       : (isRemoteSpeedUnavailable
         ? (state.lastSpeedEval?.badge?.text || '远程对话')
         : (isPendingQueued ? t('composer.speedQueued') : (isPendingWait ? t('composer.speedWaiting') : '—')));
+    const fullSpeedText = t('composer.speedTurns', {
+      turns: hasTurnsData ? turnsCount : '—',
+      steps: hasStepsData ? stepsCount : '—',
+      speed: speedStr
+    });
+    const isSpeedCompact = getComposerItemDisplayMode('speed') === 'compact';
     if (speedTextEl) {
       if (state.loading && turnsCount === 0 && stepsCount === 0) {
         speedTextEl.textContent = t('badge.reading');
       } else {
-        speedTextEl.textContent = t('composer.speedTurns', {
-          turns: hasTurnsData ? turnsCount : '—',
-          steps: hasStepsData ? stepsCount : '—',
-          speed: speedStr
-        });
+        speedTextEl.textContent = isSpeedCompact ? speedStr : fullSpeedText;
       }
     }
     const speedGroupEl = el('csb-group-speed');
     if (speedGroupEl) {
       const remoteComment = isRemoteSpeedUnavailable && state.lastSpeedEval?.comment ? ` · ${state.lastSpeedEval.comment}` : '';
-      speedGroupEl.setAttribute('data-tooltip', `${speedTextEl?.textContent || '速度与轮步'}${remoteComment}`);
+      const tipMain = (state.loading && turnsCount === 0 && stepsCount === 0) ? t('badge.reading') : fullSpeedText;
+      speedGroupEl.setAttribute('data-tooltip', `${tipMain || '速度与轮步'}${remoteComment}`);
       speedGroupEl.title = '';
     }
 
@@ -37212,12 +37228,16 @@ let activeCnyTimerId = null;
       if (typeof localStorage !== 'undefined') localStorage.setItem('ag_quota_badge_window_mode', next);
     } catch { }
     syncQuotaWindowModeUi();
+    try { if (typeof syncBarEditorsUi === 'function') syncBarEditorsUi(); } catch { }
     if (typeof renderQuotaBoard === 'function') {
       renderQuotaBoard(Date.now(), { animate: false });
     }
     if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
       userActionSeq++;
       void saveSettingsPayloadBridge({ quotaBadgeWindowMode: next });
+    }
+    if (opts.syncHostSettings !== false && typeof syncHostSettingsUi === 'function') {
+      syncHostSettingsUi();
     }
     return quotaBadgeWindowMode;
   }
@@ -53840,16 +53860,34 @@ const {
   // =========================================================================
   // 可视化区块显隐与排序编辑器（顶栏 & 输入栏状态条共用，支持示例实时预览 + 拖拽 + 箭头微调 + 独立开关）
   // =========================================================================
+  var BAR_EDITOR_QUOTA_MODES = ['auto', '5h', 'weekly', 'both'];
+
   var BAR_EDITOR_SPECS = {
     topbar: {
       defaultOrder: ['quota', 'context', 'speed', 'tokens', 'cli'],
       defaultHidden: ['cli'],
+      modeKeys: [],
       items: {
         quota: {
           i18nKey: 'barEdit.item.topbar.quota',
           fallbackLabel: '模型额度',
           previewHtml: '<span class="ag-be-chip-ico"><svg width="14" height="14" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="2.1"/><circle cx="9" cy="9" r="6.5" stroke="#d4d4d8" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="34 7" transform="rotate(-90 9 9)"/></svg></span><span class="ag-be-chip-stack"><span>5h 84%</span><span class="ag-be-chip-sub">7d 87%</span></span>',
-          sampleText: '5h 84% · 7d 87%'
+          sampleText: '5h 84% · 7d 87%',
+          getPreviewHtml: function (quotaMode) {
+            var ring = '<span class="ag-be-chip-ico"><svg width="14" height="14" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="2.1"/><circle cx="9" cy="9" r="6.5" stroke="#d4d4d8" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="34 7" transform="rotate(-90 9 9)"/></svg></span>';
+            if (quotaMode === 'both') {
+              return ring + '<span class="ag-be-chip-stack"><span>5h 84%</span><span class="ag-be-chip-sub">7d 87%</span></span>';
+            }
+            if (quotaMode === 'weekly') {
+              return ring + '<span class="ag-be-chip-val">7d 87%</span>';
+            }
+            return ring + '<span class="ag-be-chip-val">5h 84%</span>';
+          },
+          getSampleText: function (quotaMode) {
+            if (quotaMode === 'both') return '5h 84% · 7d 87%';
+            if (quotaMode === 'weekly') return '7d 87%';
+            return '5h 84%';
+          }
         },
         context: {
           i18nKey: 'barEdit.item.topbar.context',
@@ -53880,6 +53918,7 @@ const {
     composer: {
       defaultOrder: ['status', 'speed', 'tokens', 'context', 'quota'],
       defaultHidden: [],
+      modeKeys: ['speed', 'quota'],
       items: {
         status: {
           i18nKey: 'barEdit.item.composer.status',
@@ -53891,7 +53930,9 @@ const {
           i18nKey: 'barEdit.item.composer.speed',
           fallbackLabel: '轮步与速度',
           previewHtml: '<span class="ag-be-chip-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M10 2h4"/></svg></span><span class="ag-be-chip-val">6 轮 77 步 · 173 tok/s</span>',
-          sampleText: '6 轮 77 步 · 173 tok/s'
+          compactPreviewHtml: '<span class="ag-be-chip-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M10 2h4"/></svg></span><span class="ag-be-chip-val">173 tok/s</span>',
+          sampleText: '6 轮 77 步 · 173 tok/s',
+          compactSampleText: '173 tok/s'
         },
         tokens: {
           i18nKey: 'barEdit.item.composer.tokens',
@@ -53908,8 +53949,10 @@ const {
         quota: {
           i18nKey: 'barEdit.item.composer.quota',
           fallbackLabel: '模型额度',
-          previewHtml: '<span class="ag-be-q-pair"><span class="ag-be-q-ring is-green"></span>5h 84%</span><span class="ag-be-q-pair"><span class="ag-be-q-ring is-amber"></span>7d 87%</span><span class="ag-be-q-pace">7d 偏快</span>',
-          sampleText: '5h 84% · 7d 87%'
+          previewHtml: '<span class="ag-be-q-pair"><span class="ag-be-q-ring is-green"></span>5h 84%</span><span class="ag-be-q-pair"><span class="ag-be-q-ring is-amber"></span>7d 87%</span><span class="ag-be-q-pace">7d 偏快</span><span class="ag-be-q-more">+1</span>',
+          compactPreviewHtml: '<span class="ag-be-q-pair"><span class="ag-be-q-ring is-green"></span>5h 84%</span><span class="ag-be-q-pair"><span class="ag-be-q-ring is-amber"></span>7d 87%</span>',
+          sampleText: '5h 84% · 7d 87% · 偏快',
+          compactSampleText: '5h 84% · 7d 87%'
         }
       }
     }
@@ -53934,7 +53977,15 @@ const {
       var hk = String(rawHidden[h] || '').trim();
       if (allowed.indexOf(hk) !== -1 && hidden.indexOf(hk) === -1) hidden.push(hk);
     }
-    return { order: order, hidden: hidden };
+    var modes = {};
+    var modeKeys = Array.isArray(spec.modeKeys) ? spec.modeKeys : [];
+    if (modeKeys.length > 0 && raw && raw.modes && typeof raw.modes === 'object' && !Array.isArray(raw.modes)) {
+      for (var m = 0; m < modeKeys.length; m++) {
+        var mk = modeKeys[m];
+        if (raw.modes[mk] === 'compact') modes[mk] = 'compact';
+      }
+    }
+    return Object.keys(modes).length > 0 ? { order: order, hidden: hidden, modes: modes } : { order: order, hidden: hidden };
   }
 
   function isDefaultBarConfig(kind, cfg) {
@@ -53948,6 +53999,7 @@ const {
     for (var j = 0; j < spec.defaultHidden.length; j++) {
       if (cfg.hidden.indexOf(spec.defaultHidden[j]) === -1) return false;
     }
+    if (cfg.modes && typeof cfg.modes === 'object' && Object.keys(cfg.modes).length > 0) return false;
     return true;
   }
 
@@ -54180,6 +54232,13 @@ const {
   color: #fbbf24;
   line-height: 15px;
 }
+.ag-be-q-more {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  opacity: 0.78;
+  margin-left: 2px;
+}
 :host([data-theme="light"]) .ag-be-q-pace,
 :host([data-panel-tone="light"]) .ag-be-q-pace {
   color: #b45309;
@@ -54206,13 +54265,13 @@ const {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
   min-height: 30px;
-  padding: 3px 9px;
+  padding: 3px 8px;
   border-radius: 8px;
   border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.08)));
   background: var(--ag-ns-surface, rgba(255, 255, 255, 0.025));
@@ -54255,7 +54314,7 @@ const {
 .ag-be-row-left {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
   flex: 1 1 0;
   overflow: hidden;
@@ -54264,7 +54323,7 @@ const {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
+  width: 14px;
   height: 24px;
   color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
   cursor: grab;
@@ -54321,8 +54380,97 @@ const {
 .ag-be-row-right {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-shrink: 0;
+}
+.ag-be-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 1px;
+  border-radius: 5px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.11)));
+  background: rgba(255, 255, 255, 0.03);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+:host([data-theme="light"]) .ag-be-mode-seg,
+:host([data-panel-tone="light"]) .ag-be-mode-seg {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+.ag-be-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 3.5px;
+  background: transparent;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  font: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.ag-be-mode-btn:hover {
+  color: var(--ag-ns-fg, var(--ag-text-primary, #ececef));
+}
+.ag-be-mode-btn.is-active {
+  background: color-mix(in srgb, var(--ag-host-accent, var(--primary, #3274f6)) 24%, transparent);
+  color: var(--ag-ns-fg, var(--ag-text-primary, #f4f4f5));
+  font-weight: 600;
+}
+:host([data-theme="light"]) .ag-be-mode-btn,
+:host([data-panel-tone="light"]) .ag-be-mode-btn {
+  color: #52525b;
+}
+:host([data-theme="light"]) .ag-be-mode-btn.is-active,
+:host([data-panel-tone="light"]) .ag-be-mode-btn.is-active {
+  background: rgba(50, 116, 246, 0.16);
+  color: #18181b;
+}
+.ag-be-inline-select {
+  height: 22px;
+  max-width: 96px;
+  padding: 0 18px 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.12)));
+  background-color: rgba(255, 255, 255, 0.04);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 16 16' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 5px center;
+  background-size: 10px 10px;
+  color: var(--ag-ns-fg, var(--ag-text-primary, #ececef));
+  color-scheme: dark;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 20px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.ag-be-inline-select:hover,
+.ag-be-inline-select:focus-visible {
+  border-color: var(--ag-host-accent, var(--primary, #3274f6));
+  background-color: var(--ag-ns-hover, rgba(255, 255, 255, 0.08));
+}
+:host([data-theme="light"]) .ag-be-inline-select,
+:host([data-panel-tone="light"]) .ag-be-inline-select {
+  color-scheme: light;
+  color: #18181b;
+  background-color: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.14);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 16 16' fill='none' stroke='%2352525b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
 }
 .ag-be-move-btn {
   display: inline-flex;
@@ -54396,11 +54544,37 @@ const {
       var val = tFn(k);
       return (val && val !== k) ? val : fb;
     };
-    var sig = kind + '|' + cfg.order.join(',') + '|' + cfg.hidden.join(',') + '|' + tr('barEdit.previewLabel', '实时效果示例');
+    var quotaMode = 'auto';
+    if (kind === 'topbar') {
+      var rawQm = (opts && typeof opts.quotaWindowMode === 'string') ? opts.quotaWindowMode : containerEl._agBeQuotaMode;
+      quotaMode = BAR_EDITOR_QUOTA_MODES.indexOf(rawQm) !== -1 ? rawQm : 'auto';
+      containerEl._agBeQuotaMode = quotaMode;
+    }
+    var modesSig = cfg.modes ? Object.keys(cfg.modes).sort().map(function (mk) { return mk + ':' + cfg.modes[mk]; }).join(',') : '';
+    var sig = kind + '|' + cfg.order.join(',') + '|' + cfg.hidden.join(',') + '|' + modesSig + '|' + (kind === 'topbar' ? quotaMode : '') + '|' + tr('barEdit.previewLabel', '实时效果示例') + '|' + tr('barEdit.mode.compact', '精简');
     if (containerEl._agBeRenderedSig === sig) return;
     containerEl._agBeRenderedSig = sig;
     containerEl._agBeConfig = cfg;
     containerEl._agBeKind = kind;
+
+    var resolveItemPreview = function (k, item) {
+      if (kind === 'topbar' && typeof item.getPreviewHtml === 'function') {
+        return item.getPreviewHtml(quotaMode);
+      }
+      if (kind === 'composer' && cfg.modes && cfg.modes[k] === 'compact' && item.compactPreviewHtml) {
+        return item.compactPreviewHtml;
+      }
+      return item.previewHtml;
+    };
+    var resolveItemSample = function (k, item) {
+      if (kind === 'topbar' && typeof item.getSampleText === 'function') {
+        return item.getSampleText(quotaMode);
+      }
+      if (kind === 'composer' && cfg.modes && cfg.modes[k] === 'compact' && item.compactSampleText) {
+        return item.compactSampleText;
+      }
+      return item.sampleText;
+    };
 
     var visibleKeys = [];
     for (var vi = 0; vi < cfg.order.length; vi++) {
@@ -54410,7 +54584,7 @@ const {
       ? visibleKeys.map(function (k) {
         var item = spec.items[k];
         var label = tr(item.i18nKey, item.fallbackLabel);
-        return '<button type="button" class="ag-be-chip" data-be-action="toggle" data-be-key="' + k + '" title="' + label + ' · ' + tr('barEdit.previewHint', '点击隐藏') + '">' + item.previewHtml + '</button>';
+        return '<button type="button" class="ag-be-chip" data-be-action="toggle" data-be-key="' + k + '" title="' + label + ' · ' + tr('barEdit.previewHint', '点击隐藏') + '">' + resolveItemPreview(k, item) + '</button>';
       }).join('')
       : '<span class="ag-be-preview-empty">' + tr('barEdit.allHidden', '已隐藏全部区块') + '</span>';
 
@@ -54419,10 +54593,33 @@ const {
       : '<div class="ag-be-preview-items">' + previewChipsHtml + '</div><span class="ag-be-mock-chrome">⋮</span>';
 
     var atDefault = isDefaultBarConfig(kind, cfg);
+    var fullLabel = tr('barEdit.mode.full', '完整');
+    var compactLabel = tr('barEdit.mode.compact', '精简');
+    var modeTip = tr('barEdit.modeTip', '切换完整或精简显示');
+    var quotaAria = tr('barEdit.quotaModeAria', '顶栏额度窗口');
+    var quotaTip = tr('settings.quotaBadgeMode.desc', '左键打开额度面板，右键或 Alt 加点击切换额度窗口');
     var rowsHtml = cfg.order.map(function (k, idx) {
       var item = spec.items[k];
       var isHidden = cfg.hidden.indexOf(k) !== -1;
       var label = tr(item.i18nKey, item.fallbackLabel);
+      var sampleText = resolveItemSample(k, item);
+      var inlineCtlHtml = '';
+      if (kind === 'topbar' && k === 'quota') {
+        inlineCtlHtml =
+          '<select class="ag-be-inline-select" data-be-quota-mode aria-label="' + quotaAria + '" title="' + quotaTip + '">' +
+            '<option value="auto"' + (quotaMode === 'auto' ? ' selected' : '') + '>' + tr('settings.quotaBadgeMode.auto', '自动最紧缩') + '</option>' +
+            '<option value="5h"' + (quotaMode === '5h' ? ' selected' : '') + '>' + tr('settings.quotaBadgeMode.5h', '5h 窗口') + '</option>' +
+            '<option value="weekly"' + (quotaMode === 'weekly' ? ' selected' : '') + '>' + tr('settings.quotaBadgeMode.weekly', '周额度') + '</option>' +
+            '<option value="both"' + (quotaMode === 'both' ? ' selected' : '') + '>' + tr('settings.quotaBadgeMode.both', '5h 与周双显') + '</option>' +
+          '</select>';
+      } else if (kind === 'composer' && Array.isArray(spec.modeKeys) && spec.modeKeys.indexOf(k) !== -1) {
+        var curMode = (cfg.modes && cfg.modes[k] === 'compact') ? 'compact' : 'full';
+        inlineCtlHtml =
+          '<span class="ag-be-mode-seg" role="group" aria-label="' + label + ' ' + modeTip + '" title="' + modeTip + '">' +
+            '<button type="button" class="ag-be-mode-btn' + (curMode === 'full' ? ' is-active' : '') + '" data-be-action="mode" data-be-key="' + k + '" data-be-mode="full" aria-pressed="' + (curMode === 'full' ? 'true' : 'false') + '">' + fullLabel + '</button>' +
+            '<button type="button" class="ag-be-mode-btn' + (curMode === 'compact' ? ' is-active' : '') + '" data-be-action="mode" data-be-key="' + k + '" data-be-mode="compact" aria-pressed="' + (curMode === 'compact' ? 'true' : 'false') + '">' + compactLabel + '</button>' +
+          '</span>';
+      }
       return (
         '<div class="ag-be-row' + (isHidden ? ' is-hidden' : '') + '" data-be-row="' + k + '" data-be-index="' + idx + '">' +
           '<div class="ag-be-row-left">' +
@@ -54431,9 +54628,10 @@ const {
             '</span>' +
             '<span class="ag-be-index">' + (idx + 1) + '</span>' +
             '<span class="ag-be-row-name">' + label + '</span>' +
-            '<span class="ag-be-row-sample">' + item.sampleText + '</span>' +
+            '<span class="ag-be-row-sample">' + sampleText + '</span>' +
           '</div>' +
           '<div class="ag-be-row-right">' +
+            inlineCtlHtml +
             '<button type="button" class="ag-be-move-btn" data-be-action="up" data-be-key="' + k + '"' + (idx === 0 ? ' disabled' : '') + ' title="' + tr('barEdit.moveUp', '前移一位') + '" aria-label="' + label + ' ' + tr('barEdit.moveUp', '前移一位') + '">' +
               '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg>' +
             '</button>' +
@@ -54467,12 +54665,33 @@ const {
     containerEl._agBeInitialized = true;
     var cbs = callbacks || {};
 
+    function resolveRenderOpts() {
+      var ro = { t: cbs.t };
+      if (kind === 'topbar') {
+        ro.quotaWindowMode = typeof cbs.getQuotaWindowMode === 'function'
+          ? cbs.getQuotaWindowMode()
+          : (containerEl._agBeQuotaMode || 'auto');
+      }
+      return ro;
+    }
+
     function emitNext(nextCfg) {
       var clean = normalizeBarEditorConfig(kind, nextCfg);
       containerEl._agBeRenderedSig = '';
-      renderBarItemsEditor(containerEl, kind, clean, cbs);
+      renderBarItemsEditor(containerEl, kind, clean, resolveRenderOpts());
       if (typeof cbs.onChange === 'function') cbs.onChange(clean);
     }
+
+    containerEl.addEventListener('change', function (ev) {
+      var sel = ev.target && ev.target.closest ? ev.target.closest('select[data-be-quota-mode]') : null;
+      if (!sel || kind !== 'topbar') return;
+      var nextMode = BAR_EDITOR_QUOTA_MODES.indexOf(sel.value) !== -1 ? sel.value : 'auto';
+      containerEl._agBeQuotaMode = nextMode;
+      var cur = normalizeBarEditorConfig(kind, containerEl._agBeConfig);
+      containerEl._agBeRenderedSig = '';
+      renderBarItemsEditor(containerEl, kind, cur, { t: cbs.t, quotaWindowMode: nextMode });
+      if (typeof cbs.onQuotaWindowModeChange === 'function') cbs.onQuotaWindowModeChange(nextMode);
+    });
 
     containerEl.addEventListener('click', function (ev) {
       var btn = ev.target && ev.target.closest ? ev.target.closest('[data-be-action]') : null;
@@ -54485,12 +54704,20 @@ const {
         emitNext({ order: spec.defaultOrder.slice(), hidden: spec.defaultHidden.slice() });
         return;
       }
+      if (action === 'mode' && key) {
+        var nextMode = btn.getAttribute('data-be-mode') === 'compact' ? 'compact' : 'full';
+        var nextModes = Object.assign({}, cur.modes || {});
+        if (nextMode === 'compact') nextModes[key] = 'compact';
+        else delete nextModes[key];
+        emitNext({ order: cur.order.slice(), hidden: cur.hidden.slice(), modes: nextModes });
+        return;
+      }
       if (action === 'toggle' && key) {
         var nextHidden = cur.hidden.slice();
         var hIdx = nextHidden.indexOf(key);
         if (hIdx >= 0) nextHidden.splice(hIdx, 1);
         else nextHidden.push(key);
-        emitNext({ order: cur.order.slice(), hidden: nextHidden });
+        emitNext({ order: cur.order.slice(), hidden: nextHidden, modes: cur.modes });
         return;
       }
       if ((action === 'up' || action === 'down') && key) {
@@ -54501,7 +54728,7 @@ const {
           var tmp = nextOrder[idx];
           nextOrder[idx] = nextOrder[targetIdx];
           nextOrder[targetIdx] = tmp;
-          emitNext({ order: nextOrder, hidden: cur.hidden.slice() });
+          emitNext({ order: nextOrder, hidden: cur.hidden.slice(), modes: cur.modes });
         }
       }
     });
@@ -54509,7 +54736,7 @@ const {
     // Pointer-based drag-and-drop（Shadow DOM 安全，零原生 DnD 闪烁）
     containerEl.addEventListener('pointerdown', function (ev) {
       if (ev.button !== undefined && ev.button !== 0) return;
-      if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+      if (ev.target && ev.target.closest && ev.target.closest('button, select, option, input, label')) return;
       var row = ev.target && ev.target.closest ? ev.target.closest('.ag-be-row') : null;
       if (!row) return;
       var dragKey = row.getAttribute('data-be-row');
@@ -54565,7 +54792,7 @@ const {
         if (curIdx < 0) return;
         nextOrder.splice(curIdx, 1);
         nextOrder.splice(dropIdx, 0, dragKey);
-        emitNext({ order: nextOrder, hidden: cur.hidden.slice() });
+        emitNext({ order: nextOrder, hidden: cur.hidden.slice(), modes: cur.modes });
       };
 
       doc.addEventListener('pointermove', onMove, true);
@@ -55708,21 +55935,6 @@ const {
             <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="popover" data-i18n="settings.panelDockMode.popover">顶栏浮层</button>
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="aux" data-i18n="settings.panelDockMode.aux">右侧辅助栏</button>
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="page" data-i18n="settings.panelDockMode.page">独立页面</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="settings.quotaBadgeMode.label">顶栏额度窗口</div>
-          <div class="ag-ns-row-desc" data-i18n="settings.quotaBadgeMode.desc">左键打开额度面板，右键或 Alt 加点击切换额度窗口。</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="quotaWindowMode">
-            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="auto" data-i18n="settings.quotaBadgeMode.auto">自动最紧缩</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="5h" data-i18n="settings.quotaBadgeMode.5h">5h 窗口</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="weekly" data-i18n="settings.quotaBadgeMode.weekly">周额度</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="both" data-i18n="settings.quotaBadgeMode.both">5h 与周双显</button>
           </div>
         </div>
       </div>
@@ -56893,6 +57105,9 @@ const {
         t: cbs.t,
         onChange: function (nextCfg) {
           if (typeof cbs.onChange === 'function') cbs.onChange('topbarItemsConfig', nextCfg);
+        },
+        onQuotaWindowModeChange: function (nextMode) {
+          if (typeof cbs.onChange === 'function') cbs.onChange('quotaWindowMode', nextMode);
         }
       });
     }
@@ -57145,7 +57360,10 @@ const {
 
     var topbarEditorEl = byId(root, 'ag-ns-bar-editor-topbar');
     if (topbarEditorEl) {
-      renderBarItemsEditor(topbarEditorEl, 'topbar', settings.topbarItemsConfig, { t: data.t });
+      renderBarItemsEditor(topbarEditorEl, 'topbar', settings.topbarItemsConfig, {
+        t: data.t,
+        quotaWindowMode: settings.quotaWindowMode || 'auto'
+      });
     }
     var composerEditorEl = byId(root, 'ag-ns-bar-editor-composer');
     if (composerEditorEl) {
@@ -68620,6 +68838,7 @@ function initCrossSessionInsightsControls() {
 
     const altWarnEl = el('csb-quota-alt-warn');
     const moreEl = el('csb-quota-more');
+    const isQuotaCompact = getComposerItemDisplayMode('quota') === 'compact';
 
     if (pool.noPermission) {
       applyWin('csb-quota-5h', 'csb-quota-ring-5h', 'csb-quota-dot-5h', 'csb-quota-text-5h', '', null, null, true);
@@ -68644,7 +68863,7 @@ function initCrossSessionInsightsControls() {
         const altPace = !paceSuppressed && altBucket?.pace?.available ? altBucket.pace : null;
         const altLowOrExhausted = Boolean(altBucket && (altBucket.isExhausted || (altBucket.remainingFraction != null && altBucket.remainingFraction <= 0.2)));
         const altPaceWarn = Boolean(altPace && (altPace.tier === 3 || altPace.tier === 4));
-        if (altWarnEl && (altPaceWarn || altLowOrExhausted)) {
+        if (altWarnEl && !isQuotaCompact && (altPaceWarn || altLowOrExhausted)) {
           const warnTier = altPace ? (altPace.tier >= 3 ? altPace.tier : (altBucket.isExhausted ? 4 : 3)) : (altBucket.isExhausted ? 4 : 3);
           const warnLabel = altBucket.isExhausted
             ? t('quota.short.exhausted')
@@ -68671,7 +68890,7 @@ function initCrossSessionInsightsControls() {
 
     const otherPools = view.pools.filter(p => p.poolKey !== pool.poolKey);
     if (moreEl) {
-      if (otherPools.length > 0) {
+      if (!isQuotaCompact && otherPools.length > 0) {
         setQuotaHiddenIfChanged(moreEl, false);
         setQuotaTextIfChanged(moreEl, `+${otherPools.length}`);
       } else {
@@ -72109,7 +72328,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '2979f50b5715e479',
+    buildId: 'ca0e9321fc1be5b4',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -72418,7 +72637,11 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
     getTopbarItemsConfigForTest: () => ({ order: topbarItemsConfig.order.slice(), hidden: topbarItemsConfig.hidden.slice() }),
     setTopbarItemsConfigForTest: (cfg, opts = { persist: false }) => setTopbarItemsConfig(cfg, opts),
-    getComposerBarItemsConfigForTest: () => ({ order: composerBarItemsConfig.order.slice(), hidden: composerBarItemsConfig.hidden.slice() }),
+    getComposerBarItemsConfigForTest: () => (
+      composerBarItemsConfig.modes && Object.keys(composerBarItemsConfig.modes).length > 0
+        ? { order: composerBarItemsConfig.order.slice(), hidden: composerBarItemsConfig.hidden.slice(), modes: { ...composerBarItemsConfig.modes } }
+        : { order: composerBarItemsConfig.order.slice(), hidden: composerBarItemsConfig.hidden.slice() }
+    ),
     setComposerBarItemsConfigForTest: (cfg, opts = { persist: false }) => setComposerBarItemsConfig(cfg, opts),
     getComposerStatusBarMountStateForTest: () => {
       const bar = el('composer-status-bar');
@@ -73128,7 +73351,9 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     if (popTopbarEd) {
       initBarItemsEditor(popTopbarEd, 'topbar', {
         t,
-        onChange: (cfg) => { setTopbarItemsConfig(cfg, { persist: true }); }
+        getQuotaWindowMode: () => quotaBadgeWindowMode,
+        onChange: (cfg) => { setTopbarItemsConfig(cfg, { persist: true }); },
+        onQuotaWindowModeChange: (mode) => { setQuotaBadgeWindowMode(mode, { persist: true }); }
       });
     }
     const popCsbEd = el('popover-bar-editor-composer');

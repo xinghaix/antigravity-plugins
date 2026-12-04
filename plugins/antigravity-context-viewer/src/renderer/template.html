@@ -1823,23 +1823,12 @@
                 </div>
               </div>
 
-              <div class="ctx-prefs-row" id="row-quota-mode">
+              <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-topbar-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
                 <div class="ctx-prefs-row-main">
-                  <div class="ctx-prefs-row-title" data-i18n="settings.quotaBadgeMode.label">顶栏额度窗口</div>
-                  <div class="ctx-prefs-row-sub" data-i18n="settings.quotaBadgeMode.desc">支持右键或 Alt 加点击切换.</div>
+                  <div class="ctx-prefs-row-title" data-i18n="barEdit.topbar.title">顶栏区块显示与排序</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="barEdit.topbar.desc">自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
                 </div>
-                <div class="ctx-prefs-row-ctl">
-                  <div id="quota-mode-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="顶栏额度窗口">
-                    <button id="btn-quota-mode-auto" class="ctx-seg-btn active" type="button"
-                      data-quota-window-mode="auto" data-i18n="settings.quotaBadgeMode.auto">自动最紧缩</button>
-                    <button id="btn-quota-mode-5h" class="ctx-seg-btn" type="button" data-quota-window-mode="5h"
-                      data-i18n="settings.quotaBadgeMode.5h">5h 窗口</button>
-                    <button id="btn-quota-mode-weekly" class="ctx-seg-btn" type="button" data-quota-window-mode="weekly"
-                      data-i18n="settings.quotaBadgeMode.weekly">周额度</button>
-                    <button id="btn-quota-mode-both" class="ctx-seg-btn" type="button" data-quota-window-mode="both"
-                      data-i18n="settings.quotaBadgeMode.both">5h 与周双显</button>
-                  </div>
-                </div>
+                <div id="popover-bar-editor-topbar" class="ag-be-host"></div>
               </div>
 
               <div class="ctx-prefs-row" id="row-composer-quota">
@@ -1871,14 +1860,6 @@
                       data-i18n="settings.composerBarPos.below">输入框下方</button>
                   </div>
                 </div>
-              </div>
-
-              <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-topbar-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
-                <div class="ctx-prefs-row-main">
-                  <div class="ctx-prefs-row-title" data-i18n="barEdit.topbar.title">顶栏区块显示与排序</div>
-                  <div class="ctx-prefs-row-sub" data-i18n="barEdit.topbar.desc">自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
-                </div>
-                <div id="popover-bar-editor-topbar" class="ag-be-host"></div>
               </div>
 
               <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-composer-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
@@ -1992,6 +1973,12 @@
             <button id="btn-dock-compact" data-dock-mode="compact"></button>
             <button id="btn-dock-aux" data-dock-mode="aux"></button>
             <button id="btn-dock-page" data-dock-mode="page"></button>
+          </div>
+          <div id="quota-mode-segmented" style="display:none" hidden>
+            <button id="btn-quota-mode-auto" type="button" data-quota-window-mode="auto"></button>
+            <button id="btn-quota-mode-5h" type="button" data-quota-window-mode="5h"></button>
+            <button id="btn-quota-mode-weekly" type="button" data-quota-window-mode="weekly"></button>
+            <button id="btn-quota-mode-both" type="button" data-quota-window-mode="both"></button>
           </div>
           <div id="dock-mode-desc" style="display:none" hidden></div>
           <div style="display:none" hidden>
