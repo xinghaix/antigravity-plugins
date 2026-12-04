@@ -15,7 +15,7 @@ const crypto = require('crypto');
 const { URL } = require('url');
 const { execFileSync, spawnSync } = require('child_process');
 
-const { getStateDir, getAppDataDir } = require('./asar-engine');
+const { getStateDir, getAppDataDir, findAsarPath, builtinAsar } = require('./asar-engine');
 const { safeWriteJsonSync, withFileLockSync } = require('./meter-storage');
 const { buildModelQuotaSnapshot, selectPrimaryQuotaBucket, getModelPoolKey, getSharedQuotaGroupKey } = require('./meter-core');
 const {
@@ -1472,12 +1472,231 @@ async function fetchGoogleUserInfo(accessToken, customFetch = null, proxyConfigO
   };
 }
 
+const DEFAULT_ANTIGRAVITY_CLIENT_VERSION = '2.38.0';
+const CLIENT_VERSION_SEMVER_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const CLIENT_VERSION_CACHE_TTL_MS = 60000;
+let cachedDetectedClientVersion = null;
+let cachedDetectedClientVersionAtMs = 0;
+
+function normalizeDetectedClientVersion(raw) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s || s === '0.0.0') return null;
+  const cleaned = s.replace(/^v/i, '');
+  return CLIENT_VERSION_SEMVER_RE.test(cleaned) ? cleaned : null;
+}
+
+function readClientVersionFromJsonFile(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return (
+      normalizeDetectedClientVersion(parsed?.ideVersion)
+      || normalizeDetectedClientVersion(parsed?.antigravityVersion)
+      || normalizeDetectedClientVersion(parsed?.version)
+    );
+  } catch {
+    return null;
+  }
+}
+
+function readClientVersionFromPlistFile(plistPath) {
+  if (!plistPath || !fs.existsSync(plistPath)) return null;
+  try {
+    const raw = fs.readFileSync(plistPath, 'utf8');
+    const m = raw.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/i);
+    return m ? normalizeDetectedClientVersion(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function readClientVersionFromInstallTarget(targetPath) {
+  if (!targetPath || typeof targetPath !== 'string') return null;
+  const resolved = path.resolve(targetPath);
+  const baseDir = fs.existsSync(resolved) && fs.statSync(resolved).isFile()
+    ? path.dirname(resolved)
+    : resolved;
+
+  // 1. 优先读取 macOS Info.plist（零解包开销）
+  const plistCandidates = [
+    path.join(baseDir, 'Contents', 'Info.plist'),
+    path.join(baseDir, 'Info.plist'),
+    path.resolve(baseDir, '..', 'Info.plist')
+  ];
+  for (const pp of plistCandidates) {
+    const ver = readClientVersionFromPlistFile(pp);
+    if (ver) return { version: ver, source: `plist:${pp}` };
+  }
+
+  // 2. 读取解包目录中的 product.json / package.json
+  const plainCandidates = [
+    path.join(baseDir, 'resources', 'app', 'product.json'),
+    path.join(baseDir, 'Contents', 'Resources', 'app', 'product.json'),
+    path.join(baseDir, 'app', 'product.json'),
+    path.join(baseDir, 'product.json'),
+    path.join(baseDir, 'resources', 'app', 'package.json'),
+    path.join(baseDir, 'Contents', 'Resources', 'app', 'package.json'),
+    path.join(baseDir, 'app', 'package.json'),
+    path.join(baseDir, 'package.json')
+  ];
+  for (const fp of plainCandidates) {
+    const ver = readClientVersionFromJsonFile(fp);
+    if (ver) return { version: ver, source: `file:${fp}` };
+  }
+
+  // 3. 从宿主 app.asar 内读取 product.json / package.json
+  let asarPath = null;
+  if (resolved.toLowerCase().endsWith('.asar') && fs.existsSync(resolved)) {
+    asarPath = resolved;
+  } else {
+    for (const c of [
+      path.join(baseDir, 'resources', 'app.asar'),
+      path.join(baseDir, 'Contents', 'Resources', 'app.asar'),
+      path.join(baseDir, 'app.asar')
+    ]) {
+      if (fs.existsSync(c)) { asarPath = c; break; }
+    }
+  }
+  if (asarPath && builtinAsar && typeof builtinAsar.extractFile === 'function') {
+    for (const innerName of ['product.json', 'package.json']) {
+      try {
+        const buf = builtinAsar.extractFile(asarPath, innerName);
+        if (!buf) continue;
+        const parsed = JSON.parse(buf.toString('utf8'));
+        const ver = normalizeDetectedClientVersion(parsed?.ideVersion)
+          || normalizeDetectedClientVersion(parsed?.antigravityVersion)
+          || normalizeDetectedClientVersion(parsed?.version);
+        if (ver) return { version: ver, source: `asar:${asarPath}#${innerName}` };
+      } catch { }
+    }
+  }
+  return null;
+}
+
+function readClientVersionFromLanguageServerArgs(options = {}) {
+  const customReader = typeof options.readProcessArgs === 'function' ? options.readProcessArgs : null;
+  const parseFromText = (text) => {
+    const raw = String(text || '');
+    const m = raw.match(/--override_ide_version(?:=|\s+)["']?([0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)["']?/);
+    return m ? normalizeDetectedClientVersion(m[1]) : null;
+  };
+  if (customReader) {
+    try {
+      const ver = parseFromText(customReader());
+      if (ver) return { version: ver, source: 'language_server_args' };
+    } catch { }
+    return null;
+  }
+  if (options.skipProcessProbe === true || process.env.AG_METER_TEST_MODE === '1') return null;
+  try {
+    if (process.platform === 'win32') {
+      const out = execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name LIKE 'language_server%'\" | Select-Object -ExpandProperty CommandLine"],
+        { encoding: 'utf8', timeout: 3000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+      );
+      const ver = parseFromText(out);
+      if (ver) return { version: ver, source: 'language_server_args' };
+    } else {
+      const out = execFileSync('ps', ['-eo', 'args'], { encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] });
+      const lsLines = out.split(/\r?\n/).filter(l => /language_server/i.test(l)).join('\n');
+      const ver = parseFromText(lsLines);
+      if (ver) return { version: ver, source: 'language_server_args' };
+    }
+  } catch { }
+  return null;
+}
+
+/**
+ * 动态读取当前已安装 Antigravity 客户端版本号；全部来源不可用时回退至默认版本 2.38.0。
+ */
+function resolveAntigravityClientVersion(options = {}) {
+  const explicitVer = normalizeDetectedClientVersion(options.clientVersion);
+  if (explicitVer) return { version: explicitVer, source: 'explicit' };
+
+  const hasExplicitPath = Boolean(options.installDir || options.asarPath);
+  if (hasExplicitPath) {
+    const fromTarget = readClientVersionFromInstallTarget(options.asarPath || options.installDir);
+    if (fromTarget) return fromTarget;
+    if (typeof options.readProcessArgs === 'function') {
+      const fromArgs = readClientVersionFromLanguageServerArgs(options);
+      if (fromArgs) return fromArgs;
+    }
+    return { version: DEFAULT_ANTIGRAVITY_CLIENT_VERSION, source: 'fallback' };
+  }
+
+  const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
+  if (options.noCache !== true && cachedDetectedClientVersion && (nowMs - cachedDetectedClientVersionAtMs) < CLIENT_VERSION_CACHE_TTL_MS) {
+    return cachedDetectedClientVersion;
+  }
+
+  let resolved = null;
+  const envVer = normalizeDetectedClientVersion(process.env.AG_HOST_VERSION || process.env.AG_CLIENT_VERSION);
+  if (envVer) {
+    resolved = { version: envVer, source: 'env' };
+  }
+  if (!resolved && process.versions && process.versions.electron) {
+    try {
+      const electronMod = require('electron');
+      const appVer = normalizeDetectedClientVersion(electronMod?.app?.getVersion?.());
+      if (appVer) resolved = { version: appVer, source: 'electron_app' };
+    } catch { }
+  }
+  if (!resolved && process.env.AG_METER_TEST_MODE !== '1') {
+    try {
+      const detectedAsar = typeof findAsarPath === 'function' ? findAsarPath(null) : null;
+      if (detectedAsar) {
+        resolved = readClientVersionFromInstallTarget(detectedAsar);
+      }
+    } catch { }
+  }
+  if (!resolved) {
+    resolved = readClientVersionFromLanguageServerArgs(options);
+  }
+  if (!resolved) {
+    try {
+      const stateDir = options.stateDir || getStateDir();
+      const instVer = readClientVersionFromJsonFile(path.join(stateDir, 'installation.json'));
+      if (instVer) resolved = { version: instVer, source: 'installation_manifest' };
+    } catch { }
+  }
+  if (!resolved) {
+    resolved = { version: DEFAULT_ANTIGRAVITY_CLIENT_VERSION, source: 'fallback' };
+  }
+
+  if (options.noCache !== true) {
+    cachedDetectedClientVersion = resolved;
+    cachedDetectedClientVersionAtMs = nowMs;
+  }
+  return resolved;
+}
+
+function resetDetectedClientVersionCacheForTest() {
+  cachedDetectedClientVersion = null;
+  cachedDetectedClientVersionAtMs = 0;
+}
+
+/**
+ * 严格对齐 Antigravity 官方 language_server（codeassistclient.userAgent）的 User-Agent 格式：
+ * antigravity/hub/<version> (os_type=<GOOS>; arch=<GOARCH>)
+ */
+function buildAntigravityCloudCodeUserAgent(options = {}) {
+  const verInfo = resolveAntigravityClientVersion(options);
+  const rawPlatform = typeof options.platform === 'string' && options.platform ? options.platform : process.platform;
+  const rawArch = typeof options.arch === 'string' && options.arch ? options.arch : process.arch;
+  const osTypeMap = { win32: 'windows', darwin: 'darwin', linux: 'linux' };
+  const archMap = { x64: 'amd64', arm64: 'arm64', ia32: '386', arm: 'arm' };
+  const uaOs = osTypeMap[rawPlatform] || rawPlatform;
+  const uaArch = archMap[rawArch] || rawArch;
+  return `antigravity/hub/${verInfo.version} (os_type=${uaOs}; arch=${uaArch})`;
+}
+
 async function fetchAccountQuotaViaCloudCode(accessToken, options = {}) {
   const customFetch = options.fetch || null;
   const proxyConfigOptions = options.proxyConfigOptions || {};
   const quotaStage = options.stage || 'quota_fetch';
   const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
-  const ua = `antigravity/2.36.0 ${process.platform === 'win32' ? 'windows' : process.platform}/${process.arch === 'x64' ? 'amd64' : process.arch}`;
+  const ua = buildAntigravityCloudCodeUserAgent(options);
   const headers = {
     Authorization: `Bearer ${accessToken}`,
     'User-Agent': ua,
@@ -1694,6 +1913,32 @@ function createAccountsManager(options = {}) {
         error: details.error || ''
       });
     } catch { }
+  }
+
+  const DIRECT_QUERY_DISABLED_ERROR = '需要开启「允许插件直接请求 Google 接口（有封号风险）」，或直接切换到该账号以复用宿主本地配额快照';
+  const pluginSettingsDir = options.agDir || options.pluginSettingsDir || undefined;
+
+  function isDirectGoogleInternalApiEnabled(callOpts = {}) {
+    if (callOpts && typeof callOpts.directBackupAccountQuotaQueryEnabled === 'boolean') {
+      return callOpts.directBackupAccountQuotaQueryEnabled;
+    }
+    if (callOpts && typeof callOpts.directQueryEnabled === 'boolean') {
+      return callOpts.directQueryEnabled;
+    }
+    if (typeof options.directBackupAccountQuotaQueryEnabled === 'boolean') {
+      return options.directBackupAccountQuotaQueryEnabled;
+    }
+    if (typeof options.directQueryEnabled === 'boolean') {
+      return options.directQueryEnabled;
+    }
+    try {
+      const collectorMod = collector || require('./meter-collector');
+      if (typeof collectorMod?.getPluginSettings === 'function') {
+        const saved = collectorMod.getPluginSettings(pluginSettingsDir);
+        return saved?.directBackupAccountQuotaQueryEnabled === true;
+      }
+    } catch { }
+    return false;
   }
 
   function isSwitchLockActive() {
@@ -2244,7 +2489,15 @@ function createAccountsManager(options = {}) {
     /**
      * 启动 OAuth2 本地回环授权流程并添加账号（分阶段报错与脱敏记录；凭据持久化成功后不随初始配额失败回滚）
      */
-    async function startOAuthLogin({ openExternal = options.openExternal || null, timeoutMs = 120000 } = {}) {
+    async function startOAuthLogin({ openExternal = options.openExternal || null, timeoutMs = 120000, directBackupAccountQuotaQueryEnabled } = {}) {
+      if (!isDirectGoogleInternalApiEnabled({ directBackupAccountQuotaQueryEnabled })) {
+        return {
+          ok: false,
+          blockedByPolicy: true,
+          reason: 'direct_query_disabled',
+          error: '用 Google 登录添加账号需要开启「允许插件直接请求 Google 接口（有封号风险）」。也可以先在 Antigravity 中登录该账号，再点击「导入当前账号」。'
+        };
+      }
       const stateStr = crypto.randomBytes(16).toString('hex');
       let server = null;
       let boundPort = 0;
@@ -2561,7 +2814,7 @@ function createAccountsManager(options = {}) {
     /**
      * 刷新指定账号的 AccessToken（过期前 5 分钟自动刷新）并获取其云端配额快照 + 记录 ELV-57 配额对照区间
      */
-    async function ensureFreshTokenForAccount(email) {
+    async function ensureFreshTokenForAccount(email, opts = {}) {
       const clean = normalizeEmail(email);
       const store = loadStore();
       const rec = store.accounts[clean];
@@ -2569,6 +2822,12 @@ function createAccountsManager(options = {}) {
       const expiresAtMs = rec.credential?.expiresAt ? Date.parse(rec.credential.expiresAt) : 0;
       const isNearExpiry = !rec.credential?.accessToken || !Number.isFinite(expiresAtMs) || (expiresAtMs - Date.now() < 5 * 60 * 1000);
       if (!isNearExpiry) return rec.credential;
+      if (!isDirectGoogleInternalApiEnabled(opts)) {
+        throw Object.assign(new Error(DIRECT_QUERY_DISABLED_ERROR), {
+          blockedByPolicy: true,
+          reason: 'direct_query_disabled'
+        });
+      }
       if (!rec.credential?.refreshToken) {
         throw Object.assign(new Error('缺少 refresh_token，需要重新授权'), { isAuthInvalid: true });
       }
@@ -2811,7 +3070,15 @@ function createAccountsManager(options = {}) {
             fetchedAtMs: nowMs
           };
         } else {
-          const freshCred = await ensureFreshTokenForAccount(clean);
+          if (!isDirectGoogleInternalApiEnabled(opts)) {
+            return {
+              ok: false,
+              blockedByPolicy: true,
+              reason: 'direct_query_disabled',
+              error: DIRECT_QUERY_DISABLED_ERROR
+            };
+          }
+          const freshCred = await ensureFreshTokenForAccount(clean, opts);
           quotaData = await fetchAccountQuotaViaCloudCode(freshCred.accessToken, {
             email: clean,
             projectId: rec.projectId,
@@ -3182,12 +3449,12 @@ function createAccountsManager(options = {}) {
         // 1. 协调停止旧账号保活，切号期间新账号尚未确认生效前不允许继续保活
         stopKeepalive('pre_account_switch');
 
-        // 2. 先校验/刷新目标账号 Token（防止写入过期 Token 后客户端报错）
+        // 2. 先校验/刷新目标账号 Token（仅在显式开启直接查询时才由插件刷新 OAuth；默认复用本地凭据交由客户端自行刷新）
         let freshCred = null;
-        if (opts.skipTokenRefresh && targetRec.credential?.accessToken) {
+        if ((opts.skipTokenRefresh || !isDirectGoogleInternalApiEnabled(opts)) && (targetRec.credential?.accessToken || targetRec.credential?.refreshToken)) {
           freshCred = targetRec.credential;
         } else {
-          freshCred = await ensureFreshTokenForAccount(cleanTarget);
+          freshCred = await ensureFreshTokenForAccount(cleanTarget, opts);
         }
 
         // 3. 写入凭据前执行原子提交前核对（核实账号/空闲/单窗口/无未保存草稿等条件未发生变更）
@@ -4413,6 +4680,10 @@ module.exports = {
   getSharedAccountsManager,
   dispatchAccountsAction,
   fetchAccountQuotaViaCloudCode,
+  DEFAULT_ANTIGRAVITY_CLIENT_VERSION,
+  resolveAntigravityClientVersion,
+  buildAntigravityCloudCodeUserAgent,
+  resetDetectedClientVersionCacheForTest,
   fetchJsonWithProxy,
   CLOUDCODE_DAILY_URL,
   CLOUDCODE_PROD_URL,

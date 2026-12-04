@@ -5,6 +5,12 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to `v0.9.3-7` for **Antigravity `2.38.0` compatibility, `v2.38.0` localization, anti-risk-control quota defaults, and speed-spike filtering** (while preserving the clean, unified `v0.9.3-6` UI):
+  - Upgraded `i18n/zh-CN.json` and `src/i18n/zh-CN.json` to `Antigravity-Chinese-Localization` `v2.38.0` (7,523 exact entries + 487 dynamic regex rules with flag support in `i18n-runtime.js`), keeping Context Meter overrides, `6ms` `rAF` slicing, and Issue #58/#118 isolation.
+  - Added dynamic Antigravity client version detection (`resolveAntigravityClientVersion` / `buildAntigravityCloudCodeUserAgent` with `2.38.0` fallback) across `meter-accounts.js`, `meter-next-prompt.js`, and `live-host.js`.
+  - Backported `v0.9.4` anti-risk-control quota safeguards: disabled direct plugin-initiated Google API requests (`directBackupAccountQuotaQueryEnabled: false`) and background quota timer polling (`autoQuotaRefreshEnabled: false`, optional `15 / 30 / 60 min` intervals) by default, exposed across Native Settings, Popover Settings, and Sidecar Aux Pane Settings.
+  - Backported Issue #166 short-duration speed spike filtering (`< 0.45s` degrades to end-to-end, `> 1500 tok/s` suppressed in topbar, composer status bar, request rows, and speed history aggregation).
+  - Added interactive visual block customizers (WYSIWYG live preview strip, pointer drag-and-drop & `↑/↓` reordering, per-block show/hide toggles, one-click reset, and persistent `topbarItemsConfig` / `composerBarItemsConfig` with bidirectional `showCliButton` sync) for both the topbar and composer status bar across Native Settings, Popover Settings, and Sidecar Settings, and raised `#ag-context-meter` `:host` `z-index` from `20` to `45` so plugin popovers sit cleanly above Antigravity's native Overview dropdown (`z-30`).
 - Synced `mattpocock-skills` to upstream `mattpocock/skills` `58af1d7` and bumped to `v1.3.2`:
   - Synced 4 upstream commits covering `setup-matt-pocock-skills` (GitLab merge requests via `pr` `#1530`, stop listing config-reading skills `#1535`), `code-review` (review uncommitted work too `#1532`), and `implement-spec` (comment review reports on the PR `#1537`).
 - Bumped `antigravity-context-viewer` to `v0.9.3-6` with **default-on inline/below switchable composer status bar**:

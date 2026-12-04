@@ -39,11 +39,19 @@
       settingsTitle: '面板与注入设置',
       optChinese: 'CDP 热注入时启用桌面端中文汉化',
       optCli: '顶栏面板显示 CLI 快捷入口',
+      optTopbarBar: '显示顶栏状态条',
       optComposerBar: '显示输入框上下文与配额状态条',
       optComposerBarPos: '输入栏状态条位置',
       optComposerBarPosInline: '输入框工具栏内',
       optComposerBarPosBelow: '输入框下方',
       optTurnFooter: '在每条回复尾部显示统计微徽标',
+      optAutoQuotaRefresh: '自动定时刷新配额（默认关闭，防高频风控）',
+      optAutoQuotaInterval: '自动刷新间隔',
+      optDirectGoogleApi: '允许插件直接请求 Google 接口（默认关闭）',
+      optTopbarBlocks: '顶栏区块显示与排序（实时示例）',
+      optComposerBlocks: '输入栏状态条区块显示与排序（实时示例）',
+      optResetBlocks: '恢复默认',
+      optAllHidden: '已隐藏全部区块',
       optNextPrompt: '启用下一句预测建议（默认关闭）',
       saveOk: '设置已保存',
       logTitle: 'Sidecar 最近日志'
@@ -82,11 +90,19 @@
       settingsTitle: '面板與注入設定',
       optChinese: 'CDP 熱注入時啟用桌面端簡體中文化',
       optCli: '頂欄面板顯示 CLI 快速入口',
+      optTopbarBar: '顯示頂欄狀態列',
       optComposerBar: '顯示輸入框上下文與配額狀態列',
       optComposerBarPos: '輸入列狀態列位置',
       optComposerBarPosInline: '輸入框工具列內',
       optComposerBarPosBelow: '輸入框下方',
       optTurnFooter: '在每則回覆尾部顯示統計微徽章',
+      optAutoQuotaRefresh: '自動定時重新整理配額（預設關閉，防高頻風控）',
+      optAutoQuotaInterval: '自動重新整理間隔',
+      optDirectGoogleApi: '允許外掛直接請求 Google 介面（預設關閉）',
+      optTopbarBlocks: '頂欄區塊顯示與排序（即時範例）',
+      optComposerBlocks: '輸入列狀態列區塊顯示與排序（即時範例）',
+      optResetBlocks: '恢復預設',
+      optAllHidden: '已隱藏全部區塊',
       optNextPrompt: '啟用下一句預測建議（預設關閉）',
       saveOk: '設定已儲存',
       logTitle: 'Sidecar 最近日誌'
@@ -125,11 +141,19 @@
       settingsTitle: 'Preferences',
       optChinese: 'Enable Chinese UI translation on CDP hot-inject',
       optCli: 'Show CLI quick button on topbar widget',
+      optTopbarBar: 'Show topbar status strip',
       optComposerBar: 'Show compact context & quota strip on composer',
       optComposerBarPos: 'Composer status strip position',
       optComposerBarPosInline: 'Inside toolbar',
       optComposerBarPosBelow: 'Below composer',
       optTurnFooter: 'Show mini stats footer on each assistant reply',
+      optAutoQuotaRefresh: 'Auto-refresh quota on timer (off by default)',
+      optAutoQuotaInterval: 'Auto-refresh interval',
+      optDirectGoogleApi: 'Allow direct Google API requests (off by default)',
+      optTopbarBlocks: 'Topbar blocks & order (live preview)',
+      optComposerBlocks: 'Composer status bar blocks & order (live preview)',
+      optResetBlocks: 'Reset',
+      optAllHidden: 'All blocks hidden',
       optNextPrompt: 'Enable next-prompt prediction suggestions (off by default)',
       saveOk: 'Settings saved',
       logTitle: 'Recent Sidecar Logs'
@@ -256,7 +280,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.3-6',
+      version: '0.9.3-7',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -590,8 +614,8 @@
           <input id="chk-sidecar-zh" type="checkbox"${settings.sidecarChinese !== false ? ' checked' : ''}>
         </label>
         <label class="toggle-row">
-          <span>${esc(t('optCli'))}</span>
-          <input id="chk-show-cli" type="checkbox"${settings.showCliButton === true ? ' checked' : ''}>
+          <span>${esc(t('optTopbarBar'))}</span>
+          <input id="chk-show-topbar" type="checkbox"${settings.topbarMode !== 'hidden' ? ' checked' : ''}>
         </label>
         <label class="toggle-row">
           <span>${esc(t('optComposerBar'))}</span>
@@ -609,9 +633,27 @@
           <input id="chk-show-turn-footer" type="checkbox"${settings.showTurnFooterStats !== false ? ' checked' : ''}>
         </label>
         <label class="toggle-row">
+          <span>${esc(t('optAutoQuotaRefresh'))}</span>
+          <input id="chk-auto-quota-refresh" type="checkbox"${settings.autoQuotaRefreshEnabled === true ? ' checked' : ''}>
+        </label>
+        <label class="toggle-row">
+          <span>${esc(t('optAutoQuotaInterval'))}</span>
+          <select id="sel-auto-quota-interval" class="select-input" style="max-width:120px"${settings.autoQuotaRefreshEnabled === true ? '' : ' disabled'}>
+            <option value="15"${Number(settings.autoQuotaRefreshIntervalMin) === 15 ? ' selected' : ''}>15 min</option>
+            <option value="30"${Number(settings.autoQuotaRefreshIntervalMin || 30) === 30 ? ' selected' : ''}>30 min</option>
+            <option value="60"${Number(settings.autoQuotaRefreshIntervalMin) === 60 ? ' selected' : ''}>60 min</option>
+          </select>
+        </label>
+        <label class="toggle-row">
+          <span>${esc(t('optDirectGoogleApi'))}</span>
+          <input id="chk-direct-google-api" type="checkbox"${settings.directBackupAccountQuotaQueryEnabled === true ? ' checked' : ''}>
+        </label>
+        <label class="toggle-row">
           <span>${esc(t('optNextPrompt'))}</span>
           <input id="chk-next-prompt" type="checkbox"${settings.nextPromptEnabled === true ? ' checked' : ''}>
         </label>
+        <div id="sidecar-bar-editor-topbar" class="bar-ed-block"></div>
+        <div id="sidecar-bar-editor-composer" class="bar-ed-block"></div>
       </div>
 
       <div class="card">
@@ -640,7 +682,16 @@
       });
     };
     bindSettingsCheckbox('chk-sidecar-zh', 'sidecarChinese');
-    bindSettingsCheckbox('chk-show-cli', 'showCliButton');
+    const topbarChk = $('chk-show-topbar');
+    topbarChk?.addEventListener('change', (ev) => {
+      const nextChecked = Boolean(ev.target.checked);
+      const prevChecked = !nextChecked;
+      void saveSetting({ topbarMode: nextChecked ? 'full' : 'hidden' }, {
+        revertFn: () => {
+          if (topbarChk) topbarChk.checked = prevChecked;
+        }
+      });
+    });
     bindSettingsCheckbox('chk-show-composer-bar', 'showComposerQuotaSummary');
     const posSelect = $('sel-composer-bar-pos');
     posSelect?.addEventListener('change', (ev) => {
@@ -653,7 +704,129 @@
       });
     });
     bindSettingsCheckbox('chk-show-turn-footer', 'showTurnFooterStats');
+    bindSettingsCheckbox('chk-auto-quota-refresh', 'autoQuotaRefreshEnabled');
+    const ivSelect = $('sel-auto-quota-interval');
+    ivSelect?.addEventListener('change', (ev) => {
+      const nextIv = Number(ev.target.value);
+      const validIv = [15, 30, 60].includes(nextIv) ? nextIv : 30;
+      void saveSetting({ autoQuotaRefreshIntervalMin: validIv });
+    });
+    bindSettingsCheckbox('chk-direct-google-api', 'directBackupAccountQuotaQueryEnabled');
     bindSettingsCheckbox('chk-next-prompt', 'nextPromptEnabled');
+
+    const SIDECAR_BAR_SPECS = {
+      topbar: {
+        settingKey: 'topbarItemsConfig',
+        titleKey: 'optTopbarBlocks',
+        defaultOrder: ['quota', 'context', 'speed', 'tokens', 'cli'],
+        defaultHidden: ['cli'],
+        labels: {
+          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% · 7d 87%' },
+          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '133K · 17%' },
+          speed: { 'zh-CN': '生成速度', 'zh-TW': '生成速度', en: 'Speed', sample: '★ 178 tok/s' },
+          tokens: { 'zh-CN': '累计用量', 'zh-TW': '累計用量', en: 'Tokens', sample: '3.67B' },
+          cli: { 'zh-CN': 'CLI 入口', 'zh-TW': 'CLI 入口', en: 'CLI', sample: '>_ CLI' }
+        }
+      },
+      composer: {
+        settingKey: 'composerBarItemsConfig',
+        titleKey: 'optComposerBlocks',
+        defaultOrder: ['status', 'speed', 'tokens', 'context', 'quota'],
+        defaultHidden: [],
+        labels: {
+          status: { 'zh-CN': '运行状态', 'zh-TW': '執行狀態', en: 'Status', sample: '● 生成中' },
+          speed: { 'zh-CN': '轮步与速度', 'zh-TW': '輪步與速度', en: 'Speed', sample: '6轮77步 · 173 tok/s' },
+          tokens: { 'zh-CN': '用量与缓存', 'zh-TW': '用量與快取', en: 'Tokens', sample: '857K · 缓存 84%' },
+          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '17%' },
+          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% 7d 87%' }
+        }
+      }
+    };
+
+    const renderSidecarBarEditor = (containerId, kind, initialCfg) => {
+      const box = $(containerId);
+      const spec = SIDECAR_BAR_SPECS[kind];
+      if (!box || !spec) return;
+      const norm = (raw) => {
+        const order = [];
+        for (const k of (Array.isArray(raw?.order) ? raw.order : [])) {
+          if (spec.defaultOrder.includes(k) && !order.includes(k)) order.push(k);
+        }
+        for (const k of spec.defaultOrder) if (!order.includes(k)) order.push(k);
+        const hidden = (Array.isArray(raw?.hidden) ? raw.hidden : spec.defaultHidden).filter((k) => spec.defaultOrder.includes(k));
+        return { order, hidden };
+      };
+      let cur = norm(initialCfg);
+      const paint = () => {
+        const visible = cur.order.filter((k) => !cur.hidden.includes(k));
+        const previewHtml = visible.length
+          ? visible.map((k) => `<button type="button" class="bar-ed-chip" data-sc-be="toggle" data-sc-key="${esc(k)}">${esc(spec.labels[k].sample)}</button>`).join('')
+          : `<span class="empty-note" style="padding:0">${esc(t('optAllHidden'))}</span>`;
+        const rowsHtml = cur.order.map((k, idx) => {
+          const hid = cur.hidden.includes(k);
+          const lbl = spec.labels[k][state.lang] || spec.labels[k]['zh-CN'];
+          return `
+            <div class="bar-ed-row${hid ? ' is-hidden' : ''}">
+              <div class="bar-ed-left">
+                <span class="bar-ed-name">${esc(lbl)}</span>
+                <span class="bar-ed-sample">${esc(spec.labels[k].sample)}</span>
+              </div>
+              <div class="bar-ed-actions">
+                <button type="button" class="bar-ed-btn" data-sc-be="up" data-sc-key="${esc(k)}"${idx === 0 ? ' disabled' : ''}>↑</button>
+                <button type="button" class="bar-ed-btn" data-sc-be="down" data-sc-key="${esc(k)}"${idx === cur.order.length - 1 ? ' disabled' : ''}>↓</button>
+                <input type="checkbox" data-sc-be="toggle" data-sc-key="${esc(k)}"${hid ? '' : ' checked'}>
+              </div>
+            </div>`;
+        }).join('');
+        box.innerHTML = `
+          <div class="bar-ed-hdr">
+            <span>${esc(t(spec.titleKey))}</span>
+            <button type="button" class="bar-ed-reset" data-sc-be="reset">${esc(t('optResetBlocks'))}</button>
+          </div>
+          <div class="bar-ed-preview">${previewHtml}</div>
+          <div class="bar-ed-rows">${rowsHtml}</div>
+        `;
+      };
+      const commit = (next) => {
+        const prev = cur;
+        cur = norm(next);
+        paint();
+        void saveSetting({ [spec.settingKey]: cur }, {
+          revertFn: () => { cur = prev; paint(); }
+        });
+      };
+      box.addEventListener('click', (ev) => {
+        const actEl = ev.target?.closest?.('[data-sc-be]');
+        if (!actEl || actEl.tagName === 'INPUT') return;
+        const act = actEl.getAttribute('data-sc-be');
+        const key = actEl.getAttribute('data-sc-key') || '';
+        if (act === 'reset') { commit({ order: [...spec.defaultOrder], hidden: [...spec.defaultHidden] }); return; }
+        if (act === 'toggle' && key) {
+          const nextHidden = cur.hidden.includes(key) ? cur.hidden.filter((x) => x !== key) : [...cur.hidden, key];
+          commit({ order: [...cur.order], hidden: nextHidden });
+          return;
+        }
+        if ((act === 'up' || act === 'down') && key) {
+          const ord = [...cur.order];
+          const i = ord.indexOf(key);
+          const j = act === 'up' ? i - 1 : i + 1;
+          if (i >= 0 && j >= 0 && j < ord.length) {
+            [ord[i], ord[j]] = [ord[j], ord[i]];
+            commit({ order: ord, hidden: [...cur.hidden] });
+          }
+        }
+      });
+      box.addEventListener('change', (ev) => {
+        const inp = ev.target?.closest?.('input[data-sc-be="toggle"]');
+        if (!inp) return;
+        const key = inp.getAttribute('data-sc-key') || '';
+        const nextHidden = inp.checked ? cur.hidden.filter((x) => x !== key) : (cur.hidden.includes(key) ? [...cur.hidden] : [...cur.hidden, key]);
+        commit({ order: [...cur.order], hidden: nextHidden });
+      });
+      paint();
+    };
+    renderSidecarBarEditor('sidecar-bar-editor-topbar', 'topbar', settings.topbarItemsConfig);
+    renderSidecarBarEditor('sidecar-bar-editor-composer', 'composer', settings.composerBarItemsConfig);
   }
 
   async function saveSetting(patch, opts = {}) {

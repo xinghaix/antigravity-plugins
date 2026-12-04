@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.3-6';
-  const METER_DISPLAY_VERSION = 'v0.9.3-6';
+  const METER_VERSION = '0.9.3-7';
+  const METER_DISPLAY_VERSION = 'v0.9.3-7';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -86,9 +86,19 @@
     try { fn(); } catch { }
   }
   activeDisposers.clear();
-  // 清理此前初始化异常或重复挂载遗留的孤儿宿主容器（含顶层径向宿主），保证页面内永远仅有唯一实例
+  // 清理此前初始化异常、旧版跨版本热重载或重复挂载遗留的孤儿宿主容器（含顶层径向宿主与 v0.9.4+ 冗余入口），保证页面内永远仅有唯一实例
   try {
+    document.documentElement?.removeAttribute?.('data-om-fullpage-active');
     if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll(
+        '#composer-status-bar, #ag-sidebar-insights-btn, #ag-sidebar-account-host, #ag-classic-topbar-strip-host, #ag-session-status-pill-host, #ag-om-session-tabs-host, #ag-om-main-capsule-host, #ag-aux-native-tab-wrap, #ag-account-switch-overlay-host, #ag-composer-glow-layer, #ag-context-insights-page, #ag-profile-home-page, [data-om-main-capsule-host], [data-om-session-tabs], #ag-cm-host-settings-compact-nav, #ag-cm-host-settings-accounts-nav, #ag-cm-host-settings-glow-nav, #ag-cm-host-compact-progress-page, #ag-cm-host-accounts-page, #ag-cm-host-composer-glow-page, [data-ag-hs-compact-nav-wrapper], [data-ag-hs-accounts-nav-wrapper], [data-ag-hs-glow-nav-wrapper]'
+      ).forEach(stale => {
+        try {
+          if (typeof stale.__agForceDispose === 'function') stale.__agForceDispose();
+          if (stale.shadowRoot && typeof stale.shadowRoot.innerHTML === 'string') stale.shadowRoot.innerHTML = '';
+          stale.remove?.();
+        } catch { }
+      });
       document.querySelectorAll('#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host, [data-ag-radial-top-layer], [data-ag-modal-top-layer]').forEach(node => {
         try {
           const isRadialTopNode = node.id === 'ag-context-meter-radial-host'
@@ -171,22 +181,12 @@
     SUBSCRIPTION_TIER_REGION_PRICES,
     resolvePlanSpecKey,
     getPlanTierSpec,
-    getRegionPlanReferencePrice
+    getRegionPlanReferencePrice,
+    computeUnifiedDisplaySpeed,
+    MAX_REASONABLE_TPS
   } = (globalThis.__AGContextMeterCore || {});
   const VALID_DOCK_POSITIONS = ['flow', 'compact', 'aux', 'page'];
   const VALID_QUOTA_WINDOW_MODES = ['auto', '5h', 'weekly', 'both'];
-  const VALID_QUICK_MENU_STYLES = ['floating', 'topbar', 'bottombar', 'classic'];
-  const RADIAL_STAGGER_MS = 34;
-  const RADIAL_R_REST_360 = 56;
-  const RADIAL_R_REST_180 = 92;
-  const RADIAL_BAR_CLEARANCE_PX = 6;
-  const RADIAL_R_FAR_MULTIPLIER = 1.85;
-  const RADIAL_R_CLOSE_MULTIPLIER = 1.75;
-  const RADIAL_BLUR_START_PX = 10;
-  const RADIAL_DRAG_THRESHOLD_PX = 5;
-  const RADIAL_EDGE_MARGIN_PX = 84;
-  const ORB_RING_CIRCUMFERENCE = 122.52;
-  const ORB_CLI_FEEDBACK_MS = 1200;
   const DEFAULT_VIEW_PREFS_KEY = 'ag_default_view_prefs_v1';
   const DEFAULT_VIEW_PREFS_FALLBACK = Object.freeze({
     heatView: 'daily',
@@ -253,6 +253,84 @@
     } catch { return 'inline'; }
   })();
   let composerBarInlineFallback = false;
+  const VALID_AUTO_QUOTA_INTERVAL_MINS = [15, 30, 60];
+  let autoQuotaRefreshEnabled = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_auto_quota_refresh_enabled') : null;
+      return saved === 'true';
+    } catch { return false; }
+  })();
+  let autoQuotaRefreshIntervalMin = (() => {
+    try {
+      const saved = Number(typeof localStorage !== 'undefined' ? localStorage.getItem('ag_auto_quota_refresh_interval_min') : NaN);
+      return VALID_AUTO_QUOTA_INTERVAL_MINS.includes(saved) ? saved : 30;
+    } catch { return 30; }
+  })();
+  let directBackupAccountQuotaQueryEnabled = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_direct_google_api_enabled') : null;
+      return saved === 'true';
+    } catch { return false; }
+  })();
+  const TOPBAR_ITEMS_DEFAULT_ORDER = ['quota', 'context', 'speed', 'tokens', 'cli'];
+  const TOPBAR_ITEMS_DEFAULT_HIDDEN = ['cli'];
+  const COMPOSER_BAR_ITEMS_DEFAULT_ORDER = ['status', 'speed', 'tokens', 'context', 'quota'];
+  const COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN = [];
+
+  function normalizeBarItemsPref(raw, defaultOrder, defaultHidden = []) {
+    const allowed = new Set(defaultOrder);
+    const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+    const order = [];
+    if (src && Array.isArray(src.order)) {
+      for (const item of src.order) {
+        const k = String(item || '').trim();
+        if (allowed.has(k) && !order.includes(k)) order.push(k);
+      }
+    }
+    for (const k of defaultOrder) {
+      if (!order.includes(k)) order.push(k);
+    }
+    const hidden = [];
+    const rawHidden = src && Array.isArray(src.hidden) ? src.hidden : defaultHidden;
+    for (const item of rawHidden) {
+      const k = String(item || '').trim();
+      if (allowed.has(k) && !hidden.includes(k)) hidden.push(k);
+    }
+    return { order, hidden };
+  }
+
+  let topbarItemsConfig = (() => {
+    try {
+      const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
+      const preCfg = pre?.topbarItemsConfig || pre?.uiPreferences?.topbarItemsConfig;
+      if (preCfg && typeof preCfg === 'object') {
+        return normalizeBarItemsPref(preCfg, TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+      }
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_topbar_items_config_v1') : null;
+      if (raw) {
+        return normalizeBarItemsPref(JSON.parse(raw), TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+      }
+      const savedCli = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_ui_show_cli') : null;
+      return normalizeBarItemsPref(null, TOPBAR_ITEMS_DEFAULT_ORDER, savedCli === '1' ? [] : TOPBAR_ITEMS_DEFAULT_HIDDEN);
+    } catch {
+      return normalizeBarItemsPref(null, TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+    }
+  })();
+
+  let composerBarItemsConfig = (() => {
+    try {
+      const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
+      const preCfg = pre?.composerBarItemsConfig || pre?.uiPreferences?.composerBarItemsConfig;
+      if (preCfg && typeof preCfg === 'object') {
+        return normalizeBarItemsPref(preCfg, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+      }
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_composer_bar_items_config_v1') : null;
+      if (raw) {
+        return normalizeBarItemsPref(JSON.parse(raw), COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+      }
+    } catch { }
+    return normalizeBarItemsPref(null, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+  })();
   const quotaExpandedPoolKeys = new Set();
   let lastComputedQuotaView = null;
   let tflCardPinned = false;
@@ -317,72 +395,7 @@
       return VALID_QUOTA_WINDOW_MODES.includes(saved) ? saved : 'auto';
     } catch { return 'auto'; }
   })();
-  // 旧 4 选 1 单选仅作为迁移输入保留，运行期真实状态由 3 个独立布尔开关承载
-  let legacyQuickMenuStyle = (() => {
-    try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_quick_menu_style') : null;
-      if (saved === 'orb') return 'floating';
-      return VALID_QUICK_MENU_STYLES.includes(saved) ? saved : 'classic';
-    } catch { return 'classic'; }
-  })();
-  const readRadialSwitchPref = (key, legacyStyle, list) => {
-    try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-      if (saved === 'true') return true;
-      if (saved === 'false') return false;
-    } catch { }
-    return list.includes(legacyStyle);
-  };
-  let radialTopbarEnabled = readRadialSwitchPref('ag_radial_topbar_enabled', legacyQuickMenuStyle, ['topbar']);
-  let radialBottombarEnabled = readRadialSwitchPref('ag_radial_bottombar_enabled', legacyQuickMenuStyle, ['bottombar']);
-  let radialOrbHidden = (() => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const savedOrb = localStorage.getItem('ag_radial_orb_enabled');
-        if (savedOrb === 'false') return true;
-        if (savedOrb === 'true') return false;
-        if (localStorage.getItem('ag_radial_orb_hidden') === 'true') return true;
-      }
-    } catch { }
-    return legacyQuickMenuStyle !== 'floating';
-  })();
-  let radialOrbEnabled = !radialOrbHidden;
-  const deriveLegacyQuickMenuStyle = () => radialOrbEnabled
-    ? 'floating'
-    : (radialTopbarEnabled ? 'topbar' : (radialBottombarEnabled ? 'bottombar' : 'classic'));
-  let quickMenuStyle = deriveLegacyQuickMenuStyle();
-  let radialOrbPos = (() => {
-    try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_radial_orb_pos') : null;
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (parsed && Number.isFinite(Number(parsed.x)) && Number.isFinite(Number(parsed.y))) {
-        return { x: Math.round(Number(parsed.x)), y: Math.round(Number(parsed.y)) };
-      }
-    } catch { }
-    return null;
-  })();
   const IS_SIDECAR_EMBED = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
-  const RADIAL_TOP_HOST_ID = 'ag-context-meter-radial-host';
-  const RADIAL_TOP_Z_INDEX = '2147483000';
-  const RADIAL_SYNC_ATTRS = new Set([
-    'data-theme',
-    'data-panel-tone',
-    'data-occupancy',
-    'data-marketplace-active',
-    'data-quick-menu-style',
-    'data-compacting'
-  ]);
-  const RADIAL_TOP_NODE_IDS = new Set([
-    'ctx-radial-orb',
-    'ctx-radial-layer',
-    'ctx-radial-center-close',
-    'ctx-orb-ring-fill',
-    'ctx-orb-pct'
-  ]);
-  let radialHost = null;
-  let radialShadow = null;
-  let radialDisposed = false;
 
   const host = document.createElement('div');
   host.id = 'ag-context-meter';
@@ -392,46 +405,6 @@
   host.setAttribute('data-panel-dock-mode', panelDockMode);
   if (!IS_SIDECAR_EMBED && topbarMode === 'hidden') host.setAttribute('data-topbar-hidden', 'true');
   host.setAttribute('data-window-active', 'true');
-
-  function syncRadialHostAttributes() {
-    if (radialDisposed || !radialHost) return;
-    for (const attrName of RADIAL_SYNC_ATTRS) {
-      const val = host.getAttribute?.(attrName);
-      if (val !== null && val !== undefined) radialHost.setAttribute?.(attrName, val);
-      else radialHost.removeAttribute?.(attrName);
-    }
-  }
-
-  function disposeRadialTopLayer() {
-    radialDisposed = true;
-    try {
-      if (radialShadow && typeof radialShadow.innerHTML === 'string') {
-        radialShadow.innerHTML = '';
-      }
-    } catch { }
-    try { radialHost?.remove?.(); } catch { }
-    radialHost = null;
-    radialShadow = null;
-  }
-
-  if (typeof host.setAttribute === 'function') {
-    const origSetAttr = host.setAttribute.bind(host);
-    host.setAttribute = (name, value) => {
-      origSetAttr(name, value);
-      if (radialHost && RADIAL_SYNC_ATTRS.has(name)) {
-        radialHost.setAttribute?.(name, value);
-      }
-    };
-  }
-  if (typeof host.removeAttribute === 'function') {
-    const origRemoveAttr = host.removeAttribute.bind(host);
-    host.removeAttribute = (name) => {
-      origRemoveAttr(name);
-      if (radialHost && RADIAL_SYNC_ATTRS.has(name)) {
-        radialHost.removeAttribute?.(name);
-      }
-    };
-  }
 
   const shadow = host.attachShadow({ mode: 'open' });
   // 防止点击插件顶栏、额度/上下文/速度/用量入口或右栏面板时抢走宿主分屏窗格焦点并跳回左窗格（PR #79）
@@ -485,7 +458,7 @@
   shadow.innerHTML = `<style>
     :host {
       position: relative;
-      z-index: 20;
+      z-index: 45;
       font: 12px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
       -webkit-app-region: no-drag;
       user-select: none;
@@ -604,7 +577,7 @@
       right: auto !important;
       left: auto !important;
       bottom: auto !important;
-      z-index: 20;
+      z-index: 45;
       margin-right: 4px;
       display: inline-flex !important;
     }
@@ -651,6 +624,14 @@
       display: none !important;
     }
 
+    :host .ag-unit[data-ag-user-hidden="true"] {
+      display: none !important;
+    }
+
+    :host([data-topbar-all-items-hidden="true"]) #badge-overflow {
+      display: inline-flex !important;
+    }
+
     :host([data-window-active="false"]) *,
     :host([data-marketplace-active="true"]) * {
       animation-play-state: paused !important;
@@ -688,8 +669,6 @@
     :host([data-marketplace-active="true"]) #panel-tokens,
     :host([data-marketplace-active="true"]) #panel-quota,
     :host([data-marketplace-active="true"]) #overflow-menu,
-    :host([data-marketplace-active="true"]) #ctx-radial-orb,
-    :host([data-marketplace-active="true"]) #ctx-radial-layer,
     :host([data-marketplace-active="true"]) #context-tooltip,
     :host([data-marketplace-active="true"]) #token-five-line-card,
     :host([data-marketplace-active="true"]) #dock-aux-context-bar,
@@ -1031,55 +1010,6 @@
       pointer-events: none;
       color: var(--ag-toolbar-fg-hover, #ececef);
       transition: opacity 180ms ease, transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1);
-    }
-
-    #badge.ag-unit-ring[data-radial-open="true"],
-    :host([data-layout="ring-only"]) #badge.ag-unit-ring[data-radial-open="true"] {
-      width: 26px !important;
-      min-width: 26px !important;
-      height: 26px !important;
-      padding: 0 !important;
-      gap: 0 !important;
-      border-radius: 50% !important;
-      color: var(--ag-toolbar-fg-hover);
-      transition: width 180ms ease, min-width 180ms ease, height 180ms ease, padding 180ms ease, gap 180ms ease, border-radius 180ms ease, color 180ms ease, opacity 180ms ease;
-    }
-
-    #badge.ag-unit-ring[data-radial-open="true"]::before,
-    :host([data-layout="ring-only"]) #badge.ag-unit-ring[data-radial-open="true"]::before,
-    :host([data-dock="aux"]) #badge.ag-unit-ring[data-radial-open="true"]::before {
-      inset: 0 !important;
-      border-radius: 50% !important;
-      background: rgba(255, 255, 255, 0.13);
-      border-color: rgba(255, 255, 255, 0.16);
-      transition: inset 180ms ease, border-radius 180ms ease, background-color 180ms ease, border-color 180ms ease, opacity 180ms ease;
-    }
-
-    :host([data-theme="light"]) #badge.ag-unit-ring[data-radial-open="true"]::before,
-    :host([data-panel-tone="light"]) #badge.ag-unit-ring[data-radial-open="true"]::before {
-      background: rgba(0, 0, 0, 0.085);
-      border-color: rgba(0, 0, 0, 0.12);
-    }
-
-    #badge.ag-unit-ring[data-radial-open="true"] #badge-pct-val,
-    #badge.ag-unit-ring[data-radial-open="true"] #badge-scope-tag {
-      max-width: 0 !important;
-      opacity: 0 !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      border-width: 0 !important;
-      overflow: hidden !important;
-      pointer-events: none !important;
-    }
-
-    #badge.ag-unit-ring[data-radial-open="true"] .ring-svg {
-      opacity: 0;
-      transform: scale(0.55) rotate(45deg);
-    }
-
-    #badge.ag-unit-ring[data-radial-open="true"] .ag-ring-close-svg {
-      opacity: 1;
-      transform: rotate(45deg) scale(1);
     }
 
     .ring-track {
@@ -1932,9 +1862,9 @@
       top: 0;
       left: 0;
       z-index: 2147483600;
-      min-width: 166px;
-      max-width: 268px;
-      padding: 9px 13px;
+      min-width: 196px;
+      max-width: 280px;
+      padding: 10px 13px;
       border-radius: 10px;
       border: 1px solid var(--ag-float-border);
       background: var(--ag-float-bg);
@@ -1985,7 +1915,7 @@
       margin-top: 1px;
     }
 
-    /* 紧凑面板切换选择器（覆盖触发按钮与菜单空隙防误关） */
+    /* 紧凑面板切换选择器（悬停上下文入口时内嵌上下文摘要，合为单张浮框） */
     #overflow-menu {
       box-sizing: border-box;
       position: fixed;
@@ -1993,6 +1923,7 @@
       right: 12px;
       z-index: 2147483645;
       width: 220px;
+      max-width: calc(100vw - 24px);
       padding: 5px;
       border-radius: 10px;
       border: 1px solid var(--ag-float-border);
@@ -2000,6 +1931,21 @@
       color: var(--ag-text-primary);
       box-shadow: var(--ag-float-shadow);
       transform-origin: top right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #overflow-menu[data-anchor="badge"] {
+      width: 256px;
+    }
+
+    .om-ctx-summary {
+      padding: 6px 8px 8px;
+      margin-bottom: 5px;
+      border-bottom: 1px solid var(--ag-border-subtle);
+    }
+
+    .om-ctx-summary[hidden] {
+      display: none !important;
     }
 
     #overflow-menu::before {
@@ -12513,48 +12459,6 @@
       transition: margin 180ms ease;
     }
 
-    #csb-group-context[data-radial-open="true"] {
-      width: 22px !important;
-      min-width: 22px !important;
-      height: 22px !important;
-      padding: 0 !important;
-      gap: 0 !important;
-      border-radius: 50% !important;
-      background: rgba(255, 255, 255, 0.12);
-      color: #F4F4F5;
-      transition: width 180ms ease, min-width 180ms ease, height 180ms ease, padding 180ms ease, gap 180ms ease, border-radius 180ms ease, background-color 180ms ease, color 180ms ease;
-    }
-
-    :host([data-theme="light"]) #csb-group-context[data-radial-open="true"],
-    :host([data-panel-tone="light"]) #csb-group-context[data-radial-open="true"] {
-      background: rgba(0, 0, 0, 0.08);
-      color: #111111;
-    }
-
-    #csb-group-context[data-radial-open="true"] .csb-ring-morph-wrap {
-      margin-right: 0 !important;
-    }
-
-    #csb-group-context[data-radial-open="true"] #csb-context-text,
-    #csb-group-context[data-radial-open="true"] .csb-text {
-      max-width: 0 !important;
-      opacity: 0 !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      overflow: hidden !important;
-      pointer-events: none !important;
-    }
-
-    #csb-group-context[data-radial-open="true"] .csb-ring-svg {
-      opacity: 0;
-      transform: scale(0.55) rotate(45deg);
-    }
-
-    #csb-group-context[data-radial-open="true"] .csb-ring-close-svg {
-      opacity: 1;
-      transform: rotate(45deg) scale(1);
-    }
-
     #csb-context-circle {
       transition: stroke-dashoffset .28s cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -14023,690 +13927,6 @@
       flex-shrink: 0;
     }
 
-    /* @RADIAL_TOP_LAYER_CSS_START */
-    *,
-    *::before,
-    *::after {
-      box-sizing: border-box;
-    }
-
-    /* =========================================================================
-       上下文圆环 · 外向内虚化汇聚径向菜单 (复用原型双层极坐标 + 正向抵消旋转)
-       ========================================================================= */
-    .ctx-radial-orb {
-      position: fixed;
-      z-index: 2147483645;
-      box-sizing: border-box;
-      width: 46px;
-      height: 46px;
-      border-radius: 50%;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      place-items: center;
-      --orb-ring-color: #22E09B;
-      background: #18181A;
-      border: 1px solid #2C2C30;
-      color: #F4F4F5;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
-      cursor: grab;
-      user-select: none;
-      touch-action: none;
-      pointer-events: auto;
-      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-      transition: transform 200ms cubic-bezier(0.22, 1.3, 0.36, 1), border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
-    }
-
-    .ctx-radial-orb:not([hidden]) {
-      -webkit-app-region: no-drag;
-    }
-
-    .ctx-radial-orb[hidden] {
-      display: none !important;
-      visibility: hidden !important;
-      pointer-events: none !important;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb,
-    :host([data-panel-tone="light"]) .ctx-radial-orb {
-      --orb-ring-color: #10B981;
-      background: #FCFCFD;
-      border-color: #E5E5EA;
-      color: #111111;
-      box-shadow: 0 4px 14px rgba(17, 17, 17, 0.08), 0 1px 3px rgba(17, 17, 17, 0.06);
-    }
-
-    .ctx-radial-orb[data-orb-tone="fast"] {
-      --orb-ring-color: #22E09B;
-    }
-
-    .ctx-radial-orb[data-orb-tone="mid"] {
-      --orb-ring-color: #F6DF45;
-    }
-
-    .ctx-radial-orb[data-orb-tone="warn"] {
-      --orb-ring-color: #FB923C;
-    }
-
-    .ctx-radial-orb[data-orb-tone="slow"],
-    .ctx-radial-orb[data-orb-tone="danger"] {
-      --orb-ring-color: #FF2E88;
-    }
-
-    .ctx-radial-orb[data-orb-tone="quota"] {
-      --orb-ring-color: #F6DF45;
-    }
-
-    .ctx-radial-orb[data-orb-tone="tokens"] {
-      --orb-ring-color: #C084FC;
-    }
-
-    .ctx-radial-orb[data-orb-tone="speed"] {
-      --orb-ring-color: #FF8547;
-    }
-
-    .ctx-radial-orb[data-orb-tone="requests"] {
-      --orb-ring-color: #F472B6;
-    }
-
-    .ctx-radial-orb[data-orb-tone="cli"] {
-      --orb-ring-color: #FF2E88;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="fast"] {
-      --orb-ring-color: #10B981;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="mid"] {
-      --orb-ring-color: #EAB308;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="warn"] {
-      --orb-ring-color: #EA580C;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="slow"],
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="danger"] {
-      --orb-ring-color: #E11D74;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="quota"] {
-      --orb-ring-color: #EAB308;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="tokens"] {
-      --orb-ring-color: #A855F7;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="speed"] {
-      --orb-ring-color: #FB923C;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="requests"] {
-      --orb-ring-color: #EC4899;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-tone="cli"] {
-      --orb-ring-color: #E11D74;
-    }
-
-    :host([data-occupancy="warn"]) .ctx-radial-orb[data-orb-mode="idle"] {
-      --orb-ring-color: #FB923C;
-    }
-
-    :host([data-occupancy="danger"]) .ctx-radial-orb[data-orb-mode="idle"] {
-      --orb-ring-color: #E11D74;
-    }
-
-    .ctx-radial-orb:hover {
-      border-color: color-mix(in srgb, var(--orb-ring-color, #22E09B) 52%, #2C2C30);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44), 0 0 0 1px color-mix(in srgb, var(--orb-ring-color, #22E09B) 18%, transparent);
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb:hover,
-    :host([data-panel-tone="light"]) .ctx-radial-orb:hover {
-      border-color: color-mix(in srgb, var(--orb-ring-color, #10B981) 52%, #E5E5EA);
-      box-shadow: 0 6px 18px rgba(17, 17, 17, 0.12), 0 0 0 1px color-mix(in srgb, var(--orb-ring-color, #10B981) 18%, transparent);
-    }
-
-    .ctx-radial-orb:active,
-    .ctx-radial-orb.is-pressing {
-      transform: scale(0.94);
-    }
-
-    .ctx-radial-orb.is-dragging {
-      cursor: grabbing;
-      transform: scale(0.94);
-    }
-
-    .ctx-radial-orb[aria-expanded="true"] {
-      border-color: #2C2C30;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.44);
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[aria-expanded="true"],
-    :host([data-panel-tone="light"]) .ctx-radial-orb[aria-expanded="true"] {
-      border-color: #E5E5EA;
-      box-shadow: 0 6px 18px rgba(17, 17, 17, 0.10), 0 1px 3px rgba(17, 17, 17, 0.05);
-    }
-
-    @keyframes ctx-orb-wait-breathe {
-      0% {
-        transform: scale(1);
-        opacity: 0.62;
-      }
-
-      65% {
-        transform: scale(1.24);
-        opacity: 0;
-      }
-
-      100% {
-        transform: scale(1.24);
-        opacity: 0;
-      }
-    }
-
-    @keyframes ctx-orb-swap-in {
-      from {
-        opacity: 0.15;
-        transform: scale(0.9);
-      }
-
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-
-    .ctx-orb-pulse {
-      position: absolute;
-      inset: -1px;
-      box-sizing: border-box;
-      border-radius: 50%;
-      border: 1.5px solid var(--orb-ring-color, #22E09B);
-      pointer-events: none;
-      opacity: 0;
-      animation: none;
-    }
-
-    .ctx-radial-orb[data-orb-mode="waiting"]:not([aria-expanded="true"]) .ctx-orb-pulse {
-      animation: ctx-orb-wait-breathe 2.1s cubic-bezier(0.25, 0.7, 0.35, 1) infinite;
-    }
-
-    .ctx-radial-orb[aria-expanded="true"] .ctx-orb-pulse {
-      opacity: 0 !important;
-      animation: none !important;
-    }
-
-    .ctx-radial-orb[data-orb-mode="waiting"]:not([aria-expanded="true"]) {
-      border-color: color-mix(in srgb, var(--orb-ring-color, #22E09B) 55%, #2C2C30);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.44), 0 0 0 2px color-mix(in srgb, var(--orb-ring-color, #22E09B) 14%, transparent);
-    }
-
-    :host([data-theme="light"]) .ctx-radial-orb[data-orb-mode="waiting"]:not([aria-expanded="true"]),
-    :host([data-panel-tone="light"]) .ctx-radial-orb[data-orb-mode="waiting"]:not([aria-expanded="true"]) {
-      border-color: color-mix(in srgb, var(--orb-ring-color, #10B981) 50%, #E5E5EA);
-      box-shadow: 0 6px 18px rgba(17, 17, 17, 0.10), 0 0 0 2px color-mix(in srgb, var(--orb-ring-color, #10B981) 12%, transparent);
-    }
-
-    .ctx-orb-ring-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      pointer-events: none;
-      transition: opacity 220ms ease, transform 260ms ease;
-    }
-
-    .ctx-radial-orb[aria-expanded="true"] .ctx-orb-ring-svg {
-      opacity: 0;
-      visibility: hidden;
-      transform: scale(0.86);
-    }
-
-    .ctx-orb-ring-track {
-      stroke: rgba(255, 255, 255, 0.16);
-    }
-
-    :host([data-theme="light"]) .ctx-orb-ring-track,
-    :host([data-panel-tone="light"]) .ctx-orb-ring-track {
-      stroke: #EAEAEF;
-    }
-
-    .ctx-orb-ring-fill {
-      stroke: var(--orb-ring-color, #22E09B);
-      transition: stroke-dasharray 240ms ease, stroke 180ms ease, opacity 160ms ease;
-    }
-
-    .ctx-orb-ring-fill[data-empty="true"] {
-      opacity: 0;
-      stroke: none;
-      stroke-opacity: 0;
-    }
-
-    .ctx-orb-pct {
-      grid-area: 1 / 1;
-      font-size: 10.5px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.03em;
-      line-height: 1;
-      max-width: 36px;
-      text-align: center;
-      white-space: nowrap;
-      transition: opacity 160ms ease, transform 200ms cubic-bezier(0.22, 1.2, 0.36, 1);
-    }
-
-    .ctx-orb-pct[data-compact="true"] {
-      font-size: 9px;
-      letter-spacing: -0.04em;
-    }
-
-    .ctx-orb-pct.is-orb-swapping {
-      animation: ctx-orb-swap-in 160ms ease both;
-    }
-
-    .ctx-orb-cross {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      opacity: 0;
-      transform: rotate(0deg) scale(0.55);
-      transition: opacity 190ms ease, transform 280ms cubic-bezier(0.22, 1.25, 0.36, 1);
-      pointer-events: none;
-    }
-
-    .ctx-radial-orb[aria-expanded="true"] .ctx-orb-pct {
-      opacity: 0;
-      transform: scale(0.65);
-    }
-
-    .ctx-radial-orb[aria-expanded="true"] .ctx-orb-cross {
-      opacity: 1;
-      transform: rotate(45deg) scale(1);
-    }
-
-    .ctx-radial-layer {
-      position: fixed;
-      z-index: 2147483646;
-      pointer-events: none;
-      width: 0;
-      height: 0;
-      overflow: visible;
-      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-    }
-
-    .ctx-radial-layer[hidden] {
-      display: none !important;
-      visibility: hidden !important;
-      pointer-events: none !important;
-    }
-
-    .ctx-radial-layer[data-state="closed"] .ctx-radial-center-close,
-    .ctx-radial-layer[data-state="closed"] .ctx-radial-slot {
-      visibility: hidden;
-      pointer-events: none !important;
-    }
-
-    .ctx-radial-layer[data-mode="topbar"] .ctx-radial-center-close,
-    .ctx-radial-layer[data-mode="bottombar"] .ctx-radial-center-close,
-    .ctx-radial-center-close[hidden] {
-      display: none !important;
-      visibility: hidden !important;
-      opacity: 0 !important;
-      pointer-events: none !important;
-    }
-
-    .ctx-radial-center-close {
-      position: fixed;
-      width: 34px;
-      height: 34px;
-      margin-left: -17px;
-      margin-top: -17px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: #18181A;
-      border: 1px solid #2C2C30;
-      color: #F4F4F5;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
-      pointer-events: auto;
-      cursor: pointer;
-      opacity: 0;
-      transform: scale(0.86);
-      transition: transform 220ms cubic-bezier(0.22, 1.18, 0.36, 1), opacity 160ms ease-out;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-center-close {
-      background: #FCFCFD;
-      border-color: #E5E5EA;
-      color: #111111;
-      box-shadow: 0 6px 16px rgba(17, 17, 17, 0.12);
-    }
-
-    .ctx-radial-center-icon {
-      transform: rotate(0deg);
-      transition: transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1);
-    }
-
-    .ctx-radial-layer[data-state="open"] .ctx-radial-center-close {
-      -webkit-app-region: no-drag;
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    .ctx-radial-layer[data-state="open"] .ctx-radial-center-close .ctx-radial-center-icon {
-      transform: rotate(45deg);
-    }
-
-    .ctx-radial-center-close:active {
-      transform: scale(0.94);
-    }
-
-    /* 外层轨道槽: 专门负责极坐标外向内汇聚 + 高斯模糊 + 顺时针错峰 + 图标反向抵消旋转 */
-    .ctx-radial-slot {
-      position: fixed;
-      z-index: 1;
-      width: 38px;
-      height: 38px;
-      margin-left: -19px;
-      margin-top: -19px;
-      pointer-events: none;
-      --angle: 0deg;
-      --r-rest: 56px;
-      --r-far: 104px;
-      --r-close: 98px;
-      --i: 0;
-      opacity: 0;
-      filter: blur(10px);
-      transform: rotate(var(--angle)) translateY(calc(-1 * var(--r-far))) rotate(calc(-1 * var(--angle))) scale(0.86);
-      transition:
-        transform 190ms cubic-bezier(0.4, 0, 1, 1) 0ms,
-        opacity 160ms ease-out 0ms,
-        filter 180ms ease-out 0ms;
-      will-change: transform, opacity, filter;
-    }
-
-    .ctx-radial-layer[data-mode="topbar"] .ctx-radial-slot,
-    .ctx-radial-layer[data-mode="bottombar"] .ctx-radial-slot {
-      width: 36px;
-      height: 36px;
-      margin-left: -18px;
-      margin-top: -18px;
-    }
-
-    .ctx-radial-layer[data-state="open"] .ctx-radial-slot {
-      -webkit-app-region: no-drag;
-      pointer-events: auto;
-      opacity: 1;
-      filter: blur(0px);
-      transform: rotate(var(--angle)) translateY(calc(-1 * var(--r-rest))) rotate(calc(-1 * var(--angle))) scale(1);
-      transition:
-        transform 340ms cubic-bezier(0.22, 1.18, 0.36, 1) calc(var(--i) * 34ms),
-        opacity 240ms ease-out calc(var(--i) * 34ms),
-        filter 280ms ease-out calc(var(--i) * 34ms);
-    }
-
-    .ctx-radial-layer[data-state="closing"] .ctx-radial-slot {
-      pointer-events: none;
-      opacity: 0;
-      filter: blur(10px);
-      transform: rotate(var(--angle)) translateY(calc(-1 * var(--r-close))) rotate(calc(-1 * var(--angle))) scale(0.86);
-      transition:
-        transform 190ms cubic-bezier(0.4, 0, 1, 1) 0ms,
-        opacity 160ms ease-out 0ms,
-        filter 180ms ease-out 0ms;
-    }
-
-    .ctx-radial-slot:hover,
-    .ctx-radial-slot:focus-within {
-      z-index: 40;
-    }
-
-    /* 内层卫星圆按钮: 独立处理悬停放大与潘通多巴胺光晕, 与极坐标飞入位移零冲突 */
-    .ctx-radial-item {
-      position: relative;
-      width: 38px;
-      height: 38px;
-      padding: 0;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: #18181A;
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      color: var(--sat-color, #F4F4F5);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.56);
-      cursor: pointer;
-      transition:
-        transform 180ms cubic-bezier(0.22, 1.28, 0.36, 1),
-        border-color 180ms ease,
-        box-shadow 180ms ease,
-        background-color 180ms ease;
-    }
-
-    .ctx-radial-layer[data-mode="topbar"] .ctx-radial-item,
-    .ctx-radial-layer[data-mode="bottombar"] .ctx-radial-item {
-      width: 36px;
-      height: 36px;
-    }
-
-    .ctx-radial-layer[data-mode="topbar"] .ctx-radial-icon,
-    .ctx-radial-layer[data-mode="bottombar"] .ctx-radial-icon {
-      width: 16px;
-      height: 16px;
-    }
-
-    .ctx-radial-item[data-sat-tone="mint"] {
-      --sat-color: #22E09B;
-    }
-
-    .ctx-radial-item[data-sat-tone="yellow"] {
-      --sat-color: #F6DF45;
-    }
-
-    .ctx-radial-item[data-sat-tone="lilac"] {
-      --sat-color: #C084FC;
-    }
-
-    .ctx-radial-item[data-sat-tone="orange"] {
-      --sat-color: #FF8547;
-    }
-
-    .ctx-radial-item[data-sat-tone="pink"] {
-      --sat-color: #F472B6;
-    }
-
-    .ctx-radial-item[data-sat-tone="fuchsia"] {
-      --sat-color: #FF2E88;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-item,
-    :host([data-panel-tone="light"]) .ctx-radial-item {
-      background: #FCFCFD;
-      border: 1px solid #E5E5EA;
-      box-shadow: 0 6px 18px rgba(17, 17, 17, 0.09), 0 1px 3px rgba(17, 17, 17, 0.05);
-    }
-
-    :host([data-theme="light"]) .ctx-radial-item[data-sat-tone="mint"],
-    :host([data-panel-tone="light"]) .ctx-radial-item[data-sat-tone="mint"] {
-      --sat-color: #10B981;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-item[data-sat-tone="yellow"],
-    :host([data-panel-tone="light"]) .ctx-radial-item[data-sat-tone="yellow"] {
-      --sat-color: #EAB308;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-item[data-sat-tone="lilac"],
-    :host([data-panel-tone="light"]) .ctx-radial-item[data-sat-tone="lilac"] {
-      --sat-color: #A855F7;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-item[data-sat-tone="orange"],
-    :host([data-panel-tone="light"]) .ctx-radial-item[data-sat-tone="orange"] {
-      --sat-color: #FB923C;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-item[data-sat-tone="pink"],
-    :host([data-panel-tone="light"]) .ctx-radial-item[data-sat-tone="pink"] {
-      --sat-color: #F472B6;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-item[data-sat-tone="fuchsia"],
-    :host([data-panel-tone="light"]) .ctx-radial-item[data-sat-tone="fuchsia"] {
-      --sat-color: #E11D74;
-    }
-
-    .ctx-radial-layer[data-state="open"] .ctx-radial-item:hover,
-    .ctx-radial-layer[data-state="open"] .ctx-radial-item:focus-visible {
-      transform: scale(1.09);
-      border-color: color-mix(in srgb, var(--sat-color, #FF2E88) 55%, #2C2C30);
-      box-shadow:
-        0 12px 26px rgba(0, 0, 0, 0.68),
-        0 0 0 3px color-mix(in srgb, var(--sat-color, #FF2E88) 14%, transparent);
-    }
-
-    :host([data-theme="light"]) .ctx-radial-layer[data-state="open"] .ctx-radial-item:hover,
-    :host([data-theme="light"]) .ctx-radial-layer[data-state="open"] .ctx-radial-item:focus-visible,
-    :host([data-panel-tone="light"]) .ctx-radial-layer[data-state="open"] .ctx-radial-item:hover,
-    :host([data-panel-tone="light"]) .ctx-radial-layer[data-state="open"] .ctx-radial-item:focus-visible {
-      border-color: color-mix(in srgb, var(--sat-color, #E11D74) 55%, #E5E5EA);
-      box-shadow:
-        0 10px 24px rgba(17, 17, 17, 0.14),
-        0 2px 6px rgba(17, 17, 17, 0.06),
-        0 0 0 3px color-mix(in srgb, var(--sat-color, #E11D74) 14%, transparent);
-    }
-
-    .ctx-radial-item:active {
-      transform: scale(0.95);
-    }
-
-    .ctx-radial-layer[data-state="closing"] .ctx-radial-center-close {
-      pointer-events: none;
-      opacity: 0;
-      transform: scale(0.84);
-      transition: transform 160ms ease-in 0ms, opacity 140ms ease-out 0ms;
-    }
-
-    .ctx-radial-label {
-      position: absolute;
-      left: 50%;
-      right: auto;
-      top: auto;
-      bottom: calc(100% + 9px);
-      transform: translateX(-50%) translateY(4px) scale(0.96);
-      padding: 4px 10px;
-      border-radius: 9999px;
-      background: #18181A;
-      border: 1px solid #2C2C30;
-      color: #F4F4F5;
-      font-size: 11px;
-      font-weight: 500;
-      line-height: 1.25;
-      white-space: nowrap;
-      pointer-events: none;
-      opacity: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      z-index: 90;
-      transition: opacity 150ms ease, transform 170ms cubic-bezier(0.22, 1.2, 0.36, 1);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-    }
-
-    .ctx-radial-label-dot {
-      width: 6.5px;
-      height: 6.5px;
-      border-radius: 50%;
-      background: var(--sat-color, #22E09B);
-      flex-shrink: 0;
-    }
-
-    :host([data-theme="light"]) .ctx-radial-label,
-    :host([data-panel-tone="light"]) .ctx-radial-label {
-      background: #FCFCFD;
-      border-color: #E5E5EA;
-      color: #111111;
-      box-shadow: 0 4px 14px rgba(17, 17, 17, 0.08), 0 1px 3px rgba(17, 17, 17, 0.06);
-    }
-
-    .ctx-radial-item[data-label-pos="bottom"] .ctx-radial-label {
-      left: 50%;
-      right: auto;
-      bottom: auto;
-      top: calc(100% + 9px);
-      transform: translateX(-50%) translateY(-4px) scale(0.96);
-    }
-
-    .ctx-radial-item[data-label-pos="right"] .ctx-radial-label {
-      left: calc(100% + 10px);
-      right: auto;
-      top: 50%;
-      bottom: auto;
-      transform: translateX(-4px) translateY(-50%) scale(0.96);
-    }
-
-    .ctx-radial-item[data-label-pos="left"] .ctx-radial-label {
-      left: auto;
-      right: calc(100% + 10px);
-      top: 50%;
-      bottom: auto;
-      transform: translateX(4px) translateY(-50%) scale(0.96);
-    }
-
-    .ctx-radial-item:hover .ctx-radial-label,
-    .ctx-radial-item:focus-visible .ctx-radial-label {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0) scale(1);
-    }
-
-    .ctx-radial-item[data-label-pos="bottom"]:hover .ctx-radial-label,
-    .ctx-radial-item[data-label-pos="bottom"]:focus-visible .ctx-radial-label {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0) scale(1);
-    }
-
-    .ctx-radial-item[data-label-pos="right"]:hover .ctx-radial-label,
-    .ctx-radial-item[data-label-pos="right"]:focus-visible .ctx-radial-label,
-    .ctx-radial-item[data-label-pos="left"]:hover .ctx-radial-label,
-    .ctx-radial-item[data-label-pos="left"]:focus-visible .ctx-radial-label {
-      opacity: 1;
-      transform: translateX(0) translateY(-50%) scale(1);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-
-      .ctx-radial-slot,
-      .ctx-radial-layer[data-state="open"] .ctx-radial-slot,
-      .ctx-radial-layer[data-state="closing"] .ctx-radial-slot {
-        filter: none !important;
-        transform: rotate(var(--angle, 0deg)) translateY(calc(-1 * var(--r-rest, 56px))) rotate(calc(-1 * var(--angle, 0deg))) scale(1) !important;
-        transition: opacity 150ms ease 0ms !important;
-      }
-
-      .ctx-orb-pulse,
-      .ctx-orb-pct.is-orb-swapping {
-        animation: none !important;
-      }
-
-      .ctx-radial-center-close,
-      .ctx-radial-center-icon,
-      .ctx-radial-orb,
-      .ctx-orb-cross,
-      .ctx-orb-pct,
-      .ag-ring-close-svg,
-      .csb-ring-close-svg,
-      .ctx-radial-item {
-        transition: opacity 140ms linear !important;
-      }
-    }
-
-    /* @RADIAL_TOP_LAYER_CSS_END */
 
     /* =========================================================================
        当前会话 (#pane-ctx-session) Stitch 珍珠白 & 零蓝炭黑双栏驾驶舱作用域视觉
@@ -17029,8 +16249,6 @@
     :host([data-dock="sidecar"]) #ctx-settings-fallback-banner,
     :host([data-dock="sidecar"]) #ctx-scope-highlights,
     :host([data-dock="sidecar"]) #ctx-scope-menu,
-    :host([data-dock="sidecar"]) #ctx-radial-orb,
-    :host([data-dock="sidecar"]) #ctx-radial-layer,
     :host([data-dock="sidecar"]) #close,
     :host([data-dock="sidecar"]) #close-tokens,
     :host([data-dock="sidecar"]) #close-quota {
@@ -17095,8 +16313,7 @@
 
   <!-- 顶部基本单元 0: 模型额度圆环入口（工具组最左侧） -->
 <button id="badge-quota" class="ag-unit ag-unit-quota" type="button" aria-label="模型剩余额度与重置状态"
-  data-i18n-aria="badge.quota.aria" aria-expanded="false" data-quota-state="unknown" title="模型额度看板"
-  data-i18n-title="quota.panel.aria">
+  data-i18n-aria="badge.quota.aria" aria-expanded="false" data-quota-state="unknown">
   <svg id="quota-ring-svg" class="quota-ring-svg" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
     <circle id="quota-ring-track" class="quota-ring-track" cx="9" cy="9" r="6.5" fill="none" stroke-width="2.1">
     </circle>
@@ -17119,11 +16336,6 @@
       <circle id="ring-track" class="ring-track" cx="9" cy="9" r="6.5" fill="none" stroke-width="2.1"></circle>
       <circle id="ring-fill" class="ring-fill" cx="9" cy="9" r="6.5" fill="none" stroke-width="2.1"
         stroke-linecap="round" transform="rotate(-90 9 9)" stroke-dasharray="3.2 4.97"></circle>
-    </svg>
-    <svg id="badge-radial-close-svg" class="ag-ring-close-svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
-      <line x1="12" y1="5" x2="12" y2="19"></line>
-      <line x1="5" y1="12" x2="19" y2="12"></line>
     </svg>
   </span>
   <span id="badge-pct-val" class="badge-pct-val"><span id="badge-ctx-len" class="badge-ctx-len">--%</span><span id="badge-ctx-pct" class="badge-ctx-pct" hidden></span></span>
@@ -17198,15 +16410,20 @@
 <!-- CLI 启动反馈提示气泡 -->
 <div id="cli-launch-toast" hidden role="status" aria-live="polite"></div>
 
-<!-- 上下文圆环悬停/聚焦信息气泡（参考图三层结构） -->
+<!-- 精简圆环模式下的上下文悬停/聚焦信息气泡 -->
 <div id="context-tooltip" role="tooltip" data-visible="false" data-placement="bottom">
   <div id="ctx-tip-title" class="ctx-tip-title" data-i18n="tip.title.default">上下文窗口：</div>
   <div id="ctx-tip-pct" class="ctx-tip-pct" data-i18n="tip.pct.notReady">数据尚未就绪</div>
   <div id="ctx-tip-detail" class="ctx-tip-detail" data-i18n="tip.detail.loading">正在读取当前会话上下文用量…</div>
 </div>
 
-<!-- 紧凑面板切换选择器（悬停圆形入口或点击省略号展开） -->
+<!-- 紧凑面板切换选择器（悬停上下文入口时在顶部内嵌上下文摘要，合为单张浮框） -->
 <div id="overflow-menu" hidden role="menu" aria-label="切换统计面板" data-i18n-aria="overflow.panelSwitcherAria">
+  <div id="om-ctx-summary" class="om-ctx-summary" hidden>
+    <div id="om-ctx-title" class="ctx-tip-title" data-i18n="tip.title.default">上下文窗口：</div>
+    <div id="om-ctx-pct" class="ctx-tip-pct" data-i18n="tip.pct.notReady">数据尚未就绪</div>
+    <div id="om-ctx-detail" class="ctx-tip-detail" data-i18n="tip.detail.loading">正在读取当前会话上下文用量…</div>
+  </div>
   <button id="overflow-quota-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="quota">
     <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>◔</span><span
         data-i18n="overflow.quota">模型额度</span></span>
@@ -17248,117 +16465,6 @@
         class="cli-icon">&gt;_</span><span data-i18n="overflow.cli">启动 CLI 终端</span></span>
     <span id="overflow-cli-val" class="overflow-item-val">agy</span>
   </button>
-  <button id="overflow-show-orb-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="show_orb"
-    hidden>
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>◎</span><span
-        data-i18n="overflow.showRadialOrb">显示悬浮圆球</span></span>
-    <span id="overflow-show-orb-val" class="overflow-item-val" data-i18n="overflow.showRadialOrbAction">恢复</span>
-  </button>
-</div>
-
-<!-- 上下文悬浮进度圆环球（悬浮圆环模式专用，可自由拖拽并点击展开 360° 六瓣径向菜单） -->
-<button id="ctx-radial-orb" class="ctx-radial-orb" type="button" hidden aria-label="上下文悬浮圆环与快捷径向菜单"
-  data-i18n-aria="radial.orb.aria" title="点击展开或收起径向菜单 · 拖动调位 · 右键隐藏" data-i18n-title="radial.orb.title"
-  aria-expanded="false" data-orb-mode="idle" data-orb-tone="normal">
-  <span class="ctx-orb-pulse" aria-hidden="true"></span>
-  <svg class="ctx-orb-ring-svg" viewBox="0 0 46 46" aria-hidden="true">
-    <circle class="ctx-orb-ring-track" cx="23" cy="23" r="19.5" fill="none" stroke-width="2.6"></circle>
-    <circle id="ctx-orb-ring-fill" class="ctx-orb-ring-fill" cx="23" cy="23" r="19.5" fill="none" stroke-width="2.6"
-      stroke-linecap="round" transform="rotate(-90 23 23)" stroke-dasharray="0 122.52" data-empty="true"
-      stroke-opacity="0"></circle>
-  </svg>
-  <span id="ctx-orb-pct" class="ctx-orb-pct">--%</span>
-  <span class="ctx-orb-cross" aria-hidden="true">
-    <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"
-      stroke-linecap="round">
-      <path d="M8 3.2v9.6M3.2 8h9.6"></path>
-    </svg>
-  </span>
-</button>
-
-<!-- 上下文外向内虚化汇聚径向菜单层（双层槽-钮解耦 · 极坐标外向内汇聚 + 图标正向抵消旋转） -->
-<div id="ctx-radial-layer" class="ctx-radial-layer" hidden role="menu" aria-label="切换统计面板"
-  data-i18n-aria="overflow.panelSwitcherAria" data-mode="floating" data-state="closed">
-  <button id="ctx-radial-center-close" class="ctx-radial-center-close" type="button" aria-label="收起径向菜单"
-    data-i18n-aria="radial.center.closeAria" title="点击或按 Esc 收起" data-i18n-title="radial.center.closeTitle">
-    <svg class="ctx-radial-center-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
-      stroke-width="1.9" stroke-linecap="round">
-      <path d="M8 3.2v9.6M3.2 8h9.6"></path>
-    </svg>
-  </button>
-  <div id="radial-slot-context" class="ctx-radial-slot" data-radial-slot="context" style="--i:0">
-    <button id="radial-item-context" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="context"
-      data-sat-tone="mint" aria-label="当前会话" data-i18n-aria="radial.item.context">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 2 2 7l10 5 10-5-10-5Z"></path>
-        <path d="m2 12 10 5 10-5"></path>
-        <path d="m2 17 10 5 10-5"></path>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.context">当前会话</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-quota" class="ctx-radial-slot" data-radial-slot="quota" style="--i:1">
-    <button id="radial-item-quota" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="quota"
-      data-sat-tone="yellow" aria-label="模型额度" data-i18n-aria="radial.item.quota">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 2a10 10 0 1 0 10 10H12V2Z"></path>
-        <path d="M21.18 8.02A10 10 0 0 0 15.98 2.82"></path>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.quota">模型额度</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-tokens" class="ctx-radial-slot" data-radial-slot="tokens" style="--i:2">
-    <button id="radial-item-tokens" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="tokens"
-      data-sat-tone="lilac" aria-label="Token 统计" data-i18n-aria="radial.item.tokens">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="3" y="12" width="4" height="9" rx="1"></rect>
-        <rect x="10" y="7" width="4" height="14" rx="1"></rect>
-        <rect x="17" y="3" width="4" height="18" rx="1"></rect>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.tokens">Token 统计</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-speed" class="ctx-radial-slot" data-radial-slot="speed" style="--i:3">
-    <button id="radial-item-speed" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="speed"
-      data-sat-tone="orange" aria-label="速度对比" data-i18n-aria="radial.item.speed">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.speed">速度对比</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-requests" class="ctx-radial-slot" data-radial-slot="requests" style="--i:4">
-    <button id="radial-item-requests" class="ctx-radial-item" type="button" role="menuitem"
-      data-radial-target="requests" data-sat-tone="pink" aria-label="实时请求" data-i18n-aria="radial.item.requests">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.requests">实时请求</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-cli" class="ctx-radial-slot" data-radial-slot="cli" style="--i:5">
-    <button id="radial-item-cli" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="cli"
-      data-sat-tone="fuchsia" aria-label="启动 CLI" data-i18n-aria="radial.item.cli" title="启动 CLI · 右键直达配置"
-      data-i18n-title="radial.item.cliRightHint">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="4 17 10 11 4 5"></polyline>
-        <line x1="12" y1="19" x2="20" y2="19"></line>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.cli">启动 CLI</span></span>
-    </button>
-  </div>
 </div>
 
 <!-- 右侧辅助栏左缘宽窄拖拽条（仅 aux 且未回退时显示） -->
@@ -17396,7 +16502,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">💬 当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.3-6</span>
+        data-i18n-title="header.versionBtn.title">v0.9.3-7</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -19037,77 +18143,23 @@
             </div>
           </section>
 
-          <!-- 分组 2 · 径向快捷菜单 · 可多选共存 -->
-          <section class="ctx-prefs-group" id="ctx-prefs-group-radial" aria-labelledby="ctx-prefs-group-radial-title">
-            <div class="ctx-prefs-group-title" id="ctx-prefs-group-radial-title" data-i18n="settings.groups.radial">
-              径向快捷菜单 · 可多选共存</div>
-            <div class="ctx-prefs-rows">
-              <div class="ctx-prefs-row" id="row-radial-orb">
-                <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-radial-orb" for="chk-radial-orb">
-                  <span class="ctx-prefs-row-title" data-i18n="settings.radial.orb.title">悬浮圆环</span>
-                  <span class="ctx-prefs-row-sub" data-i18n="settings.radial.orb.desc">
-                    窗口顶层可拖拽悬浮球，点击展开 360° 六瓣花环.</span>
-                </label>
-                <div class="ctx-prefs-row-ctl">
-                  <label class="ctx-toggle" for="chk-radial-orb">
-                    <input id="chk-radial-orb" class="ctx-toggle-input" type="checkbox" data-radial-switch="orb">
-                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="ctx-prefs-row" id="row-radial-topbar">
-                <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-radial-topbar" for="chk-radial-topbar">
-                  <span class="ctx-prefs-row-title" data-i18n="settings.radial.topbar.title">顶栏径向展开</span>
-                  <span class="ctx-prefs-row-sub" data-i18n="settings.radial.topbar.desc">
-                    点击顶栏上下文圆环原地收缩为正圆并向下展开 180° 扇形.</span>
-                </label>
-                <div class="ctx-prefs-row-ctl">
-                  <label class="ctx-toggle" for="chk-radial-topbar">
-                    <input id="chk-radial-topbar" class="ctx-toggle-input" type="checkbox" data-radial-switch="topbar">
-                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="ctx-prefs-row" id="row-radial-bottombar">
-                <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-radial-bottombar"
-                  for="chk-radial-bottombar">
-                  <span class="ctx-prefs-row-title" data-i18n="settings.radial.bottombar.title">底栏径向展开</span>
-                  <span class="ctx-prefs-row-sub" data-i18n="settings.radial.bottombar.desc">
-                    点击输入框下方上下文入口原地收缩为正圆并向上展开 180° 扇形.</span>
-                </label>
-                <div class="ctx-prefs-row-ctl">
-                  <label class="ctx-toggle" for="chk-radial-bottombar">
-                    <input id="chk-radial-bottombar" class="ctx-toggle-input" type="checkbox"
-                      data-radial-switch="bottombar">
-                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- 分组 3 · 页面常驻显示 -->
+          <!-- 分组 2 · 页面常驻显示 -->
           <section class="ctx-prefs-group" id="ctx-prefs-group-display" aria-labelledby="ctx-prefs-group-display-title">
             <div class="ctx-prefs-group-title" id="ctx-prefs-group-display-title" data-i18n="settings.groups.display">
               页面常驻显示</div>
             <div class="ctx-prefs-rows">
               <div class="ctx-prefs-row" id="row-topbar-mode">
-                <div class="ctx-prefs-row-main">
-                  <div class="ctx-prefs-row-title" data-i18n="settings.topbarMode.label">顶栏状态条</div>
-                  <div class="ctx-prefs-row-sub" id="topbar-mode-desc" data-i18n="settings.topbarMode.fullDesc">
-                    会话顶栏完整显示上下文、额度、速度与 Token 状态入口.</div>
-                </div>
+                <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-topbar-visible"
+                  for="chk-show-topbar">
+                  <span class="ctx-prefs-row-title" data-i18n="settings.topbarMode.label">顶栏状态条</span>
+                  <span class="ctx-prefs-row-sub" id="topbar-mode-desc" data-i18n="settings.topbarMode.fullDesc">
+                    在会话顶栏显示状态入口，可在下方细分调整各项显示与顺序.</span>
+                </label>
                 <div class="ctx-prefs-row-ctl">
-                  <div id="topbar-mode-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="顶栏状态条">
-                    <button id="btn-topbar-full" class="ctx-seg-btn active" type="button" data-topbar-mode="full"
-                      data-i18n="settings.topbarMode.full">完整显示</button>
-                    <button id="btn-topbar-compact" class="ctx-seg-btn" type="button" data-topbar-mode="compact"
-                      data-i18n="settings.topbarMode.compact">精简圆环</button>
-                    <button id="btn-topbar-hidden" class="ctx-seg-btn" type="button" data-topbar-mode="hidden"
-                      data-i18n="settings.topbarMode.hidden">隐藏</button>
-                  </div>
+                  <label class="ctx-toggle" aria-label="顶栏状态条">
+                    <input id="chk-show-topbar" type="checkbox" checked />
+                    <span class="ctx-toggle-track"><span class="ctx-toggle-thumb"></span></span>
+                  </label>
                 </div>
               </div>
 
@@ -19158,6 +18210,62 @@
                     <button id="btn-csb-pos-below" class="ctx-seg-btn" type="button" data-composer-bar-pos="below"
                       data-i18n="settings.composerBarPos.below">输入框下方</button>
                   </div>
+                </div>
+              </div>
+
+              <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-topbar-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="barEdit.topbar.title">顶栏区块显示与排序</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="barEdit.topbar.desc">自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
+                </div>
+                <div id="popover-bar-editor-topbar" class="ag-be-host"></div>
+              </div>
+
+              <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-composer-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="barEdit.composer.title">输入栏状态条区块显示与排序</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="barEdit.composer.desc">自由开关输入栏状态条每个区块，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
+                </div>
+                <div id="popover-bar-editor-composer" class="ag-be-host"></div>
+              </div>
+
+              <div class="ctx-prefs-row" id="row-auto-quota-refresh">
+                <label class="ctx-prefs-row-main ctx-prefs-row-label" for="chk-auto-quota-refresh">
+                  <span class="ctx-prefs-row-title" data-i18n="settings.autoQuotaRefresh.label">自动定时刷新配额</span>
+                  <span class="ctx-prefs-row-sub" data-i18n="settings.autoQuotaRefresh.desc">默认关闭以减少后台请求频率；手动点击刷新或展开面板仍可按需获取.</span>
+                </label>
+                <div class="ctx-prefs-row-ctl">
+                  <label class="ctx-toggle" for="chk-auto-quota-refresh">
+                    <input id="chk-auto-quota-refresh" class="ctx-toggle-input" type="checkbox">
+                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="ctx-prefs-row" id="row-auto-quota-interval">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="settings.autoQuotaInterval.label">自动刷新间隔</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="settings.autoQuotaInterval.desc">仅在开启自动定时刷新配额后生效，可选 15 / 30 / 60 分钟.</div>
+                </div>
+                <div class="ctx-prefs-row-ctl">
+                  <div id="auto-quota-interval-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="自动刷新间隔">
+                    <button id="btn-quota-iv-15" class="ctx-seg-btn" type="button" data-auto-quota-iv="15" data-i18n="settings.autoQuotaInterval.15">15 分钟</button>
+                    <button id="btn-quota-iv-30" class="ctx-seg-btn active" type="button" data-auto-quota-iv="30" data-i18n="settings.autoQuotaInterval.30">30 分钟</button>
+                    <button id="btn-quota-iv-60" class="ctx-seg-btn" type="button" data-auto-quota-iv="60" data-i18n="settings.autoQuotaInterval.60">60 分钟</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ctx-prefs-row" id="row-direct-google-api">
+                <label class="ctx-prefs-row-main ctx-prefs-row-label" for="chk-direct-google-api">
+                  <span class="ctx-prefs-row-title" data-i18n="settings.directGoogleApi.label">允许插件直接请求 Google 接口</span>
+                  <span class="ctx-prefs-row-sub" data-i18n="settings.directGoogleApi.desc">默认关闭以降低风控，日常配额直接复用本地客户端快照；仅在 OAuth 登录或主动直查备用账号时开启.</span>
+                </label>
+                <div class="ctx-prefs-row-ctl">
+                  <label class="ctx-toggle" for="chk-direct-google-api">
+                    <input id="chk-direct-google-api" class="ctx-toggle-input" type="checkbox">
+                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
+                  </label>
                 </div>
               </div>
 
@@ -19228,9 +18336,7 @@
           <div id="dock-mode-desc" style="display:none" hidden></div>
           <div style="display:none" hidden>
             <input id="chk-hide-topbar" type="checkbox">
-            <input id="chk-hide-radial-orb" class="ctx-toggle-input" type="checkbox">
           </div>
-          <div id="radial-menu-style-desc" style="display:none" hidden></div>
           <div id="dock-fallback-actions" class="dock-fallback-actions" hidden></div>
         </div>
 
@@ -19709,12 +18815,11 @@
           </div>
         </div>
 
-        <!-- 5.5 顶栏功能与显示设置（默认关闭 CLI 按钮，兼容后续更新持久化） -->
+        <!-- 5.5 顶栏功能与显示设置 -->
         <div class="tech-drawer" id="display-settings-drawer">
           <button id="btn-toggle-display-settings" class="drawer-trigger" aria-expanded="false" type="button">
             <span class="drawer-trigger-left">
               <span data-i18n="settings.display.title">⚙️ 顶栏功能与显示设置</span>
-              <span id="cli-visibility-badge" class="key-pill pill-muted" style="margin-left:6px;font-size:10.5px;" data-i18n="settings.display.cliHidden">CLI 已隐藏</span>
             </span>
             <span id="display-settings-drawer-arrow" class="drawer-arrow" data-i18n="drawer.expand">▼ 展开设置</span>
           </button>
@@ -19725,13 +18830,6 @@
                 <span data-i18n="settings.display.liveChineseLabel">启用客户端界面汉化（免改盘热注入，关闭后重载恢复英文）</span>
               </label>
               <span style="color:var(--ag-text-muted);font-size:10.5px;white-space:nowrap;" data-i18n="settings.display.defaultOn">默认开启</span>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px;font-size:11px;border-top:1px dashed var(--ag-border-subcard);">
-              <label for="check-show-cli" style="display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--ag-text-primary);font-weight:500;">
-                <input id="check-show-cli" type="checkbox">
-                <span data-i18n-html="settings.display.showCliLabel">在顶栏显示 <code>&gt;_ CLI</code> 快捷启动按钮</span>
-              </label>
-              <span style="color:var(--ag-text-muted);font-size:10.5px;white-space:nowrap;" data-i18n="settings.display.defaultOff">默认关闭</span>
             </div>
             <div style="font-size:10.5px;color:var(--ag-text-muted);line-height:1.45;padding:2px 2px 2px;" data-i18n="settings.display.footnote">
               配置保存于宿主独立设置文件（跨插件版本与客户端更新自动保留）。
@@ -19903,7 +19001,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.3-6</span>
+        data-i18n-title="header.versionBtn.title">v0.9.3-7</span>
     </div>
     <div class="panel-header-actions">
       <button id="theme-toggle-tokens" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
@@ -21013,14 +20111,6 @@
               <span data-i18n="settings.display.liveChineseShort">启用客户端界面汉化（默认开启）</span>
             </label>
           </div>
-          <div
-            style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px dashed var(--ag-border-subcard);font-size:11px">
-            <span style="color:var(--ag-text-primary);font-weight:500" data-i18n="settings.display.toolbarTitle">顶栏功能</span>
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ag-text-secondary)">
-              <input id="check-show-cli-tokens" type="checkbox">
-              <span data-i18n="settings.display.showCliShort">在顶栏显示 &gt;_ CLI 按钮（默认关闭）</span>
-            </label>
-          </div>
 
         </div>
       </div>
@@ -21160,7 +20250,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">🚀 检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.3-6</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.3-7</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -21383,11 +20473,6 @@
         <circle id="csb-context-circle" cx="12" cy="12" r="8.5" stroke="currentColor" stroke-dasharray="53.4"
           stroke-dashoffset="53.4" transform="rotate(-90 12 12)"></circle>
       </svg>
-      <svg id="csb-radial-close-svg" class="csb-ring-close-svg" width="12" height="12" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-        <line x1="12" y1="5" x2="12" y2="19"></line>
-        <line x1="5" y1="12" x2="19" y2="12"></line>
-      </svg>
     </span>
     <span id="csb-context-text" class="csb-text">—</span>
   </button>
@@ -21493,132 +20578,13 @@
     || document.documentElement;
   initialMountParent.appendChild(host);
 
-  function extractRadialTopLayerCss() {
-    let fullCss = '';
-    try {
-      fullCss = shadow.querySelector?.('style')?.textContent || '';
-    } catch { }
-    if (!fullCss && typeof shadow.innerHTML === 'string') {
-      const m = shadow.innerHTML.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
-      if (m) fullCss = m[1];
-    }
-    const startMarker = '/* @RADIAL_TOP_LAYER_CSS_START */';
-    const endMarker = '/* @RADIAL_TOP_LAYER_CSS_END */';
-    const startIdx = fullCss.indexOf(startMarker);
-    const endIdx = fullCss.indexOf(endMarker);
-    const bodyCss = (startIdx >= 0 && endIdx > startIdx)
-      ? fullCss.slice(startIdx, endIdx + endMarker.length)
-      : fullCss;
-    return `
-      :host {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        display: block !important;
-        width: 0 !important;
-        height: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border: 0 !important;
-        background: transparent !important;
-        overflow: visible !important;
-        pointer-events: none !important;
-        z-index: ${RADIAL_TOP_Z_INDEX} !important;
-        font: 12px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
-        --ag-ring-warn: #f59e0b;
-        --ag-ring-danger: #ef4444;
-      }
-      :host([data-marketplace-active="true"]) #ctx-radial-orb,
-      :host([data-marketplace-active="true"]) #ctx-radial-layer {
-        display: none !important;
-        visibility: hidden !important;
-        pointer-events: none !important;
-      }
-      ${bodyCss}
-    `;
-  }
-
-  function ensureRadialHostAtBodyEnd() {
-    if (IS_SIDECAR_EMBED) return false;
-    if (radialDisposed || !radialHost) return false;
-    if (globalThis.__AGContextMeterActiveHost && globalThis.__AGContextMeterActiveHost !== host) return false;
-    const topParent = document.body || document.documentElement;
-    if (!topParent || typeof topParent.appendChild !== 'function') return false;
-    try {
-      if (typeof document.querySelectorAll === 'function') {
-        document.querySelectorAll('#ag-context-meter-radial-host, [data-ag-radial-top-layer]').forEach(extra => {
-          if (!extra || extra === radialHost) return;
-          try {
-            if (typeof extra.__agForceDispose === 'function') extra.__agForceDispose();
-            if (extra.shadowRoot && typeof extra.shadowRoot.innerHTML === 'string') extra.shadowRoot.innerHTML = '';
-            extra.remove?.();
-          } catch { }
-        });
-      }
-    } catch { }
-    const currentLast = topParent.lastElementChild ?? (Array.isArray(topParent.children) ? topParent.children[topParent.children.length - 1] : null);
-    if (radialHost.parentElement !== topParent || currentLast !== radialHost) {
-      topParent.appendChild(radialHost);
-      return true;
-    }
-    return false;
-  }
-
-  // 将悬浮圆球与径向菜单抽离到 document.body 末尾独立顶层容器，避免被宿主侧栏/辅助栏/浏览器层叠上下文遮挡
-  (() => {
-    try {
-      if (IS_SIDECAR_EMBED) return;
-      const topParent = document.body || document.documentElement;
-      if (!topParent || typeof topParent.appendChild !== 'function' || typeof document.createElement !== 'function') return;
-      if (typeof shadow.appendChild !== 'function' || typeof shadow.querySelector !== 'function') return;
-      const orbNode = shadow.getElementById?.('ctx-radial-orb');
-      const layerNode = shadow.getElementById?.('ctx-radial-layer');
-      if (!orbNode || !layerNode) return;
-      const candidate = document.createElement('div');
-      if (!candidate || typeof candidate.attachShadow !== 'function') return;
-      const candidateShadow = candidate.attachShadow({ mode: 'open' });
-      if (!candidateShadow || candidateShadow === shadow) return;
-
-      radialHost = candidate;
-      radialShadow = candidateShadow;
-      radialHost.id = RADIAL_TOP_HOST_ID;
-      radialHost.setAttribute?.('data-ag-radial-top-layer', 'true');
-      if (radialHost.style) {
-        radialHost.style.cssText = `position:fixed!important;top:0!important;left:0!important;width:0!important;height:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;overflow:visible!important;pointer-events:none!important;z-index:${RADIAL_TOP_Z_INDEX}!important;`;
-      }
-      const styleEl = document.createElement('style');
-      if (styleEl) {
-        styleEl.textContent = extractRadialTopLayerCss();
-        radialShadow.appendChild?.(styleEl);
-      }
-      for (const node of [orbNode, layerNode]) {
-        const prevParent = node.parentElement;
-        if (prevParent && prevParent !== radialShadow && Array.isArray(prevParent.children)) {
-          const idx = prevParent.children.indexOf(node);
-          if (idx >= 0) prevParent.children.splice(idx, 1);
-        }
-        radialShadow.appendChild?.(node);
-      }
-      bindShadowFocusGuard(radialShadow);
-      radialHost.__agForceDispose = disposeRadialTopLayer;
-      activeDisposers.add(disposeRadialTopLayer);
-      topParent.appendChild(radialHost);
-      syncRadialHostAttributes();
-    } catch {
-      radialHost = null;
-      radialShadow = null;
-    }
-  })();
-
   let hostSettingsCtrl = null;
   const MODAL_TOP_HOST_ID = 'ag-context-meter-modal-host';
   let modalTopHost = null;
   let modalTopShadow = null;
   const composerSummary = shadow.getElementById('composer-status-bar');
-  const isRadialTopLayerId = id => RADIAL_TOP_NODE_IDS.has(id) || id.startsWith('radial-slot-') || id.startsWith('radial-item-');
   const getPluginSearchRoots = () => {
     const roots = [shadow];
-    if (radialShadow && !roots.includes(radialShadow)) roots.push(radialShadow);
     if (modalTopShadow && !roots.includes(modalTopShadow)) roots.push(modalTopShadow);
     const hsRoot = hostSettingsCtrl?.getPageRoot?.();
     if (hsRoot && !roots.includes(hsRoot)) roots.push(hsRoot);
@@ -21650,10 +20616,6 @@
   const el = id => {
     if (id === 'composer-status-bar') return composerSummary;
     if (id.startsWith('csb-') || id.startsWith('tfl-') || id === 'token-five-line-card') return shadow.getElementById(id) || composerSummary?.querySelector?.('#' + id) || null;
-    if (isRadialTopLayerId(id) && radialShadow) {
-      const topNode = radialShadow.getElementById?.(id);
-      if (topNode) return topNode;
-    }
     let node = shadow.getElementById(id);
     if (!node && hostSettingsCtrl && typeof hostSettingsCtrl.findElementById === 'function') {
       node = hostSettingsCtrl.findElementById(id);
@@ -22571,7 +21533,7 @@ const PANEL_I18N = {
   'settings.radial.bottombar.desc': { 'zh-CN': '点击输入框下方上下文入口原地收缩为正圆并向上展开 180° 扇形.', 'zh-TW': '點擊輸入框下方上下文入口原地收縮為正圓並向上展開 180° 扇形.', en: 'Click the context entry under the composer to collapse in place and fan out 180° upward.' },
   'settings.topbarMode.label': { 'zh-CN': '顶栏状态条', 'zh-TW': '頂欄狀態列', en: 'Topbar status bar' },
   'settings.topbarMode.full': { 'zh-CN': '完整显示', 'zh-TW': '完整顯示', en: 'Full' },
-  'settings.topbarMode.fullDesc': { 'zh-CN': '会话顶栏完整显示上下文、额度、速度与 Token 状态入口.', 'zh-TW': '會話頂欄完整顯示上下文、額度、速度與 Token 狀態入口.', en: 'Full metrics entries displayed in conversation topbar.' },
+  'settings.topbarMode.fullDesc': { 'zh-CN': '在会话顶栏显示状态入口，可在下方细分调整各项显示与顺序.', 'zh-TW': '在會話頂欄顯示狀態入口，可在下方細分調整各項顯示與順序.', en: 'Show status entries in the conversation topbar; customize visibility and order below.' },
   'settings.topbarMode.compact': { 'zh-CN': '精简圆环', 'zh-TW': '精簡圓環', en: 'Compact Ring' },
   'settings.topbarMode.compactDesc': { 'zh-CN': '会话顶栏仅显示精简圆环入口，节省空间.', 'zh-TW': '會話頂欄僅顯示精簡圓環入口，節省空間.', en: 'Compact ring entry displayed in conversation topbar.' },
   'settings.topbarMode.hidden': { 'zh-CN': '隐藏', 'zh-TW': '隱藏', en: 'Hidden' },
@@ -22613,6 +21575,15 @@ const PANEL_I18N = {
   'settings.composerBarPos.below': { 'zh-CN': '输入框下方', 'zh-TW': '輸入框下方', en: 'Below composer' },
   'settings.composerBarPos.inlineDesc': { 'zh-CN': '默认嵌入输入框工具栏空白处，窄窗自动回落至下方.', 'zh-TW': '預設嵌入輸入框工具列空白處，窄窗自動回落至下方.', en: 'Embedded inside the composer toolbar gap by default, auto-falling back below on narrow panes.' },
   'settings.composerBarPos.belowDesc': { 'zh-CN': '固定在聊天输入框下方独立一行展示.', 'zh-TW': '固定在聊天輸入框下方獨立一行展示.', en: 'Shown on a dedicated row below the chat composer.' },
+  'settings.autoQuotaRefresh.label': { 'zh-CN': '自动定时刷新配额', 'zh-TW': '自動定時重新整理配額', en: 'Auto-refresh quota on timer' },
+  'settings.autoQuotaRefresh.desc': { 'zh-CN': '默认关闭以减少后台请求频率；手动点击刷新或展开面板仍可按需获取.', 'zh-TW': '預設關閉以減少背景請求頻率；手動點擊重新整理或展開面板仍可按需取得.', en: 'Off by default to reduce background polling; manual refresh and panel open still fetch on demand.' },
+  'settings.autoQuotaInterval.label': { 'zh-CN': '自动刷新间隔', 'zh-TW': '自動重新整理間隔', en: 'Auto-refresh interval' },
+  'settings.autoQuotaInterval.desc': { 'zh-CN': '仅在开启自动定时刷新配额后生效，可选 15 / 30 / 60 分钟.', 'zh-TW': '僅於開啟自動定時重新整理配額後生效，可選 15 / 30 / 60 分鐘.', en: 'Applies only when timer auto-refresh is enabled (15 / 30 / 60 min).' },
+  'settings.autoQuotaInterval.15': { 'zh-CN': '15 分钟', 'zh-TW': '15 分鐘', en: '15 min' },
+  'settings.autoQuotaInterval.30': { 'zh-CN': '30 分钟', 'zh-TW': '30 分鐘', en: '30 min' },
+  'settings.autoQuotaInterval.60': { 'zh-CN': '60 分钟', 'zh-TW': '60 分鐘', en: '60 min' },
+  'settings.directGoogleApi.label': { 'zh-CN': '允许插件直接请求 Google 接口', 'zh-TW': '允許外掛直接請求 Google 介面', en: 'Allow direct Google API requests' },
+  'settings.directGoogleApi.desc': { 'zh-CN': '默认关闭以降低风控，日常配额直接复用本地客户端快照；仅在 OAuth 登录或主动直查备用账号时开启.', 'zh-TW': '預設關閉以降低風控，日常配額直接複用本機用戶端快照；僅在 OAuth 登入或主動直查備用帳號時開啟.', en: 'Off by default for account safety (reuses local host snapshots). Enable only for OAuth login or direct backup quota checks.' },
   'settings.nextPrompt.label': { 'zh-CN': '下一句预测建议', 'zh-TW': '下一句預測建議', en: 'Next prompt prediction' },
   'settings.nextPrompt.desc': { 'zh-CN': '默认关闭. 开启后每轮结束会调用当前账号模型并产生额外用量，按 Tab 填入草稿.', 'zh-TW': '預設關閉. 開啟後每輪結束會呼叫目前帳號模型並產生額外用量，按 Tab 填入草稿.', en: 'Off by default. Uses your current account model quota after each completed turn; press Tab to insert draft.' },
   'nextPrompt.tabFill': { 'zh-CN': 'Tab 填入', 'zh-TW': 'Tab 填入', en: 'Tab fill' },
@@ -22667,7 +21638,7 @@ const PANEL_I18N = {
   'badge.compactContextTip': { 'zh-CN': '会话上下文看板 · 点击打开', 'zh-TW': '會話上下文看板 · 點擊開啟', en: 'Context Dashboard · Click to open' },
   'badge.compactOverflowTip': { 'zh-CN': '插件快捷功能与设置 · 点击打开', 'zh-TW': '外掛捷徑功能與設定 · 點擊開啟', en: 'Plugin Menu & Settings · Click to open' },
   'settings.quotaBadgeMode.label': { 'zh-CN': '顶栏额度窗口', 'zh-TW': '頂欄額度視窗', en: 'Topbar quota window' },
-  'settings.quotaBadgeMode.desc': { 'zh-CN': '左键切换额度窗口，右键或 Alt 加点击打开额度面板。', 'zh-TW': '左鍵切換額度視窗，右鍵或 Alt 加點擊開啟額度面板。', en: 'Click to cycle quota windows. Right-click or Alt-click to open the quota panel.' },
+  'settings.quotaBadgeMode.desc': { 'zh-CN': '左键打开额度面板，右键或 Alt 加点击切换额度窗口。', 'zh-TW': '左鍵開啟額度面板，右鍵或 Alt 加點擊切換額度視窗。', en: 'Click to open the quota panel. Right-click or Alt-click to cycle quota windows.' },
   'settings.quotaBadgeMode.auto': { 'zh-CN': '自动最紧缩', 'zh-TW': '自動最緊縮', en: 'Auto Tightest' },
   'settings.quotaBadgeMode.5h': { 'zh-CN': '5h 窗口', 'zh-TW': '5h 視窗', en: '5h Window' },
   'settings.quotaBadgeMode.weekly': { 'zh-CN': '周额度', 'zh-TW': '週額度', en: 'Weekly' },
@@ -24300,7 +23271,7 @@ const PANEL_I18N = {
   'ns.group.billing': { 'zh-CN': '订阅与费用估算', 'zh-TW': '訂閱與費用估算', en: 'Subscription & Cost Estimate' },
   'ns.group.update': { 'zh-CN': '版本更新', 'zh-TW': '版本更新', en: 'Updates' },
   'ns.group.data': { 'zh-CN': '本地数据与诊断', 'zh-TW': '本機資料與診斷', en: 'Local Data & Diagnostics' },
-  'ns.topbarMode.title': { 'zh-CN': '顶栏入口形态', 'zh-TW': '頂欄入口形態', en: 'Topbar Entry Mode' },
+  'ns.topbarMode.title': { 'zh-CN': '顶栏状态条', 'zh-TW': '頂欄狀態列', en: 'Topbar Status Bar' },
   'ns.themeMode.title': { 'zh-CN': '插件主题外观', 'zh-TW': '外掛主題外觀', en: 'Plugin Theme Mode' },
   'ns.themeMode.desc': { 'zh-CN': '控制面板深浅配色模式，默认跟随宿主自动切换', 'zh-TW': '控制面板深淺配色模式，預設跟隨宿主自動切換', en: 'Controls plugin light or dark palette, auto-following host by default' },
   'ns.themeMode.auto': { 'zh-CN': '跟随宿主', 'zh-TW': '跟隨宿主', en: 'Follow Host' },
@@ -24308,7 +23279,7 @@ const PANEL_I18N = {
   'ns.themeMode.dark': { 'zh-CN': '深色', 'zh-TW': '深色', en: 'Dark' },
   'ns.panelLang.title': { 'zh-CN': '插件面板语言', 'zh-TW': '外掛面板語言', en: 'Plugin Panel Language' },
   'ns.panelLang.desc': { 'zh-CN': '仅控制 Context Meter 面板与设置语言，不随宿主界面切换', 'zh-TW': '僅控制 Context Meter 面板與設定語言，不隨宿主介面切換', en: 'Controls Context Meter panel and settings language independently' },
-  'ns.topbarMode.desc': { 'zh-CN': '控制顶栏常驻状态入口的展示形式', 'zh-TW': '控制頂欄常駐狀態入口的展示形式', en: 'Controls how the persistent status entry appears in the top bar' },
+  'ns.topbarMode.desc': { 'zh-CN': '在会话顶栏显示状态入口，可在下方逐项调整显示与顺序', 'zh-TW': '在會話頂欄顯示狀態入口，可在下方逐項調整顯示與順序', en: 'Show status entries in the top bar; customize items and order below' },
   'ns.panelDockMode.title': { 'zh-CN': '面板显示位置', 'zh-TW': '面板顯示位置', en: 'Panel Dock Position' },
   'ns.panelDockMode.desc': { 'zh-CN': '切换详情面板打开时的承载容器', 'zh-TW': '切換詳情面板開啟時的承載容器', en: 'Choose where the detail panel opens' },
   'ns.autoHideTopbarOnDock.title': { 'zh-CN': '辅助栏与独立页展开时自动隐藏顶栏入口', 'zh-TW': '輔助欄與獨立頁展開時自動隱藏頂欄入口', en: 'Auto-hide topbar entry when docked' },
@@ -24325,6 +23296,33 @@ const PANEL_I18N = {
   'ns.showComposerBar.desc': { 'zh-CN': '在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要', 'zh-TW': '在輸入框工具列內或下方展示目前上下文、速率、快取命中與額度摘要', en: 'Shows context, speed, cache hit rate, and quota inside or below the composer' },
   'ns.composerBarPos.title': { 'zh-CN': '输入栏状态条位置', 'zh-TW': '輸入列狀態列位置', en: 'Composer status bar position' },
   'ns.composerBarPos.desc': { 'zh-CN': '默认嵌入输入框工具栏空白处，窄窗自动回落至下方', 'zh-TW': '預設嵌入輸入框工具列空白處，窄窗自動回落至下方', en: 'Embedded inside the composer toolbar gap by default; falls back below when narrow' },
+  'ns.autoQuotaRefresh.title': { 'zh-CN': '自动定时刷新配额', 'zh-TW': '自動定時重新整理配額', en: 'Auto-refresh quota on timer' },
+  'ns.autoQuotaRefresh.desc': { 'zh-CN': '默认关闭以降低后台请求频率，仅支持 15 / 30 / 60 分钟低频轮询', 'zh-TW': '預設關閉以降低背景請求頻率，僅支援 15 / 30 / 60 分鐘低頻輪詢', en: 'Off by default to reduce background polling; supports 15 / 30 / 60 min intervals' },
+  'ns.autoQuotaInterval.title': { 'zh-CN': '自动刷新间隔', 'zh-TW': '自動重新整理間隔', en: 'Auto-refresh interval' },
+  'ns.autoQuotaInterval.desc': { 'zh-CN': '开启自动定时刷新后按此低频周期刷新宿主配额快照', 'zh-TW': '開啟自動定時重新整理後依此低頻週期更新宿主配額快照', en: 'Interval used when background quota auto-refresh is enabled' },
+  'ns.directGoogleApi.title': { 'zh-CN': '允许插件直接请求 Google 接口', 'zh-TW': '允許外掛直接請求 Google 介面', en: 'Allow direct Google API requests' },
+  'ns.directGoogleApi.desc': { 'zh-CN': '默认关闭以降低风控，仅在 OAuth 登录或主动直查备用账号时按需开启', 'zh-TW': '預設關閉以降低風控，僅在 OAuth 登入或主動直查備用帳號時按需開啟', en: 'Off by default for account safety; enable only for OAuth login or backup account direct query' },
+  'barEdit.topbar.title': { 'zh-CN': '顶栏区块显示与排序', 'zh-TW': '頂欄區塊顯示與排序', en: 'Topbar blocks & order' },
+  'barEdit.topbar.desc': { 'zh-CN': '自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效', 'zh-TW': '自由開關頂欄每個指標，拖曳或點擊箭頭調整先後順序，即時預覽同步生效', en: 'Toggle visibility and reorder every topbar block with live visual preview' },
+  'barEdit.composer.title': { 'zh-CN': '输入栏状态条区块显示与排序', 'zh-TW': '輸入列狀態列區塊顯示與排序', en: 'Composer status bar blocks & order' },
+  'barEdit.composer.desc': { 'zh-CN': '自由开关输入栏状态条每个区块，拖拽或点击箭头调整先后顺序，实时预览同步生效', 'zh-TW': '自由開關輸入列狀態列每個區塊，拖曳或點擊箭頭調整先後順序，即時預覽同步生效', en: 'Toggle visibility and reorder every composer status bar block with live visual preview' },
+  'barEdit.previewLabel': { 'zh-CN': '实时效果示例', 'zh-TW': '即時效果範例', en: 'Live Preview' },
+  'barEdit.previewHint': { 'zh-CN': '拖拽手柄或点击箭头调整顺序，点击示例胶囊可快速隐藏', 'zh-TW': '拖曳手把或點擊箭頭調整順序，點擊範例膠囊可快速隱藏', en: 'Drag handle or use arrows to reorder; click preview chip to hide' },
+  'barEdit.reset': { 'zh-CN': '恢复默认', 'zh-TW': '恢復預設', en: 'Reset' },
+  'barEdit.allHidden': { 'zh-CN': '已隐藏全部区块', 'zh-TW': '已隱藏全部區塊', en: 'All blocks hidden' },
+  'barEdit.moveUp': { 'zh-CN': '前移一位（预览向左）', 'zh-TW': '前移一位（預覽向左）', en: 'Move earlier (left)' },
+  'barEdit.moveDown': { 'zh-CN': '后移一位（预览向右）', 'zh-TW': '後移一位（預覽向右）', en: 'Move later (right)' },
+  'barEdit.dragTip': { 'zh-CN': '按住拖动调整顺序', 'zh-TW': '按住拖曳調整順序', en: 'Drag to reorder' },
+  'barEdit.item.topbar.quota': { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Model Quota' },
+  'barEdit.item.topbar.context': { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context Usage' },
+  'barEdit.item.topbar.speed': { 'zh-CN': '生成速度', 'zh-TW': '生成速度', en: 'Output Speed' },
+  'barEdit.item.topbar.tokens': { 'zh-CN': '累计用量', 'zh-TW': '累計用量', en: 'Total Tokens' },
+  'barEdit.item.topbar.cli': { 'zh-CN': 'CLI 快捷入口', 'zh-TW': 'CLI 快速入口', en: 'CLI Shortcut' },
+  'barEdit.item.composer.status': { 'zh-CN': '运行状态', 'zh-TW': '執行狀態', en: 'Run Status' },
+  'barEdit.item.composer.speed': { 'zh-CN': '轮步与速度', 'zh-TW': '輪步與速度', en: 'Turns & Speed' },
+  'barEdit.item.composer.tokens': { 'zh-CN': '用量与缓存', 'zh-TW': '用量與快取', en: 'Tokens & Cache' },
+  'barEdit.item.composer.context': { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context %' },
+  'barEdit.item.composer.quota': { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Model Quota' },
   'ns.turnFooter.desc': { 'zh-CN': '在助手回复操作栏末尾显示本轮模型、用量与耗时微标', 'zh-TW': '在助手回覆操作欄末尾顯示本輪模型、用量與耗時微標', en: 'Shows per-turn model, token usage, and latency badge in reply actions' },
   'ns.nextPrompt.desc': { 'zh-CN': '默认关闭 · 开启后每轮结束会调用当前账号模型并消耗额外额度，按 Tab 填入草稿', 'zh-TW': '預設關閉 · 開啟後每輪結束會呼叫目前帳號模型並消耗額外額度，按 Tab 填入草稿', en: 'Off by default · queries active model after each turn using quota; press Tab to insert' },
   'ns.autoSwitch.desc': { 'zh-CN': '达阈值后等待当前生成空闲且单窗口时切往备选账号', 'zh-TW': '達閾值後等待目前生成空閒且單視窗時切往備選帳號', en: 'Switches to a candidate account once threshold hits, idle, and single window' },
@@ -27082,9 +26080,6 @@ function formatPeriodCalendarLabel(currentPeriod) {
     collabSelectedAgent: null, collabSelectedReceiptId: null,
     csiSelectedDate: null, csiWorkspaceFilter: 'all', csiSearchQuery: '', csiSortBy: 'recent',
     forcedPanelWidthForTest: null,
-    radialMenuOpen: false, radialClosing: false, radialAnchorMode: 'floating', radialCloseTimer: null, radialAlignTimer: null,
-    orbLinkedPanel: null, orbCliFeedbackUntil: 0, orbCliFeedbackTimer: null, orbSwapAnimTimer: null,
-    orbLastSnapshotKey: '', orbOverrideForTest: null,
     lastTimelineFetchAt: 0, lastTimelineCallSig: '', callRenderTimer: null,
     callEnterAnimTimer: null,
     speedBreakdownOpen: false, livePendingRequest: null, liveWaitTickTimer: null,
@@ -27614,12 +26609,12 @@ function formatPeriodCalendarLabel(currentPeriod) {
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-6';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-7';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.3-6';
+      : 'v0.9.3-7';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -29161,17 +28156,12 @@ try {
   };
   const earlyForceDispose = () => {
     state.disposed = true;
-    radialDisposed = true;
     for (const controller of state.controllers) {
       try { controller.abort(); } catch { }
     }
     if (layoutRaf && typeof cancelAnimationFrame === 'function') {
       try { cancelAnimationFrame(layoutRaf); } catch { }
       layoutRaf = 0;
-    }
-    if (state.radialAlignTimer) {
-      try { clearTimeout(state.radialAlignTimer); } catch { }
-      state.radialAlignTimer = null;
     }
     while (earlyDisposeHooks.length) {
       const hook = earlyDisposeHooks.pop();
@@ -29184,12 +28174,10 @@ try {
       globalThis.__AGContextMeterActiveHost = null;
     }
     activeDisposers.delete(earlyForceDispose);
-    disposeRadialTopLayer();
     try { host.remove?.(); } catch { }
   };
   globalThis.__AGContextMeterActiveHost = host;
   host.__agForceDispose = earlyForceDispose;
-  if (radialHost) radialHost.__agForceDispose = earlyForceDispose;
   activeDisposers.add(earlyForceDispose);
 
   function findHostTitlebar() {
@@ -29631,13 +28619,12 @@ try {
         host.setAttribute('data-marketplace-active', 'true');
         if (typeof clearBadgeLongPress === 'function') clearBadgeLongPress();
         if (typeof cancelClosePanelPicker === 'function') cancelClosePanelPicker();
-        if (typeof closeRadialMenu === 'function') closeRadialMenu(true);
         state.tooltipOpen = false;
-        for (const id of ['panel', 'panel-tokens', 'panel-quota', 'overflow-menu', 'ctx-radial-orb', 'ctx-radial-layer', 'token-five-line-card', 'dock-aux-context-bar', 'composer-status-bar']) {
+        for (const id of ['panel', 'panel-tokens', 'panel-quota', 'overflow-menu', 'token-five-line-card', 'dock-aux-context-bar', 'composer-status-bar']) {
           const node = el(id);
           if (node) {
             node.hidden = true;
-            if (node.style && (id === 'token-five-line-card' || id === 'overflow-menu' || id === 'ctx-radial-orb' || id === 'ctx-radial-layer')) {
+            if (node.style && (id === 'token-five-line-card' || id === 'overflow-menu')) {
               node.style.display = 'none';
               node.style.pointerEvents = 'none';
             }
@@ -29668,17 +28655,6 @@ try {
             ovMenu.style.pointerEvents = '';
           }
           ensureComposerStatusBarMounted({ marketplaceActive: false });
-          const orbEl = el('ctx-radial-orb');
-          if (orbEl && orbEl.style) {
-            orbEl.style.display = '';
-            orbEl.style.pointerEvents = '';
-          }
-          const radialEl = el('ctx-radial-layer');
-          if (radialEl && radialEl.style) {
-            radialEl.style.display = '';
-            radialEl.style.pointerEvents = '';
-          }
-          if (typeof syncRadialOrbVisibility === 'function') syncRadialOrbVisibility();
           if (typeof syncAuxContextBar === 'function') syncAuxContextBar();
         }
       }
@@ -30004,7 +28980,11 @@ try {
   }
 
   function syncDockPositionUi() {
-    // 1. 顶栏入口形态分段器
+    // 1. 顶栏状态条总开关（细分显示与排序交由下方可视化区块编辑器控制）
+    const chkShowTopbar = el('chk-show-topbar');
+    if (chkShowTopbar) {
+      chkShowTopbar.checked = topbarMode !== 'hidden';
+    }
     const topbarSeg = el('topbar-mode-segmented');
     if (topbarSeg) {
       for (const btn of Array.from(topbarSeg.children || [])) {
@@ -30090,7 +29070,6 @@ try {
     if (wakeBtn) {
       wakeBtn.hidden = IS_SIDECAR_EMBED || !(isTopbarHidden || topbarMode === 'hidden');
     }
-    syncQuickMenuStyleUi();
     syncAuxContextBar();
     syncDockCollapsedTopbar();
     const fbActions = el('dock-fallback-actions');
@@ -30643,7 +29622,7 @@ try {
     }
   }
 
-  const CSB_HOST_STYLE_REV = 'csb-inline-v3';
+  const CSB_HOST_STYLE_REV = 'csb-inline-v4';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
@@ -30765,37 +29744,6 @@ try {
           color: currentColor !important;
           transition: opacity 180ms ease, transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1) !important;
         }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] {
-          width: 22px !important;
-          min-width: 22px !important;
-          height: 22px !important;
-          padding: 0 !important;
-          gap: 0 !important;
-          border-radius: 50% !important;
-          background-color: var(--accent, rgba(128, 128, 128, 0.18)) !important;
-          color: var(--foreground, currentColor) !important;
-          transition: width 180ms ease, min-width 180ms ease, height 180ms ease, padding 180ms ease, gap 180ms ease, border-radius 180ms ease, background-color 180ms ease, color 180ms ease !important;
-        }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] .csb-ring-morph-wrap {
-          margin-right: 0 !important;
-        }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] #csb-context-text,
-        #composer-status-bar #csb-group-context[data-radial-open="true"] .csb-text {
-          max-width: 0 !important;
-          opacity: 0 !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          overflow: hidden !important;
-          pointer-events: none !important;
-        }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] .csb-ring-svg {
-          opacity: 0 !important;
-          transform: scale(0.55) rotate(45deg) !important;
-        }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] .csb-ring-close-svg {
-          opacity: 1 !important;
-          transform: rotate(45deg) scale(1) !important;
-        }
         #composer-status-bar .csb-ring-svg {
           width: 13px !important;
           height: 13px !important;
@@ -30869,17 +29817,19 @@ try {
           font-variant-numeric: tabular-nums !important;
         }
         #composer-status-bar .csb-runtime-pill {
-          order: -10 !important;
           flex-shrink: 0 !important;
           gap: 5px !important;
           cursor: pointer !important;
         }
         #composer-status-bar[data-csb-width="tight"] .csb-runtime-pill {
           display: inline-flex !important;
-          order: -10 !important;
           flex-shrink: 0 !important;
           max-width: none !important;
           overflow: visible !important;
+        }
+        #composer-status-bar [data-ag-user-hidden="true"],
+        #composer-status-bar[data-csb-width="tight"] [data-ag-user-hidden="true"] {
+          display: none !important;
         }
         #composer-status-bar[data-csb-width="tight"] #csb-runtime-text {
           max-width: none !important;
@@ -31079,14 +30029,22 @@ try {
     try {
       const csbBar = el('composer-status-bar');
       if (!csbBar) return;
+      if (typeof document.querySelectorAll === 'function') {
+        try {
+          document.querySelectorAll('#composer-status-bar').forEach(dup => {
+            if (dup && dup !== csbBar) dup.remove?.();
+          });
+        } catch { }
+      }
       const marketplaceActive = typeof opts === 'boolean'
         ? opts
         : (typeof opts?.marketplaceActive === 'boolean' ? opts.marketplaceActive : isHostMarketplaceActive());
-      if (marketplaceActive || (!showComposerQuotaSummary && !radialBottombarEnabled)) {
+      if (marketplaceActive || !showComposerQuotaSummary || composerBarItemsConfig.hidden.length >= COMPOSER_BAR_ITEMS_DEFAULT_ORDER.length) {
         csbBar.hidden = true;
         return;
       }
       ensureComposerStatusBarStyles();
+      applyComposerBarItemsLayout();
 
       const CSB_INLINE_DROP_PX = 350;
       const CSB_INLINE_RECOVER_PX = 375;
@@ -31697,8 +30655,137 @@ try {
     try {
       host.setAttribute('data-cli-visible', showCliButton ? 'true' : 'false');
     } catch { }
+    if (topbarItemsConfig && Array.isArray(topbarItemsConfig.hidden)) {
+      const nextHidden = topbarItemsConfig.hidden.filter(k => k !== 'cli');
+      if (!showCliButton) nextHidden.push('cli');
+      topbarItemsConfig = { order: topbarItemsConfig.order.slice(), hidden: nextHidden };
+      if (badgeCli) {
+        if (showCliButton) badgeCli.removeAttribute?.('data-ag-user-hidden');
+        else badgeCli.setAttribute?.('data-ag-user-hidden', 'true');
+      }
+      try { if (typeof syncBarEditorsUi === 'function') syncBarEditorsUi(); } catch { }
+    }
     if (syncLayout) scheduleLayoutSync();
   }
+
+  function applyTopbarItemsLayout() {
+    const idMap = {
+      quota: 'badge-quota',
+      context: 'badge',
+      speed: 'badge-speed',
+      tokens: 'badge-tokens',
+      cli: 'badge-cli'
+    };
+    const cfg = normalizeBarItemsPref(topbarItemsConfig, TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+    topbarItemsConfig = cfg;
+    const hiddenSet = new Set(cfg.hidden);
+    let visibleCount = 0;
+    cfg.order.forEach((key, idx) => {
+      const node = el(idMap[key]);
+      if (!node) return;
+      if (node.style) node.style.order = String(idx);
+      const isHidden = hiddenSet.has(key);
+      if (isHidden) {
+        node.setAttribute?.('data-ag-user-hidden', 'true');
+      } else {
+        node.removeAttribute?.('data-ag-user-hidden');
+        visibleCount++;
+      }
+    });
+    for (const trailingId of ['badge-overflow', 'badge-dock-wake', 'btn-dock-page-back']) {
+      const tn = el(trailingId);
+      if (tn && tn.style) tn.style.order = '99';
+    }
+    const wantCli = !hiddenSet.has('cli');
+    if (wantCli !== showCliButton) {
+      applyCliButtonVisibility(wantCli, false);
+    }
+    try {
+      if (visibleCount === 0) host.setAttribute?.('data-topbar-all-items-hidden', 'true');
+      else host.removeAttribute?.('data-topbar-all-items-hidden');
+    } catch { }
+  }
+
+  function applyComposerBarItemsLayout() {
+    const idMap = {
+      status: 'csb-group-status',
+      speed: 'csb-group-speed',
+      tokens: 'csb-group-tokens',
+      context: 'csb-group-context',
+      quota: 'csb-group-quota'
+    };
+    const cfg = normalizeBarItemsPref(composerBarItemsConfig, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    composerBarItemsConfig = cfg;
+    const hiddenSet = new Set(cfg.hidden);
+    cfg.order.forEach((key, idx) => {
+      const node = el(idMap[key]);
+      if (!node) return;
+      if (node.style) {
+        if (typeof node.style.setProperty === 'function') {
+          node.style.setProperty('order', String(idx), 'important');
+        } else {
+          node.style.order = String(idx);
+        }
+      }
+      if (hiddenSet.has(key)) {
+        node.setAttribute?.('data-ag-user-hidden', 'true');
+      } else {
+        node.removeAttribute?.('data-ag-user-hidden');
+      }
+    });
+  }
+
+  function syncBarEditorsUi() {
+    if (typeof renderBarItemsEditor !== 'function') return;
+    const topEl = el('popover-bar-editor-topbar');
+    if (topEl) renderBarItemsEditor(topEl, 'topbar', topbarItemsConfig, { t });
+    const csbEl = el('popover-bar-editor-composer');
+    if (csbEl) renderBarItemsEditor(csbEl, 'composer', composerBarItemsConfig, { t });
+  }
+
+  function setTopbarItemsConfig(nextRaw, opts = {}) {
+    const clean = normalizeBarItemsPref(nextRaw, TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+    topbarItemsConfig = clean;
+    const nextShowCli = !clean.hidden.includes('cli');
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ag_topbar_items_config_v1', JSON.stringify(clean));
+        localStorage.setItem('ag_ui_show_cli', nextShowCli ? '1' : '0');
+      }
+    } catch { }
+    applyTopbarItemsLayout();
+    syncBarEditorsUi();
+    scheduleLayoutSync();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ topbarItemsConfig: clean, showCliButton: nextShowCli });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return clean;
+  }
+
+  function setComposerBarItemsConfig(nextRaw, opts = {}) {
+    const clean = normalizeBarItemsPref(nextRaw, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    composerBarItemsConfig = clean;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ag_composer_bar_items_config_v1', JSON.stringify(clean));
+      }
+    } catch { }
+    applyComposerBarItemsLayout();
+    ensureComposerStatusBarMounted();
+    syncComposerStatusBarWidth();
+    syncBarEditorsUi();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ composerBarItemsConfig: clean });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return clean;
+  }
+
+  applyTopbarItemsLayout();
+  applyComposerBarItemsLayout();
 
   try {
     const preSettings = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
@@ -31715,16 +30802,18 @@ try {
   applyCliButtonVisibility(showCliButton, false);
 
   // 定位上下文悬停气泡：空间足够时优先在圆环上方，顶部空间不足时自动翻转至下方，左右防裁切
-  function positionContextTooltip() {
+  let activeContextTooltipAnchorId = 'badge';
+  function positionContextTooltip(anchorId = null) {
     const tip = el('context-tooltip');
-    const badge = el('badge');
+    const targetId = anchorId || activeContextTooltipAnchorId || 'badge';
+    const badge = el(targetId) || el('badge');
     if (!tip || !badge || !badge.getBoundingClientRect) return;
     try {
       const bRect = badge.getBoundingClientRect();
       if (bRect.width === 0 && bRect.height === 0) return;
-      const tRect = tip.getBoundingClientRect ? tip.getBoundingClientRect() : { width: 190, height: 66 };
-      const tipW = tRect.width || 190;
-      const tipH = tRect.height || 66;
+      const tRect = tip.getBoundingClientRect ? tip.getBoundingClientRect() : { width: 280, height: 120 };
+      const tipW = tRect.width || 280;
+      const tipH = tRect.height || 120;
       const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280;
       const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
       const gap = 7;
@@ -31759,13 +30848,14 @@ try {
     } catch { }
   }
 
-  function showContextTooltip() {
+  function showContextTooltip(anchorId = 'badge') {
     if (enforceMarketplaceAvoidance()) return;
     const tip = el('context-tooltip');
     if (!tip || isAnyPanelOpen()) return;
+    activeContextTooltipAnchorId = anchorId || 'badge';
     state.tooltipOpen = true;
     tip.setAttribute('data-visible', 'true');
-    positionContextTooltip();
+    positionContextTooltip(activeContextTooltipAnchorId);
   }
 
   function hideContextTooltip() {
@@ -31818,13 +30908,14 @@ try {
       const navRight = getLeftProjectSidebarRight(vw);
       const minLeft = navRight > 0 ? Math.max(12, navRight + 12) : 12;
 
-      const placePanel = (panelEl, targetW, anchorBtn) => {
+      const placePanel = (panelEl, targetW, anchorBtn, anchorIdHint = '') => {
         if (!panelEl) return;
         const effectiveDock = host.getAttribute?.('data-dock') || 'fixed';
         if ((effectiveDock === 'aux' || effectiveDock === 'page') && panelEl.id !== 'overflow-menu') {
           panelEl.setAttribute?.('data-panel-docked', 'true');
           panelEl.style.position = 'static';
           panelEl.style.top = '';
+          panelEl.style.bottom = '';
           panelEl.style.left = '';
           panelEl.style.right = '';
           panelEl.style.maxWidth = '100%';
@@ -31834,8 +30925,13 @@ try {
         }
         panelEl.removeAttribute?.('data-panel-docked');
         panelEl.style.position = '';
-        const isCsbAnchor = Boolean(anchorBtn?.id?.startsWith?.('csb-'));
-        const anchorRect = anchorBtn && anchorBtn.getBoundingClientRect ? anchorBtn.getBoundingClientRect() : null;
+        const resolvedAnchorId = anchorIdHint || anchorBtn?.id || '';
+        const isCsbAnchor = Boolean(resolvedAnchorId.startsWith('csb-'));
+        let anchorRect = anchorBtn && anchorBtn.getBoundingClientRect ? anchorBtn.getBoundingClientRect() : null;
+        if (isCsbAnchor && (!anchorRect || (anchorRect.width === 0 && anchorRect.height === 0))) {
+          const csbRect = el('composer-status-bar')?.getBoundingClientRect?.();
+          if (csbRect && (csbRect.width > 0 || csbRect.height > 0)) anchorRect = csbRect;
+        }
         const bRect = (anchorRect && anchorBtn !== host && (isCsbAnchor || anchorRect.right > hRect.left))
           ? anchorRect
           : hRect;
@@ -31845,8 +30941,11 @@ try {
           ? Boolean(bRect.bottom > vh * 0.62)
           : (isCsbAnchor && bRect.bottom > vh * 0.52);
         const top = openAbove
-          ? snapToDevicePixel(Math.max(40, bRect.top - (isPickerMenu ? 210 : Math.max(220, Math.min(540, bRect.top - 52))) - 8))
+          ? null
           : snapToDevicePixel(Math.max(36, Math.min(vh - 120, (bRect.bottom || hRect.bottom) + 6)));
+        const bottomPx = openAbove
+          ? snapToDevicePixel(Math.max(12, vh - bRect.top + 8))
+          : null;
         const isCompact = panelEl.classList?.contains?.('cost-compact-view') || panelEl.getAttribute?.('class')?.includes?.('cost-compact-view');
         const isWideRequests = panelEl.classList?.contains?.('requests-wide-view') || panelEl.getAttribute?.('class')?.includes?.('requests-wide-view');
         const effW = isCompact ? 400 : (isWideRequests ? 1040 : targetW);
@@ -31854,33 +30953,41 @@ try {
         const maxAvailW = Math.max(260, vw - minLeft - 12);
         const finalW = Math.min(effW, maxAvailW);
 
-        // 核心锚点：右侧精确对齐到触发按钮右边缘，并按当前 DPI 物理像素网格对齐
-        let left = snapToDevicePixel(bRect.right - finalW);
+        // 顶栏触发右边缘对齐按钮；输入栏触发居中吸附在被点击按钮正上方，并夹紧至安全可视区
+        let left = isCsbAnchor
+          ? snapToDevicePixel(bRect.left + (bRect.width || 0) / 2 - finalW / 2)
+          : snapToDevicePixel(bRect.right - finalW);
         left = Math.min(left, snapToDevicePixel(vw - finalW - 12));
         left = Math.max(snapToDevicePixel(minLeft), left);
 
         const maxWidthPx = Math.max(260, vw - left - 12);
         const maxHeightPx = openAbove
-          ? Math.max(220, Math.min(540, bRect.top - top - 8))
+          ? Math.max(220, Math.min(540, bRect.top - 48))
           : Math.max(160, vh - top - 16);
         const anchorKey = anchorBtn?.id || '';
-        const geomKey = `${anchorKey}|${top}|${left}|${maxWidthPx}|${maxHeightPx}|${isCompact ? 1 : 0}|${openAbove ? 1 : 0}|${dpr}`;
+        const geomKey = `${anchorKey}|${openAbove ? 'b' + bottomPx : 't' + top}|${left}|${maxWidthPx}|${maxHeightPx}|${isCompact ? 1 : 0}|${openAbove ? 1 : 0}|${dpr}`;
         if (panelEl._lastPlacedGeomKey === geomKey) return;
         panelEl._lastPlacedGeomKey = geomKey;
 
-        panelEl.style.top = `${top}px`;
+        if (openAbove) {
+          panelEl.style.top = 'auto';
+          panelEl.style.bottom = `${bottomPx}px`;
+        } else {
+          panelEl.style.top = `${top}px`;
+          panelEl.style.bottom = 'auto';
+        }
         panelEl.style.left = `${left}px`;
         panelEl.style.right = 'auto';
         panelEl.style.maxWidth = `${maxWidthPx}px`;
         panelEl.style.maxHeight = `${maxHeightPx}px`;
-        panelEl.style.transformOrigin = openAbove ? 'bottom right' : 'top right';
+        panelEl.style.transformOrigin = openAbove ? (isCsbAnchor ? 'bottom center' : 'bottom right') : 'top right';
         if (isPickerMenu) panelEl.setAttribute?.('data-placement', openAbove ? 'top' : 'bottom');
       };
 
-      placePanel(el('panel'), 472, el(activeContextAnchorId) || el('badge'));
-      placePanel(el('panel-quota'), 460, el(activeQuotaAnchorId) || el('badge-quota'));
-      placePanel(el('panel-tokens'), 730, el(activeTokensAnchorId) || el('badge-tokens'));
-      placePanel(el('overflow-menu'), 220, el(activePickerAnchorId || 'badge-overflow') || el('badge-overflow'));
+      placePanel(el('panel'), 472, el(activeContextAnchorId) || el('badge'), activeContextAnchorId || 'badge');
+      placePanel(el('panel-quota'), 460, el(activeQuotaAnchorId) || el('badge-quota'), activeQuotaAnchorId || 'badge-quota');
+      placePanel(el('panel-tokens'), 730, el(activeTokensAnchorId) || el('badge-tokens'), activeTokensAnchorId || 'badge-tokens');
+      placePanel(el('overflow-menu'), activePickerAnchorId === 'badge' ? 256 : 220, el(activePickerAnchorId || 'badge-overflow') || el('badge-overflow'), activePickerAnchorId || 'badge-overflow');
       positionColorPickerPopover();
       if (typeof syncContextPanelContainerWidthTier === 'function') syncContextPanelContainerWidthTier();
       positionCockpitWidgetManagerPopover();
@@ -32378,13 +31485,9 @@ try {
       hidePopover();
       syncHostStackingElevation(false);
     }
-    if (target === 'none') {
-      state.orbLinkedPanel = null;
-    }
     syncDockedPanelsAttribute();
     syncPanelPickerActiveState();
     syncDockCollapsedTopbar();
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
     if (IS_SIDECAR_EMBED && (target === 'context' || target === 'quota' || target === 'tokens')) {
       try {
         if (typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
@@ -32475,10 +31578,8 @@ try {
 
   function openPanelPicker(anchorId = 'badge-overflow', opts = null) {
     if (enforceMarketplaceAvoidance()) return;
-    if (opts?.viaHover && (state.radialMenuOpen || state.radialClosing)) return;
-    if (opts?.viaHover && anchorId === 'badge' && radialTopbarEnabled) return;
-    if (state.radialMenuOpen || state.radialClosing) closeRadialMenu(true);
     cancelClosePanelPicker();
+    hideContextTooltip();
     const pOverflow = el('overflow-menu');
     if (!pOverflow) return;
     if (anchorId) activePickerAnchorId = anchorId;
@@ -32487,12 +31588,13 @@ try {
     } else {
       lastPickerHoverOpen = { anchorId: '', ts: 0 };
     }
+    const omCtxSummary = el('om-ctx-summary');
+    if (omCtxSummary) omCtxSummary.hidden = activePickerAnchorId !== 'badge';
+    pOverflow.setAttribute?.('data-anchor', activePickerAnchorId);
     syncOverflowMenuMetrics?.();
-    syncRadialOrbHiddenUi?.();
     syncPanelPickerActiveState();
     positionFloatingPanels();
     pOverflow.hidden = false;
-    pOverflow.setAttribute?.('data-anchor', activePickerAnchorId);
     el('badge-overflow')?.setAttribute('aria-expanded', activePickerAnchorId === 'badge-overflow' ? 'true' : 'false');
     for (const tid of ['badge-quota', 'badge', 'badge-overflow', 'badge-dock-wake']) {
       const btn = el(tid);
@@ -32668,1076 +31770,15 @@ try {
     closePanelPicker();
   }
 
-  // =========================================================================
-  // 模块 1B: 上下文圆环 · 外向内虚化汇聚径向菜单 (floating / topbar / bottombar / classic)
-  // =========================================================================
-  const RADIAL_TARGETS = ['context', 'quota', 'tokens', 'speed', 'requests', 'cli'];
-
-  function getViewportSizeSafe() {
-    const w = typeof window !== 'undefined' && Number.isFinite(Number(window.innerWidth)) && window.innerWidth > 0
-      ? Number(window.innerWidth)
-      : 1280;
-    const h = typeof window !== 'undefined' && Number.isFinite(Number(window.innerHeight)) && window.innerHeight > 0
-      ? Number(window.innerHeight)
-      : 800;
-    return { width: w, height: h };
-  }
-
-  function clampOrbPosition(pos, vw, vh) {
-    const orbW = 46;
-    const margin = 12;
-    const minX = margin;
-    const minY = margin;
-    const maxX = Math.max(minX, vw - orbW - margin);
-    const maxY = Math.max(minY, vh - orbW - margin);
-    if (!pos || !Number.isFinite(Number(pos.x)) || !Number.isFinite(Number(pos.y))) {
-      return {
-        x: Math.round(Math.max(minX, Math.min(maxX, vw - 68))),
-        y: Math.round(Math.max(minY, Math.min(maxY, vh * 0.62)))
-      };
-    }
-    return {
-      x: Math.round(Math.max(minX, Math.min(maxX, Number(pos.x)))),
-      y: Math.round(Math.max(minY, Math.min(maxY, Number(pos.y))))
-    };
-  }
-
-  function applyOrbPositionToDom() {
-    const orb = el('ctx-radial-orb');
-    if (!orb || !orb.style) return;
-    const { width, height } = getViewportSizeSafe();
-    const pos = clampOrbPosition(radialOrbPos, width, height);
-    orb.style.left = `${pos.x}px`;
-    orb.style.top = `${pos.y}px`;
-  }
-
-  function formatOrbWaitElapsed(sec) {
-    const s = Math.max(0, Math.floor(Number(sec) || 0));
-    if (s < 60) return `${s}s`;
-    const m = Math.floor(s / 60);
-    const rem = s % 60;
-    return `${m}m${String(rem).padStart(2, '0')}s`;
-  }
-
-  function formatOrbCompactNumber(val) {
-    const n = Number(val);
-    if (!Number.isFinite(n) || n < 0) return '--';
-    if (n >= 1e9) return `${(n / 1e9).toFixed(1).replace(/\.0$/, '')}B`;
-    if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
-    if (n >= 1e3) return `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '')}K`;
-    return String(Math.round(n));
-  }
-
-  function resolveOrbToneFromWaitSec(sec) {
-    const s = Number(sec) || 0;
-    if (s < 5) return 'fast';
-    if (s < 15) return 'mid';
-    if (s < 45) return 'warn';
-    return 'slow';
-  }
-
-  function resolveOrbToneFromSpeed(tps, evalRes) {
-    const sev = evalRes?.badge?.severity;
-    if (sev === 'danger' || sev === 'critical') return 'slow';
-    if (sev === 'warn') return 'warn';
-    const n = Number(tps);
-    if (Number.isFinite(n) && n > 0) {
-      if (n >= 80) return 'fast';
-      if (n >= 35) return 'mid';
-      if (n >= 15) return 'warn';
-      return 'slow';
-    }
-    return 'fast';
-  }
-
-  function resolveOrbContextMetric() {
-    const d = state.latest;
-    const stale = state.requestError || (state.requestAt && Date.now() - state.requestAt > 20000);
-    let pct = null;
-    if (d?.exceeded) pct = 100;
-    else if (d?.percent != null && !stale) pct = Math.min(100, Math.max(0, d.percent));
-    else if (d?.actual != null && d?.budget && !stale) pct = Math.min(100, Math.max(0, (d.actual / d.budget) * 100));
-    const text = d?.exceeded ? '100%' : (pct != null ? `${Math.round(pct)}%` : '--%');
-    const occ = host.getAttribute?.('data-occupancy') || 'normal';
-    const tone = occ === 'danger' ? 'danger' : (occ === 'warn' ? 'warn' : 'normal');
-    return { text, pct: pct != null ? pct : 0, tone };
-  }
-
-  function resolveOrbPanelMetric(panelKey) {
-    if (panelKey === 'quota') {
-      const view = lastComputedQuotaView;
-      const frac = view?.badge?.fraction;
-      let text = '--%';
-      let pct = 0;
-      let tone = 'quota';
-      if (view?.activeStatus === 'exhausted') {
-        text = '0%';
-        pct = 0;
-        tone = 'danger';
-      } else if (frac != null && Number.isFinite(Number(frac))) {
-        const p = Math.max(0, Math.min(100, Math.round(Number(frac) * 100)));
-        text = `${p}%`;
-        pct = p;
-        tone = p <= 15 ? 'danger' : (p <= 35 ? 'warn' : 'quota');
-      } else {
-        const qTxt = String(el('quota-badge-val')?.textContent || '').trim();
-        const m = qTxt.match(/(\d+(?:\.\d+)?)%/);
-        if (m) {
-          const p = Math.max(0, Math.min(100, Math.round(Number(m[1]))));
-          text = `${p}%`;
-          pct = p;
-          tone = p <= 15 ? 'danger' : (p <= 35 ? 'warn' : 'quota');
-        }
-      }
-      return { text, pct, tone, subKind: 'quota' };
-    }
-    if (panelKey === 'tokens') {
-      const sum = ANTIGRAVITY_TOKEN_DATA?.summary;
-      const tot = sum?.grandTotalTokens ?? sum?.todayTokens;
-      let text = '--';
-      if (tot != null && Number.isFinite(Number(tot)) && Number(tot) >= 0) {
-        text = formatOrbCompactNumber(Number(tot));
-      } else {
-        const bTxt = String(el('token-amount')?.textContent || '').trim();
-        if (bTxt && bTxt !== '--') text = bTxt;
-      }
-      return { text, pct: text === '--' ? 0 : 72, tone: 'tokens', subKind: 'tokens' };
-    }
-    if (panelKey === 'speed') {
-      const ev = state.lastSpeedEval;
-      const avgSp = typeof getSessionAverageSpeed === 'function' ? getSessionAverageSpeed(ev) : null;
-      const sp = avgSp?.avgTps ?? ev?.streamSpeed ?? ev?.overallTps ?? state.latest?.speed?.streamingTps ?? state.latest?.speed?.tps ?? null;
-      let text = '--/s';
-      let pct = 0;
-      if (sp != null && Number.isFinite(Number(sp)) && Number(sp) > 0) {
-        const rounded = Math.round(Number(sp));
-        text = `${rounded}/s`;
-        pct = Math.max(15, Math.min(100, (rounded / 150) * 100));
-      }
-      return { text, pct, tone: 'speed', subKind: 'speed' };
-    }
-    if (panelKey === 'requests') {
-      const calls = typeof collectSessionCallsForSpeed === 'function' ? collectSessionCallsForSpeed() : [];
-      const count = calls.length > 0 ? calls.length : (Array.isArray(state.sessionCalls) ? state.sessionCalls.length : 0);
-      const hasLive = Boolean(calls.some(c => c?.status === 'streaming') || state.liveSpeed?.isActivelyStreaming);
-      const text = count > 0 ? (count > 999 ? formatOrbCompactNumber(count) : String(count)) : (hasLive ? 'LIVE' : '0');
-      return { text, pct: count > 0 || hasLive ? 78 : 0, tone: 'requests', subKind: 'requests' };
-    }
-    const ctx = resolveOrbContextMetric();
-    return { text: ctx.text, pct: ctx.pct, tone: ctx.tone, subKind: 'context' };
-  }
-
-  function triggerOrbCliFeedback() {
-    if (state.orbCliFeedbackTimer) {
-      clearTimeout(state.orbCliFeedbackTimer);
-      state.orbCliFeedbackTimer = null;
-    }
-    state.orbCliFeedbackUntil = Date.now() + ORB_CLI_FEEDBACK_MS;
-    syncFloatingOrbState();
-    state.orbCliFeedbackTimer = setTimeout(() => {
-      state.orbCliFeedbackTimer = null;
-      state.orbCliFeedbackUntil = 0;
-      if (!state.disposed) syncFloatingOrbState();
-    }, ORB_CLI_FEEDBACK_MS);
-  }
-
-  /**
-   * 同步悬浮圆球实时状态机：等待首字 TTFT > 流式输出速度 > CLI 短暂反馈 > 面板联动摘要 > 空闲上下文占比
-   */
-  function syncFloatingOrbState() {
-    if (state.disposed || radialDisposed) return null;
-    const orb = el('ctx-radial-orb');
-    const orbRingFill = el('ctx-orb-ring-fill');
-    const orbPctEl = el('ctx-orb-pct');
-    const ov = (state.orbOverrideForTest && typeof state.orbOverrideForTest === 'object') ? state.orbOverrideForTest : null;
-    const spEval = state.lastSpeedEval;
-
-    let mode = 'idle';
-    let subKind = 'context';
-    let tone = 'normal';
-    let text = '--%';
-    let pct = 0;
-
-    const isQueuedPending = Boolean(!ov && state.livePendingRequest && state.livePendingRequest.cascadeId === state.route && state.livePendingRequest.stage === 'queued');
-    const isWaitOverride = ov?.phase === 'waiting';
-    const isWaitLive = Boolean(!ov && !isQueuedPending && (spEval?.phase === 'waiting' || (state.livePendingRequest && state.livePendingRequest.cascadeId === state.route)));
-    if (isQueuedPending && !isWaitOverride) {
-      mode = 'idle';
-      subKind = 'queued';
-      tone = 'normal';
-      text = currentPanelLanguage === 'en' ? 'Queue' : '排队';
-      pct = 0;
-    } else if (isWaitOverride || isWaitLive) {
-      mode = 'waiting';
-      subKind = 'waiting';
-      let elapsedSec = 0;
-      if (isWaitOverride && ov.elapsedSec != null) elapsedSec = Number(ov.elapsedSec) || 0;
-      else if (spEval?.phase === 'waiting' && spEval.elapsedSec != null) elapsedSec = Number(spEval.elapsedSec) || 0;
-      else if (state.livePendingRequest?.dispatchedAtMs || state.livePendingRequest?.startedAtMs) {
-        const refTs = Number(state.livePendingRequest.dispatchedAtMs || state.livePendingRequest.startedAtMs);
-        elapsedSec = Math.max(0, (Date.now() - refTs) / 1000);
-      }
-      text = formatOrbWaitElapsed(elapsedSec);
-      tone = resolveOrbToneFromWaitSec(elapsedSec);
-      pct = 100;
-    } else {
-      const isStreamOverride = ov?.phase === 'streaming';
-      const isStreamLive = Boolean(!ov && (spEval?.phase === 'streaming' || state.liveSpeed?.isActivelyStreaming));
-      if (isStreamOverride || isStreamLive) {
-        mode = 'streaming';
-        subKind = 'streaming';
-        const rawTps = isStreamOverride
-          ? (ov.streamSpeed ?? ov.tps ?? 0)
-          : (spEval?.streamSpeed ?? spEval?.overallTps ?? state.liveSpeed?.emaTps ?? state.latest?.speed?.streamingTps ?? state.latest?.speed?.tps ?? 0);
-        const nTps = Number(rawTps);
-        if (Number.isFinite(nTps) && nTps > 0) {
-          const rounded = Math.round(nTps);
-          text = `${rounded}/s`;
-          pct = Math.max(18, Math.min(100, (rounded / 150) * 100));
-        } else {
-          text = '…';
-          pct = 45;
-        }
-        tone = resolveOrbToneFromSpeed(nTps, spEval);
-      } else if (Date.now() < Number(state.orbCliFeedbackUntil || 0)) {
-        mode = 'cli';
-        subKind = 'cli';
-        tone = 'cli';
-        text = '>_';
-        pct = 100;
-      } else {
-        const activePanel = state.orbLinkedPanel ? getCurrentPickerTarget() : null;
-        if (activePanel && state.orbLinkedPanel) {
-          mode = 'panel';
-          const pm = resolveOrbPanelMetric(activePanel);
-          subKind = pm.subKind;
-          tone = pm.tone;
-          text = pm.text;
-          pct = pm.pct;
-        } else {
-          if (!activePanel) state.orbLinkedPanel = null;
-          mode = 'idle';
-          subKind = 'context';
-          const cm = resolveOrbContextMetric();
-          tone = cm.tone;
-          text = cm.text;
-          pct = cm.pct;
-        }
-      }
-    }
-
-    const snapKey = `${mode}:${subKind}:${mode === 'waiting' ? 'tick' : text}`;
-    const changedKind = Boolean(state.orbLastSnapshotKey && state.orbLastSnapshotKey !== snapKey);
-    state.orbLastSnapshotKey = snapKey;
-
-    if (orb) {
-      orb.setAttribute?.('data-orb-mode', mode);
-      orb.setAttribute?.('data-orb-tone', tone);
-      orb.setAttribute?.('data-orb-panel', subKind);
-    }
-    if (orbRingFill) {
-      const hasProgressArc = Number.isFinite(Number(pct)) && Number(pct) > 0 && text !== '--%';
-      if (hasProgressArc) {
-        const orbArc = pct >= 100
-          ? ORB_RING_CIRCUMFERENCE
-          : Math.max(4, (Math.min(100, pct) / 100) * ORB_RING_CIRCUMFERENCE);
-        orbRingFill.removeAttribute?.('data-empty');
-        orbRingFill.setAttribute('stroke-opacity', '1');
-        if (orbRingFill.style) orbRingFill.style.opacity = '';
-        orbRingFill.setAttribute('stroke-dasharray', `${orbArc.toFixed(2)} ${ORB_RING_CIRCUMFERENCE.toFixed(2)}`);
-      } else {
-        orbRingFill.setAttribute?.('data-empty', 'true');
-        orbRingFill.setAttribute('stroke-opacity', '0');
-        if (orbRingFill.style) orbRingFill.style.opacity = '0';
-        orbRingFill.setAttribute('stroke-dasharray', `0 ${ORB_RING_CIRCUMFERENCE.toFixed(2)}`);
-      }
-    }
-    if (orbPctEl) {
-      orbPctEl.textContent = text;
-      if (text.length >= 4 || text.includes('/')) orbPctEl.setAttribute?.('data-compact', 'true');
-      else orbPctEl.removeAttribute?.('data-compact');
-      if (changedKind && orbPctEl.classList) {
-        orbPctEl.classList.remove('is-orb-swapping');
-        void orbPctEl.offsetWidth;
-        orbPctEl.classList.add('is-orb-swapping');
-        if (state.orbSwapAnimTimer) clearTimeout(state.orbSwapAnimTimer);
-        state.orbSwapAnimTimer = setTimeout(() => {
-          state.orbSwapAnimTimer = null;
-          orbPctEl.classList?.remove?.('is-orb-swapping');
-        }, 180);
-      }
-    }
-    return { mode, subKind, tone, text, pct };
-  }
-
-  function syncRadialOrbHiddenUi() {
-    const chk = el('chk-hide-radial-orb');
-    if (chk) {
-      chk.checked = Boolean(radialOrbHidden);
-      chk.disabled = false;
-    }
-    const orbSwitch = el('chk-radial-orb');
-    if (orbSwitch) orbSwitch.checked = Boolean(radialOrbEnabled);
-    const topSwitch = el('chk-radial-topbar');
-    if (topSwitch) topSwitch.checked = Boolean(radialTopbarEnabled);
-    const bottomSwitch = el('chk-radial-bottombar');
-    if (bottomSwitch) bottomSwitch.checked = Boolean(radialBottombarEnabled);
-    const showOrbMenuBtn = el('overflow-show-orb-btn');
-    if (showOrbMenuBtn) {
-      showOrbMenuBtn.hidden = !radialOrbHidden;
-    }
-    host.setAttribute?.('data-radial-orb-hidden', radialOrbHidden ? 'true' : 'false');
-    host.setAttribute?.('data-radial-orb-enabled', radialOrbEnabled ? 'true' : 'false');
-    host.setAttribute?.('data-radial-topbar-enabled', radialTopbarEnabled ? 'true' : 'false');
-    host.setAttribute?.('data-radial-bottombar-enabled', radialBottombarEnabled ? 'true' : 'false');
-  }
-
-  function showRadialOrbHiddenToast() {
-    const toast = el('cli-launch-toast');
-    if (!toast) return;
-    const msg = t('radial.orb.hiddenToast');
-    if (!msg) return;
-    toast.hidden = false;
-    toast.setAttribute?.('data-tone', 'info');
-    toast.textContent = msg;
-    if (toast.__hideTimer) clearTimeout(toast.__hideTimer);
-    toast.__hideTimer = setTimeout(() => { toast.hidden = true; }, 3600);
-  }
-
-  function setRadialOrbEnabled(enabled, opts = {}) {
-    return !setRadialOrbHidden(!enabled, opts);
-  }
-
-  function setRadialOrbHidden(hidden, opts = {}) {
-    const next = Boolean(hidden);
-    radialOrbHidden = next;
-    radialOrbEnabled = !next;
-    if (opts.persist !== false) {
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem('ag_radial_orb_hidden', next ? 'true' : 'false');
-          localStorage.setItem('ag_radial_orb_enabled', next ? 'false' : 'true');
-        }
-      } catch { }
-    }
-    if (next && state.radialMenuOpen) {
-      closeRadialMenu(true);
-    }
-    syncQuickMenuStyleUi({ skipVisibility: true });
-    syncRadialOrbVisibility();
-    if (next && opts.notify) {
-      showRadialOrbHiddenToast();
-    }
-    persistRadialSwitches(opts);
-    return radialOrbHidden;
-  }
-
-  function persistRadialSwitches(opts = {}) {
-    if (opts.persist === false) return;
-    if (!(typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) return;
-    userActionSeq++;
-    void saveSettingsPayloadBridge({
-      radialOrbEnabled,
-      radialTopbarEnabled,
-      radialBottombarEnabled,
-      quickMenuStyle,
-      floatingOrbHidden: radialOrbHidden
-    });
-  }
-
-  function setRadialTopbarEnabled(enabled, opts = {}) {
-    const next = Boolean(enabled);
-    const changed = next !== radialTopbarEnabled;
-    radialTopbarEnabled = next;
-    if (opts.persist !== false) {
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_topbar_enabled', next ? 'true' : 'false');
-      } catch { }
-    }
-    if (changed && state.radialMenuOpen && state.radialAnchorMode === 'topbar') closeRadialMenu(false);
-    syncQuickMenuStyleUi();
-    persistRadialSwitches(opts);
-    return radialTopbarEnabled;
-  }
-
-  function setRadialBottombarEnabled(enabled, opts = {}) {
-    const next = Boolean(enabled);
-    const changed = next !== radialBottombarEnabled;
-    radialBottombarEnabled = next;
-    if (opts.persist !== false) {
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_bottombar_enabled', next ? 'true' : 'false');
-      } catch { }
-    }
-    if (changed && state.radialMenuOpen && state.radialAnchorMode === 'bottombar') closeRadialMenu(false);
-    syncQuickMenuStyleUi();
-    if (changed) ensureComposerStatusBarMounted();
-    persistRadialSwitches(opts);
-    return radialBottombarEnabled;
-  }
-
-  function syncRadialOrbVisibility() {
-    if (state.disposed || radialDisposed) return;
-    const orb = el('ctx-radial-orb');
-    if (!orb) return;
-    const marketplaceBlocked = host.getAttribute?.('data-marketplace-active') === 'true';
-    const shouldShow = !IS_SIDECAR_EMBED && radialOrbEnabled && !marketplaceBlocked;
-    orb.hidden = !shouldShow;
-    if (orb.style) {
-      orb.style.display = shouldShow ? '' : 'none';
-      orb.style.pointerEvents = shouldShow ? 'auto' : 'none';
-    }
-    if (shouldShow) {
-      ensureRadialHostAtBodyEnd();
-      applyOrbPositionToDom();
-      orb.setAttribute?.('aria-expanded', state.radialMenuOpen ? 'true' : 'false');
-      syncFloatingOrbState();
-    } else if (state.radialMenuOpen && state.radialAnchorMode === 'floating') {
-      closeRadialMenu(true);
-    }
-    syncRadialOrbHiddenUi();
-  }
-
-  function syncQuickMenuStyleUi(opts = {}) {
-    quickMenuStyle = deriveLegacyQuickMenuStyle();
-    host.setAttribute?.('data-quick-menu-style', quickMenuStyle);
-    // 三开关与顶栏/底栏入口的运行时互斥由 data-radial-modes 汇总，供样式与实机断言共用
-    const combos = [
-      radialOrbEnabled ? 'orb' : '',
-      radialTopbarEnabled ? 'topbar' : '',
-      radialBottombarEnabled ? 'bottombar' : ''
-    ].filter(Boolean);
-    host.setAttribute?.('data-radial-modes', combos.length ? combos.join(' ') : 'none');
-    if (!opts.skipVisibility) syncRadialOrbVisibility();
-    else syncRadialOrbHiddenUi();
-  }
-
-  /**
-   * 旧 4 选 1 API 兼容桥：写入即等价于单独点亮对应开关，classic 关闭全部三个开关
-   */
-  function setQuickMenuStyle(mode, opts = {}) {
-    const next = VALID_QUICK_MENU_STYLES.includes(mode) ? mode : 'floating';
-    legacyQuickMenuStyle = next;
-    radialTopbarEnabled = next === 'topbar';
-    radialBottombarEnabled = next === 'bottombar';
-    radialOrbHidden = next !== 'floating';
-    radialOrbEnabled = next === 'floating';
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('ag_quick_menu_style', next);
-        localStorage.setItem('ag_radial_topbar_enabled', radialTopbarEnabled ? 'true' : 'false');
-        localStorage.setItem('ag_radial_bottombar_enabled', radialBottombarEnabled ? 'true' : 'false');
-        localStorage.setItem('ag_radial_orb_enabled', radialOrbEnabled ? 'true' : 'false');
-        localStorage.setItem('ag_radial_orb_hidden', radialOrbHidden ? 'true' : 'false');
-      }
-    } catch { }
-    if (state.radialMenuOpen) closeRadialMenu(true);
-    syncQuickMenuStyleUi();
-    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
-      userActionSeq++;
-      void saveSettingsPayloadBridge({
-        quickMenuStyle: next,
-        radialOrbEnabled,
-        radialTopbarEnabled,
-        radialBottombarEnabled,
-        floatingOrbHidden: radialOrbHidden
-      });
-    }
-    return quickMenuStyle;
-  }
-
-  /**
-   * 等距生成扇区顺时针角度数组（12 点钟方向为 0deg，顺时针增大）
-   */
-  function distributeRadialAngles(startDeg, endDeg, count) {
-    const res = [];
-    const step = count > 1 ? (endDeg - startDeg) / (count - 1) : 0;
-    for (let i = 0; i < count; i++) {
-      res.push(startDeg + step * i);
-    }
-    return res;
-  }
-
-  /**
-   * 计算径向菜单几何位置；四周留白 >= 76px 时展开 360° 六瓣花环，贴边/靠角收束为原型极坐标安全扇区并保证 100% 不越界裁切。
-   */
-  function computeRadialGeometry(mode, anchorRect, viewportW = 1280, viewportH = 800) {
-    const vw = Number.isFinite(Number(viewportW)) && viewportW > 0 ? Number(viewportW) : 1280;
-    const vh = Number.isFinite(Number(viewportH)) && viewportH > 0 ? Number(viewportH) : 800;
-    const rect = anchorRect || { left: vw - 64, top: vh * 0.62, width: 40, height: 40 };
-    const cx = Number(rect.left || 0) + Number(rect.width || 40) / 2;
-    const cy = Number(rect.top || 0) + Number(rect.height || 40) / 2;
-    const count = RADIAL_TARGETS.length;
-
-    let baseRestRadius = mode === 'floating' ? RADIAL_R_REST_360 : RADIAL_R_REST_180;
-    let isFull360 = false;
-    let angles = [];
-    let defaultTipPos = 'top';
-
-    const leftSpace = cx;
-    const rightSpace = vw - cx;
-    const topSpace = cy;
-    const bottomSpace = vh - cy;
-
-    if (mode === 'topbar') {
-      baseRestRadius = RADIAL_R_REST_180;
-      const edgePad = baseRestRadius + 22;
-      let startDeg = 118;
-      let endDeg = 242;
-      if (rightSpace < edgePad) {
-        baseRestRadius = 96;
-        startDeg = 146;
-        endDeg = 246;
-      } else if (leftSpace < edgePad) {
-        baseRestRadius = 96;
-        startDeg = 114;
-        endDeg = 214;
-      }
-      angles = distributeRadialAngles(startDeg, endDeg, count);
-      defaultTipPos = 'bottom';
-    } else if (mode === 'bottombar') {
-      baseRestRadius = RADIAL_R_REST_180;
-      const edgePad = baseRestRadius + 22;
-      let startDeg = -62;
-      let endDeg = 62;
-      if (rightSpace < edgePad) {
-        baseRestRadius = 96;
-        startDeg = -66;
-        endDeg = 34;
-      } else if (leftSpace < edgePad) {
-        baseRestRadius = 96;
-        startDeg = -34;
-        endDeg = 66;
-      }
-      angles = distributeRadialAngles(startDeg, endDeg, count);
-      defaultTipPos = 'top';
-    } else {
-      const nearTop = topSpace < RADIAL_EDGE_MARGIN_PX;
-      const nearBottom = bottomSpace < RADIAL_EDGE_MARGIN_PX;
-      const nearLeft = leftSpace < RADIAL_EDGE_MARGIN_PX;
-      const nearRight = rightSpace < RADIAL_EDGE_MARGIN_PX;
-
-      if (!nearTop && !nearBottom && !nearLeft && !nearRight) {
-        isFull360 = true;
-        baseRestRadius = RADIAL_R_REST_360;
-        angles = distributeRadialAngles(0, 300, count);
-        defaultTipPos = 'top';
-      } else if (nearTop && nearLeft) {
-        baseRestRadius = 74;
-        angles = distributeRadialAngles(86, 184, count);
-        defaultTipPos = 'bottom';
-      } else if (nearTop && nearRight) {
-        baseRestRadius = 74;
-        angles = distributeRadialAngles(176, 274, count);
-        defaultTipPos = 'bottom';
-      } else if (nearBottom && nearLeft) {
-        baseRestRadius = 74;
-        angles = distributeRadialAngles(-4, 94, count);
-        defaultTipPos = 'top';
-      } else if (nearBottom && nearRight) {
-        baseRestRadius = 74;
-        angles = distributeRadialAngles(266, 364, count);
-        defaultTipPos = 'top';
-      } else if (nearTop) {
-        baseRestRadius = 68;
-        angles = distributeRadialAngles(100, 260, count);
-        defaultTipPos = 'bottom';
-      } else if (nearBottom) {
-        baseRestRadius = 68;
-        angles = distributeRadialAngles(-80, 80, count);
-        defaultTipPos = 'top';
-      } else if (nearLeft) {
-        baseRestRadius = 68;
-        angles = distributeRadialAngles(10, 170, count);
-        defaultTipPos = 'top';
-      } else {
-        baseRestRadius = 68;
-        angles = distributeRadialAngles(190, 350, count);
-        defaultTipPos = 'top';
-      }
-    }
-
-    const farRadius = Number((baseRestRadius * RADIAL_R_FAR_MULTIPLIER).toFixed(2));
-    const closeRadius = Number((baseRestRadius * RADIAL_R_CLOSE_MULTIPLIER).toFixed(2));
-    const itemHalf = (mode === 'topbar' || mode === 'bottombar') ? 18 : 19;
-    const safeMinX = itemHalf + 4;
-    const safeMaxX = Math.max(safeMinX, vw - itemHalf - 4);
-    let safeMinY = itemHalf + 4;
-    let safeMaxY = Math.max(safeMinY, vh - itemHalf - 4);
-    if (mode === 'topbar') {
-      const anchorBottom = Number.isFinite(Number(rect.top)) ? Number(rect.top) + Number(rect.height || 28) : (cy + 14);
-      safeMinY = Math.min(safeMaxY, Math.max(itemHalf + 4, anchorBottom + itemHalf + RADIAL_BAR_CLEARANCE_PX));
-    } else if (mode === 'bottombar') {
-      const anchorTop = Number.isFinite(Number(rect.top)) ? Number(rect.top) : (cy - 11);
-      safeMaxY = Math.max(safeMinY, Math.min(vh - itemHalf - 4, anchorTop - itemHalf - RADIAL_BAR_CLEARANCE_PX));
-    }
-
-    const LABEL_SAFE_X = 112;
-    const LABEL_SAFE_Y = 58;
-    const items = RADIAL_TARGETS.map((target, idx) => {
-      const deg = angles[idx] ?? 0;
-      const rad = (deg * Math.PI) / 180;
-      const rawDx = Math.sin(rad) * baseRestRadius;
-      const rawDy = -Math.cos(rad) * baseRestRadius;
-      const clampedAbsX = Math.max(safeMinX, Math.min(safeMaxX, cx + rawDx));
-      const clampedAbsY = Math.max(safeMinY, Math.min(safeMaxY, cy + rawDy));
-      const restX = Number((clampedAbsX - cx).toFixed(2));
-      const restY = Number((clampedAbsY - cy).toFixed(2));
-      // 从最终安全坐标反算极坐标角度与停靠半径，确保任何边缘夹紧后 CSS 极坐标依然 100% 对准安全坐标且不越界
-      const itemRestRadius = Number(Math.hypot(restX, restY).toFixed(2));
-      const effectiveDeg = itemRestRadius > 0.5
-        ? Number(((Math.atan2(restX, -restY) * 180) / Math.PI).toFixed(1))
-        : Number(deg.toFixed(1));
-      const itemFarRadius = Number((baseRestRadius * RADIAL_R_FAR_MULTIPLIER).toFixed(2));
-      const itemCloseRadius = Number((baseRestRadius * RADIAL_R_CLOSE_MULTIPLIER).toFixed(2));
-      const farX = Number((Math.sin(rad) * itemFarRadius).toFixed(2));
-      const farY = Number((-Math.cos(rad) * itemFarRadius).toFixed(2));
-      const closeX = Number((Math.sin(rad) * itemCloseRadius).toFixed(2));
-      const closeY = Number((-Math.cos(rad) * itemCloseRadius).toFixed(2));
-
-      // 沿卫星相对圆心的最终向量朝径向外侧弹出 Tooltip（-180°~180°：-90° 为正上、0° 为正右、+90° 为正下）
-      const vecLen = Math.hypot(restX, restY);
-      const mathDeg = vecLen > 0.5
-        ? (Math.atan2(restY, restX) * 180) / Math.PI
-        : ((((deg - 90) % 360) + 540) % 360) - 180;
-      let autoTipPos = defaultTipPos;
-      if (mathDeg >= -120 && mathDeg <= -60) {
-        autoTipPos = 'top';
-      } else if (mathDeg >= 60 && mathDeg <= 120) {
-        autoTipPos = 'bottom';
-      } else if (mathDeg > -60 && mathDeg < 60) {
-        autoTipPos = 'right';
-      } else {
-        autoTipPos = 'left';
-      }
-
-      // 贴近视口边缘时自动向安全方向翻转（优先正交外侧，避免向内盖住中心圆球）
-      if (autoTipPos === 'top' && clampedAbsY < LABEL_SAFE_Y) {
-        if (vh - clampedAbsY >= LABEL_SAFE_Y) autoTipPos = 'bottom';
-        else autoTipPos = restX >= 0 ? 'right' : 'left';
-      } else if (autoTipPos === 'bottom' && (vh - clampedAbsY) < LABEL_SAFE_Y) {
-        if (clampedAbsY >= LABEL_SAFE_Y) autoTipPos = 'top';
-        else autoTipPos = restX >= 0 ? 'right' : 'left';
-      } else if (autoTipPos === 'right' && (vw - clampedAbsX) < LABEL_SAFE_X) {
-        if (restY <= 0 && clampedAbsY >= LABEL_SAFE_Y) autoTipPos = 'top';
-        else if (restY > 0 && (vh - clampedAbsY) >= LABEL_SAFE_Y) autoTipPos = 'bottom';
-        else if (clampedAbsX >= LABEL_SAFE_X) autoTipPos = 'left';
-        else autoTipPos = (vh - clampedAbsY) >= clampedAbsY ? 'bottom' : 'top';
-      } else if (autoTipPos === 'left' && clampedAbsX < LABEL_SAFE_X) {
-        if (restY <= 0 && clampedAbsY >= LABEL_SAFE_Y) autoTipPos = 'top';
-        else if (restY > 0 && (vh - clampedAbsY) >= LABEL_SAFE_Y) autoTipPos = 'bottom';
-        else if ((vw - clampedAbsX) >= LABEL_SAFE_X) autoTipPos = 'right';
-        else autoTipPos = (vh - clampedAbsY) >= clampedAbsY ? 'bottom' : 'top';
-      }
-      return {
-        target,
-        index: idx,
-        angleDeg: isFull360 ? Number(deg.toFixed(1)) : effectiveDeg,
-        rawAngleDeg: Number(deg.toFixed(1)),
-        rRest: itemRestRadius,
-        rFar: itemFarRadius,
-        rClose: itemCloseRadius,
-        restX,
-        restY,
-        farX,
-        farY,
-        closeX,
-        closeY,
-        absX: Number(clampedAbsX.toFixed(2)),
-        absY: Number(clampedAbsY.toFixed(2)),
-        labelPos: autoTipPos
-      };
-    });
-
-    return {
-      mode,
-      centerX: Number(cx.toFixed(2)),
-      centerY: Number(cy.toFixed(2)),
-      restRadius: baseRestRadius,
-      farRadius,
-      closeRadius,
-      isFull360,
-      items
-    };
-  }
-
-  function applyRadialLayoutToDom(mode = quickMenuStyle, anchorNode = null) {
-    if (state.disposed || radialDisposed) return null;
-    const layer = el('ctx-radial-layer');
-    if (!layer) return null;
-    const effectiveMode = mode === 'classic' ? 'floating' : mode;
-    let anchorEl = anchorNode;
-    if (!anchorEl) {
-      anchorEl = effectiveMode === 'topbar'
-        ? el('badge')
-        : (effectiveMode === 'bottombar' ? el('csb-group-context') : el('ctx-radial-orb'));
-    }
-    const { width: vw, height: vh } = getViewportSizeSafe();
-    let rect = null;
-    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
-      const r = anchorEl.getBoundingClientRect();
-      if (r && (r.width > 0 || r.height > 0 || r.left > 0 || r.top > 0)) {
-        rect = r;
-      }
-    }
-    if (!rect) {
-      const orbPos = clampOrbPosition(radialOrbPos, vw, vh);
-      rect = { left: orbPos.x, top: orbPos.y, width: 40, height: 40 };
-    }
-
-    const geom = computeRadialGeometry(effectiveMode, rect, vw, vh);
-    layer.setAttribute?.('data-mode', effectiveMode);
-    if (layer.style) {
-      layer.style.left = `${geom.centerX}px`;
-      layer.style.top = `${geom.centerY}px`;
-    }
-    const closeBtn = el('ctx-radial-center-close');
-    const orbEl = el('ctx-radial-orb');
-    if (closeBtn) {
-      // 顶栏与底栏彻底移除假大圆盖子；悬浮球可见时也直接使用悬浮球自身
-      closeBtn.hidden = effectiveMode !== 'floating' || Boolean(orbEl && !orbEl.hidden);
-      if (closeBtn.style) {
-        closeBtn.style.left = `${geom.centerX}px`;
-        closeBtn.style.top = `${geom.centerY}px`;
-      }
-    }
-
-    for (const itemGeom of geom.items) {
-      const slotEl = el(`radial-slot-${itemGeom.target}`);
-      const itemEl = el(`radial-item-${itemGeom.target}`);
-      if (slotEl?.style) {
-        slotEl.style.left = `${geom.centerX}px`;
-        slotEl.style.top = `${geom.centerY}px`;
-        slotEl.style.setProperty('--i', String(itemGeom.index));
-        slotEl.style.setProperty('--angle', `${itemGeom.angleDeg}deg`);
-        slotEl.style.setProperty('--r-rest', `${itemGeom.rRest}px`);
-        slotEl.style.setProperty('--r-far', `${itemGeom.rFar}px`);
-        slotEl.style.setProperty('--r-close', `${itemGeom.rClose}px`);
-      }
-      if (itemEl) {
-        itemEl.setAttribute?.('data-label-pos', itemGeom.labelPos);
-        if (itemEl.style) {
-          itemEl.style.setProperty('--far-x', `${itemGeom.farX}px`);
-          itemEl.style.setProperty('--far-y', `${itemGeom.farY}px`);
-          itemEl.style.setProperty('--rest-x', `${itemGeom.restX}px`);
-          itemEl.style.setProperty('--rest-y', `${itemGeom.restY}px`);
-          itemEl.style.setProperty('--close-x', `${itemGeom.closeX}px`);
-          itemEl.style.setProperty('--close-y', `${itemGeom.closeY}px`);
-        }
-      }
-    }
-    return geom;
-  }
-
-  function closeRadialMenu(immediate = false) {
-    const layer = el('ctx-radial-layer');
-    const orb = el('ctx-radial-orb');
-    const bCtx = el('badge');
-    const cCtx = el('csb-group-context');
-    if (state.radialCloseTimer) {
-      clearTimeout(state.radialCloseTimer);
-      state.radialCloseTimer = null;
-    }
-    if (state.radialAlignTimer) {
-      clearTimeout(state.radialAlignTimer);
-      state.radialAlignTimer = null;
-    }
-    state.radialMenuOpen = false;
-    if (orb) orb.setAttribute?.('aria-expanded', 'false');
-    bCtx?.removeAttribute?.('data-radial-open');
-    cCtx?.removeAttribute?.('data-radial-open');
-    const panelEl = el('panel');
-    const ctxPanelOpen = Boolean(panelEl && !panelEl.hidden);
-    if (bCtx) bCtx.setAttribute?.('aria-expanded', String(ctxPanelOpen && activeContextAnchorId === 'badge'));
-    if (cCtx) cCtx.setAttribute?.('aria-expanded', String(ctxPanelOpen && activeContextAnchorId === 'csb-group-context'));
-    const syncRadialElevationOnClose = () => {
-      syncHostStackingElevation(Boolean(isAnyPanelOpen() || (el('overflow-menu') && !el('overflow-menu').hidden) || state.radialMenuOpen));
-    };
-    if (!layer) {
-      state.radialClosing = false;
-      syncRadialElevationOnClose();
-      return;
-    }
-    if (immediate) {
-      state.radialClosing = false;
-      layer.setAttribute?.('data-state', 'closed');
-      layer.hidden = true;
-      syncRadialElevationOnClose();
-      return;
-    }
-    if (layer.hidden) {
-      state.radialClosing = false;
-      layer.setAttribute?.('data-state', 'closed');
-      syncRadialElevationOnClose();
-      return;
-    }
-    state.radialClosing = true;
-    layer.setAttribute?.('data-state', 'closing');
-    state.radialCloseTimer = setTimeout(() => {
-      state.radialCloseTimer = null;
-      state.radialClosing = false;
-      layer.hidden = true;
-      layer.setAttribute?.('data-state', 'closed');
-      syncRadialElevationOnClose();
-    }, 190);
-  }
-
-  function openRadialMenu(mode = quickMenuStyle, anchorNode = null) {
-    if (state.disposed || radialDisposed) return false;
-    if (enforceMarketplaceAvoidance()) return false;
-    const layer = el('ctx-radial-layer');
-    if (!layer) return false;
-    if (state.radialCloseTimer) {
-      clearTimeout(state.radialCloseTimer);
-      state.radialCloseTimer = null;
-    }
-    if (state.radialAlignTimer) {
-      clearTimeout(state.radialAlignTimer);
-      state.radialAlignTimer = null;
-    }
-    state.radialClosing = false;
-    suppressFocusPickerUntil = Date.now() + 450;
-    hideContextTooltip();
-    closePanelPicker();
-    syncHostStackingElevation(true);
-    closeColorPicker(true);
-    hideUpdatePopover();
-    hidePopover();
-    const tfl = el('token-five-line-card');
-    if (tfl && !tfl.hidden) {
-      tfl.hidden = true;
-      if (tfl.style) { tfl.style.display = 'none'; tfl.style.pointerEvents = 'none'; }
-      tflCardPinned = false;
-      el('csb-group-tokens')?.setAttribute?.('aria-expanded', 'false');
-      el('csb-status-btn')?.setAttribute?.('aria-expanded', 'false');
-      el('tfl-pin-badge')?.setAttribute?.('data-pinned', 'false');
-    }
-
-    ensureRadialHostAtBodyEnd();
-
-    const effectiveMode = mode === 'classic' ? 'floating' : mode;
-    state.radialAnchorMode = effectiveMode;
-    const orb = el('ctx-radial-orb');
-    const bCtx = el('badge');
-    const cCtx = el('csb-group-context');
-    if (orb) {
-      orb.classList?.add?.('has-interacted');
-      orb.setAttribute?.('aria-expanded', effectiveMode === 'floating' ? 'true' : 'false');
-    }
-    if (effectiveMode === 'topbar') {
-      bCtx?.setAttribute?.('data-radial-open', 'true');
-      bCtx?.setAttribute?.('aria-expanded', 'true');
-      cCtx?.removeAttribute?.('data-radial-open');
-    } else if (effectiveMode === 'bottombar') {
-      cCtx?.setAttribute?.('data-radial-open', 'true');
-      cCtx?.setAttribute?.('aria-expanded', 'true');
-      bCtx?.removeAttribute?.('data-radial-open');
-    } else {
-      bCtx?.removeAttribute?.('data-radial-open');
-      cCtx?.removeAttribute?.('data-radial-open');
-    }
-
-    applyRadialLayoutToDom(effectiveMode, anchorNode);
-
-    layer.hidden = false;
-    layer.setAttribute?.('data-state', 'entering');
-    state.radialMenuOpen = true;
-
-    const realignAnchor = () => {
-      if (!state.disposed && state.radialMenuOpen && (effectiveMode === 'topbar' || effectiveMode === 'bottombar')) {
-        applyRadialLayoutToDom(effectiveMode, anchorNode);
-      }
-    };
-
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => {
-        if (!state.disposed && state.radialMenuOpen) {
-          realignAnchor();
-          layer.setAttribute?.('data-state', 'open');
-        }
-      });
-    } else {
-      layer.setAttribute?.('data-state', 'open');
-    }
-    if (effectiveMode === 'topbar' || effectiveMode === 'bottombar') {
-      state.radialAlignTimer = setTimeout(() => {
-        state.radialAlignTimer = null;
-        realignAnchor();
-      }, 195);
-    }
-    return true;
-  }
-
-  function toggleRadialMenu(mode = quickMenuStyle, anchorNode = null) {
-    const effective = mode === 'classic' ? 'floating' : mode;
-    if (state.radialMenuOpen && state.radialAnchorMode === effective) {
-      closeRadialMenu(false);
-      return false;
-    }
-    // 三处入口共存，但屏幕任意时刻最多只展开一处：点新入口时先收起已展开的那一处
-    if (state.radialMenuOpen || state.radialClosing) closeRadialMenu(true);
-    return openRadialMenu(effective, anchorNode);
-  }
-
-  // 配置页快捷菜单样式切换、快捷隐藏开关与悬浮球拖拽绑定
-  // 3 个独立径向开关：任意组合多选共存，全部关闭即退回经典列表与原位直开
-  const radialSwitchHandlers = {
-    orb: (next) => setRadialOrbEnabled(next, { persist: true }),
-    topbar: (next) => setRadialTopbarEnabled(next, { persist: true }),
-    bottombar: (next) => setRadialBottombarEnabled(next, { persist: true })
-  };
-  for (const switchId of ['chk-radial-orb', 'chk-radial-topbar', 'chk-radial-bottombar']) {
-    const input = el(switchId);
-    if (!input) continue;
-    input.addEventListener('change', (e) => {
-      const switchKey = input.getAttribute?.('data-radial-switch') || '';
-      const handler = radialSwitchHandlers[switchKey];
-      if (!handler) return;
-      const next = e?.target ? Boolean(e.target.checked) : Boolean(input.checked);
-      handler(next);
-    });
-  }
-
-  el('chk-hide-radial-orb')?.addEventListener('change', (e) => {
-    const chk = el('chk-hide-radial-orb');
-    const next = e?.target ? Boolean(e.target.checked) : Boolean(chk?.checked);
-    setRadialOrbHidden(next, { persist: true });
-  });
-
-  el('ctx-radial-center-close')?.addEventListener('click', (e) => {
-    e?.stopPropagation?.();
-    closeRadialMenu(false);
-  });
-
-  for (const rTarget of RADIAL_TARGETS) {
-    const rBtn = el(`radial-item-${rTarget}`);
-    if (!rBtn) continue;
-    rBtn.addEventListener('click', (e) => {
-      e?.stopPropagation?.();
-      closeRadialMenu(false);
-      if (rTarget === 'cli') {
-        triggerOrbCliFeedback();
-      } else {
-        state.orbLinkedPanel = rTarget;
-      }
-      switchPanelFromPicker(rTarget);
-      if (rTarget !== 'cli') syncFloatingOrbState();
-    });
-    if (rTarget === 'cli') {
-      rBtn.addEventListener('contextmenu', (e) => {
-        e?.preventDefault?.();
-        e?.stopPropagation?.();
-        closeRadialMenu(true);
-        openContextSettings?.();
-      });
-    }
-  }
-
-  (() => {
-    const orb = el('ctx-radial-orb');
-    if (!orb) return;
-    let dragActive = false;
-    let didMoveBeyondThreshold = false;
-    let dragStartClientX = 0;
-    let dragStartClientY = 0;
-    let dragOrigX = 0;
-    let dragOrigY = 0;
-
-    const onOrbDragMove = (ev) => {
-      if (!dragActive) return;
-      const cx = Number(ev?.clientX ?? 0);
-      const cy = Number(ev?.clientY ?? 0);
-      const dx = cx - dragStartClientX;
-      const dy = cy - dragStartClientY;
-      if (!didMoveBeyondThreshold && Math.hypot(dx, dy) > RADIAL_DRAG_THRESHOLD_PX) {
-        didMoveBeyondThreshold = true;
-        orb.classList?.add?.('is-dragging');
-        if (state.radialMenuOpen) closeRadialMenu(true);
-      }
-      if (didMoveBeyondThreshold) {
-        const { width: vw, height: vh } = getViewportSizeSafe();
-        radialOrbPos = clampOrbPosition({ x: dragOrigX + dx, y: dragOrigY + dy }, vw, vh);
-        applyOrbPositionToDom();
-      }
-    };
-
-    const onOrbDragEnd = () => {
-      if (!dragActive) return;
-      dragActive = false;
-      orb.classList?.remove?.('is-pressing');
-      orb.classList?.remove?.('is-dragging');
-      if (didMoveBeyondThreshold && radialOrbPos) {
-        try {
-          if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_orb_pos', JSON.stringify(radialOrbPos));
-        } catch { }
-        if (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge()) {
-          userActionSeq++;
-          void saveSettingsPayloadBridge({ radialOrbPos });
-        }
-      }
-    };
-
-    const onOrbDown = (ev) => {
-      if (ev?.button && ev.button !== 0) return;
-      if (enforceMarketplaceAvoidance()) return;
-      dragActive = true;
-      didMoveBeyondThreshold = false;
-      dragStartClientX = Number(ev?.clientX ?? 0);
-      dragStartClientY = Number(ev?.clientY ?? 0);
-      const { width: vw, height: vh } = getViewportSizeSafe();
-      const basePos = clampOrbPosition(radialOrbPos, vw, vh);
-      dragOrigX = basePos.x;
-      dragOrigY = basePos.y;
-      orb.classList?.add?.('is-pressing');
-    };
-
-    orb.addEventListener('pointerdown', onOrbDown);
-    orb.addEventListener('mousedown', (ev) => {
-      if (!dragActive) onOrbDown(ev);
-    });
-    orb.addEventListener('click', (ev) => {
-      ev?.stopPropagation?.();
-      if (didMoveBeyondThreshold) {
-        didMoveBeyondThreshold = false;
-        return;
-      }
-      toggleRadialMenu('floating', orb);
-    });
-    orb.addEventListener('contextmenu', (ev) => {
-      ev?.preventDefault?.();
-      ev?.stopPropagation?.();
-      setRadialOrbHidden(true, { persist: true, notify: true });
-    });
-
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      const onRadialResize = () => {
-        if (state.disposed) return;
-        syncRadialOrbVisibility();
-        if (state.radialMenuOpen) {
-          applyRadialLayoutToDom(state.radialAnchorMode || quickMenuStyle);
-        }
-      };
-      window.addEventListener('pointermove', onOrbDragMove);
-      window.addEventListener('mousemove', onOrbDragMove);
-      window.addEventListener('pointerup', onOrbDragEnd);
-      window.addEventListener('mouseup', onOrbDragEnd);
-      window.addEventListener('resize', onRadialResize);
-      activeDisposers.add(() => {
-        window?.removeEventListener?.('pointermove', onOrbDragMove);
-        window?.removeEventListener?.('mousemove', onOrbDragMove);
-        window?.removeEventListener?.('pointerup', onOrbDragEnd);
-        window?.removeEventListener?.('mouseup', onOrbDragEnd);
-        window?.removeEventListener?.('resize', onRadialResize);
-      });
-    }
-  })();
-
   // 外观调色按钮进入设置视图并直接展开颜色自定义抽屉
   el('btn-panel-palette')?.addEventListener('click', () => {
     openContextSettings?.({ openColors: true });
   });
   el('btn-panel-tokens-palette')?.addEventListener('click', () => toggleTokenColorsDrawer());
-  // 顶栏入口形态与面板显示位置正交设置监听
+  // 顶栏状态条总开关与面板显示位置正交设置监听
+  el('chk-show-topbar')?.addEventListener('change', e => {
+    setTopbarMode(e.target?.checked ? 'full' : 'hidden', { persist: true });
+  });
   el('topbar-mode-segmented')?.addEventListener('click', e => {
     const btn = e.target?.closest?.('[data-topbar-mode]');
     const mode = btn?.getAttribute?.('data-topbar-mode');
@@ -34132,6 +32173,76 @@ try {
       setComposerBarPosition(mode, { persist: true });
     }
   });
+
+  function syncAutoQuotaAndRiskControlUi() {
+    const chkAuto = el('chk-auto-quota-refresh');
+    if (chkAuto) chkAuto.checked = Boolean(autoQuotaRefreshEnabled);
+    const segIv = el('auto-quota-interval-segmented');
+    if (segIv) {
+      for (const btn of Array.from(segIv.children || [])) {
+        const iv = Number(btn.getAttribute?.('data-auto-quota-iv'));
+        const active = iv === autoQuotaRefreshIntervalMin;
+        btn.classList?.toggle?.('active', active);
+        btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+        btn.disabled = !autoQuotaRefreshEnabled;
+      }
+    }
+    const chkDirect = el('chk-direct-google-api');
+    if (chkDirect) chkDirect.checked = Boolean(directBackupAccountQuotaQueryEnabled);
+  }
+
+  function setAutoQuotaRefreshEnabled(enabled, opts = {}) {
+    autoQuotaRefreshEnabled = Boolean(enabled);
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_auto_quota_refresh_enabled', autoQuotaRefreshEnabled ? 'true' : 'false'); } catch { }
+    syncAutoQuotaAndRiskControlUi();
+    if (typeof scheduleQuotaAutoRefresh === 'function') scheduleQuotaAutoRefresh();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ autoQuotaRefreshEnabled });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return autoQuotaRefreshEnabled;
+  }
+
+  function setAutoQuotaRefreshIntervalMin(intervalMin, opts = {}) {
+    const parsed = Number(intervalMin);
+    const next = VALID_AUTO_QUOTA_INTERVAL_MINS.includes(parsed) ? parsed : 30;
+    autoQuotaRefreshIntervalMin = next;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_auto_quota_refresh_interval_min', String(next)); } catch { }
+    syncAutoQuotaAndRiskControlUi();
+    if (typeof scheduleQuotaAutoRefresh === 'function') scheduleQuotaAutoRefresh();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ autoQuotaRefreshIntervalMin: next });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return autoQuotaRefreshIntervalMin;
+  }
+
+  function setDirectGoogleApiEnabled(enabled, opts = {}) {
+    directBackupAccountQuotaQueryEnabled = Boolean(enabled);
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_direct_google_api_enabled', directBackupAccountQuotaQueryEnabled ? 'true' : 'false'); } catch { }
+    syncAutoQuotaAndRiskControlUi();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ directBackupAccountQuotaQueryEnabled });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return directBackupAccountQuotaQueryEnabled;
+  }
+
+  el('chk-auto-quota-refresh')?.addEventListener('change', (e) => {
+    setAutoQuotaRefreshEnabled(Boolean(e?.target?.checked), { persist: true });
+  });
+  el('auto-quota-interval-segmented')?.addEventListener('click', (e) => {
+    const btn = e?.target?.closest?.('[data-auto-quota-iv]');
+    if (!btn || btn.disabled) return;
+    setAutoQuotaRefreshIntervalMin(Number(btn.getAttribute?.('data-auto-quota-iv')), { persist: true });
+  });
+  el('chk-direct-google-api')?.addEventListener('change', (e) => {
+    setDirectGoogleApiEnabled(Boolean(e?.target?.checked), { persist: true });
+  });
+  syncAutoQuotaAndRiskControlUi();
   function cleanupLegacyModelPickerArtifacts() {
     try {
       document.getElementById?.('ag-model-picker-style')?.remove?.();
@@ -38179,7 +36290,8 @@ let activeCnyTimerId = null;
     const latestSessionCall = Array.isArray(state.sessionCalls) && state.sessionCalls.length > 0
       ? state.sessionCalls[state.sessionCalls.length - 1]
       : null;
-    const speedCandidate = (state.liveSpeed?.isActivelyStreaming && Number.isFinite(Number(state.liveSpeed?.emaTps)) && Number(state.liveSpeed.emaTps) > 0)
+    const maxSafeTps = Number.isFinite(Number(MAX_REASONABLE_TPS)) ? Number(MAX_REASONABLE_TPS) : 1500;
+    const rawSpeedCandidate = (state.liveSpeed?.isActivelyStreaming && Number.isFinite(Number(state.liveSpeed?.emaTps)) && Number(state.liveSpeed.emaTps) > 0)
       ? state.liveSpeed.emaTps
       : (
         state.lastSpeedEval?.streamSpeed
@@ -38196,6 +36308,27 @@ let activeCnyTimerId = null;
         ?? latestSessionCall?.tps
         ?? null
       );
+    // Issue #166：过滤短耗时异常高 tok/s 尖峰（< 0.45s 降级为端到端，> 1500 tok/s 置空）
+    const speedCandidate = (() => {
+      const sampleForGuard = state.latest?.speed || latestSessionCall || state.lastSpeedEval || null;
+      const streamingSecVal = Number(sampleForGuard?.streamingSec ?? state.lastSpeedEval?.streamingSec);
+      const isShortBurst = Number.isFinite(streamingSecVal) && streamingSecVal > 0 && streamingSecVal < 0.45;
+      if (typeof computeUnifiedDisplaySpeed === 'function' && (isShortBurst || (rawSpeedCandidate != null && Number(rawSpeedCandidate) > maxSafeTps))) {
+        const unified = computeUnifiedDisplaySpeed({
+          outputTokens: sampleForGuard?.outputTokens ?? sampleForGuard?.output ?? state.lastSpeedEval?.outputTokens,
+          ttftSec: sampleForGuard?.ttftSec ?? sampleForGuard?.ttft ?? state.lastSpeedEval?.ttftSec,
+          streamingSec: Number.isFinite(streamingSecVal) ? streamingSecVal : undefined,
+          durationSec: sampleForGuard?.durationSec ?? sampleForGuard?.duration ?? state.lastSpeedEval?.totalDurationSec,
+          streamingTps: rawSpeedCandidate,
+          tps: state.lastSpeedEval?.overallTps ?? state.latest?.speed?.tps ?? latestSessionCall?.tps
+        }, { lang: currentPanelLanguage, decimals: 0 });
+        return unified.valid ? unified.tps : null;
+      }
+      if (rawSpeedCandidate != null && Number.isFinite(Number(rawSpeedCandidate)) && Number(rawSpeedCandidate) > maxSafeTps) {
+        return null;
+      }
+      return rawSpeedCandidate;
+    })();
     const isPendingWait = Boolean(state.livePendingRequest && state.livePendingRequest.cascadeId === state.route);
     const isPendingQueued = Boolean(isPendingWait && state.livePendingRequest.stage === 'queued');
     const hasSpeedVal = speedCandidate !== null && speedCandidate !== undefined && Number.isFinite(Number(speedCandidate)) && Number(speedCandidate) >= 0;
@@ -38928,7 +37061,6 @@ let activeCnyTimerId = null;
     }
     positionFloatingPanels();
     syncPanelPickerActiveState();
-    if (state.orbLinkedPanel && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
   }
   el('tok-view-tokens')?.addEventListener('click', () => switchTokenView('tokens'));
   el('tok-view-models')?.addEventListener('click', () => switchTokenView('models'));
@@ -39268,12 +37400,12 @@ let activeCnyTimerId = null;
   }
 
   el('badge-quota')?.addEventListener('click', e => {
-    if (e?.altKey || e?.detail === 0) {
+    if (e?.altKey) {
       e?.preventDefault?.();
-      toggleQuota('badge-quota');
+      cycleQuotaBadgeWindowMode();
       return;
     }
-    cycleQuotaBadgeWindowMode();
+    toggleQuota('badge-quota');
   });
   let badgeLongPressTimer = null;
   let badgeLongPressTriggered = false;
@@ -39283,14 +37415,9 @@ let activeCnyTimerId = null;
       badgeLongPressTimer = null;
     }
   };
-  el('badge').addEventListener('click', (e) => {
+  el('badge').addEventListener('click', () => {
     if (badgeLongPressTriggered) {
       badgeLongPressTriggered = false;
-      return;
-    }
-    if (radialTopbarEnabled) {
-      e?.stopPropagation?.();
-      toggleRadialMenu('topbar', el('badge'));
       return;
     }
     toggleContext('badge');
@@ -39308,10 +37435,6 @@ let activeCnyTimerId = null;
   el('overflow-requests-btn')?.addEventListener('click', () => switchPanelFromPicker('requests'));
   el('overflow-cache-btn')?.addEventListener('click', () => switchPanelFromPicker('cache'));
   el('overflow-cli-btn')?.addEventListener('click', () => switchPanelFromPicker('cli'));
-  el('overflow-show-orb-btn')?.addEventListener('click', () => {
-    setRadialOrbHidden(false, { persist: true });
-    closePanelPicker();
-  });
 
   const overflowMenuEl = el('overflow-menu');
   if (overflowMenuEl) {
@@ -39323,7 +37446,9 @@ let activeCnyTimerId = null;
     overflowMenuEl.addEventListener('focusin', () => cancelClosePanelPicker());
     overflowMenuEl.addEventListener('focusout', () => scheduleClosePanelPicker(120));
     overflowMenuEl.addEventListener('keydown', (e) => {
-      const items = Array.from(overflowMenuEl.children || []).filter(n => !n.hidden);
+      const items = Array.from(overflowMenuEl.children || []).filter(
+        n => !n.hidden && (n.tagName === 'BUTTON' || n.getAttribute?.('role') === 'menuitem')
+      );
       if (!items.length) return;
       const curIdx = items.findIndex(n => n === shadow.activeElement || n === document.activeElement);
       if (e.key === 'ArrowDown') {
@@ -39357,9 +37482,10 @@ let activeCnyTimerId = null;
   el('close-tokens')?.addEventListener('click', () => showPanel('none'));
   el('close-quota')?.addEventListener('click', () => showPanel('none'));
   el('badge-quota')?.addEventListener('contextmenu', e => {
-    e.preventDefault();
-    e.stopPropagation();
-    toggleQuota('badge-quota');
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    e?.stopImmediatePropagation?.();
+    cycleQuotaBadgeWindowMode();
   });
 
   // 输入框紧凑状态条 (Composer Status Bar) 交互事件：四组全部恢复交互、点击首帧直达（二次点击关闭）与顶层居中悬停缩略卡
@@ -39402,8 +37528,7 @@ let activeCnyTimerId = null;
     // 收起浮卡后恢复宿主层叠高度，避免长期顶在最上层挡住宿主弹层
     try {
       syncHostStackingElevation(Boolean(isAnyPanelOpen()
-        || (el('overflow-menu') && !el('overflow-menu').hidden)
-        || state.radialMenuOpen));
+        || (el('overflow-menu') && !el('overflow-menu').hidden)));
     } catch { }
   };
 
@@ -39628,7 +37753,7 @@ let activeCnyTimerId = null;
     csbStatusBtn.addEventListener('click', (e) => {
       e?.stopPropagation?.();
       closeAllCsbMiniCards();
-      openRequestsLivePanel('csb-group-tokens', { toggleWhenSameAnchor: true });
+      openRequestsLivePanel('csb-group-status', { toggleWhenSameAnchor: true });
     });
   }
 
@@ -39639,11 +37764,7 @@ let activeCnyTimerId = null;
     csbContextBtn.addEventListener('click', (e) => {
       e?.stopPropagation?.();
       closeAllCsbMiniCards();
-      if (radialBottombarEnabled) {
-        toggleRadialMenu('bottombar', csbContextBtn);
-      } else {
-        openContextSessionPanel('csb-group-context', { toggleWhenSameAnchor: true });
-      }
+      openContextSessionPanel('csb-group-context', { toggleWhenSameAnchor: true });
     });
   }
 
@@ -39656,9 +37777,10 @@ let activeCnyTimerId = null;
       closeAllCsbMiniCards();
       const pQuota = el('panel-quota');
       const isCurrentQuota = pQuota && !pQuota.hidden;
-      if (isCurrentQuota) {
+      if (isCurrentQuota && activeQuotaAnchorId === 'csb-group-quota') {
         showPanel('none');
       } else {
+        activeQuotaAnchorId = 'csb-group-quota';
         showPanel('quota');
       }
     });
@@ -39690,10 +37812,9 @@ let activeCnyTimerId = null;
     if (enforceMarketplaceAvoidance()) return;
     badgeLongPressTriggered = false;
     clearBadgeLongPress();
-    if (state.radialMenuOpen || state.radialClosing) return;
     badgeLongPressTimer = setTimeout(() => {
       badgeLongPressTimer = null;
-      if (enforceMarketplaceAvoidance() || state.radialMenuOpen || state.radialClosing) return;
+      if (enforceMarketplaceAvoidance()) return;
       badgeLongPressTriggered = true;
       activePickerAnchorId = 'badge';
       switchPanelFromPicker('context_detail');
@@ -39704,15 +37825,8 @@ let activeCnyTimerId = null;
   }
   el('badge').addEventListener('mouseenter', () => {
     if (enforceMarketplaceAvoidance()) return;
-    if (state.radialMenuOpen || state.radialClosing) return;
-    if (radialTopbarEnabled) {
-      if (!isAnyPanelOpen()) showContextTooltip();
-      return;
-    }
+    hideContextTooltip();
     openPanelPicker('badge', { viaHover: true });
-    if (!isAnyPanelOpen()) {
-      showContextTooltip();
-    }
   });
   el('badge').addEventListener('mouseleave', () => {
     hideContextTooltip();
@@ -39720,15 +37834,10 @@ let activeCnyTimerId = null;
   });
   el('badge').addEventListener('focus', () => {
     if (enforceMarketplaceAvoidance()) return;
-    if (state.radialMenuOpen || state.radialClosing) return;
     if (Date.now() < suppressFocusPickerUntil) return;
-    if (radialTopbarEnabled) {
-      if (!isAnyPanelOpen()) showContextTooltip();
-      return;
-    }
     if (!canOpenPickerOnFocus(el('badge'))) return;
+    hideContextTooltip();
     openPanelPicker('badge');
-    if (!isAnyPanelOpen()) showContextTooltip();
   });
   el('badge').addEventListener('blur', () => {
     hideContextTooltip();
@@ -41971,7 +40080,6 @@ let activeCnyTimerId = null;
     }
     positionFloatingPanels();
     syncPanelPickerActiveState();
-    if (state.orbLinkedPanel && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
   }
 
   function focusSettingsCardSection(targetId) {
@@ -42069,7 +40177,7 @@ let activeCnyTimerId = null;
         const blockingModal = typeof document?.querySelector === 'function'
           ? document.querySelector('.settings-modal-container, [role="dialog"]')
           : null;
-        if (blockingModal && !blockingModal.closest?.('#ag-context-meter, #ag-context-meter-radial-host')) {
+        if (blockingModal && !blockingModal.closest?.('#ag-context-meter')) {
           const closeBtn = blockingModal.querySelector?.('button[aria-label*="close" i], button[aria-label*="关闭" i], button[aria-label*="關閉" i], button[data-testid*="close" i]');
           if (closeBtn && typeof closeBtn.click === 'function') closeBtn.click();
         }
@@ -46322,9 +44430,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     setPanelLanguageInternal(nextLang);
     syncPanelLanguageButtons(nextLang);
     applyStaticPanelTranslations(shadow);
-    if (radialShadow) {
-      applyStaticPanelTranslations(radialShadow);
-    }
     if (composerSummary && composerSummary.parentElement !== shadow) {
       applyStaticPanelTranslations(composerSummary);
     }
@@ -46334,6 +44439,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     syncHostSettingsUi();
     syncComposerBarPositionUi();
+    syncBarEditorsUi();
     renderComposerStatusBar();
 
     try {
@@ -49516,20 +47622,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       closePanelPicker();
     }
   };
-  const closeRadialIfOutside = (e) => {
-    if (!state.radialMenuOpen && !state.radialClosing) return;
-    const path = typeof e?.composedPath === 'function' ? e.composedPath() : [];
-    const hitRadial = ['ctx-radial-layer', 'ctx-radial-orb', 'badge', 'csb-group-context'].some((id) => {
-      const node = el(id);
-      return Boolean(node && (path.includes(node) || (e?.target && node.contains?.(e.target))));
-    });
-    if (!hitRadial) closeRadialMenu(false);
-  };
   if (typeof shadow?.addEventListener === 'function') {
     const onShadowOutsideUiClick = (e) => {
       closeColorPickerIfOutside(e);
       closePanelPickerIfOutside(e);
-      closeRadialIfOutside(e);
     };
     shadow.addEventListener('click', onShadowOutsideUiClick);
     activeDisposers.add(() => { shadow?.removeEventListener?.('click', onShadowOutsideUiClick); });
@@ -49543,7 +47639,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       || (hsRoot && (path.includes(hsRoot) || hsRoot.contains?.(e?.target)))
     );
     const insideHost = path.includes(host)
-      || Boolean(radialHost && path.includes(radialHost))
       || Boolean(modalTopHost && (path.includes(modalTopHost) || path.includes(modalTopShadow)))
       || insideHostSettings;
     if (!insideHost) {
@@ -49556,12 +47651,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       hideContextTooltip();
       closePanelPicker();
-      closeRadialMenu(false);
       return;
     }
     closeColorPickerIfOutside(e);
     closePanelPickerIfOutside(e);
-    closeRadialIfOutside(e);
     if (typeof closeAllDropdowns === 'function') {
       const hitDropdown = path.find(n => n?.classList?.contains?.('ag-dropdown-wrapper'));
       closeAllDropdowns(hitDropdown || null);
@@ -49573,8 +47666,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return typeof document !== 'undefined'
       && (document.activeElement === host
         || Boolean(shadow?.activeElement)
-        || Boolean(radialHost && document.activeElement === radialHost)
-        || Boolean(radialShadow?.activeElement)
         || Boolean(modalTopHost && document.activeElement === modalTopHost)
         || Boolean(modalTopShadow?.activeElement)
         || Boolean(hsHost && document.activeElement === hsHost)
@@ -49583,17 +47674,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const escape = e => {
     if (e.key === 'Escape') {
       if (globalRestartModal?.open) return;
-      if (state.radialMenuOpen) {
-        suppressFocusPickerUntil = Date.now() + 300;
-        closeRadialMenu(false);
-        if (isFocusInsidePlugin()) {
-          const rAnchor = state.radialAnchorMode === 'topbar'
-            ? el('badge')
-            : (state.radialAnchorMode === 'bottombar' ? el('csb-group-context') : el('ctx-radial-orb'));
-          rAnchor?.focus?.();
-        }
-        return;
-      }
       if (accountsUiState.removeModal?.open) {
         if (!accountsUiState.removeModal.busy) closeRemoveAccountModal();
         return;
@@ -50212,7 +48292,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (badgeAmt) badgeAmt.textContent = fmtCardM(totalTokens);
     if (badgeExtra) badgeExtra.textContent = t('tokens.badge.today', { val: fmtCardM(shownToday) });
     if (overAmt) overAmt.textContent = fmtCardM(totalTokens);
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
 
     const tTotalVal = el('t-total-val');
     const tTotalSub = el('t-total-sub');
@@ -50694,52 +48773,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         } else {
           syncQuotaWindowModeUi();
         }
-        const savedQuickMenuStyle = settingsRes.quickMenuStyle || settingsRes.uiPreferences?.quickMenuStyle;
-        const savedOrbPos = settingsRes.radialOrbPos !== undefined ? settingsRes.radialOrbPos : settingsRes.uiPreferences?.radialOrbPos;
-        if (savedOrbPos && typeof savedOrbPos === 'object' && Number.isFinite(Number(savedOrbPos.x)) && Number.isFinite(Number(savedOrbPos.y))) {
-          radialOrbPos = { x: Math.round(Number(savedOrbPos.x)), y: Math.round(Number(savedOrbPos.y)) };
-          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_orb_pos', JSON.stringify(radialOrbPos)); } catch { }
-        }
-        // 无损迁移：优先读三开关新字段，缺失时回退旧 quickMenuStyle 单选与 floatingOrbHidden
-        const readSwitchPref = (topKey, nestedKey) => {
-          const top = settingsRes[topKey];
-          if (typeof top === 'boolean') return top;
-          const nested = settingsRes.uiPreferences?.[nestedKey || topKey];
-          if (typeof nested === 'boolean') return nested;
-          return null;
-        };
-        const savedOrbEnabled = readSwitchPref('radialOrbEnabled');
-        const savedTopbarEnabled = readSwitchPref('radialTopbarEnabled');
-        const savedBottombarEnabled = readSwitchPref('radialBottombarEnabled');
-        const savedFloatingOrbHidden = (() => {
-          const fromNested = settingsRes.uiPreferences?.floatingOrbHidden;
-          if (typeof fromNested === 'boolean') return fromNested;
-          if (typeof settingsRes.floatingOrbHidden === 'boolean') return settingsRes.floatingOrbHidden;
-          if (typeof settingsRes.radialOrbHidden === 'boolean') return settingsRes.radialOrbHidden;
-          return null;
-        })();
-        const legacyStyle = VALID_QUICK_MENU_STYLES.includes(savedQuickMenuStyle) ? savedQuickMenuStyle : null;
-        radialTopbarEnabled = savedTopbarEnabled !== null ? savedTopbarEnabled : legacyStyle === 'topbar';
-        radialBottombarEnabled = savedBottombarEnabled !== null ? savedBottombarEnabled : legacyStyle === 'bottombar';
-        const orbEnabledResolved = (() => {
-          if (savedOrbEnabled !== null) return savedOrbEnabled;
-          if (savedFloatingOrbHidden !== null) return !savedFloatingOrbHidden;
-          if (legacyStyle) return legacyStyle === 'floating';
-          return radialOrbEnabled;
-        })();
-        radialOrbEnabled = orbEnabledResolved;
-        radialOrbHidden = !orbEnabledResolved;
-        if (legacyStyle) legacyQuickMenuStyle = legacyStyle;
-        try {
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('ag_radial_topbar_enabled', radialTopbarEnabled ? 'true' : 'false');
-            localStorage.setItem('ag_radial_bottombar_enabled', radialBottombarEnabled ? 'true' : 'false');
-            localStorage.setItem('ag_radial_orb_enabled', radialOrbEnabled ? 'true' : 'false');
-            localStorage.setItem('ag_radial_orb_hidden', radialOrbHidden ? 'true' : 'false');
-          }
-        } catch { }
-        syncQuickMenuStyleUi();
-        syncRadialOrbVisibility();
         const savedLang = settingsRes.uiPreferences?.panelLanguage
           || (settingsRes.panelLanguageExplicit !== false ? settingsRes.panelLanguage : null);
         if (savedLang && ['zh-CN', 'zh-TW', 'en'].includes(savedLang)) {
@@ -50791,6 +48824,19 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           syncComposerBarPositionUi();
         }
         cleanupLegacyModelPickerArtifacts();
+        const savedAutoQuotaEn = settingsRes.autoQuotaRefreshEnabled ?? settingsRes.uiPreferences?.autoQuotaRefreshEnabled;
+        if (typeof savedAutoQuotaEn === 'boolean') {
+          setAutoQuotaRefreshEnabled(savedAutoQuotaEn, { persist: false, syncHostSettings: false });
+        }
+        const savedAutoQuotaIv = settingsRes.autoQuotaRefreshIntervalMin ?? settingsRes.uiPreferences?.autoQuotaRefreshIntervalMin;
+        if (VALID_AUTO_QUOTA_INTERVAL_MINS.includes(Number(savedAutoQuotaIv))) {
+          setAutoQuotaRefreshIntervalMin(Number(savedAutoQuotaIv), { persist: false, syncHostSettings: false });
+        }
+        const savedDirectGoogle = settingsRes.directBackupAccountQuotaQueryEnabled ?? settingsRes.uiPreferences?.directBackupAccountQuotaQueryEnabled;
+        if (typeof savedDirectGoogle === 'boolean') {
+          setDirectGoogleApiEnabled(savedDirectGoogle, { persist: false, syncHostSettings: false });
+        }
+        syncAutoQuotaAndRiskControlUi();
         const savedNextPrompt = settingsRes.nextPromptEnabled ?? settingsRes.uiPreferences?.nextPromptEnabled;
         if (savedNextPrompt !== undefined) {
           try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_next_prompt_enabled', savedNextPrompt === true ? 'true' : 'false'); } catch { }
@@ -50818,11 +48864,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const savedShowCli = settingsRes.showCliButton !== undefined
           ? settingsRes.showCliButton
           : settingsRes.uiPreferences?.showCliButton;
-        const nextShowCli = savedShowCli === true;
+        const savedTopbarItems = settingsRes.topbarItemsConfig ?? settingsRes.uiPreferences?.topbarItemsConfig;
+        const nextShowCli = savedShowCli !== undefined
+          ? savedShowCli === true
+          : (savedTopbarItems && Array.isArray(savedTopbarItems.hidden) ? !savedTopbarItems.hidden.includes('cli') : false);
         applyCliButtonVisibility(nextShowCli, nextShowCli !== showCliButton);
         try {
           localStorage?.setItem('ag_ui_show_cli', nextShowCli ? '1' : '0');
         } catch { }
+        if (savedTopbarItems && typeof savedTopbarItems === 'object') {
+          setTopbarItemsConfig(savedTopbarItems, { persist: false, syncHostSettings: false });
+        }
+        const savedComposerItems = settingsRes.composerBarItemsConfig ?? settingsRes.uiPreferences?.composerBarItemsConfig;
+        if (savedComposerItems && typeof savedComposerItems === 'object') {
+          setComposerBarItemsConfig(savedComposerItems, { persist: false, syncHostSettings: false });
+        }
+        syncBarEditorsUi();
         const savedSidecarChinese = settingsRes.sidecarChinese !== undefined
           ? settingsRes.sidecarChinese
           : settingsRes.uiPreferences?.sidecarChinese;
@@ -55932,7 +53989,10 @@ const {
   buildNativeSettingsPageCss,
   buildNativeSettingsPageHtml,
   initContextSettingsUI,
-  renderContextSettingsUI
+  renderContextSettingsUI,
+  buildBarItemsEditorCss,
+  renderBarItemsEditor,
+  initBarItemsEditor
 } = (function () {
   'use strict';
 
@@ -55946,6 +54006,744 @@ const {
       return root.querySelector('#' + id);
     }
     return null;
+  }
+
+  // =========================================================================
+  // 可视化区块显隐与排序编辑器（顶栏 & 输入栏状态条共用，支持示例实时预览 + 拖拽 + 箭头微调 + 独立开关）
+  // =========================================================================
+  var BAR_EDITOR_SPECS = {
+    topbar: {
+      defaultOrder: ['quota', 'context', 'speed', 'tokens', 'cli'],
+      defaultHidden: ['cli'],
+      items: {
+        quota: {
+          i18nKey: 'barEdit.item.topbar.quota',
+          fallbackLabel: '模型额度',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="14" height="14" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="2.1"/><circle cx="9" cy="9" r="6.5" stroke="#d4d4d8" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="34 7" transform="rotate(-90 9 9)"/></svg></span><span class="ag-be-chip-stack"><span>5h 84%</span><span class="ag-be-chip-sub">7d 87%</span></span>',
+          sampleText: '5h 84% · 7d 87%'
+        },
+        context: {
+          i18nKey: 'barEdit.item.topbar.context',
+          fallbackLabel: '上下文占比',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="14" height="14" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="2.1"/><circle cx="9" cy="9" r="6.5" stroke="#d4d4d8" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="9 32" transform="rotate(-90 9 9)"/></svg></span><span class="ag-be-chip-val">133K <span class="ag-be-chip-dim">· 17%</span></span>',
+          sampleText: '133K · 17%'
+        },
+        speed: {
+          i18nKey: 'barEdit.item.topbar.speed',
+          fallbackLabel: '生成速度',
+          previewHtml: '<span class="ag-be-chip-ico" style="color:#a78bfa">★</span><span class="ag-be-chip-val">178.2 tok/s</span>',
+          sampleText: '★ 178.2 tok/s'
+        },
+        tokens: {
+          i18nKey: 'barEdit.item.topbar.tokens',
+          fallbackLabel: '累计用量',
+          previewHtml: '<span class="ag-be-chip-ico" style="color:#a78bfa"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13V9M8 13V4M13 13V7"/></svg></span><span class="ag-be-chip-val">3.67B</span>',
+          sampleText: '3.67B'
+        },
+        cli: {
+          i18nKey: 'barEdit.item.topbar.cli',
+          fallbackLabel: 'CLI 快捷入口',
+          previewHtml: '<span class="ag-be-chip-ico" style="font-family:ui-monospace,monospace;font-size:10px">&gt;_</span><span class="ag-be-chip-val">CLI</span>',
+          sampleText: '>_ CLI'
+        }
+      }
+    },
+    composer: {
+      defaultOrder: ['status', 'speed', 'tokens', 'context', 'quota'],
+      defaultHidden: [],
+      items: {
+        status: {
+          i18nKey: 'barEdit.item.composer.status',
+          fallbackLabel: '运行状态',
+          previewHtml: '<span class="ag-be-dot-running"></span><span class="ag-be-chip-val">生成中</span>',
+          sampleText: '● 生成中'
+        },
+        speed: {
+          i18nKey: 'barEdit.item.composer.speed',
+          fallbackLabel: '轮步与速度',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M10 2h4"/></svg></span><span class="ag-be-chip-val">6 轮 77 步 · 173 tok/s</span>',
+          sampleText: '6 轮 77 步 · 173 tok/s'
+        },
+        tokens: {
+          i18nKey: 'barEdit.item.composer.tokens',
+          fallbackLabel: '用量与缓存',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg></span><span class="ag-be-chip-val">857.4K · 缓存 84%</span>',
+          sampleText: '857.4K · 缓存 84%'
+        },
+        context: {
+          i18nKey: 'barEdit.item.composer.context',
+          fallbackLabel: '上下文占比',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8.5" stroke-opacity="0.25"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="10 44" transform="rotate(-90 12 12)"/></svg></span><span class="ag-be-chip-val">17%</span>',
+          sampleText: '17%'
+        },
+        quota: {
+          i18nKey: 'barEdit.item.composer.quota',
+          fallbackLabel: '模型额度',
+          previewHtml: '<span class="ag-be-q-pair"><span class="ag-be-q-ring is-green"></span>5h 84%</span><span class="ag-be-q-pair"><span class="ag-be-q-ring is-amber"></span>7d 87%</span><span class="ag-be-q-pace">7d 偏快</span>',
+          sampleText: '5h 84% · 7d 87%'
+        }
+      }
+    }
+  };
+
+  function normalizeBarEditorConfig(kind, raw) {
+    var spec = BAR_EDITOR_SPECS[kind] || BAR_EDITOR_SPECS.topbar;
+    var allowed = spec.defaultOrder;
+    var order = [];
+    if (raw && Array.isArray(raw.order)) {
+      for (var i = 0; i < raw.order.length; i++) {
+        var k = String(raw.order[i] || '').trim();
+        if (allowed.indexOf(k) !== -1 && order.indexOf(k) === -1) order.push(k);
+      }
+    }
+    for (var j = 0; j < allowed.length; j++) {
+      if (order.indexOf(allowed[j]) === -1) order.push(allowed[j]);
+    }
+    var hidden = [];
+    var rawHidden = raw && Array.isArray(raw.hidden) ? raw.hidden : spec.defaultHidden;
+    for (var h = 0; h < rawHidden.length; h++) {
+      var hk = String(rawHidden[h] || '').trim();
+      if (allowed.indexOf(hk) !== -1 && hidden.indexOf(hk) === -1) hidden.push(hk);
+    }
+    return { order: order, hidden: hidden };
+  }
+
+  function isDefaultBarConfig(kind, cfg) {
+    var spec = BAR_EDITOR_SPECS[kind] || BAR_EDITOR_SPECS.topbar;
+    if (!cfg || !Array.isArray(cfg.order) || !Array.isArray(cfg.hidden)) return true;
+    if (cfg.order.length !== spec.defaultOrder.length) return false;
+    for (var i = 0; i < spec.defaultOrder.length; i++) {
+      if (cfg.order[i] !== spec.defaultOrder[i]) return false;
+    }
+    if (cfg.hidden.length !== spec.defaultHidden.length) return false;
+    for (var j = 0; j < spec.defaultHidden.length; j++) {
+      if (cfg.hidden.indexOf(spec.defaultHidden[j]) === -1) return false;
+    }
+    return true;
+  }
+
+  function buildBarItemsEditorCss() {
+    return `
+.ag-be-host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ag-be-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ag-be-preview-shell {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.10)));
+  background: var(--ag-ns-surface, rgba(255, 255, 255, 0.03));
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+:host([data-theme="light"]) .ag-be-preview-shell,
+:host([data-panel-tone="light"]) .ag-be-preview-shell {
+  background: rgba(0, 0, 0, 0.025);
+  border-color: rgba(0, 0, 0, 0.10);
+}
+.ag-be-preview-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+}
+.ag-be-preview-hdr-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+.ag-be-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--ag-host-accent, var(--primary, #3274f6)) 14%, transparent);
+  color: var(--ag-host-accent, var(--primary, #60a5fa));
+  white-space: nowrap;
+}
+.ag-be-preview-hint {
+  font-size: 10.5px;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-be-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.12)));
+  background: transparent;
+  color: var(--ag-ns-fg, var(--ag-text-secondary, #c8c8d0));
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+.ag-be-reset-btn:hover:not(:disabled) {
+  background: var(--ag-ns-hover, rgba(255, 255, 255, 0.08));
+  border-color: var(--ag-host-accent, var(--primary, #3274f6));
+}
+.ag-be-reset-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.ag-be-preview-canvas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ag-be-preview-canvas::-webkit-scrollbar { display: none; }
+:host([data-theme="light"]) .ag-be-preview-canvas,
+:host([data-panel-tone="light"]) .ag-be-preview-canvas {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(0, 0, 0, 0.09);
+}
+.ag-be-preview-canvas[data-bar-kind="topbar"] {
+  justify-content: flex-end;
+}
+.ag-be-preview-canvas[data-bar-kind="composer"] {
+  justify-content: space-between;
+}
+.ag-be-mock-chrome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  opacity: 0.48;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+  pointer-events: none;
+}
+.ag-be-preview-items {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.ag-be-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ag-ns-fg, var(--ag-text-primary, #ececef));
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.ag-be-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+:host([data-theme="light"]) .ag-be-chip,
+:host([data-panel-tone="light"]) .ag-be-chip {
+  color: #18181b;
+}
+:host([data-theme="light"]) .ag-be-chip:hover,
+:host([data-panel-tone="light"]) .ag-be-chip:hover {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+.ag-be-chip-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.ag-be-chip-stack {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.05;
+  font-size: 9.5px;
+  font-weight: 600;
+  text-align: left;
+}
+.ag-be-chip-sub,
+.ag-be-chip-dim {
+  opacity: 0.65;
+  font-weight: 500;
+}
+.ag-be-dot-running {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.ag-be-q-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 3px;
+}
+.ag-be-q-ring {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.8px solid #22c55e;
+  box-sizing: border-box;
+  display: inline-block;
+}
+.ag-be-q-ring.is-amber {
+  border-color: #f59e0b;
+}
+.ag-be-q-pace {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  line-height: 15px;
+}
+:host([data-theme="light"]) .ag-be-q-pace,
+:host([data-panel-tone="light"]) .ag-be-q-pace {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.16);
+}
+.ag-be-preview-empty {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  opacity: 0.8;
+  padding: 0 4px;
+}
+.ag-be-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ag-be-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  min-height: 30px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.08)));
+  background: var(--ag-ns-surface, rgba(255, 255, 255, 0.025));
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease, transform 140ms ease;
+  user-select: none;
+  box-sizing: border-box;
+}
+:host([data-theme="light"]) .ag-be-row,
+:host([data-panel-tone="light"]) .ag-be-row {
+  background: rgba(0, 0, 0, 0.02);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+.ag-be-row:hover {
+  border-color: color-mix(in srgb, var(--ag-host-accent, var(--primary, #3274f6)) 40%, transparent);
+  background: var(--ag-ns-hover, rgba(255, 255, 255, 0.05));
+}
+.ag-be-row.is-hidden {
+  opacity: 0.56;
+}
+.ag-be-row.is-hidden .ag-be-row-name {
+  text-decoration: line-through;
+}
+.ag-be-row.is-dragging {
+  opacity: 0.42;
+  border-style: dashed;
+}
+.ag-be-row.is-drop-before::before,
+.ag-be-row.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ag-host-accent, var(--primary, #3274f6));
+  pointer-events: none;
+}
+.ag-be-row.is-drop-before::before { top: -4px; }
+.ag-be-row.is-drop-after::after { bottom: -4px; }
+.ag-be-row-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+.ag-be-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  cursor: grab;
+  flex-shrink: 0;
+  opacity: 0.72;
+  touch-action: none;
+}
+.ag-be-grip:hover { opacity: 1; color: var(--ag-ns-fg, var(--ag-text-primary, #ececef)); }
+.ag-be-grip:active { cursor: grabbing; }
+.ag-be-index {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  flex-shrink: 0;
+}
+:host([data-theme="light"]) .ag-be-index,
+:host([data-panel-tone="light"]) .ag-be-index {
+  background: rgba(0, 0, 0, 0.07);
+}
+.ag-be-row-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ag-ns-fg, var(--ag-text-primary, #ececef));
+  white-space: nowrap;
+}
+:host([data-theme="light"]) .ag-be-row-name,
+:host([data-panel-tone="light"]) .ag-be-row-name {
+  color: #18181b;
+}
+.ag-be-row-sample {
+  font-size: 10.5px;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.045);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+:host([data-theme="light"]) .ag-be-row-sample,
+:host([data-panel-tone="light"]) .ag-be-row-sample {
+  background: rgba(0, 0, 0, 0.05);
+}
+.ag-be-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.ag-be-move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.10)));
+  background: transparent;
+  color: var(--ag-ns-fg, var(--ag-text-secondary, #c8c8d0));
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+.ag-be-move-btn:hover:not(:disabled) {
+  background: var(--ag-ns-hover, rgba(255, 255, 255, 0.10));
+  border-color: var(--ag-host-accent, var(--primary, #3274f6));
+}
+.ag-be-move-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+.ag-be-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.14)));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+:host([data-theme="light"]) .ag-be-switch,
+:host([data-panel-tone="light"]) .ag-be-switch {
+  background: rgba(0, 0, 0, 0.14);
+}
+.ag-be-switch::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e4e4e7;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform 160ms cubic-bezier(0.22, 1.2, 0.36, 1), background-color 160ms ease;
+}
+.ag-be-switch.is-on {
+  background: var(--ag-host-accent, var(--primary, #3274f6));
+  border-color: transparent;
+}
+.ag-be-switch.is-on::after {
+  transform: translateX(14px);
+  background: #ffffff;
+}
+`;
+  }
+
+  function renderBarItemsEditor(containerEl, kind, rawConfig, opts) {
+    if (!containerEl) return;
+    var spec = BAR_EDITOR_SPECS[kind] || BAR_EDITOR_SPECS.topbar;
+    var cfg = normalizeBarEditorConfig(kind, rawConfig);
+    var tFn = (opts && typeof opts.t === 'function') ? opts.t : (typeof t === 'function' ? t : function (k) { return k; });
+    var tr = function (k, fb) {
+      var val = tFn(k);
+      return (val && val !== k) ? val : fb;
+    };
+    var sig = kind + '|' + cfg.order.join(',') + '|' + cfg.hidden.join(',') + '|' + tr('barEdit.previewLabel', '实时效果示例');
+    if (containerEl._agBeRenderedSig === sig) return;
+    containerEl._agBeRenderedSig = sig;
+    containerEl._agBeConfig = cfg;
+    containerEl._agBeKind = kind;
+
+    var visibleKeys = [];
+    for (var vi = 0; vi < cfg.order.length; vi++) {
+      if (cfg.hidden.indexOf(cfg.order[vi]) === -1) visibleKeys.push(cfg.order[vi]);
+    }
+    var previewChipsHtml = visibleKeys.length > 0
+      ? visibleKeys.map(function (k) {
+        var item = spec.items[k];
+        var label = tr(item.i18nKey, item.fallbackLabel);
+        return '<button type="button" class="ag-be-chip" data-be-action="toggle" data-be-key="' + k + '" title="' + label + ' · ' + tr('barEdit.previewHint', '点击隐藏') + '">' + item.previewHtml + '</button>';
+      }).join('')
+      : '<span class="ag-be-preview-empty">' + tr('barEdit.allHidden', '已隐藏全部区块') + '</span>';
+
+    var chromeHtml = kind === 'composer'
+      ? '<span class="ag-be-mock-chrome">+ ✦ Gemini 4 ▾</span><div class="ag-be-preview-items">' + previewChipsHtml + '</div><span class="ag-be-mock-chrome">🛡 🎤</span>'
+      : '<div class="ag-be-preview-items">' + previewChipsHtml + '</div><span class="ag-be-mock-chrome">⋮</span>';
+
+    var atDefault = isDefaultBarConfig(kind, cfg);
+    var rowsHtml = cfg.order.map(function (k, idx) {
+      var item = spec.items[k];
+      var isHidden = cfg.hidden.indexOf(k) !== -1;
+      var label = tr(item.i18nKey, item.fallbackLabel);
+      return (
+        '<div class="ag-be-row' + (isHidden ? ' is-hidden' : '') + '" data-be-row="' + k + '" data-be-index="' + idx + '">' +
+          '<div class="ag-be-row-left">' +
+            '<span class="ag-be-grip" data-be-grip="' + k + '" title="' + tr('barEdit.dragTip', '按住拖动调整顺序') + '" aria-hidden="true">' +
+              '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.2"/><circle cx="10.5" cy="3.5" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12.5" r="1.2"/><circle cx="10.5" cy="12.5" r="1.2"/></svg>' +
+            '</span>' +
+            '<span class="ag-be-index">' + (idx + 1) + '</span>' +
+            '<span class="ag-be-row-name">' + label + '</span>' +
+            '<span class="ag-be-row-sample">' + item.sampleText + '</span>' +
+          '</div>' +
+          '<div class="ag-be-row-right">' +
+            '<button type="button" class="ag-be-move-btn" data-be-action="up" data-be-key="' + k + '"' + (idx === 0 ? ' disabled' : '') + ' title="' + tr('barEdit.moveUp', '前移一位') + '" aria-label="' + label + ' ' + tr('barEdit.moveUp', '前移一位') + '">' +
+              '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg>' +
+            '</button>' +
+            '<button type="button" class="ag-be-move-btn" data-be-action="down" data-be-key="' + k + '"' + (idx === cfg.order.length - 1 ? ' disabled' : '') + ' title="' + tr('barEdit.moveDown', '后移一位') + '" aria-label="' + label + ' ' + tr('barEdit.moveDown', '后移一位') + '">' +
+              '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>' +
+            '</button>' +
+            '<button type="button" class="ag-be-switch' + (isHidden ? '' : ' is-on') + '" role="switch" aria-checked="' + (isHidden ? 'false' : 'true') + '" aria-label="' + label + '" data-be-action="toggle" data-be-key="' + k + '"></button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    containerEl.innerHTML =
+      '<div class="ag-be-root" data-be-kind="' + kind + '">' +
+        '<div class="ag-be-preview-shell">' +
+          '<div class="ag-be-preview-hdr">' +
+            '<span class="ag-be-preview-hdr-left">' +
+              '<span class="ag-be-preview-badge">' + tr('barEdit.previewLabel', '实时效果示例') + '</span>' +
+              '<span class="ag-be-preview-hint">' + tr('barEdit.previewHint', '拖拽手柄或点击箭头调整顺序，点击示例胶囊可快速隐藏') + '</span>' +
+            '</span>' +
+            '<button type="button" class="ag-be-reset-btn" data-be-action="reset"' + (atDefault ? ' disabled' : '') + '>' + tr('barEdit.reset', '恢复默认') + '</button>' +
+          '</div>' +
+          '<div class="ag-be-preview-canvas" data-bar-kind="' + kind + '">' + chromeHtml + '</div>' +
+        '</div>' +
+        '<div class="ag-be-list" role="list">' + rowsHtml + '</div>' +
+      '</div>';
+  }
+
+  function initBarItemsEditor(containerEl, kind, callbacks) {
+    if (!containerEl || containerEl._agBeInitialized) return;
+    containerEl._agBeInitialized = true;
+    var cbs = callbacks || {};
+
+    function emitNext(nextCfg) {
+      var clean = normalizeBarEditorConfig(kind, nextCfg);
+      containerEl._agBeRenderedSig = '';
+      renderBarItemsEditor(containerEl, kind, clean, cbs);
+      if (typeof cbs.onChange === 'function') cbs.onChange(clean);
+    }
+
+    containerEl.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-be-action]') : null;
+      if (!btn || btn.disabled) return;
+      var action = btn.getAttribute('data-be-action');
+      var key = btn.getAttribute('data-be-key') || '';
+      var cur = normalizeBarEditorConfig(kind, containerEl._agBeConfig);
+      if (action === 'reset') {
+        var spec = BAR_EDITOR_SPECS[kind] || BAR_EDITOR_SPECS.topbar;
+        emitNext({ order: spec.defaultOrder.slice(), hidden: spec.defaultHidden.slice() });
+        return;
+      }
+      if (action === 'toggle' && key) {
+        var nextHidden = cur.hidden.slice();
+        var hIdx = nextHidden.indexOf(key);
+        if (hIdx >= 0) nextHidden.splice(hIdx, 1);
+        else nextHidden.push(key);
+        emitNext({ order: cur.order.slice(), hidden: nextHidden });
+        return;
+      }
+      if ((action === 'up' || action === 'down') && key) {
+        var nextOrder = cur.order.slice();
+        var idx = nextOrder.indexOf(key);
+        var targetIdx = action === 'up' ? idx - 1 : idx + 1;
+        if (idx >= 0 && targetIdx >= 0 && targetIdx < nextOrder.length) {
+          var tmp = nextOrder[idx];
+          nextOrder[idx] = nextOrder[targetIdx];
+          nextOrder[targetIdx] = tmp;
+          emitNext({ order: nextOrder, hidden: cur.hidden.slice() });
+        }
+      }
+    });
+
+    // Pointer-based drag-and-drop（Shadow DOM 安全，零原生 DnD 闪烁）
+    containerEl.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+      var row = ev.target && ev.target.closest ? ev.target.closest('.ag-be-row') : null;
+      if (!row) return;
+      var dragKey = row.getAttribute('data-be-row');
+      var listEl = row.parentElement;
+      if (!dragKey || !listEl) return;
+      var doc = containerEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+      if (!doc || typeof doc.addEventListener !== 'function') return;
+
+      var startY = Number(ev.clientY || 0);
+      var dragging = false;
+      var dropIdx = -1;
+      var rows = Array.from(listEl.querySelectorAll('.ag-be-row'));
+      var fromIdx = rows.indexOf(row);
+
+      var clearMarks = function () {
+        for (var i = 0; i < rows.length; i++) {
+          rows[i].classList.remove('is-dragging', 'is-drop-before', 'is-drop-after');
+        }
+      };
+
+      var onMove = function (moveEv) {
+        var cy = Number(moveEv.clientY || 0);
+        if (!dragging) {
+          if (Math.abs(cy - startY) < 4) return;
+          dragging = true;
+          row.classList.add('is-dragging');
+        }
+        var nextDrop = rows.length - 1;
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i].getBoundingClientRect ? rows[i].getBoundingClientRect() : null;
+          if (!r) continue;
+          var mid = r.top + r.height / 2;
+          if (cy < mid) { nextDrop = i; break; }
+        }
+        dropIdx = nextDrop;
+        for (var j = 0; j < rows.length; j++) {
+          rows[j].classList.remove('is-drop-before', 'is-drop-after');
+        }
+        if (dropIdx !== fromIdx && rows[dropIdx]) {
+          rows[dropIdx].classList.add(dropIdx < fromIdx ? 'is-drop-before' : 'is-drop-after');
+        }
+      };
+
+      var onUp = function () {
+        doc.removeEventListener('pointermove', onMove, true);
+        doc.removeEventListener('pointerup', onUp, true);
+        doc.removeEventListener('pointercancel', onUp, true);
+        clearMarks();
+        if (!dragging || dropIdx < 0 || dropIdx === fromIdx) return;
+        var cur = normalizeBarEditorConfig(kind, containerEl._agBeConfig);
+        var nextOrder = cur.order.slice();
+        var curIdx = nextOrder.indexOf(dragKey);
+        if (curIdx < 0) return;
+        nextOrder.splice(curIdx, 1);
+        nextOrder.splice(dropIdx, 0, dragKey);
+        emitNext({ order: nextOrder, hidden: cur.hidden.slice() });
+      };
+
+      doc.addEventListener('pointermove', onMove, true);
+      doc.addEventListener('pointerup', onUp, true);
+      doc.addEventListener('pointercancel', onUp, true);
+    });
   }
 
   function showToast(root, message) {
@@ -57023,7 +55821,7 @@ const {
     grid-template-columns: 1fr;
   }
 }
-`;
+` + buildBarItemsEditorCss();
   }
 
   function buildNativeSettingsPageHtml() {
@@ -57061,14 +55859,13 @@ const {
 
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="ns.topbarMode.title">顶栏入口形态</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.topbarMode.desc">控制顶栏常驻状态入口的展示形式</div>
+          <div class="ag-ns-row-title" data-i18n="ns.topbarMode.title">顶栏状态条</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.topbarMode.desc">在会话顶栏显示状态入口，可在下方逐项调整显示与顺序</div>
         </div>
         <div class="ag-ns-control">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="topbarMode">
-            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="full" data-i18n="settings.topbarMode.full">完整显示</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="compact" data-i18n="settings.topbarMode.compact">精简圆环</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="hidden" data-i18n="settings.topbarMode.hidden">隐藏</button>
+          <div class="ag-ns-switch-wrap">
+            <span class="ag-ns-switch-state" data-ag-ns-sw-status="showTopbar" aria-live="polite"></span>
+            <button type="button" id="ag-ns-sw-showTopbar" class="ag-ns-switch" role="switch" aria-checked="true" data-ag-ns-switch="showTopbar"></button>
           </div>
         </div>
       </div>
@@ -57090,7 +55887,7 @@ const {
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="settings.quotaBadgeMode.label">顶栏额度窗口</div>
-          <div class="ag-ns-row-desc" data-i18n="settings.quotaBadgeMode.desc">支持右键或 Alt 加点击切换</div>
+          <div class="ag-ns-row-desc" data-i18n="settings.quotaBadgeMode.desc">左键打开额度面板，右键或 Alt 加点击切换额度窗口。</div>
         </div>
         <div class="ag-ns-control">
           <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="quotaWindowMode">
@@ -57100,6 +55897,14 @@ const {
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="both" data-i18n="settings.quotaBadgeMode.both">5h 与周双显</button>
           </div>
         </div>
+      </div>
+
+      <div class="ag-ns-row ag-ns-row-stack">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="barEdit.topbar.title">顶栏区块显示与排序</div>
+          <div class="ag-ns-row-desc" data-i18n="barEdit.topbar.desc">自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
+        </div>
+        <div id="ag-ns-bar-editor-topbar" class="ag-be-host"></div>
       </div>
 
       <div class="ag-ns-row">
@@ -57217,45 +56022,6 @@ const {
     <div class="ag-ns-card">
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="settings.radial.orb.title">悬浮圆环</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.radialOrb.desc">窗口顶层可拖拽悬浮球，点击展开 360° 六瓣花环</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-switch-wrap">
-            <span class="ag-ns-switch-state" data-ag-ns-sw-status="radialOrb" aria-live="polite"></span>
-            <button type="button" id="ag-ns-sw-radialOrb" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="radialOrb"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="settings.radial.topbar.title">顶栏径向展开</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.radialTopbar.desc">点击顶栏上下文圆环原地收缩为正圆并向下展开 180° 扇形</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-switch-wrap">
-            <span class="ag-ns-switch-state" data-ag-ns-sw-status="radialTopbar" aria-live="polite"></span>
-            <button type="button" id="ag-ns-sw-radialTopbar" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="radialTopbar"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="settings.radial.bottombar.title">底栏径向展开</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.radialBottombar.desc">点击输入框下方上下文入口原地收缩为正圆并向上展开 180° 扇形</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-switch-wrap">
-            <span class="ag-ns-switch-state" data-ag-ns-sw-status="radialBottombar" aria-live="polite"></span>
-            <button type="button" id="ag-ns-sw-radialBottombar" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="radialBottombar"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入栏状态摘要条</div>
           <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要</div>
         </div>
@@ -57278,6 +56044,14 @@ const {
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="below" data-i18n="settings.composerBarPos.below">输入框下方</button>
           </div>
         </div>
+      </div>
+
+      <div class="ag-ns-row ag-ns-row-stack">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="barEdit.composer.title">输入栏状态条区块显示与排序</div>
+          <div class="ag-ns-row-desc" data-i18n="barEdit.composer.desc">自由开关输入栏状态条每个区块，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
+        </div>
+        <div id="ag-ns-bar-editor-composer" class="ag-be-host"></div>
       </div>
 
       <div class="ag-ns-row">
@@ -57312,6 +56086,46 @@ const {
   <div id="ag-ns-sec-accounts" class="ag-ns-group" data-section-id="settings-accounts-card">
     <h2 class="ag-ns-group-title" data-i18n="ns.group.accounts">多账号与阈值自动切号</h2>
     <div class="ag-ns-card">
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.autoQuotaRefresh.title">自动定时刷新配额</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.autoQuotaRefresh.desc">默认关闭以降低后台请求频率，仅支持 15 / 30 / 60 分钟低频轮询</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span class="ag-ns-switch-state" data-ag-ns-sw-status="autoQuotaRefreshEnabled" aria-live="polite"></span>
+            <button type="button" id="ag-ns-sw-autoQuotaRefreshEnabled" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="autoQuotaRefreshEnabled"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.autoQuotaInterval.title">自动刷新间隔</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.autoQuotaInterval.desc">开启自动定时刷新后按此低频周期刷新宿主配额快照</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="autoQuotaRefreshIntervalMin">
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="15" data-i18n="settings.autoQuotaInterval.15">15 分钟</button>
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="30" data-i18n="settings.autoQuotaInterval.30">30 分钟</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="60" data-i18n="settings.autoQuotaInterval.60">60 分钟</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.directGoogleApi.title">允许插件直接请求 Google 接口</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.directGoogleApi.desc">默认关闭以降低风控，仅在 OAuth 登录或主动直查备用账号时按需开启</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span class="ag-ns-switch-state" data-ag-ns-sw-status="directBackupAccountQuotaQueryEnabled" aria-live="polite"></span>
+            <button type="button" id="ag-ns-sw-directBackupAccountQuotaQueryEnabled" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="directBackupAccountQuotaQueryEnabled"></button>
+          </div>
+        </div>
+      </div>
+
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="accounts.autoSwitchEnable">启用阈值自动切号，默认关闭</div>
@@ -58245,6 +57059,24 @@ const {
         });
       })(actionBtns[n]);
     }
+    var topbarEditorEl = byId(root, 'ag-ns-bar-editor-topbar');
+    if (topbarEditorEl) {
+      initBarItemsEditor(topbarEditorEl, 'topbar', {
+        t: cbs.t,
+        onChange: function (nextCfg) {
+          if (typeof cbs.onChange === 'function') cbs.onChange('topbarItemsConfig', nextCfg);
+        }
+      });
+    }
+    var composerEditorEl = byId(root, 'ag-ns-bar-editor-composer');
+    if (composerEditorEl) {
+      initBarItemsEditor(composerEditorEl, 'composer', {
+        t: cbs.t,
+        onChange: function (nextCfg) {
+          if (typeof cbs.onChange === 'function') cbs.onChange('composerBarItemsConfig', nextCfg);
+        }
+      });
+    }
   }
 
   function renderContextSettingsUI(root, data) {
@@ -58266,6 +57098,15 @@ const {
         var isActive = btns[b].getAttribute('data-val') === curVal;
         btns[b].classList?.toggle?.('is-active', isActive);
         btns[b].setAttribute?.('aria-checked', isActive ? 'true' : 'false');
+        if (segKey === 'autoQuotaRefreshIntervalMin') {
+          var intervalDisabled = !settings.autoQuotaRefreshEnabled;
+          btns[b].disabled = intervalDisabled;
+          if (intervalDisabled) {
+            btns[b].title = typeof t === 'function' ? t('settings.autoQuotaInterval.desc') : '仅在开启自动定时刷新配额后生效';
+          } else {
+            btns[b].removeAttribute?.('title');
+          }
+        }
       }
     }
 
@@ -58474,6 +57315,15 @@ const {
       cacheDesc.textContent = status.cacheDescText;
     }
 
+    var topbarEditorEl = byId(root, 'ag-ns-bar-editor-topbar');
+    if (topbarEditorEl) {
+      renderBarItemsEditor(topbarEditorEl, 'topbar', settings.topbarItemsConfig, { t: data.t });
+    }
+    var composerEditorEl = byId(root, 'ag-ns-bar-editor-composer');
+    if (composerEditorEl) {
+      renderBarItemsEditor(composerEditorEl, 'composer', settings.composerBarItemsConfig, { t: data.t });
+    }
+
     if (data.toastMessage) {
       showToast(root, data.toastMessage);
     }
@@ -58483,7 +57333,10 @@ const {
     buildNativeSettingsPageCss,
     buildNativeSettingsPageHtml,
     initContextSettingsUI,
-    renderContextSettingsUI
+    renderContextSettingsUI,
+    buildBarItemsEditorCss,
+    renderBarItemsEditor,
+    initBarItemsEditor
   };
 })();
 if (typeof module !== 'undefined' && module.exports) {
@@ -58491,7 +57344,10 @@ if (typeof module !== 'undefined' && module.exports) {
     buildNativeSettingsPageCss,
     buildNativeSettingsPageHtml,
     initContextSettingsUI,
-    renderContextSettingsUI
+    renderContextSettingsUI,
+    buildBarItemsEditorCss,
+    renderBarItemsEditor,
+    initBarItemsEditor
   };
 }
 /**
@@ -59495,6 +58351,7 @@ function createHostSettingsController(deps = {}) {
 
     if (typeof initContextSettingsUI === 'function') {
       initContextSettingsUI(uiTarget, {
+        t,
         onChange: (key, value, meta) => {
           if (typeof onNativeSettingChange === 'function') {
             onNativeSettingChange(key, value, meta);
@@ -60138,17 +58995,21 @@ function createHostSettingsController(deps = {}) {
           : (proxyStatusDesc?.textContent || t('ns.proxyEnabled.desc'));
 
         return {
+          t,
           settings: {
             themeMode: typeof currentThemeMode !== 'undefined' ? currentThemeMode : 'auto',
             topbarMode,
+            showTopbar: topbarMode !== 'hidden',
+            topbarItemsConfig,
             panelDockMode,
             quotaWindowMode: quotaBadgeWindowMode,
             autoHideTopbarOnDock: Boolean(autoHideTopbarOnDockedPanel),
-            radialOrb: Boolean(!radialOrbHidden && radialOrbEnabled),
-            radialTopbar: Boolean(radialTopbarEnabled),
-            radialBottombar: Boolean(radialBottombarEnabled),
             showComposerBar: Boolean(showComposerQuotaSummary),
             composerBarPosition,
+            composerBarItemsConfig,
+            autoQuotaRefreshEnabled: Boolean(autoQuotaRefreshEnabled),
+            autoQuotaRefreshIntervalMin: String(autoQuotaRefreshIntervalMin),
+            directBackupAccountQuotaQueryEnabled: Boolean(directBackupAccountQuotaQueryEnabled),
             showTurnFooter: Boolean(showTurnFooterStats),
             nextPromptEnabled: Boolean(nextPromptEnabled),
             autoSwitchEnabled: Boolean(asCfg.enabled),
@@ -60179,11 +59040,11 @@ function createHostSettingsController(deps = {}) {
           },
           status: {
             switchFeedback: {
+              showTopbar: buildSwFb('topbarMode', topbarMode !== 'hidden'),
               autoHideTopbarOnDock: buildSwFb('autoHideTopbarOnDockedPanel', autoHideTopbarOnDockedPanel),
-              radialOrb: buildSwFb('radialOrbEnabled', !radialOrbHidden && radialOrbEnabled),
-              radialTopbar: buildSwFb('radialTopbarEnabled', radialTopbarEnabled),
-              radialBottombar: buildSwFb('radialBottombarEnabled', radialBottombarEnabled),
               showComposerBar: buildSwFb('showComposerQuotaSummary', showComposerQuotaSummary),
+              autoQuotaRefreshEnabled: buildSwFb('autoQuotaRefreshEnabled', autoQuotaRefreshEnabled),
+              directBackupAccountQuotaQueryEnabled: buildSwFb('directBackupAccountQuotaQueryEnabled', directBackupAccountQuotaQueryEnabled),
               showTurnFooter: buildSwFb('showTurnFooterStats', showTurnFooterStats),
               nextPromptEnabled: buildSwFb('nextPromptEnabled', nextPromptEnabled),
               autoCheckUpdate: buildSwFb('autoCheckUpdate', autoCheckUpdate),
@@ -60243,6 +59104,7 @@ function createHostSettingsController(deps = {}) {
           }
           return;
         }
+        if (key === 'showTopbar') { setTopbarMode(value ? 'full' : 'hidden', { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'topbarMode') { setTopbarMode(value, { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'panelDockMode') { setPanelDockMode(value, { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'quotaWindowMode') { setQuotaBadgeWindowMode(value, { persist: true }); syncHostSettingsUi(); return; }
@@ -60260,78 +59122,13 @@ function createHostSettingsController(deps = {}) {
           });
           return;
         }
-        if (key === 'radialOrb') {
-          const prev = !radialOrbHidden && radialOrbEnabled;
-          void persistBooleanPreferenceToggle({
-            payloadKey: 'radialOrbEnabled',
-            next: Boolean(value),
-            prev,
-            checkboxEl: el('chk-radial-orb'),
-            statusId: '',
-            localStorageKey: 'ag_radial_orb_enabled',
-            onLocalStorageSync: (val) => {
-              try {
-                if (typeof localStorage !== 'undefined') {
-                  localStorage.setItem('ag_radial_orb_hidden', val ? 'false' : 'true');
-                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
-                }
-              } catch { }
-            },
-            extraPayload: (val) => ({
-              floatingOrbHidden: !val,
-              quickMenuStyle: deriveLegacyQuickMenuStyle()
-            }),
-            onApplyState: (val) => { setRadialOrbHidden(!val, { persist: false }); },
-            onUiSync: () => { syncHostSettingsUi(); }
-          });
-          return;
-        }
-        if (key === 'radialTopbar') {
-          const prev = radialTopbarEnabled;
-          void persistBooleanPreferenceToggle({
-            payloadKey: 'radialTopbarEnabled',
-            next: Boolean(value),
-            prev,
-            checkboxEl: el('chk-radial-topbar'),
-            statusId: '',
-            localStorageKey: 'ag_radial_topbar_enabled',
-            onLocalStorageSync: () => {
-              try {
-                if (typeof localStorage !== 'undefined') {
-                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
-                }
-              } catch { }
-            },
-            extraPayload: () => ({ quickMenuStyle: deriveLegacyQuickMenuStyle() }),
-            onApplyState: (val) => { setRadialTopbarEnabled(val, { persist: false }); },
-            onUiSync: () => { syncHostSettingsUi(); }
-          });
-          return;
-        }
-        if (key === 'radialBottombar') {
-          const prev = radialBottombarEnabled;
-          void persistBooleanPreferenceToggle({
-            payloadKey: 'radialBottombarEnabled',
-            next: Boolean(value),
-            prev,
-            checkboxEl: el('chk-radial-bottombar'),
-            statusId: '',
-            localStorageKey: 'ag_radial_bottombar_enabled',
-            onLocalStorageSync: () => {
-              try {
-                if (typeof localStorage !== 'undefined') {
-                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
-                }
-              } catch { }
-            },
-            extraPayload: () => ({ quickMenuStyle: deriveLegacyQuickMenuStyle() }),
-            onApplyState: (val) => { setRadialBottombarEnabled(val, { persist: false }); },
-            onUiSync: () => { syncHostSettingsUi(); }
-          });
-          return;
-        }
         if (key === 'showComposerBar') { onShowComposerQuotaToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'composerBarPosition') { setComposerBarPosition(value, { persist: true }); return; }
+        if (key === 'topbarItemsConfig') { setTopbarItemsConfig(value, { persist: true }); return; }
+        if (key === 'composerBarItemsConfig') { setComposerBarItemsConfig(value, { persist: true }); return; }
+        if (key === 'autoQuotaRefreshEnabled') { setAutoQuotaRefreshEnabled(Boolean(value), { persist: true }); return; }
+        if (key === 'autoQuotaRefreshIntervalMin') { setAutoQuotaRefreshIntervalMin(Number(value), { persist: true }); return; }
+        if (key === 'directBackupAccountQuotaQueryEnabled') { setDirectGoogleApiEnabled(Boolean(value), { persist: true }); return; }
         if (key === 'showTurnFooter') { onShowTurnFooterToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'nextPromptEnabled') { void setNextPromptEnabledState(Boolean(value), { persist: true }); return; }
         if (key === 'autoCheckUpdate') {
@@ -63245,9 +62042,6 @@ function initCrossSessionInsightsControls() {
       }
     }
 
-    // 同步悬浮圆球实时状态机与进度环
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
-
     // 2. 悬停信息气泡三层文案（标题 — 使用比例 — 用量与容量）
     if (!tipTitle || !tipPct || !tipDetail) return;
 
@@ -63330,6 +62124,13 @@ function initCrossSessionInsightsControls() {
       tipDetail.textContent = t('tip.detail.readingSession');
     }
 
+    const omCtxTitle = el('om-ctx-title');
+    const omCtxPct = el('om-ctx-pct');
+    const omCtxDetail = el('om-ctx-detail');
+    if (omCtxTitle) omCtxTitle.textContent = tipTitle.textContent;
+    if (omCtxPct) omCtxPct.textContent = tipPct.textContent;
+    if (omCtxDetail) omCtxDetail.textContent = tipDetail.textContent;
+
     if (state.tooltipOpen) positionContextTooltip();
   }
 
@@ -63343,7 +62144,6 @@ function initCrossSessionInsightsControls() {
   function clearLivePendingRequestWait() {
     state.livePendingRequest = null;
     stopLiveWaitTickTimer();
-    if (!state.disposed && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
   }
   earlyDisposeHooks.push(clearLivePendingRequestWait);
 
@@ -63665,18 +62465,22 @@ function initCrossSessionInsightsControls() {
       if (waitSvgWrap) waitSvgWrap.hidden = true;
       bSpeed?.setAttribute?.('aria-label', t('badge.speed.aria'));
       if (speedAmount) {
+        const maxSafeTopTps = Number.isFinite(Number(MAX_REASONABLE_TPS)) ? Number(MAX_REASONABLE_TPS) : 1500;
+        const safeAvgTps = (avgSp?.avgTps != null && Number(avgSp.avgTps) <= maxSafeTopTps) ? avgSp.avgTps : null;
+        const safeStreamSpeed = (evalRes.streamSpeed != null && Number(evalRes.streamSpeed) <= maxSafeTopTps) ? evalRes.streamSpeed : null;
+        const safeOverallTps = (evalRes.overallTps != null && Number(evalRes.overallTps) <= maxSafeTopTps) ? evalRes.overallTps : null;
         if (evalRes.isSampleSparse) {
           speedAmount.textContent = shortSampleText;
           if (overflowSpeedVal) overflowSpeedVal.textContent = shortSampleText;
-        } else if (avgSp?.avgTps != null) {
-          speedAmount.textContent = isCompact ? `${avgSp.avgTps}` : `${avgSp.avgTps} tok/s`;
-          if (overflowSpeedVal) overflowSpeedVal.textContent = `${avgSp.avgTps} tok/s`;
-        } else if (evalRes.streamSpeed != null) {
-          speedAmount.textContent = isCompact ? `${evalRes.streamSpeed}` : `${evalRes.streamSpeed} tok/s`;
-          if (overflowSpeedVal) overflowSpeedVal.textContent = `${evalRes.streamSpeed} tok/s`;
-        } else if (evalRes.overallTps != null) {
-          speedAmount.textContent = isCompact ? `${evalRes.overallTps}` : `${evalRes.overallTps} tok/s`;
-          if (overflowSpeedVal) overflowSpeedVal.textContent = `${evalRes.overallTps} tok/s`;
+        } else if (safeAvgTps != null) {
+          speedAmount.textContent = isCompact ? `${safeAvgTps}` : `${safeAvgTps} tok/s`;
+          if (overflowSpeedVal) overflowSpeedVal.textContent = `${safeAvgTps} tok/s`;
+        } else if (safeStreamSpeed != null) {
+          speedAmount.textContent = isCompact ? `${safeStreamSpeed}` : `${safeStreamSpeed} tok/s`;
+          if (overflowSpeedVal) overflowSpeedVal.textContent = `${safeStreamSpeed} tok/s`;
+        } else if (safeOverallTps != null) {
+          speedAmount.textContent = isCompact ? `${safeOverallTps}` : `${safeOverallTps} tok/s`;
+          if (overflowSpeedVal) overflowSpeedVal.textContent = `${safeOverallTps} tok/s`;
         } else {
           speedAmount.textContent = isCompact ? '--' : '-- tok/s';
           if (overflowSpeedVal) overflowSpeedVal.textContent = '-- tok/s';
@@ -63869,7 +62673,6 @@ function initCrossSessionInsightsControls() {
       }
     }
     state.lastSpeedEval = evalRes;
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
   }
 
   function isPriorTurnActivelyGenerating(cascadeId) {
@@ -63939,7 +62742,6 @@ function initCrossSessionInsightsControls() {
     }
     startPendingWaitTickTimer();
     if (!state.disposed && typeof syncComposerStatusBar === 'function') syncComposerStatusBar();
-    if (!state.disposed && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
     return state.livePendingRequest;
   }
 
@@ -63956,7 +62758,6 @@ function initCrossSessionInsightsControls() {
     req.baselineCount = state.count || req.baselineCount || 0;
     startPendingWaitTickTimer();
     if (!state.disposed && typeof syncComposerStatusBar === 'function') syncComposerStatusBar();
-    if (!state.disposed && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
     return true;
   }
 
@@ -68125,8 +66926,8 @@ function initCrossSessionInsightsControls() {
   // =========================================================================
   // 模块 5: 模型额度看板（ELV-34）—— 顶栏圆环入口、共享池归组、多状态机与定时刷新
   // =========================================================================
-  const QUOTA_REFRESH_FG_MS = 60000;
-  const QUOTA_REFRESH_BG_MS = 180000;
+  const QUOTA_REFRESH_FG_MS = 30 * 60 * 1000;
+  const QUOTA_REFRESH_BG_MS = 30 * 60 * 1000;
   const QUOTA_STALE_MS = 180000;
   const QUOTA_ANIM_DURATION_MS = 220;
   const QUOTA_CAL_STORAGE_PREFIX = 'ag_quota_token_cal_v2_';
@@ -70200,7 +69001,8 @@ function initCrossSessionInsightsControls() {
         `${currentPanelLanguage === 'en' ? 'Updated' : '更新'}: ${updatedStr}`,
         t('settings.quotaBadgeMode.desc')
       ].filter(Boolean).join('\n');
-      if (bQuota.title !== nextTitle) bQuota.title = nextTitle;
+      if (bQuota.title) bQuota.title = '';
+      bQuota.removeAttribute?.('title');
       setQuotaAttrIfChanged(bQuota, 'aria-label', `${t('badge.quota.aria')}: ${view.badge.text} (${view.activeStatusLabel})`);
     }
     if (qPaceDot) {
@@ -70303,7 +69105,6 @@ function initCrossSessionInsightsControls() {
       const dispTag = (!useDualDisplay && qTag && !qTag.hidden) ? qTag.textContent : '';
       setQuotaTextIfChanged(oQuotaVal, dispTag ? `${dispTxt} · ${dispTag}` : dispTxt);
     }
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
 
     // 2. 刷新按钮与横幅渲染（请求中维持现有文字、宽度与卡片数据，避免闪烁与布局抽动）
     const btnRefresh = el('btn-quota-refresh');
@@ -71010,27 +69811,36 @@ function initCrossSessionInsightsControls() {
   function scheduleQuotaAutoRefresh(delayMs = null) {
     if (state.disposed) return;
     if (quotaAutoTimer) { clearTimeout(quotaAutoTimer); quotaAutoTimer = null; }
-    const isWindowActive = host.getAttribute('data-window-active') !== 'false' && (typeof document === 'undefined' || !document.hidden);
+    // 防风控策略：默认关闭后台自动轮询，开启后仅使用 15 / 30 / 60 分钟低频间隔
+    if (!autoQuotaRefreshEnabled) {
+      quotaState.nextRefreshAtMs = null;
+      return;
+    }
+    const configuredMs = (VALID_AUTO_QUOTA_INTERVAL_MINS.includes(Number(autoQuotaRefreshIntervalMin)) ? Number(autoQuotaRefreshIntervalMin) : 30) * 60 * 1000;
     let interval = delayMs;
     if (!Number.isFinite(interval) || interval <= 0) {
       if (quotaState.consecutiveErrors > 0) {
-        interval = Math.min(180000, 30000 * Math.pow(2, Math.min(2, quotaState.consecutiveErrors - 1)));
+        interval = Math.max(configuredMs, 15 * 60 * 1000);
       } else {
-        interval = isWindowActive ? QUOTA_REFRESH_FG_MS : QUOTA_REFRESH_BG_MS;
+        interval = configuredMs;
       }
+    } else {
+      interval = Math.max(interval, 15 * 60 * 1000);
     }
     quotaState.nextRefreshAtMs = Date.now() + interval;
     quotaAutoTimer = setTimeout(() => {
       quotaAutoTimer = null;
-      if (!state.disposed) void syncQuotaFromHost(false, { silent: true });
+      if (!state.disposed && autoQuotaRefreshEnabled) void syncQuotaFromHost(false, { silent: true });
     }, interval);
   }
 
   function onQuotaWindowFocus() {
     if (state.disposed) return;
     quotaState.autoPaused = false;
+    if (!autoQuotaRefreshEnabled) return;
+    const minCooldownMs = (VALID_AUTO_QUOTA_INTERVAL_MINS.includes(Number(autoQuotaRefreshIntervalMin)) ? Number(autoQuotaRefreshIntervalMin) : 30) * 60 * 1000;
     const elapsed = quotaState.lastFetchedAtMs ? (Date.now() - quotaState.lastFetchedAtMs) : Infinity;
-    if (elapsed >= 20000 && !quotaState.busy) {
+    if (elapsed >= minCooldownMs && !quotaState.busy) {
       void syncQuotaFromHost(false, { silent: true });
     } else {
       scheduleQuotaAutoRefresh();
@@ -73466,7 +72276,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'f0f3ce5fc708cee2',
+    buildId: '4456a1e189590f01',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -73773,6 +72583,10 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     },
     getComposerBarPositionForTest: () => composerBarPosition,
     setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
+    getTopbarItemsConfigForTest: () => ({ order: topbarItemsConfig.order.slice(), hidden: topbarItemsConfig.hidden.slice() }),
+    setTopbarItemsConfigForTest: (cfg, opts = { persist: false }) => setTopbarItemsConfig(cfg, opts),
+    getComposerBarItemsConfigForTest: () => ({ order: composerBarItemsConfig.order.slice(), hidden: composerBarItemsConfig.hidden.slice() }),
+    setComposerBarItemsConfigForTest: (cfg, opts = { persist: false }) => setComposerBarItemsConfig(cfg, opts),
     getComposerStatusBarMountStateForTest: () => {
       const bar = el('composer-status-bar');
       return {
@@ -74158,68 +72972,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       return { width: state.forcedPanelWidthForTest, tier };
     },
     jumpToStepOrTurnForTest: (opts) => jumpToStepOrTurn(opts),
-    getRadialMenuStateForTest: () => ({
-      quickMenuStyle,
-      radialOrbEnabled: Boolean(radialOrbEnabled),
-      radialTopbarEnabled: Boolean(radialTopbarEnabled),
-      radialBottombarEnabled: Boolean(radialBottombarEnabled),
-      radialModesAttr: host.getAttribute?.('data-radial-modes') || null,
-      radialOrbPos: radialOrbPos ? { ...radialOrbPos } : null,
-      open: Boolean(state.radialMenuOpen),
-      closing: Boolean(state.radialClosing),
-      anchorMode: state.radialAnchorMode,
-      topLayerMounted: Boolean(radialHost && radialShadow),
-      topLayerHostId: radialHost?.id || null,
-      topLayerParentTag: radialHost?.parentElement?.tagName || null,
-      topLayerZIndex: radialHost?.style?.zIndex || null,
-      radialOrbHidden: Boolean(radialOrbHidden),
-      showOrbMenuBtnHidden: Boolean(el('overflow-show-orb-btn')?.hidden),
-      orbHidden: Boolean(el('ctx-radial-orb')?.hidden),
-      layerHidden: Boolean(el('ctx-radial-layer')?.hidden),
-      layerState: el('ctx-radial-layer')?.getAttribute?.('data-state') || null,
-      centerCloseHidden: Boolean(el('ctx-radial-center-close')?.hidden),
-      badgeRadialOpen: el('badge')?.getAttribute?.('data-radial-open') === 'true',
-      badgeAriaExpanded: el('badge')?.getAttribute?.('aria-expanded') === 'true',
-      csbRadialOpen: el('csb-group-context')?.getAttribute?.('data-radial-open') === 'true',
-      csbAriaExpanded: el('csb-group-context')?.getAttribute?.('aria-expanded') === 'true',
-      marketplaceActive: host.getAttribute?.('data-marketplace-active') === 'true',
-      constants: {
-        STAGGER_MS: RADIAL_STAGGER_MS,
-        R_REST_360: RADIAL_R_REST_360,
-        R_REST_180: RADIAL_R_REST_180,
-        R_FAR_MULTIPLIER: RADIAL_R_FAR_MULTIPLIER,
-        R_CLOSE_MULTIPLIER: RADIAL_R_CLOSE_MULTIPLIER,
-        BLUR_START_PX: RADIAL_BLUR_START_PX
-      }
-    }),
-    getFloatingOrbStateForTest: () => {
-      const snap = syncFloatingOrbState();
-      const orbEl = el('ctx-radial-orb');
-      const pctEl = el('ctx-orb-pct');
-      const fillEl = el('ctx-orb-ring-fill');
-      return {
-        ...snap,
-        hidden: Boolean(orbEl?.hidden),
-        modeAttr: orbEl?.getAttribute?.('data-orb-mode') || null,
-        toneAttr: orbEl?.getAttribute?.('data-orb-tone') || null,
-        linkedPanel: state.orbLinkedPanel || null,
-        text: pctEl?.textContent || '',
-        compact: pctEl?.getAttribute?.('data-compact') === 'true',
-        dashArray: fillEl?.getAttribute?.('stroke-dasharray') || '',
-        ariaExpanded: orbEl?.getAttribute?.('aria-expanded') === 'true'
-      };
-    },
-    setFloatingOrbLiveOverrideForTest: (ov) => {
-      state.orbOverrideForTest = (ov && typeof ov === 'object') ? { ...ov } : null;
-      return syncFloatingOrbState();
-    },
-    syncFloatingOrbStateForTest: () => syncFloatingOrbState(),
-    setQuickMenuStyleForTest: (mode, opts) => setQuickMenuStyle(mode, opts),
-    setRadialOrbEnabledForTest: (enabled, opts) => setRadialOrbEnabled(enabled, opts),
-    setRadialTopbarEnabledForTest: (enabled, opts) => setRadialTopbarEnabled(enabled, opts),
-    setRadialBottombarEnabledForTest: (enabled, opts) => setRadialBottombarEnabled(enabled, opts),
-    setRadialOrbHiddenForTest: (hidden, opts) => setRadialOrbHidden(hidden, opts),
-    openRadialMenuForTest: (mode, anchorNode) => openRadialMenu(mode, anchorNode),
     snapCockpitSpanForTest: (raw, tier) => (typeof snapCockpitSpan === 'function' ? snapCockpitSpan(raw, tier) : null),
     applyCockpitLayoutForTest: () => (typeof applyCockpitLayoutToDom === 'function'
       ? applyCockpitLayoutToDom({ renderManager: false })
@@ -74255,9 +73007,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       shimmerActive: el('ctx-main-track')?.getAttribute?.('data-refresh-shimmer') === 'on'
     }),
     triggerOverviewTrackShimmerForTest: () => triggerOverviewTrackShimmer(),
-    toggleRadialMenuForTest: (mode, anchorNode) => toggleRadialMenu(mode, anchorNode),
-    closeRadialMenuForTest: (immediate) => closeRadialMenu(Boolean(immediate)),
-    computeRadialGeometryForTest: (mode, rect, vw, vh) => computeRadialGeometry(mode, rect, vw, vh),
     switchCockpitAuditTabForTest: (tabName) => switchCockpitAuditTab(tabName),
     getSessionDashboardStateForTest: () => ({
       widthTier: el('panel')?.getAttribute?.('data-ctx-width-tier') || state.ctxWidthTier,
@@ -74481,13 +73230,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       try { autoSwitchFloatingNoticeEl?.remove?.(); } catch { }
       autoSwitchFloatingNoticeEl = null;
       cancelClosePanelPicker();
-      if (state.radialCloseTimer) { clearTimeout(state.radialCloseTimer); state.radialCloseTimer = null; }
-      if (state.radialAlignTimer) { clearTimeout(state.radialAlignTimer); state.radialAlignTimer = null; }
-      if (state.orbCliFeedbackTimer) { clearTimeout(state.orbCliFeedbackTimer); state.orbCliFeedbackTimer = null; }
-      if (state.orbSwapAnimTimer) { clearTimeout(state.orbSwapAnimTimer); state.orbSwapAnimTimer = null; }
-      state.orbCliFeedbackUntil = 0;
-      state.orbLinkedPanel = null;
-      state.orbOverrideForTest = null;
       clearBadgeLongPress();
       for (const tm of saveDefaultFeedbackTimers.values()) clearTimeout(tm);
       saveDefaultFeedbackTimers.clear();
@@ -74529,7 +73271,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       turnFooterScopeState.clear();
       cleanupLegacyModelPickerArtifacts();
       if (typeof disposeNextPrompt === 'function') disposeNextPrompt();
-      disposeRadialTopLayer();
       composerSummary?.remove?.();
       host.remove();
     }
@@ -74539,17 +73280,40 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   syncDockPositionUi();
   syncQuotaWindowModeUi();
   syncAllViewPrefControlsUi();
-  syncRadialOrbHiddenUi();
   if (el('chk-show-composer-quota')) el('chk-show-composer-quota').checked = showComposerQuotaSummary;
   syncComposerBarPositionUi();
+  try {
+    if (typeof buildBarItemsEditorCss === 'function' && shadow) {
+      const existingStyle = shadow.querySelector?.('style');
+      if (existingStyle) {
+        existingStyle.textContent = `${existingStyle.textContent || ''}\n${buildBarItemsEditorCss()}`;
+      }
+    }
+  } catch { }
+  if (typeof initBarItemsEditor === 'function') {
+    const popTopbarEd = el('popover-bar-editor-topbar');
+    if (popTopbarEd) {
+      initBarItemsEditor(popTopbarEd, 'topbar', {
+        t,
+        onChange: (cfg) => { setTopbarItemsConfig(cfg, { persist: true }); }
+      });
+    }
+    const popCsbEd = el('popover-bar-editor-composer');
+    if (popCsbEd) {
+      initBarItemsEditor(popCsbEd, 'composer', {
+        t,
+        onChange: (cfg) => { setComposerBarItemsConfig(cfg, { persist: true }); }
+      });
+    }
+  }
+  applyTopbarItemsLayout();
+  applyComposerBarItemsLayout();
+  syncBarEditorsUi();
   cleanupLegacyModelPickerArtifacts();
   if (el('chk-next-prompt-enabled')) el('chk-next-prompt-enabled').checked = nextPromptEnabled;
   if (el('chk-show-turn-footer-stats')) el('chk-show-turn-footer-stats').checked = showTurnFooterStats;
   if (typeof bindNextPromptComposerListeners === 'function') bindNextPromptComposerListeners();
   applyStaticPanelTranslations(shadow);
-  if (radialShadow) {
-    applyStaticPanelTranslations(radialShadow);
-  }
   if (composerSummary && composerSummary.parentElement !== shadow) {
     applyStaticPanelTranslations(composerSummary);
   }

@@ -1292,7 +1292,7 @@ test('CDP cold-start optimization: install.js fastInject skips history preload &
                 result: {
                   type: isVerify ? 'object' : 'boolean',
                   value: isVerify
-                    ? { rendererVersion: '0.9.3-6', backendStatus: { backendSource: 'live-host', backendVersion: '0.9.3-6' } }
+                    ? { rendererVersion: '0.9.3-7', backendStatus: { backendSource: 'live-host', backendVersion: '0.9.3-7' } }
                     : true
                 }
               }
@@ -1343,7 +1343,7 @@ test('CDP cold-start optimization: install.js fastInject skips history preload &
         token: 'tok-fast',
         origin: 'https://127.0.0.1:59876',
         origins: ['https://127.0.0.1:59876'],
-        version: '0.9.3-6',
+        version: '0.9.3-7',
         backendSource: 'live-host'
       }
     });

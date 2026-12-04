@@ -183,7 +183,7 @@ function createRendererHarness({ seedStorage = null, settingsSnapshot = null, ip
     winObj.__AGContextMeterLive = {
       port: 49123,
       token: 'live-tok',
-      version: '0.9.3-6',
+      version: '0.9.3-7',
       capabilities: { settings: true, modules: true, sidecarChineseToggle: true }
     };
   }
@@ -604,7 +604,7 @@ test('P0+P1 Sidecar ui-server & app.js: btn-lang & btn-auto persist, sidecarChin
           status: 200,
           json: async () => ({
             ok: true,
-            meta: { pluginVersion: '0.9.3-6', cdpEnabled: false, antigravityRunning: true },
+            meta: { pluginVersion: '0.9.3-7', cdpEnabled: false, antigravityRunning: true },
             conversations: [],
             settings: { panelLanguage: 'zh-CN', sidecarAutoRefresh: false, themeMode: 'light' }
           })
@@ -715,7 +715,6 @@ test('P0+P1+P2 renderer: customColors/heatPreset/cycleTheme/tokenSource/activeCo
     assert.equal(h.storageMap.get('ag_panel_language'), 'en');
     assert.equal(h.storageMap.get('ag_autohide_topbar_docked'), 'true');
     assert.equal(h.storageMap.get('ag_aux_width_px'), '420');
-    assert.equal(h.storageMap.get('ag_radial_orb_pos'), JSON.stringify({ x: 111, y: 222 }));
 
     // 2. setCustomColor & setHeatPreset persist to host saveSettings
     h.savedPayloads.length = 0;
@@ -814,12 +813,12 @@ test('P0+P1 renderer: heatPreset-only restore without customColors, userActionSe
   }
 
   // 2. Static & contract checks for Native Settings fixes in built meter-renderer.js
-  assert.equal(RENDERER_SOURCE.includes("el('chk-radial-orb-enabled')"), false, 'invalid chk-radial-orb-enabled ID must be removed');
-  assert.equal(RENDERER_SOURCE.includes("el('chk-radial-topbar-enabled')"), false, 'invalid chk-radial-topbar-enabled ID must be removed');
-  assert.equal(RENDERER_SOURCE.includes("el('chk-radial-bottombar-enabled')"), false, 'invalid chk-radial-bottombar-enabled ID must be removed');
-  assert.ok(RENDERER_SOURCE.includes("localStorageKey: 'ag_radial_orb_enabled'"), 'Native Settings radialOrb must sync ag_radial_orb_enabled');
-  assert.ok(RENDERER_SOURCE.includes("localStorageKey: 'ag_radial_topbar_enabled'"), 'Native Settings radialTopbar must sync ag_radial_topbar_enabled');
-  assert.ok(RENDERER_SOURCE.includes("localStorageKey: 'ag_radial_bottombar_enabled'"), 'Native Settings radialBottombar must sync ag_radial_bottombar_enabled');
+  assert.equal(RENDERER_SOURCE.includes('ag-ns-sw-radialOrb'), false, 'Native Settings radialOrb switch must be removed');
+  assert.equal(RENDERER_SOURCE.includes('ag-ns-sw-radialTopbar'), false, 'Native Settings radialTopbar switch must be removed');
+  assert.equal(RENDERER_SOURCE.includes('ag-ns-sw-radialBottombar'), false, 'Native Settings radialBottombar switch must be removed');
+  assert.equal(RENDERER_SOURCE.includes('id="ctx-prefs-group-radial"'), false, 'Popover radial quick menu group must be removed');
+  assert.equal(RENDERER_SOURCE.includes('id="ctx-radial-orb"'), false, 'Floating radial orb must be removed');
+  assert.equal(RENDERER_SOURCE.includes('id="overflow-show-orb-btn"'), false, 'Overflow show-orb button must be removed');
   assert.ok(RENDERER_SOURCE.includes('subscriptionCountry: null,'), 'Native Settings billingRegion reset must send explicit nulls');
   assert.ok(RENDERER_SOURCE.includes("if (res?.ok) {\n              showNativeSettingsToast(t('prefs.saved'));"), 'Native Settings applyProxy must only toast saved when res.ok is true');
 
@@ -1067,5 +1066,252 @@ test('composer status bar: 默认开启与默认工具栏内嵌、2.38 双组结
     assert.equal(hBelow.storageMap.get('ag_composer_bar_position'), 'below');
   } finally {
     hBelow.sandbox.__AGContextMeter.dispose();
+  }
+});
+
+test('v0.9.3-7: 动态客户端 UA (2.38.0 回退)、防风控配额默认关闭与 15/30/60m 持久化、Issue #166 异常 tok/s 过滤与 v2.38.0 词典', async () => {
+  const accountsMod = require('./meter-accounts');
+  const coreMod = require('./meter-core');
+
+  // 1. 动态客户端版本 UA 与 2.38.0 回退
+  accountsMod.resetDetectedClientVersionCacheForTest();
+  const explicitUa = accountsMod.buildAntigravityCloudCodeUserAgent({ clientVersion: '2.38.0', platform: 'darwin', arch: 'arm64' });
+  assert.equal(explicitUa, 'antigravity/hub/2.38.0 (os_type=darwin; arch=arm64)');
+  const argsVer = accountsMod.resolveAntigravityClientVersion({
+    installDir: path.join(os.tmpdir(), 'non-existent-ag-dir-999999'),
+    readProcessArgs: () => '/Applications/Antigravity.app/language_server --override_ide_version=2.39.1'
+  });
+  assert.equal(argsVer.version, '2.39.1');
+  const fallbackVer = accountsMod.resolveAntigravityClientVersion({
+    installDir: path.join(os.tmpdir(), 'non-existent-ag-dir-999999')
+  });
+  assert.equal(fallbackVer.version, '2.38.0');
+
+  // 2. 防风控默认关闭：未显式允许直连 Google 接口时，OAuth 登录与云端刷新直接拦截并返回 blockedByPolicy
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v0937-risk-'));
+  try {
+    const defSettings = collector.getPluginSettings({ agDir: tmpDir });
+    assert.equal(defSettings.autoQuotaRefreshEnabled, false);
+    assert.equal(defSettings.autoQuotaRefreshIntervalMin, 30);
+    assert.equal(defSettings.directBackupAccountQuotaQueryEnabled, false);
+
+    const saveRes = collector.savePluginSettings({
+      autoQuotaRefreshEnabled: true,
+      autoQuotaRefreshIntervalMin: 15,
+      directBackupAccountQuotaQueryEnabled: true
+    }, { agDir: tmpDir });
+    assert.equal(saveRes.ok, true);
+    const reloaded = collector.getPluginSettings({ agDir: tmpDir });
+    assert.equal(reloaded.autoQuotaRefreshEnabled, true);
+    assert.equal(reloaded.autoQuotaRefreshIntervalMin, 15);
+    assert.equal(reloaded.directBackupAccountQuotaQueryEnabled, true);
+
+    // 非法间隔值忽略，不破坏已保存值
+    collector.savePluginSettings({ autoQuotaRefreshIntervalMin: 1 }, { agDir: tmpDir });
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).autoQuotaRefreshIntervalMin, 15);
+
+    const mgrDefaultOff = accountsMod.createAccountsManager({
+      stateDir: path.join(tmpDir, 'state'),
+      agDir: path.join(tmpDir, 'empty-ag')
+    });
+    const oauthBlocked = await mgrDefaultOff.startOAuthLogin();
+    assert.equal(oauthBlocked.ok, false);
+    assert.equal(oauthBlocked.blockedByPolicy, true);
+    assert.equal(oauthBlocked.reason, 'direct_query_disabled');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 3. Issue #166 短耗时异常高 tok/s 过滤（<0.45s 降级端到端，>1500 tok/s 判异常并被 isValidSpeedSample 剔除）
+  const shortBurst = coreMod.computeUnifiedDisplaySpeed({
+    outputTokens: 60,
+    ttftSec: 1.8,
+    streamingSec: 0.02,
+    durationSec: 1.82
+  });
+  assert.equal(shortBurst.valid, true);
+  assert.equal(shortBurst.actualKind, 'e2e');
+  assert.equal(shortBurst.degradedToE2e, true);
+  assert.ok(shortBurst.tps > 30 && shortBurst.tps < 35);
+
+  const extremeSpike = coreMod.computeUnifiedDisplaySpeed({
+    outputTokens: 500,
+    ttftSec: 0.01,
+    streamingSec: 0.05,
+    durationSec: 0.06
+  });
+  assert.equal(extremeSpike.valid, false);
+  assert.equal(extremeSpike.isAnomaly, true);
+  assert.equal(extremeSpike.displayText, '—');
+  assert.equal(coreMod.isValidSpeedSample({ status: 'final', outputTokens: 500, durationSec: 0.1 }), false);
+  assert.equal(coreMod.isValidSpeedSample({ status: 'final', outputTokens: 120, durationSec: 1.2 }), true);
+
+  // 4. v2.38.0 中文词典元信息与新增词条校验 + template.html 开关容器类防爆框守卫
+  const zhDict = JSON.parse(fs.readFileSync(path.join(__dirname, 'i18n', 'zh-CN.json'), 'utf8'));
+  assert.equal(zhDict.meta?.upstreamReleaseVersion, '2.38.0');
+  assert.equal(zhDict.exact['Connecting to Language Server…'], '正在连接语言服务器…');
+  const tplHtml = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'template.html'), 'utf8');
+  assert.equal(tplHtml.includes('ctx-toggle-switch'), false, 'template.html 严禁使用无定位尺寸的 ctx-toggle-switch 类');
+  assert.match(tplHtml, /<label class="ctx-toggle" for="chk-auto-quota-refresh">/);
+  assert.match(tplHtml, /<label class="ctx-toggle" for="chk-direct-google-api">/);
+  const stylesCss = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'styles.css'), 'utf8');
+  assert.match(stylesCss, /:host\s*\{\s*position:\s*relative;\s*z-index:\s*45;/, ':host z-index 必须高于宿主概览面板 (z-30)');
+});
+
+test('顶栏与输入栏状态条区块可视化自定义：支持逐项显隐、自由排序、CLI 双向同步、示例预览与跨重启持久化', async () => {
+  // 1. 后端持久化与清洗校验
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-bar-items-persist-'));
+  try {
+    const def = collector.getPluginSettings({ agDir: tmpDir });
+    assert.deepEqual(def.topbarItemsConfig, { order: ['quota', 'context', 'speed', 'tokens', 'cli'], hidden: ['cli'] });
+    assert.deepEqual(def.composerBarItemsConfig, { order: ['status', 'speed', 'tokens', 'context', 'quota'], hidden: [] });
+    assert.equal(def.showCliButton, false);
+
+    // 保存自定义顺序与显隐（含非法/重复项自动清洗，且打开 cli 自动同步 showCliButton=true）
+    const saveRes = collector.savePluginSettings({
+      topbarItemsConfig: { order: ['tokens', 'cli', 'quota', 'tokens', 'bogus'], hidden: ['speed'] },
+      composerBarItemsConfig: { order: ['quota', 'status', 'context'], hidden: ['tokens', 'unknown_key'] }
+    }, { agDir: tmpDir });
+    assert.equal(saveRes.ok, true);
+
+    const reloaded = collector.getPluginSettings({ agDir: tmpDir });
+    assert.deepEqual(reloaded.topbarItemsConfig, {
+      order: ['tokens', 'cli', 'quota', 'context', 'speed'],
+      hidden: ['speed']
+    });
+    assert.equal(reloaded.showCliButton, true, '开启 cli 区块应同步 showCliButton=true');
+    assert.deepEqual(reloaded.composerBarItemsConfig, {
+      order: ['quota', 'status', 'context', 'speed', 'tokens'],
+      hidden: ['tokens']
+    });
+
+    // 通过旧 showCliButton=false 关闭 CLI 也应同步 topbarItemsConfig.hidden
+    collector.savePluginSettings({ showCliButton: false }, { agDir: tmpDir });
+    const afterCliOff = collector.getPluginSettings({ agDir: tmpDir });
+    assert.equal(afterCliOff.showCliButton, false);
+    assert.ok(afterCliOff.topbarItemsConfig.hidden.includes('cli'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 2. 渲染层实时应用顺序、显隐、全部隐藏保护与冷启动恢复
+  const h = createRendererHarness({
+    ipcSettings: {
+      ok: true,
+      topbarItemsConfig: { order: ['tokens', 'quota', 'context', 'speed', 'cli'], hidden: ['speed', 'cli'] },
+      composerBarItemsConfig: { order: ['quota', 'context', 'status', 'speed', 'tokens'], hidden: ['tokens'] },
+      uiPreferences: {
+        topbarItemsConfig: { order: ['tokens', 'quota', 'context', 'speed', 'cli'], hidden: ['speed', 'cli'] },
+        composerBarItemsConfig: { order: ['quota', 'context', 'status', 'speed', 'tokens'], hidden: ['tokens'] }
+      }
+    }
+  });
+  try {
+    await h.flush();
+    await h.flush();
+    const api = h.sandbox.__AGContextMeter;
+    assert.deepEqual(JSON.parse(JSON.stringify(api.getTopbarItemsConfigForTest())), {
+      order: ['tokens', 'quota', 'context', 'speed', 'cli'],
+      hidden: ['speed', 'cli']
+    });
+    assert.equal(h.elements.get('badge-tokens').style.order, '0');
+    assert.equal(h.elements.get('badge-quota').style.order, '1');
+    assert.equal(h.elements.get('badge-speed').getAttribute('data-ag-user-hidden'), 'true');
+    assert.equal(h.elements.get('badge-tokens').getAttribute('data-ag-user-hidden'), null);
+
+    assert.deepEqual(JSON.parse(JSON.stringify(api.getComposerBarItemsConfigForTest())), {
+      order: ['quota', 'context', 'status', 'speed', 'tokens'],
+      hidden: ['tokens']
+    });
+    assert.equal(h.elements.get('csb-group-quota').style.getPropertyValue('order'), '0');
+    assert.equal(h.elements.get('csb-group-context').style.getPropertyValue('order'), '1');
+    assert.equal(h.elements.get('csb-group-status').style.getPropertyValue('order'), '2');
+    assert.equal(h.elements.get('csb-group-tokens').getAttribute('data-ag-user-hidden'), 'true');
+
+    // 全部隐藏顶栏区块时必须立起 data-topbar-all-items-hidden 以保留溢出菜单入口
+    api.setTopbarItemsConfigForTest({
+      order: ['quota', 'context', 'speed', 'tokens', 'cli'],
+      hidden: ['quota', 'context', 'speed', 'tokens', 'cli']
+    }, { persist: true });
+    assert.equal(h.host.getAttribute('data-topbar-all-items-hidden'), 'true');
+    assert.ok(h.savedPayloads.some(p => Array.isArray(p.topbarItemsConfig?.hidden) && p.topbarItemsConfig.hidden.length === 5));
+
+    // 验证示例可视化编辑器模块导出与渲染输出包含实时预览条、拖拽手柄、箭头与恢复默认按钮
+    const uiMod = require('./src/renderer/context-settings-ui');
+    assert.equal(typeof uiMod.renderBarItemsEditor, 'function');
+    assert.equal(typeof uiMod.initBarItemsEditor, 'function');
+    const mockBox = { innerHTML: '', addEventListener() {} };
+    uiMod.renderBarItemsEditor(mockBox, 'composer', {
+      order: ['quota', 'status', 'speed', 'tokens', 'context'],
+      hidden: ['tokens']
+    });
+    assert.ok(mockBox.innerHTML.includes('ag-be-preview-canvas'));
+    assert.ok(mockBox.innerHTML.includes('data-be-grip="quota"'));
+    assert.ok(mockBox.innerHTML.includes('data-be-action="up"'));
+    assert.ok(mockBox.innerHTML.includes('data-be-action="reset"'));
+    assert.ok(mockBox.innerHTML.indexOf('data-be-row="quota"') < mockBox.innerHTML.indexOf('data-be-row="status"'));
+    assert.ok(mockBox.innerHTML.includes('ag-be-row is-hidden" data-be-row="tokens"'));
+
+    // 3. 顶栏额度按钮：左键打开下拉详情弹框，右键/Alt+左键切换额度窗口，且不展示原生白色 title 提示框
+    const bQuota = h.elements.get('badge-quota');
+    const pQuota = h.elements.get('panel-quota');
+    assert.equal(bQuota.title || '', '', '#badge-quota 不得设置原生 title 提示框');
+    assert.equal(bQuota.getAttribute('title'), null);
+    assert.equal(pQuota.hidden, true);
+    bQuota.trigger('click', { detail: 1, altKey: false });
+    assert.equal(pQuota.hidden, false, '左键点击顶栏额度入口必须打开下拉详情弹框');
+    bQuota.trigger('click', { detail: 1, altKey: false });
+    assert.equal(pQuota.hidden, true, '再次左键点击应关闭额度弹框');
+    const modeBefore = h.storageMap.get('ag_quota_badge_window_mode') || 'auto';
+    let ctxPrevented = false;
+    bQuota.trigger('contextmenu', {
+      preventDefault() { ctxPrevented = true; },
+      stopPropagation() {},
+      stopImmediatePropagation() {}
+    });
+    assert.equal(ctxPrevented, true, '右键必须拦截默认菜单');
+    assert.equal(pQuota.hidden, true, '右键切换额度窗口不得误开额度弹框');
+    assert.notEqual(h.storageMap.get('ag_quota_badge_window_mode'), modeBefore, '右键必须切换额度窗口显示模式');
+
+    // 4. 输入栏按钮向上展开的弹框必须以 bottom 锚定（top: auto），内容变矮时动态贴紧输入框上方不悬空留白
+    h.sandbox.window.innerHeight = 900;
+    h.sandbox.window.innerWidth = 1400;
+    h.host.getBoundingClientRect = () => ({ left: 900, top: 8, width: 320, height: 28, right: 1220, bottom: 36 });
+    const csbStatus = h.elements.get('csb-group-status');
+    csbStatus.getBoundingClientRect = () => ({ left: 680, top: 840, width: 64, height: 24, right: 744, bottom: 864 });
+    csbStatus.trigger('click');
+    const pTokens = h.elements.get('panel-tokens');
+    assert.equal(pTokens.hidden, false, '点击输入栏运行状态应打开实时请求弹框');
+    assert.equal(pTokens.style.top, 'auto', '向上展开必须设置 top: auto，避免内容缩矮后悬空留大空白');
+    assert.equal(pTokens.style.bottom, '68px', 'bottom 必须精确吸附在点击按钮上方 8px (900 - 840 + 8)');
+
+    // 5. 悬停上下文入口仅弹出单张合并浮框 (#overflow-menu 顶部内嵌 #om-ctx-summary)，悬停额度入口弹出简洁快捷菜单，均不并排弹出独立 #context-tooltip
+    pTokens.hidden = true;
+    const tipEl = h.elements.get('context-tooltip');
+    const omEl = h.elements.get('overflow-menu');
+    const bCtx = h.elements.get('badge');
+    bCtx.trigger('mouseenter');
+    assert.equal(omEl.hidden, false, '悬停上下文入口应打开单张合并浮框 #overflow-menu');
+    assert.equal(h.elements.get('om-ctx-summary').hidden, false, '悬停上下文入口时合并浮框顶部应显示上下文窗口摘要 #om-ctx-summary');
+    assert.equal(tipEl.getAttribute('data-visible'), 'false', '不得同时并排弹出第二个独立 #context-tooltip 浮框');
+    bCtx.trigger('mouseleave');
+    bQuota.trigger('mouseenter');
+    assert.equal(omEl.hidden, false, '悬停顶栏额度入口应打开快捷菜单 #overflow-menu');
+    assert.equal(h.elements.get('om-ctx-summary').hidden, true, '悬停顶栏额度入口时不应强插上下文摘要头');
+    assert.equal(tipEl.getAttribute('data-visible'), 'false', '悬停顶栏额度入口不得同时弹出独立 #context-tooltip');
+    bQuota.trigger('mouseleave');
+
+    // 6. 顶栏状态条总开关 (#chk-show-topbar)：关闭即隐藏顶栏，开启恢复 full 显示
+    const chkTopbar = h.elements.get('chk-show-topbar');
+    assert.equal(chkTopbar.checked, true, '顶栏状态条开关默认应为开启');
+    chkTopbar.checked = false;
+    chkTopbar.trigger('change', { target: chkTopbar });
+    assert.equal(api.getTopbarMode(), 'hidden', '关闭顶栏状态条开关应切换 topbarMode 为 hidden');
+    assert.equal(h.host.getAttribute('data-topbar-hidden'), 'true');
+    chkTopbar.checked = true;
+    chkTopbar.trigger('change', { target: chkTopbar });
+    assert.equal(api.getTopbarMode(), 'full', '重新开启顶栏状态条开关应恢复 topbarMode 为 full');
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
   }
 });

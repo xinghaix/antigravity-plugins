@@ -56,7 +56,7 @@ function resolveLiveHostTargetVersion() {
       if (pkg?.version) return String(pkg.version);
     }
   } catch { }
-  return '2.36.0';
+  return '2.38.0';
 }
 
 const liveBootProxySnapshot = (() => {

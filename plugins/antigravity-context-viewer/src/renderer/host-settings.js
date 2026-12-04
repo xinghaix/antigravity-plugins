@@ -999,6 +999,7 @@ function createHostSettingsController(deps = {}) {
 
     if (typeof initContextSettingsUI === 'function') {
       initContextSettingsUI(uiTarget, {
+        t,
         onChange: (key, value, meta) => {
           if (typeof onNativeSettingChange === 'function') {
             onNativeSettingChange(key, value, meta);

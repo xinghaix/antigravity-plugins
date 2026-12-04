@@ -86,9 +86,19 @@
     try { fn(); } catch { }
   }
   activeDisposers.clear();
-  // 清理此前初始化异常或重复挂载遗留的孤儿宿主容器（含顶层径向宿主），保证页面内永远仅有唯一实例
+  // 清理此前初始化异常、旧版跨版本热重载或重复挂载遗留的孤儿宿主容器（含顶层径向宿主与 v0.9.4+ 冗余入口），保证页面内永远仅有唯一实例
   try {
+    document.documentElement?.removeAttribute?.('data-om-fullpage-active');
     if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll(
+        '#composer-status-bar, #ag-sidebar-insights-btn, #ag-sidebar-account-host, #ag-classic-topbar-strip-host, #ag-session-status-pill-host, #ag-om-session-tabs-host, #ag-om-main-capsule-host, #ag-aux-native-tab-wrap, #ag-account-switch-overlay-host, #ag-composer-glow-layer, #ag-context-insights-page, #ag-profile-home-page, [data-om-main-capsule-host], [data-om-session-tabs], #ag-cm-host-settings-compact-nav, #ag-cm-host-settings-accounts-nav, #ag-cm-host-settings-glow-nav, #ag-cm-host-compact-progress-page, #ag-cm-host-accounts-page, #ag-cm-host-composer-glow-page, [data-ag-hs-compact-nav-wrapper], [data-ag-hs-accounts-nav-wrapper], [data-ag-hs-glow-nav-wrapper]'
+      ).forEach(stale => {
+        try {
+          if (typeof stale.__agForceDispose === 'function') stale.__agForceDispose();
+          if (stale.shadowRoot && typeof stale.shadowRoot.innerHTML === 'string') stale.shadowRoot.innerHTML = '';
+          stale.remove?.();
+        } catch { }
+      });
       document.querySelectorAll('#ag-context-meter, #ag-context-meter-radial-host, #ag-context-meter-modal-host, [data-ag-radial-top-layer], [data-ag-modal-top-layer]').forEach(node => {
         try {
           const isRadialTopNode = node.id === 'ag-context-meter-radial-host'
@@ -171,22 +181,12 @@
     SUBSCRIPTION_TIER_REGION_PRICES,
     resolvePlanSpecKey,
     getPlanTierSpec,
-    getRegionPlanReferencePrice
+    getRegionPlanReferencePrice,
+    computeUnifiedDisplaySpeed,
+    MAX_REASONABLE_TPS
   } = (globalThis.__AGContextMeterCore || {});
   const VALID_DOCK_POSITIONS = ['flow', 'compact', 'aux', 'page'];
   const VALID_QUOTA_WINDOW_MODES = ['auto', '5h', 'weekly', 'both'];
-  const VALID_QUICK_MENU_STYLES = ['floating', 'topbar', 'bottombar', 'classic'];
-  const RADIAL_STAGGER_MS = 34;
-  const RADIAL_R_REST_360 = 56;
-  const RADIAL_R_REST_180 = 92;
-  const RADIAL_BAR_CLEARANCE_PX = 6;
-  const RADIAL_R_FAR_MULTIPLIER = 1.85;
-  const RADIAL_R_CLOSE_MULTIPLIER = 1.75;
-  const RADIAL_BLUR_START_PX = 10;
-  const RADIAL_DRAG_THRESHOLD_PX = 5;
-  const RADIAL_EDGE_MARGIN_PX = 84;
-  const ORB_RING_CIRCUMFERENCE = 122.52;
-  const ORB_CLI_FEEDBACK_MS = 1200;
   const DEFAULT_VIEW_PREFS_KEY = 'ag_default_view_prefs_v1';
   const DEFAULT_VIEW_PREFS_FALLBACK = Object.freeze({
     heatView: 'daily',
@@ -253,6 +253,84 @@
     } catch { return 'inline'; }
   })();
   let composerBarInlineFallback = false;
+  const VALID_AUTO_QUOTA_INTERVAL_MINS = [15, 30, 60];
+  let autoQuotaRefreshEnabled = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_auto_quota_refresh_enabled') : null;
+      return saved === 'true';
+    } catch { return false; }
+  })();
+  let autoQuotaRefreshIntervalMin = (() => {
+    try {
+      const saved = Number(typeof localStorage !== 'undefined' ? localStorage.getItem('ag_auto_quota_refresh_interval_min') : NaN);
+      return VALID_AUTO_QUOTA_INTERVAL_MINS.includes(saved) ? saved : 30;
+    } catch { return 30; }
+  })();
+  let directBackupAccountQuotaQueryEnabled = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_direct_google_api_enabled') : null;
+      return saved === 'true';
+    } catch { return false; }
+  })();
+  const TOPBAR_ITEMS_DEFAULT_ORDER = ['quota', 'context', 'speed', 'tokens', 'cli'];
+  const TOPBAR_ITEMS_DEFAULT_HIDDEN = ['cli'];
+  const COMPOSER_BAR_ITEMS_DEFAULT_ORDER = ['status', 'speed', 'tokens', 'context', 'quota'];
+  const COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN = [];
+
+  function normalizeBarItemsPref(raw, defaultOrder, defaultHidden = []) {
+    const allowed = new Set(defaultOrder);
+    const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+    const order = [];
+    if (src && Array.isArray(src.order)) {
+      for (const item of src.order) {
+        const k = String(item || '').trim();
+        if (allowed.has(k) && !order.includes(k)) order.push(k);
+      }
+    }
+    for (const k of defaultOrder) {
+      if (!order.includes(k)) order.push(k);
+    }
+    const hidden = [];
+    const rawHidden = src && Array.isArray(src.hidden) ? src.hidden : defaultHidden;
+    for (const item of rawHidden) {
+      const k = String(item || '').trim();
+      if (allowed.has(k) && !hidden.includes(k)) hidden.push(k);
+    }
+    return { order, hidden };
+  }
+
+  let topbarItemsConfig = (() => {
+    try {
+      const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
+      const preCfg = pre?.topbarItemsConfig || pre?.uiPreferences?.topbarItemsConfig;
+      if (preCfg && typeof preCfg === 'object') {
+        return normalizeBarItemsPref(preCfg, TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+      }
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_topbar_items_config_v1') : null;
+      if (raw) {
+        return normalizeBarItemsPref(JSON.parse(raw), TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+      }
+      const savedCli = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_ui_show_cli') : null;
+      return normalizeBarItemsPref(null, TOPBAR_ITEMS_DEFAULT_ORDER, savedCli === '1' ? [] : TOPBAR_ITEMS_DEFAULT_HIDDEN);
+    } catch {
+      return normalizeBarItemsPref(null, TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+    }
+  })();
+
+  let composerBarItemsConfig = (() => {
+    try {
+      const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
+      const preCfg = pre?.composerBarItemsConfig || pre?.uiPreferences?.composerBarItemsConfig;
+      if (preCfg && typeof preCfg === 'object') {
+        return normalizeBarItemsPref(preCfg, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+      }
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_composer_bar_items_config_v1') : null;
+      if (raw) {
+        return normalizeBarItemsPref(JSON.parse(raw), COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+      }
+    } catch { }
+    return normalizeBarItemsPref(null, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+  })();
   const quotaExpandedPoolKeys = new Set();
   let lastComputedQuotaView = null;
   let tflCardPinned = false;
@@ -317,72 +395,7 @@
       return VALID_QUOTA_WINDOW_MODES.includes(saved) ? saved : 'auto';
     } catch { return 'auto'; }
   })();
-  // 旧 4 选 1 单选仅作为迁移输入保留，运行期真实状态由 3 个独立布尔开关承载
-  let legacyQuickMenuStyle = (() => {
-    try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_quick_menu_style') : null;
-      if (saved === 'orb') return 'floating';
-      return VALID_QUICK_MENU_STYLES.includes(saved) ? saved : 'classic';
-    } catch { return 'classic'; }
-  })();
-  const readRadialSwitchPref = (key, legacyStyle, list) => {
-    try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-      if (saved === 'true') return true;
-      if (saved === 'false') return false;
-    } catch { }
-    return list.includes(legacyStyle);
-  };
-  let radialTopbarEnabled = readRadialSwitchPref('ag_radial_topbar_enabled', legacyQuickMenuStyle, ['topbar']);
-  let radialBottombarEnabled = readRadialSwitchPref('ag_radial_bottombar_enabled', legacyQuickMenuStyle, ['bottombar']);
-  let radialOrbHidden = (() => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const savedOrb = localStorage.getItem('ag_radial_orb_enabled');
-        if (savedOrb === 'false') return true;
-        if (savedOrb === 'true') return false;
-        if (localStorage.getItem('ag_radial_orb_hidden') === 'true') return true;
-      }
-    } catch { }
-    return legacyQuickMenuStyle !== 'floating';
-  })();
-  let radialOrbEnabled = !radialOrbHidden;
-  const deriveLegacyQuickMenuStyle = () => radialOrbEnabled
-    ? 'floating'
-    : (radialTopbarEnabled ? 'topbar' : (radialBottombarEnabled ? 'bottombar' : 'classic'));
-  let quickMenuStyle = deriveLegacyQuickMenuStyle();
-  let radialOrbPos = (() => {
-    try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_radial_orb_pos') : null;
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (parsed && Number.isFinite(Number(parsed.x)) && Number.isFinite(Number(parsed.y))) {
-        return { x: Math.round(Number(parsed.x)), y: Math.round(Number(parsed.y)) };
-      }
-    } catch { }
-    return null;
-  })();
   const IS_SIDECAR_EMBED = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
-  const RADIAL_TOP_HOST_ID = 'ag-context-meter-radial-host';
-  const RADIAL_TOP_Z_INDEX = '2147483000';
-  const RADIAL_SYNC_ATTRS = new Set([
-    'data-theme',
-    'data-panel-tone',
-    'data-occupancy',
-    'data-marketplace-active',
-    'data-quick-menu-style',
-    'data-compacting'
-  ]);
-  const RADIAL_TOP_NODE_IDS = new Set([
-    'ctx-radial-orb',
-    'ctx-radial-layer',
-    'ctx-radial-center-close',
-    'ctx-orb-ring-fill',
-    'ctx-orb-pct'
-  ]);
-  let radialHost = null;
-  let radialShadow = null;
-  let radialDisposed = false;
 
   const host = document.createElement('div');
   host.id = 'ag-context-meter';
@@ -392,46 +405,6 @@
   host.setAttribute('data-panel-dock-mode', panelDockMode);
   if (!IS_SIDECAR_EMBED && topbarMode === 'hidden') host.setAttribute('data-topbar-hidden', 'true');
   host.setAttribute('data-window-active', 'true');
-
-  function syncRadialHostAttributes() {
-    if (radialDisposed || !radialHost) return;
-    for (const attrName of RADIAL_SYNC_ATTRS) {
-      const val = host.getAttribute?.(attrName);
-      if (val !== null && val !== undefined) radialHost.setAttribute?.(attrName, val);
-      else radialHost.removeAttribute?.(attrName);
-    }
-  }
-
-  function disposeRadialTopLayer() {
-    radialDisposed = true;
-    try {
-      if (radialShadow && typeof radialShadow.innerHTML === 'string') {
-        radialShadow.innerHTML = '';
-      }
-    } catch { }
-    try { radialHost?.remove?.(); } catch { }
-    radialHost = null;
-    radialShadow = null;
-  }
-
-  if (typeof host.setAttribute === 'function') {
-    const origSetAttr = host.setAttribute.bind(host);
-    host.setAttribute = (name, value) => {
-      origSetAttr(name, value);
-      if (radialHost && RADIAL_SYNC_ATTRS.has(name)) {
-        radialHost.setAttribute?.(name, value);
-      }
-    };
-  }
-  if (typeof host.removeAttribute === 'function') {
-    const origRemoveAttr = host.removeAttribute.bind(host);
-    host.removeAttribute = (name) => {
-      origRemoveAttr(name);
-      if (radialHost && RADIAL_SYNC_ATTRS.has(name)) {
-        radialHost.removeAttribute?.(name);
-      }
-    };
-  }
 
   const shadow = host.attachShadow({ mode: 'open' });
   // 防止点击插件顶栏、额度/上下文/速度/用量入口或右栏面板时抢走宿主分屏窗格焦点并跳回左窗格（PR #79）
@@ -489,132 +462,13 @@
     || document.documentElement;
   initialMountParent.appendChild(host);
 
-  function extractRadialTopLayerCss() {
-    let fullCss = '';
-    try {
-      fullCss = shadow.querySelector?.('style')?.textContent || '';
-    } catch { }
-    if (!fullCss && typeof shadow.innerHTML === 'string') {
-      const m = shadow.innerHTML.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
-      if (m) fullCss = m[1];
-    }
-    const startMarker = '/* @RADIAL_TOP_LAYER_CSS_START */';
-    const endMarker = '/* @RADIAL_TOP_LAYER_CSS_END */';
-    const startIdx = fullCss.indexOf(startMarker);
-    const endIdx = fullCss.indexOf(endMarker);
-    const bodyCss = (startIdx >= 0 && endIdx > startIdx)
-      ? fullCss.slice(startIdx, endIdx + endMarker.length)
-      : fullCss;
-    return `
-      :host {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        display: block !important;
-        width: 0 !important;
-        height: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border: 0 !important;
-        background: transparent !important;
-        overflow: visible !important;
-        pointer-events: none !important;
-        z-index: ${RADIAL_TOP_Z_INDEX} !important;
-        font: 12px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
-        --ag-ring-warn: #f59e0b;
-        --ag-ring-danger: #ef4444;
-      }
-      :host([data-marketplace-active="true"]) #ctx-radial-orb,
-      :host([data-marketplace-active="true"]) #ctx-radial-layer {
-        display: none !important;
-        visibility: hidden !important;
-        pointer-events: none !important;
-      }
-      ${bodyCss}
-    `;
-  }
-
-  function ensureRadialHostAtBodyEnd() {
-    if (IS_SIDECAR_EMBED) return false;
-    if (radialDisposed || !radialHost) return false;
-    if (globalThis.__AGContextMeterActiveHost && globalThis.__AGContextMeterActiveHost !== host) return false;
-    const topParent = document.body || document.documentElement;
-    if (!topParent || typeof topParent.appendChild !== 'function') return false;
-    try {
-      if (typeof document.querySelectorAll === 'function') {
-        document.querySelectorAll('#ag-context-meter-radial-host, [data-ag-radial-top-layer]').forEach(extra => {
-          if (!extra || extra === radialHost) return;
-          try {
-            if (typeof extra.__agForceDispose === 'function') extra.__agForceDispose();
-            if (extra.shadowRoot && typeof extra.shadowRoot.innerHTML === 'string') extra.shadowRoot.innerHTML = '';
-            extra.remove?.();
-          } catch { }
-        });
-      }
-    } catch { }
-    const currentLast = topParent.lastElementChild ?? (Array.isArray(topParent.children) ? topParent.children[topParent.children.length - 1] : null);
-    if (radialHost.parentElement !== topParent || currentLast !== radialHost) {
-      topParent.appendChild(radialHost);
-      return true;
-    }
-    return false;
-  }
-
-  // 将悬浮圆球与径向菜单抽离到 document.body 末尾独立顶层容器，避免被宿主侧栏/辅助栏/浏览器层叠上下文遮挡
-  (() => {
-    try {
-      if (IS_SIDECAR_EMBED) return;
-      const topParent = document.body || document.documentElement;
-      if (!topParent || typeof topParent.appendChild !== 'function' || typeof document.createElement !== 'function') return;
-      if (typeof shadow.appendChild !== 'function' || typeof shadow.querySelector !== 'function') return;
-      const orbNode = shadow.getElementById?.('ctx-radial-orb');
-      const layerNode = shadow.getElementById?.('ctx-radial-layer');
-      if (!orbNode || !layerNode) return;
-      const candidate = document.createElement('div');
-      if (!candidate || typeof candidate.attachShadow !== 'function') return;
-      const candidateShadow = candidate.attachShadow({ mode: 'open' });
-      if (!candidateShadow || candidateShadow === shadow) return;
-
-      radialHost = candidate;
-      radialShadow = candidateShadow;
-      radialHost.id = RADIAL_TOP_HOST_ID;
-      radialHost.setAttribute?.('data-ag-radial-top-layer', 'true');
-      if (radialHost.style) {
-        radialHost.style.cssText = `position:fixed!important;top:0!important;left:0!important;width:0!important;height:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;overflow:visible!important;pointer-events:none!important;z-index:${RADIAL_TOP_Z_INDEX}!important;`;
-      }
-      const styleEl = document.createElement('style');
-      if (styleEl) {
-        styleEl.textContent = extractRadialTopLayerCss();
-        radialShadow.appendChild?.(styleEl);
-      }
-      for (const node of [orbNode, layerNode]) {
-        const prevParent = node.parentElement;
-        if (prevParent && prevParent !== radialShadow && Array.isArray(prevParent.children)) {
-          const idx = prevParent.children.indexOf(node);
-          if (idx >= 0) prevParent.children.splice(idx, 1);
-        }
-        radialShadow.appendChild?.(node);
-      }
-      bindShadowFocusGuard(radialShadow);
-      radialHost.__agForceDispose = disposeRadialTopLayer;
-      activeDisposers.add(disposeRadialTopLayer);
-      topParent.appendChild(radialHost);
-      syncRadialHostAttributes();
-    } catch {
-      radialHost = null;
-      radialShadow = null;
-    }
-  })();
-
   let hostSettingsCtrl = null;
   const MODAL_TOP_HOST_ID = 'ag-context-meter-modal-host';
   let modalTopHost = null;
   let modalTopShadow = null;
   const composerSummary = shadow.getElementById('composer-status-bar');
-  const isRadialTopLayerId = id => RADIAL_TOP_NODE_IDS.has(id) || id.startsWith('radial-slot-') || id.startsWith('radial-item-');
   const getPluginSearchRoots = () => {
     const roots = [shadow];
-    if (radialShadow && !roots.includes(radialShadow)) roots.push(radialShadow);
     if (modalTopShadow && !roots.includes(modalTopShadow)) roots.push(modalTopShadow);
     const hsRoot = hostSettingsCtrl?.getPageRoot?.();
     if (hsRoot && !roots.includes(hsRoot)) roots.push(hsRoot);
@@ -646,10 +500,6 @@
   const el = id => {
     if (id === 'composer-status-bar') return composerSummary;
     if (id.startsWith('csb-') || id.startsWith('tfl-') || id === 'token-five-line-card') return shadow.getElementById(id) || composerSummary?.querySelector?.('#' + id) || null;
-    if (isRadialTopLayerId(id) && radialShadow) {
-      const topNode = radialShadow.getElementById?.(id);
-      if (topNode) return topNode;
-    }
     let node = shadow.getElementById(id);
     if (!node && hostSettingsCtrl && typeof hostSettingsCtrl.findElementById === 'function') {
       node = hostSettingsCtrl.findElementById(id);
@@ -748,9 +598,6 @@
     collabSelectedAgent: null, collabSelectedReceiptId: null,
     csiSelectedDate: null, csiWorkspaceFilter: 'all', csiSearchQuery: '', csiSortBy: 'recent',
     forcedPanelWidthForTest: null,
-    radialMenuOpen: false, radialClosing: false, radialAnchorMode: 'floating', radialCloseTimer: null, radialAlignTimer: null,
-    orbLinkedPanel: null, orbCliFeedbackUntil: 0, orbCliFeedbackTimer: null, orbSwapAnimTimer: null,
-    orbLastSnapshotKey: '', orbOverrideForTest: null,
     lastTimelineFetchAt: 0, lastTimelineCallSig: '', callRenderTimer: null,
     callEnterAnimTimer: null,
     speedBreakdownOpen: false, livePendingRequest: null, liveWaitTickTimer: null,
@@ -1280,12 +1127,12 @@
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-6';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-7';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.3-6';
+      : 'v0.9.3-7';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -1516,17 +1363,12 @@
   };
   const earlyForceDispose = () => {
     state.disposed = true;
-    radialDisposed = true;
     for (const controller of state.controllers) {
       try { controller.abort(); } catch { }
     }
     if (layoutRaf && typeof cancelAnimationFrame === 'function') {
       try { cancelAnimationFrame(layoutRaf); } catch { }
       layoutRaf = 0;
-    }
-    if (state.radialAlignTimer) {
-      try { clearTimeout(state.radialAlignTimer); } catch { }
-      state.radialAlignTimer = null;
     }
     while (earlyDisposeHooks.length) {
       const hook = earlyDisposeHooks.pop();
@@ -1539,12 +1381,10 @@
       globalThis.__AGContextMeterActiveHost = null;
     }
     activeDisposers.delete(earlyForceDispose);
-    disposeRadialTopLayer();
     try { host.remove?.(); } catch { }
   };
   globalThis.__AGContextMeterActiveHost = host;
   host.__agForceDispose = earlyForceDispose;
-  if (radialHost) radialHost.__agForceDispose = earlyForceDispose;
   activeDisposers.add(earlyForceDispose);
 
   function findHostTitlebar() {
@@ -1986,13 +1826,12 @@
         host.setAttribute('data-marketplace-active', 'true');
         if (typeof clearBadgeLongPress === 'function') clearBadgeLongPress();
         if (typeof cancelClosePanelPicker === 'function') cancelClosePanelPicker();
-        if (typeof closeRadialMenu === 'function') closeRadialMenu(true);
         state.tooltipOpen = false;
-        for (const id of ['panel', 'panel-tokens', 'panel-quota', 'overflow-menu', 'ctx-radial-orb', 'ctx-radial-layer', 'token-five-line-card', 'dock-aux-context-bar', 'composer-status-bar']) {
+        for (const id of ['panel', 'panel-tokens', 'panel-quota', 'overflow-menu', 'token-five-line-card', 'dock-aux-context-bar', 'composer-status-bar']) {
           const node = el(id);
           if (node) {
             node.hidden = true;
-            if (node.style && (id === 'token-five-line-card' || id === 'overflow-menu' || id === 'ctx-radial-orb' || id === 'ctx-radial-layer')) {
+            if (node.style && (id === 'token-five-line-card' || id === 'overflow-menu')) {
               node.style.display = 'none';
               node.style.pointerEvents = 'none';
             }
@@ -2023,17 +1862,6 @@
             ovMenu.style.pointerEvents = '';
           }
           ensureComposerStatusBarMounted({ marketplaceActive: false });
-          const orbEl = el('ctx-radial-orb');
-          if (orbEl && orbEl.style) {
-            orbEl.style.display = '';
-            orbEl.style.pointerEvents = '';
-          }
-          const radialEl = el('ctx-radial-layer');
-          if (radialEl && radialEl.style) {
-            radialEl.style.display = '';
-            radialEl.style.pointerEvents = '';
-          }
-          if (typeof syncRadialOrbVisibility === 'function') syncRadialOrbVisibility();
           if (typeof syncAuxContextBar === 'function') syncAuxContextBar();
         }
       }
@@ -2359,7 +2187,11 @@
   }
 
   function syncDockPositionUi() {
-    // 1. 顶栏入口形态分段器
+    // 1. 顶栏状态条总开关（细分显示与排序交由下方可视化区块编辑器控制）
+    const chkShowTopbar = el('chk-show-topbar');
+    if (chkShowTopbar) {
+      chkShowTopbar.checked = topbarMode !== 'hidden';
+    }
     const topbarSeg = el('topbar-mode-segmented');
     if (topbarSeg) {
       for (const btn of Array.from(topbarSeg.children || [])) {
@@ -2445,7 +2277,6 @@
     if (wakeBtn) {
       wakeBtn.hidden = IS_SIDECAR_EMBED || !(isTopbarHidden || topbarMode === 'hidden');
     }
-    syncQuickMenuStyleUi();
     syncAuxContextBar();
     syncDockCollapsedTopbar();
     const fbActions = el('dock-fallback-actions');
@@ -2998,7 +2829,7 @@
     }
   }
 
-  const CSB_HOST_STYLE_REV = 'csb-inline-v3';
+  const CSB_HOST_STYLE_REV = 'csb-inline-v4';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
@@ -3120,37 +2951,6 @@
           color: currentColor !important;
           transition: opacity 180ms ease, transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1) !important;
         }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] {
-          width: 22px !important;
-          min-width: 22px !important;
-          height: 22px !important;
-          padding: 0 !important;
-          gap: 0 !important;
-          border-radius: 50% !important;
-          background-color: var(--accent, rgba(128, 128, 128, 0.18)) !important;
-          color: var(--foreground, currentColor) !important;
-          transition: width 180ms ease, min-width 180ms ease, height 180ms ease, padding 180ms ease, gap 180ms ease, border-radius 180ms ease, background-color 180ms ease, color 180ms ease !important;
-        }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] .csb-ring-morph-wrap {
-          margin-right: 0 !important;
-        }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] #csb-context-text,
-        #composer-status-bar #csb-group-context[data-radial-open="true"] .csb-text {
-          max-width: 0 !important;
-          opacity: 0 !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          overflow: hidden !important;
-          pointer-events: none !important;
-        }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] .csb-ring-svg {
-          opacity: 0 !important;
-          transform: scale(0.55) rotate(45deg) !important;
-        }
-        #composer-status-bar #csb-group-context[data-radial-open="true"] .csb-ring-close-svg {
-          opacity: 1 !important;
-          transform: rotate(45deg) scale(1) !important;
-        }
         #composer-status-bar .csb-ring-svg {
           width: 13px !important;
           height: 13px !important;
@@ -3224,17 +3024,19 @@
           font-variant-numeric: tabular-nums !important;
         }
         #composer-status-bar .csb-runtime-pill {
-          order: -10 !important;
           flex-shrink: 0 !important;
           gap: 5px !important;
           cursor: pointer !important;
         }
         #composer-status-bar[data-csb-width="tight"] .csb-runtime-pill {
           display: inline-flex !important;
-          order: -10 !important;
           flex-shrink: 0 !important;
           max-width: none !important;
           overflow: visible !important;
+        }
+        #composer-status-bar [data-ag-user-hidden="true"],
+        #composer-status-bar[data-csb-width="tight"] [data-ag-user-hidden="true"] {
+          display: none !important;
         }
         #composer-status-bar[data-csb-width="tight"] #csb-runtime-text {
           max-width: none !important;
@@ -3434,14 +3236,22 @@
     try {
       const csbBar = el('composer-status-bar');
       if (!csbBar) return;
+      if (typeof document.querySelectorAll === 'function') {
+        try {
+          document.querySelectorAll('#composer-status-bar').forEach(dup => {
+            if (dup && dup !== csbBar) dup.remove?.();
+          });
+        } catch { }
+      }
       const marketplaceActive = typeof opts === 'boolean'
         ? opts
         : (typeof opts?.marketplaceActive === 'boolean' ? opts.marketplaceActive : isHostMarketplaceActive());
-      if (marketplaceActive || (!showComposerQuotaSummary && !radialBottombarEnabled)) {
+      if (marketplaceActive || !showComposerQuotaSummary || composerBarItemsConfig.hidden.length >= COMPOSER_BAR_ITEMS_DEFAULT_ORDER.length) {
         csbBar.hidden = true;
         return;
       }
       ensureComposerStatusBarStyles();
+      applyComposerBarItemsLayout();
 
       const CSB_INLINE_DROP_PX = 350;
       const CSB_INLINE_RECOVER_PX = 375;
@@ -4052,8 +3862,137 @@
     try {
       host.setAttribute('data-cli-visible', showCliButton ? 'true' : 'false');
     } catch { }
+    if (topbarItemsConfig && Array.isArray(topbarItemsConfig.hidden)) {
+      const nextHidden = topbarItemsConfig.hidden.filter(k => k !== 'cli');
+      if (!showCliButton) nextHidden.push('cli');
+      topbarItemsConfig = { order: topbarItemsConfig.order.slice(), hidden: nextHidden };
+      if (badgeCli) {
+        if (showCliButton) badgeCli.removeAttribute?.('data-ag-user-hidden');
+        else badgeCli.setAttribute?.('data-ag-user-hidden', 'true');
+      }
+      try { if (typeof syncBarEditorsUi === 'function') syncBarEditorsUi(); } catch { }
+    }
     if (syncLayout) scheduleLayoutSync();
   }
+
+  function applyTopbarItemsLayout() {
+    const idMap = {
+      quota: 'badge-quota',
+      context: 'badge',
+      speed: 'badge-speed',
+      tokens: 'badge-tokens',
+      cli: 'badge-cli'
+    };
+    const cfg = normalizeBarItemsPref(topbarItemsConfig, TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+    topbarItemsConfig = cfg;
+    const hiddenSet = new Set(cfg.hidden);
+    let visibleCount = 0;
+    cfg.order.forEach((key, idx) => {
+      const node = el(idMap[key]);
+      if (!node) return;
+      if (node.style) node.style.order = String(idx);
+      const isHidden = hiddenSet.has(key);
+      if (isHidden) {
+        node.setAttribute?.('data-ag-user-hidden', 'true');
+      } else {
+        node.removeAttribute?.('data-ag-user-hidden');
+        visibleCount++;
+      }
+    });
+    for (const trailingId of ['badge-overflow', 'badge-dock-wake', 'btn-dock-page-back']) {
+      const tn = el(trailingId);
+      if (tn && tn.style) tn.style.order = '99';
+    }
+    const wantCli = !hiddenSet.has('cli');
+    if (wantCli !== showCliButton) {
+      applyCliButtonVisibility(wantCli, false);
+    }
+    try {
+      if (visibleCount === 0) host.setAttribute?.('data-topbar-all-items-hidden', 'true');
+      else host.removeAttribute?.('data-topbar-all-items-hidden');
+    } catch { }
+  }
+
+  function applyComposerBarItemsLayout() {
+    const idMap = {
+      status: 'csb-group-status',
+      speed: 'csb-group-speed',
+      tokens: 'csb-group-tokens',
+      context: 'csb-group-context',
+      quota: 'csb-group-quota'
+    };
+    const cfg = normalizeBarItemsPref(composerBarItemsConfig, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    composerBarItemsConfig = cfg;
+    const hiddenSet = new Set(cfg.hidden);
+    cfg.order.forEach((key, idx) => {
+      const node = el(idMap[key]);
+      if (!node) return;
+      if (node.style) {
+        if (typeof node.style.setProperty === 'function') {
+          node.style.setProperty('order', String(idx), 'important');
+        } else {
+          node.style.order = String(idx);
+        }
+      }
+      if (hiddenSet.has(key)) {
+        node.setAttribute?.('data-ag-user-hidden', 'true');
+      } else {
+        node.removeAttribute?.('data-ag-user-hidden');
+      }
+    });
+  }
+
+  function syncBarEditorsUi() {
+    if (typeof renderBarItemsEditor !== 'function') return;
+    const topEl = el('popover-bar-editor-topbar');
+    if (topEl) renderBarItemsEditor(topEl, 'topbar', topbarItemsConfig, { t });
+    const csbEl = el('popover-bar-editor-composer');
+    if (csbEl) renderBarItemsEditor(csbEl, 'composer', composerBarItemsConfig, { t });
+  }
+
+  function setTopbarItemsConfig(nextRaw, opts = {}) {
+    const clean = normalizeBarItemsPref(nextRaw, TOPBAR_ITEMS_DEFAULT_ORDER, TOPBAR_ITEMS_DEFAULT_HIDDEN);
+    topbarItemsConfig = clean;
+    const nextShowCli = !clean.hidden.includes('cli');
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ag_topbar_items_config_v1', JSON.stringify(clean));
+        localStorage.setItem('ag_ui_show_cli', nextShowCli ? '1' : '0');
+      }
+    } catch { }
+    applyTopbarItemsLayout();
+    syncBarEditorsUi();
+    scheduleLayoutSync();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ topbarItemsConfig: clean, showCliButton: nextShowCli });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return clean;
+  }
+
+  function setComposerBarItemsConfig(nextRaw, opts = {}) {
+    const clean = normalizeBarItemsPref(nextRaw, COMPOSER_BAR_ITEMS_DEFAULT_ORDER, COMPOSER_BAR_ITEMS_DEFAULT_HIDDEN);
+    composerBarItemsConfig = clean;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ag_composer_bar_items_config_v1', JSON.stringify(clean));
+      }
+    } catch { }
+    applyComposerBarItemsLayout();
+    ensureComposerStatusBarMounted();
+    syncComposerStatusBarWidth();
+    syncBarEditorsUi();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ composerBarItemsConfig: clean });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return clean;
+  }
+
+  applyTopbarItemsLayout();
+  applyComposerBarItemsLayout();
 
   try {
     const preSettings = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
@@ -4070,16 +4009,18 @@
   applyCliButtonVisibility(showCliButton, false);
 
   // 定位上下文悬停气泡：空间足够时优先在圆环上方，顶部空间不足时自动翻转至下方，左右防裁切
-  function positionContextTooltip() {
+  let activeContextTooltipAnchorId = 'badge';
+  function positionContextTooltip(anchorId = null) {
     const tip = el('context-tooltip');
-    const badge = el('badge');
+    const targetId = anchorId || activeContextTooltipAnchorId || 'badge';
+    const badge = el(targetId) || el('badge');
     if (!tip || !badge || !badge.getBoundingClientRect) return;
     try {
       const bRect = badge.getBoundingClientRect();
       if (bRect.width === 0 && bRect.height === 0) return;
-      const tRect = tip.getBoundingClientRect ? tip.getBoundingClientRect() : { width: 190, height: 66 };
-      const tipW = tRect.width || 190;
-      const tipH = tRect.height || 66;
+      const tRect = tip.getBoundingClientRect ? tip.getBoundingClientRect() : { width: 280, height: 120 };
+      const tipW = tRect.width || 280;
+      const tipH = tRect.height || 120;
       const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280;
       const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
       const gap = 7;
@@ -4114,13 +4055,14 @@
     } catch { }
   }
 
-  function showContextTooltip() {
+  function showContextTooltip(anchorId = 'badge') {
     if (enforceMarketplaceAvoidance()) return;
     const tip = el('context-tooltip');
     if (!tip || isAnyPanelOpen()) return;
+    activeContextTooltipAnchorId = anchorId || 'badge';
     state.tooltipOpen = true;
     tip.setAttribute('data-visible', 'true');
-    positionContextTooltip();
+    positionContextTooltip(activeContextTooltipAnchorId);
   }
 
   function hideContextTooltip() {
@@ -4173,13 +4115,14 @@
       const navRight = getLeftProjectSidebarRight(vw);
       const minLeft = navRight > 0 ? Math.max(12, navRight + 12) : 12;
 
-      const placePanel = (panelEl, targetW, anchorBtn) => {
+      const placePanel = (panelEl, targetW, anchorBtn, anchorIdHint = '') => {
         if (!panelEl) return;
         const effectiveDock = host.getAttribute?.('data-dock') || 'fixed';
         if ((effectiveDock === 'aux' || effectiveDock === 'page') && panelEl.id !== 'overflow-menu') {
           panelEl.setAttribute?.('data-panel-docked', 'true');
           panelEl.style.position = 'static';
           panelEl.style.top = '';
+          panelEl.style.bottom = '';
           panelEl.style.left = '';
           panelEl.style.right = '';
           panelEl.style.maxWidth = '100%';
@@ -4189,8 +4132,13 @@
         }
         panelEl.removeAttribute?.('data-panel-docked');
         panelEl.style.position = '';
-        const isCsbAnchor = Boolean(anchorBtn?.id?.startsWith?.('csb-'));
-        const anchorRect = anchorBtn && anchorBtn.getBoundingClientRect ? anchorBtn.getBoundingClientRect() : null;
+        const resolvedAnchorId = anchorIdHint || anchorBtn?.id || '';
+        const isCsbAnchor = Boolean(resolvedAnchorId.startsWith('csb-'));
+        let anchorRect = anchorBtn && anchorBtn.getBoundingClientRect ? anchorBtn.getBoundingClientRect() : null;
+        if (isCsbAnchor && (!anchorRect || (anchorRect.width === 0 && anchorRect.height === 0))) {
+          const csbRect = el('composer-status-bar')?.getBoundingClientRect?.();
+          if (csbRect && (csbRect.width > 0 || csbRect.height > 0)) anchorRect = csbRect;
+        }
         const bRect = (anchorRect && anchorBtn !== host && (isCsbAnchor || anchorRect.right > hRect.left))
           ? anchorRect
           : hRect;
@@ -4200,8 +4148,11 @@
           ? Boolean(bRect.bottom > vh * 0.62)
           : (isCsbAnchor && bRect.bottom > vh * 0.52);
         const top = openAbove
-          ? snapToDevicePixel(Math.max(40, bRect.top - (isPickerMenu ? 210 : Math.max(220, Math.min(540, bRect.top - 52))) - 8))
+          ? null
           : snapToDevicePixel(Math.max(36, Math.min(vh - 120, (bRect.bottom || hRect.bottom) + 6)));
+        const bottomPx = openAbove
+          ? snapToDevicePixel(Math.max(12, vh - bRect.top + 8))
+          : null;
         const isCompact = panelEl.classList?.contains?.('cost-compact-view') || panelEl.getAttribute?.('class')?.includes?.('cost-compact-view');
         const isWideRequests = panelEl.classList?.contains?.('requests-wide-view') || panelEl.getAttribute?.('class')?.includes?.('requests-wide-view');
         const effW = isCompact ? 400 : (isWideRequests ? 1040 : targetW);
@@ -4209,33 +4160,41 @@
         const maxAvailW = Math.max(260, vw - minLeft - 12);
         const finalW = Math.min(effW, maxAvailW);
 
-        // 核心锚点：右侧精确对齐到触发按钮右边缘，并按当前 DPI 物理像素网格对齐
-        let left = snapToDevicePixel(bRect.right - finalW);
+        // 顶栏触发右边缘对齐按钮；输入栏触发居中吸附在被点击按钮正上方，并夹紧至安全可视区
+        let left = isCsbAnchor
+          ? snapToDevicePixel(bRect.left + (bRect.width || 0) / 2 - finalW / 2)
+          : snapToDevicePixel(bRect.right - finalW);
         left = Math.min(left, snapToDevicePixel(vw - finalW - 12));
         left = Math.max(snapToDevicePixel(minLeft), left);
 
         const maxWidthPx = Math.max(260, vw - left - 12);
         const maxHeightPx = openAbove
-          ? Math.max(220, Math.min(540, bRect.top - top - 8))
+          ? Math.max(220, Math.min(540, bRect.top - 48))
           : Math.max(160, vh - top - 16);
         const anchorKey = anchorBtn?.id || '';
-        const geomKey = `${anchorKey}|${top}|${left}|${maxWidthPx}|${maxHeightPx}|${isCompact ? 1 : 0}|${openAbove ? 1 : 0}|${dpr}`;
+        const geomKey = `${anchorKey}|${openAbove ? 'b' + bottomPx : 't' + top}|${left}|${maxWidthPx}|${maxHeightPx}|${isCompact ? 1 : 0}|${openAbove ? 1 : 0}|${dpr}`;
         if (panelEl._lastPlacedGeomKey === geomKey) return;
         panelEl._lastPlacedGeomKey = geomKey;
 
-        panelEl.style.top = `${top}px`;
+        if (openAbove) {
+          panelEl.style.top = 'auto';
+          panelEl.style.bottom = `${bottomPx}px`;
+        } else {
+          panelEl.style.top = `${top}px`;
+          panelEl.style.bottom = 'auto';
+        }
         panelEl.style.left = `${left}px`;
         panelEl.style.right = 'auto';
         panelEl.style.maxWidth = `${maxWidthPx}px`;
         panelEl.style.maxHeight = `${maxHeightPx}px`;
-        panelEl.style.transformOrigin = openAbove ? 'bottom right' : 'top right';
+        panelEl.style.transformOrigin = openAbove ? (isCsbAnchor ? 'bottom center' : 'bottom right') : 'top right';
         if (isPickerMenu) panelEl.setAttribute?.('data-placement', openAbove ? 'top' : 'bottom');
       };
 
-      placePanel(el('panel'), 472, el(activeContextAnchorId) || el('badge'));
-      placePanel(el('panel-quota'), 460, el(activeQuotaAnchorId) || el('badge-quota'));
-      placePanel(el('panel-tokens'), 730, el(activeTokensAnchorId) || el('badge-tokens'));
-      placePanel(el('overflow-menu'), 220, el(activePickerAnchorId || 'badge-overflow') || el('badge-overflow'));
+      placePanel(el('panel'), 472, el(activeContextAnchorId) || el('badge'), activeContextAnchorId || 'badge');
+      placePanel(el('panel-quota'), 460, el(activeQuotaAnchorId) || el('badge-quota'), activeQuotaAnchorId || 'badge-quota');
+      placePanel(el('panel-tokens'), 730, el(activeTokensAnchorId) || el('badge-tokens'), activeTokensAnchorId || 'badge-tokens');
+      placePanel(el('overflow-menu'), activePickerAnchorId === 'badge' ? 256 : 220, el(activePickerAnchorId || 'badge-overflow') || el('badge-overflow'), activePickerAnchorId || 'badge-overflow');
       positionColorPickerPopover();
       if (typeof syncContextPanelContainerWidthTier === 'function') syncContextPanelContainerWidthTier();
       positionCockpitWidgetManagerPopover();
@@ -4733,13 +4692,9 @@
       hidePopover();
       syncHostStackingElevation(false);
     }
-    if (target === 'none') {
-      state.orbLinkedPanel = null;
-    }
     syncDockedPanelsAttribute();
     syncPanelPickerActiveState();
     syncDockCollapsedTopbar();
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
     if (IS_SIDECAR_EMBED && (target === 'context' || target === 'quota' || target === 'tokens')) {
       try {
         if (typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
@@ -4830,10 +4785,8 @@
 
   function openPanelPicker(anchorId = 'badge-overflow', opts = null) {
     if (enforceMarketplaceAvoidance()) return;
-    if (opts?.viaHover && (state.radialMenuOpen || state.radialClosing)) return;
-    if (opts?.viaHover && anchorId === 'badge' && radialTopbarEnabled) return;
-    if (state.radialMenuOpen || state.radialClosing) closeRadialMenu(true);
     cancelClosePanelPicker();
+    hideContextTooltip();
     const pOverflow = el('overflow-menu');
     if (!pOverflow) return;
     if (anchorId) activePickerAnchorId = anchorId;
@@ -4842,12 +4795,13 @@
     } else {
       lastPickerHoverOpen = { anchorId: '', ts: 0 };
     }
+    const omCtxSummary = el('om-ctx-summary');
+    if (omCtxSummary) omCtxSummary.hidden = activePickerAnchorId !== 'badge';
+    pOverflow.setAttribute?.('data-anchor', activePickerAnchorId);
     syncOverflowMenuMetrics?.();
-    syncRadialOrbHiddenUi?.();
     syncPanelPickerActiveState();
     positionFloatingPanels();
     pOverflow.hidden = false;
-    pOverflow.setAttribute?.('data-anchor', activePickerAnchorId);
     el('badge-overflow')?.setAttribute('aria-expanded', activePickerAnchorId === 'badge-overflow' ? 'true' : 'false');
     for (const tid of ['badge-quota', 'badge', 'badge-overflow', 'badge-dock-wake']) {
       const btn = el(tid);
@@ -5023,1076 +4977,15 @@
     closePanelPicker();
   }
 
-  // =========================================================================
-  // 模块 1B: 上下文圆环 · 外向内虚化汇聚径向菜单 (floating / topbar / bottombar / classic)
-  // =========================================================================
-  const RADIAL_TARGETS = ['context', 'quota', 'tokens', 'speed', 'requests', 'cli'];
-
-  function getViewportSizeSafe() {
-    const w = typeof window !== 'undefined' && Number.isFinite(Number(window.innerWidth)) && window.innerWidth > 0
-      ? Number(window.innerWidth)
-      : 1280;
-    const h = typeof window !== 'undefined' && Number.isFinite(Number(window.innerHeight)) && window.innerHeight > 0
-      ? Number(window.innerHeight)
-      : 800;
-    return { width: w, height: h };
-  }
-
-  function clampOrbPosition(pos, vw, vh) {
-    const orbW = 46;
-    const margin = 12;
-    const minX = margin;
-    const minY = margin;
-    const maxX = Math.max(minX, vw - orbW - margin);
-    const maxY = Math.max(minY, vh - orbW - margin);
-    if (!pos || !Number.isFinite(Number(pos.x)) || !Number.isFinite(Number(pos.y))) {
-      return {
-        x: Math.round(Math.max(minX, Math.min(maxX, vw - 68))),
-        y: Math.round(Math.max(minY, Math.min(maxY, vh * 0.62)))
-      };
-    }
-    return {
-      x: Math.round(Math.max(minX, Math.min(maxX, Number(pos.x)))),
-      y: Math.round(Math.max(minY, Math.min(maxY, Number(pos.y))))
-    };
-  }
-
-  function applyOrbPositionToDom() {
-    const orb = el('ctx-radial-orb');
-    if (!orb || !orb.style) return;
-    const { width, height } = getViewportSizeSafe();
-    const pos = clampOrbPosition(radialOrbPos, width, height);
-    orb.style.left = `${pos.x}px`;
-    orb.style.top = `${pos.y}px`;
-  }
-
-  function formatOrbWaitElapsed(sec) {
-    const s = Math.max(0, Math.floor(Number(sec) || 0));
-    if (s < 60) return `${s}s`;
-    const m = Math.floor(s / 60);
-    const rem = s % 60;
-    return `${m}m${String(rem).padStart(2, '0')}s`;
-  }
-
-  function formatOrbCompactNumber(val) {
-    const n = Number(val);
-    if (!Number.isFinite(n) || n < 0) return '--';
-    if (n >= 1e9) return `${(n / 1e9).toFixed(1).replace(/\.0$/, '')}B`;
-    if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
-    if (n >= 1e3) return `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '')}K`;
-    return String(Math.round(n));
-  }
-
-  function resolveOrbToneFromWaitSec(sec) {
-    const s = Number(sec) || 0;
-    if (s < 5) return 'fast';
-    if (s < 15) return 'mid';
-    if (s < 45) return 'warn';
-    return 'slow';
-  }
-
-  function resolveOrbToneFromSpeed(tps, evalRes) {
-    const sev = evalRes?.badge?.severity;
-    if (sev === 'danger' || sev === 'critical') return 'slow';
-    if (sev === 'warn') return 'warn';
-    const n = Number(tps);
-    if (Number.isFinite(n) && n > 0) {
-      if (n >= 80) return 'fast';
-      if (n >= 35) return 'mid';
-      if (n >= 15) return 'warn';
-      return 'slow';
-    }
-    return 'fast';
-  }
-
-  function resolveOrbContextMetric() {
-    const d = state.latest;
-    const stale = state.requestError || (state.requestAt && Date.now() - state.requestAt > 20000);
-    let pct = null;
-    if (d?.exceeded) pct = 100;
-    else if (d?.percent != null && !stale) pct = Math.min(100, Math.max(0, d.percent));
-    else if (d?.actual != null && d?.budget && !stale) pct = Math.min(100, Math.max(0, (d.actual / d.budget) * 100));
-    const text = d?.exceeded ? '100%' : (pct != null ? `${Math.round(pct)}%` : '--%');
-    const occ = host.getAttribute?.('data-occupancy') || 'normal';
-    const tone = occ === 'danger' ? 'danger' : (occ === 'warn' ? 'warn' : 'normal');
-    return { text, pct: pct != null ? pct : 0, tone };
-  }
-
-  function resolveOrbPanelMetric(panelKey) {
-    if (panelKey === 'quota') {
-      const view = lastComputedQuotaView;
-      const frac = view?.badge?.fraction;
-      let text = '--%';
-      let pct = 0;
-      let tone = 'quota';
-      if (view?.activeStatus === 'exhausted') {
-        text = '0%';
-        pct = 0;
-        tone = 'danger';
-      } else if (frac != null && Number.isFinite(Number(frac))) {
-        const p = Math.max(0, Math.min(100, Math.round(Number(frac) * 100)));
-        text = `${p}%`;
-        pct = p;
-        tone = p <= 15 ? 'danger' : (p <= 35 ? 'warn' : 'quota');
-      } else {
-        const qTxt = String(el('quota-badge-val')?.textContent || '').trim();
-        const m = qTxt.match(/(\d+(?:\.\d+)?)%/);
-        if (m) {
-          const p = Math.max(0, Math.min(100, Math.round(Number(m[1]))));
-          text = `${p}%`;
-          pct = p;
-          tone = p <= 15 ? 'danger' : (p <= 35 ? 'warn' : 'quota');
-        }
-      }
-      return { text, pct, tone, subKind: 'quota' };
-    }
-    if (panelKey === 'tokens') {
-      const sum = ANTIGRAVITY_TOKEN_DATA?.summary;
-      const tot = sum?.grandTotalTokens ?? sum?.todayTokens;
-      let text = '--';
-      if (tot != null && Number.isFinite(Number(tot)) && Number(tot) >= 0) {
-        text = formatOrbCompactNumber(Number(tot));
-      } else {
-        const bTxt = String(el('token-amount')?.textContent || '').trim();
-        if (bTxt && bTxt !== '--') text = bTxt;
-      }
-      return { text, pct: text === '--' ? 0 : 72, tone: 'tokens', subKind: 'tokens' };
-    }
-    if (panelKey === 'speed') {
-      const ev = state.lastSpeedEval;
-      const avgSp = typeof getSessionAverageSpeed === 'function' ? getSessionAverageSpeed(ev) : null;
-      const sp = avgSp?.avgTps ?? ev?.streamSpeed ?? ev?.overallTps ?? state.latest?.speed?.streamingTps ?? state.latest?.speed?.tps ?? null;
-      let text = '--/s';
-      let pct = 0;
-      if (sp != null && Number.isFinite(Number(sp)) && Number(sp) > 0) {
-        const rounded = Math.round(Number(sp));
-        text = `${rounded}/s`;
-        pct = Math.max(15, Math.min(100, (rounded / 150) * 100));
-      }
-      return { text, pct, tone: 'speed', subKind: 'speed' };
-    }
-    if (panelKey === 'requests') {
-      const calls = typeof collectSessionCallsForSpeed === 'function' ? collectSessionCallsForSpeed() : [];
-      const count = calls.length > 0 ? calls.length : (Array.isArray(state.sessionCalls) ? state.sessionCalls.length : 0);
-      const hasLive = Boolean(calls.some(c => c?.status === 'streaming') || state.liveSpeed?.isActivelyStreaming);
-      const text = count > 0 ? (count > 999 ? formatOrbCompactNumber(count) : String(count)) : (hasLive ? 'LIVE' : '0');
-      return { text, pct: count > 0 || hasLive ? 78 : 0, tone: 'requests', subKind: 'requests' };
-    }
-    const ctx = resolveOrbContextMetric();
-    return { text: ctx.text, pct: ctx.pct, tone: ctx.tone, subKind: 'context' };
-  }
-
-  function triggerOrbCliFeedback() {
-    if (state.orbCliFeedbackTimer) {
-      clearTimeout(state.orbCliFeedbackTimer);
-      state.orbCliFeedbackTimer = null;
-    }
-    state.orbCliFeedbackUntil = Date.now() + ORB_CLI_FEEDBACK_MS;
-    syncFloatingOrbState();
-    state.orbCliFeedbackTimer = setTimeout(() => {
-      state.orbCliFeedbackTimer = null;
-      state.orbCliFeedbackUntil = 0;
-      if (!state.disposed) syncFloatingOrbState();
-    }, ORB_CLI_FEEDBACK_MS);
-  }
-
-  /**
-   * 同步悬浮圆球实时状态机：等待首字 TTFT > 流式输出速度 > CLI 短暂反馈 > 面板联动摘要 > 空闲上下文占比
-   */
-  function syncFloatingOrbState() {
-    if (state.disposed || radialDisposed) return null;
-    const orb = el('ctx-radial-orb');
-    const orbRingFill = el('ctx-orb-ring-fill');
-    const orbPctEl = el('ctx-orb-pct');
-    const ov = (state.orbOverrideForTest && typeof state.orbOverrideForTest === 'object') ? state.orbOverrideForTest : null;
-    const spEval = state.lastSpeedEval;
-
-    let mode = 'idle';
-    let subKind = 'context';
-    let tone = 'normal';
-    let text = '--%';
-    let pct = 0;
-
-    const isQueuedPending = Boolean(!ov && state.livePendingRequest && state.livePendingRequest.cascadeId === state.route && state.livePendingRequest.stage === 'queued');
-    const isWaitOverride = ov?.phase === 'waiting';
-    const isWaitLive = Boolean(!ov && !isQueuedPending && (spEval?.phase === 'waiting' || (state.livePendingRequest && state.livePendingRequest.cascadeId === state.route)));
-    if (isQueuedPending && !isWaitOverride) {
-      mode = 'idle';
-      subKind = 'queued';
-      tone = 'normal';
-      text = currentPanelLanguage === 'en' ? 'Queue' : '排队';
-      pct = 0;
-    } else if (isWaitOverride || isWaitLive) {
-      mode = 'waiting';
-      subKind = 'waiting';
-      let elapsedSec = 0;
-      if (isWaitOverride && ov.elapsedSec != null) elapsedSec = Number(ov.elapsedSec) || 0;
-      else if (spEval?.phase === 'waiting' && spEval.elapsedSec != null) elapsedSec = Number(spEval.elapsedSec) || 0;
-      else if (state.livePendingRequest?.dispatchedAtMs || state.livePendingRequest?.startedAtMs) {
-        const refTs = Number(state.livePendingRequest.dispatchedAtMs || state.livePendingRequest.startedAtMs);
-        elapsedSec = Math.max(0, (Date.now() - refTs) / 1000);
-      }
-      text = formatOrbWaitElapsed(elapsedSec);
-      tone = resolveOrbToneFromWaitSec(elapsedSec);
-      pct = 100;
-    } else {
-      const isStreamOverride = ov?.phase === 'streaming';
-      const isStreamLive = Boolean(!ov && (spEval?.phase === 'streaming' || state.liveSpeed?.isActivelyStreaming));
-      if (isStreamOverride || isStreamLive) {
-        mode = 'streaming';
-        subKind = 'streaming';
-        const rawTps = isStreamOverride
-          ? (ov.streamSpeed ?? ov.tps ?? 0)
-          : (spEval?.streamSpeed ?? spEval?.overallTps ?? state.liveSpeed?.emaTps ?? state.latest?.speed?.streamingTps ?? state.latest?.speed?.tps ?? 0);
-        const nTps = Number(rawTps);
-        if (Number.isFinite(nTps) && nTps > 0) {
-          const rounded = Math.round(nTps);
-          text = `${rounded}/s`;
-          pct = Math.max(18, Math.min(100, (rounded / 150) * 100));
-        } else {
-          text = '…';
-          pct = 45;
-        }
-        tone = resolveOrbToneFromSpeed(nTps, spEval);
-      } else if (Date.now() < Number(state.orbCliFeedbackUntil || 0)) {
-        mode = 'cli';
-        subKind = 'cli';
-        tone = 'cli';
-        text = '>_';
-        pct = 100;
-      } else {
-        const activePanel = state.orbLinkedPanel ? getCurrentPickerTarget() : null;
-        if (activePanel && state.orbLinkedPanel) {
-          mode = 'panel';
-          const pm = resolveOrbPanelMetric(activePanel);
-          subKind = pm.subKind;
-          tone = pm.tone;
-          text = pm.text;
-          pct = pm.pct;
-        } else {
-          if (!activePanel) state.orbLinkedPanel = null;
-          mode = 'idle';
-          subKind = 'context';
-          const cm = resolveOrbContextMetric();
-          tone = cm.tone;
-          text = cm.text;
-          pct = cm.pct;
-        }
-      }
-    }
-
-    const snapKey = `${mode}:${subKind}:${mode === 'waiting' ? 'tick' : text}`;
-    const changedKind = Boolean(state.orbLastSnapshotKey && state.orbLastSnapshotKey !== snapKey);
-    state.orbLastSnapshotKey = snapKey;
-
-    if (orb) {
-      orb.setAttribute?.('data-orb-mode', mode);
-      orb.setAttribute?.('data-orb-tone', tone);
-      orb.setAttribute?.('data-orb-panel', subKind);
-    }
-    if (orbRingFill) {
-      const hasProgressArc = Number.isFinite(Number(pct)) && Number(pct) > 0 && text !== '--%';
-      if (hasProgressArc) {
-        const orbArc = pct >= 100
-          ? ORB_RING_CIRCUMFERENCE
-          : Math.max(4, (Math.min(100, pct) / 100) * ORB_RING_CIRCUMFERENCE);
-        orbRingFill.removeAttribute?.('data-empty');
-        orbRingFill.setAttribute('stroke-opacity', '1');
-        if (orbRingFill.style) orbRingFill.style.opacity = '';
-        orbRingFill.setAttribute('stroke-dasharray', `${orbArc.toFixed(2)} ${ORB_RING_CIRCUMFERENCE.toFixed(2)}`);
-      } else {
-        orbRingFill.setAttribute?.('data-empty', 'true');
-        orbRingFill.setAttribute('stroke-opacity', '0');
-        if (orbRingFill.style) orbRingFill.style.opacity = '0';
-        orbRingFill.setAttribute('stroke-dasharray', `0 ${ORB_RING_CIRCUMFERENCE.toFixed(2)}`);
-      }
-    }
-    if (orbPctEl) {
-      orbPctEl.textContent = text;
-      if (text.length >= 4 || text.includes('/')) orbPctEl.setAttribute?.('data-compact', 'true');
-      else orbPctEl.removeAttribute?.('data-compact');
-      if (changedKind && orbPctEl.classList) {
-        orbPctEl.classList.remove('is-orb-swapping');
-        void orbPctEl.offsetWidth;
-        orbPctEl.classList.add('is-orb-swapping');
-        if (state.orbSwapAnimTimer) clearTimeout(state.orbSwapAnimTimer);
-        state.orbSwapAnimTimer = setTimeout(() => {
-          state.orbSwapAnimTimer = null;
-          orbPctEl.classList?.remove?.('is-orb-swapping');
-        }, 180);
-      }
-    }
-    return { mode, subKind, tone, text, pct };
-  }
-
-  function syncRadialOrbHiddenUi() {
-    const chk = el('chk-hide-radial-orb');
-    if (chk) {
-      chk.checked = Boolean(radialOrbHidden);
-      chk.disabled = false;
-    }
-    const orbSwitch = el('chk-radial-orb');
-    if (orbSwitch) orbSwitch.checked = Boolean(radialOrbEnabled);
-    const topSwitch = el('chk-radial-topbar');
-    if (topSwitch) topSwitch.checked = Boolean(radialTopbarEnabled);
-    const bottomSwitch = el('chk-radial-bottombar');
-    if (bottomSwitch) bottomSwitch.checked = Boolean(radialBottombarEnabled);
-    const showOrbMenuBtn = el('overflow-show-orb-btn');
-    if (showOrbMenuBtn) {
-      showOrbMenuBtn.hidden = !radialOrbHidden;
-    }
-    host.setAttribute?.('data-radial-orb-hidden', radialOrbHidden ? 'true' : 'false');
-    host.setAttribute?.('data-radial-orb-enabled', radialOrbEnabled ? 'true' : 'false');
-    host.setAttribute?.('data-radial-topbar-enabled', radialTopbarEnabled ? 'true' : 'false');
-    host.setAttribute?.('data-radial-bottombar-enabled', radialBottombarEnabled ? 'true' : 'false');
-  }
-
-  function showRadialOrbHiddenToast() {
-    const toast = el('cli-launch-toast');
-    if (!toast) return;
-    const msg = t('radial.orb.hiddenToast');
-    if (!msg) return;
-    toast.hidden = false;
-    toast.setAttribute?.('data-tone', 'info');
-    toast.textContent = msg;
-    if (toast.__hideTimer) clearTimeout(toast.__hideTimer);
-    toast.__hideTimer = setTimeout(() => { toast.hidden = true; }, 3600);
-  }
-
-  function setRadialOrbEnabled(enabled, opts = {}) {
-    return !setRadialOrbHidden(!enabled, opts);
-  }
-
-  function setRadialOrbHidden(hidden, opts = {}) {
-    const next = Boolean(hidden);
-    radialOrbHidden = next;
-    radialOrbEnabled = !next;
-    if (opts.persist !== false) {
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem('ag_radial_orb_hidden', next ? 'true' : 'false');
-          localStorage.setItem('ag_radial_orb_enabled', next ? 'false' : 'true');
-        }
-      } catch { }
-    }
-    if (next && state.radialMenuOpen) {
-      closeRadialMenu(true);
-    }
-    syncQuickMenuStyleUi({ skipVisibility: true });
-    syncRadialOrbVisibility();
-    if (next && opts.notify) {
-      showRadialOrbHiddenToast();
-    }
-    persistRadialSwitches(opts);
-    return radialOrbHidden;
-  }
-
-  function persistRadialSwitches(opts = {}) {
-    if (opts.persist === false) return;
-    if (!(typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) return;
-    userActionSeq++;
-    void saveSettingsPayloadBridge({
-      radialOrbEnabled,
-      radialTopbarEnabled,
-      radialBottombarEnabled,
-      quickMenuStyle,
-      floatingOrbHidden: radialOrbHidden
-    });
-  }
-
-  function setRadialTopbarEnabled(enabled, opts = {}) {
-    const next = Boolean(enabled);
-    const changed = next !== radialTopbarEnabled;
-    radialTopbarEnabled = next;
-    if (opts.persist !== false) {
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_topbar_enabled', next ? 'true' : 'false');
-      } catch { }
-    }
-    if (changed && state.radialMenuOpen && state.radialAnchorMode === 'topbar') closeRadialMenu(false);
-    syncQuickMenuStyleUi();
-    persistRadialSwitches(opts);
-    return radialTopbarEnabled;
-  }
-
-  function setRadialBottombarEnabled(enabled, opts = {}) {
-    const next = Boolean(enabled);
-    const changed = next !== radialBottombarEnabled;
-    radialBottombarEnabled = next;
-    if (opts.persist !== false) {
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_bottombar_enabled', next ? 'true' : 'false');
-      } catch { }
-    }
-    if (changed && state.radialMenuOpen && state.radialAnchorMode === 'bottombar') closeRadialMenu(false);
-    syncQuickMenuStyleUi();
-    if (changed) ensureComposerStatusBarMounted();
-    persistRadialSwitches(opts);
-    return radialBottombarEnabled;
-  }
-
-  function syncRadialOrbVisibility() {
-    if (state.disposed || radialDisposed) return;
-    const orb = el('ctx-radial-orb');
-    if (!orb) return;
-    const marketplaceBlocked = host.getAttribute?.('data-marketplace-active') === 'true';
-    const shouldShow = !IS_SIDECAR_EMBED && radialOrbEnabled && !marketplaceBlocked;
-    orb.hidden = !shouldShow;
-    if (orb.style) {
-      orb.style.display = shouldShow ? '' : 'none';
-      orb.style.pointerEvents = shouldShow ? 'auto' : 'none';
-    }
-    if (shouldShow) {
-      ensureRadialHostAtBodyEnd();
-      applyOrbPositionToDom();
-      orb.setAttribute?.('aria-expanded', state.radialMenuOpen ? 'true' : 'false');
-      syncFloatingOrbState();
-    } else if (state.radialMenuOpen && state.radialAnchorMode === 'floating') {
-      closeRadialMenu(true);
-    }
-    syncRadialOrbHiddenUi();
-  }
-
-  function syncQuickMenuStyleUi(opts = {}) {
-    quickMenuStyle = deriveLegacyQuickMenuStyle();
-    host.setAttribute?.('data-quick-menu-style', quickMenuStyle);
-    // 三开关与顶栏/底栏入口的运行时互斥由 data-radial-modes 汇总，供样式与实机断言共用
-    const combos = [
-      radialOrbEnabled ? 'orb' : '',
-      radialTopbarEnabled ? 'topbar' : '',
-      radialBottombarEnabled ? 'bottombar' : ''
-    ].filter(Boolean);
-    host.setAttribute?.('data-radial-modes', combos.length ? combos.join(' ') : 'none');
-    if (!opts.skipVisibility) syncRadialOrbVisibility();
-    else syncRadialOrbHiddenUi();
-  }
-
-  /**
-   * 旧 4 选 1 API 兼容桥：写入即等价于单独点亮对应开关，classic 关闭全部三个开关
-   */
-  function setQuickMenuStyle(mode, opts = {}) {
-    const next = VALID_QUICK_MENU_STYLES.includes(mode) ? mode : 'floating';
-    legacyQuickMenuStyle = next;
-    radialTopbarEnabled = next === 'topbar';
-    radialBottombarEnabled = next === 'bottombar';
-    radialOrbHidden = next !== 'floating';
-    radialOrbEnabled = next === 'floating';
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('ag_quick_menu_style', next);
-        localStorage.setItem('ag_radial_topbar_enabled', radialTopbarEnabled ? 'true' : 'false');
-        localStorage.setItem('ag_radial_bottombar_enabled', radialBottombarEnabled ? 'true' : 'false');
-        localStorage.setItem('ag_radial_orb_enabled', radialOrbEnabled ? 'true' : 'false');
-        localStorage.setItem('ag_radial_orb_hidden', radialOrbHidden ? 'true' : 'false');
-      }
-    } catch { }
-    if (state.radialMenuOpen) closeRadialMenu(true);
-    syncQuickMenuStyleUi();
-    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
-      userActionSeq++;
-      void saveSettingsPayloadBridge({
-        quickMenuStyle: next,
-        radialOrbEnabled,
-        radialTopbarEnabled,
-        radialBottombarEnabled,
-        floatingOrbHidden: radialOrbHidden
-      });
-    }
-    return quickMenuStyle;
-  }
-
-  /**
-   * 等距生成扇区顺时针角度数组（12 点钟方向为 0deg，顺时针增大）
-   */
-  function distributeRadialAngles(startDeg, endDeg, count) {
-    const res = [];
-    const step = count > 1 ? (endDeg - startDeg) / (count - 1) : 0;
-    for (let i = 0; i < count; i++) {
-      res.push(startDeg + step * i);
-    }
-    return res;
-  }
-
-  /**
-   * 计算径向菜单几何位置；四周留白 >= 76px 时展开 360° 六瓣花环，贴边/靠角收束为原型极坐标安全扇区并保证 100% 不越界裁切。
-   */
-  function computeRadialGeometry(mode, anchorRect, viewportW = 1280, viewportH = 800) {
-    const vw = Number.isFinite(Number(viewportW)) && viewportW > 0 ? Number(viewportW) : 1280;
-    const vh = Number.isFinite(Number(viewportH)) && viewportH > 0 ? Number(viewportH) : 800;
-    const rect = anchorRect || { left: vw - 64, top: vh * 0.62, width: 40, height: 40 };
-    const cx = Number(rect.left || 0) + Number(rect.width || 40) / 2;
-    const cy = Number(rect.top || 0) + Number(rect.height || 40) / 2;
-    const count = RADIAL_TARGETS.length;
-
-    let baseRestRadius = mode === 'floating' ? RADIAL_R_REST_360 : RADIAL_R_REST_180;
-    let isFull360 = false;
-    let angles = [];
-    let defaultTipPos = 'top';
-
-    const leftSpace = cx;
-    const rightSpace = vw - cx;
-    const topSpace = cy;
-    const bottomSpace = vh - cy;
-
-    if (mode === 'topbar') {
-      baseRestRadius = RADIAL_R_REST_180;
-      const edgePad = baseRestRadius + 22;
-      let startDeg = 118;
-      let endDeg = 242;
-      if (rightSpace < edgePad) {
-        baseRestRadius = 96;
-        startDeg = 146;
-        endDeg = 246;
-      } else if (leftSpace < edgePad) {
-        baseRestRadius = 96;
-        startDeg = 114;
-        endDeg = 214;
-      }
-      angles = distributeRadialAngles(startDeg, endDeg, count);
-      defaultTipPos = 'bottom';
-    } else if (mode === 'bottombar') {
-      baseRestRadius = RADIAL_R_REST_180;
-      const edgePad = baseRestRadius + 22;
-      let startDeg = -62;
-      let endDeg = 62;
-      if (rightSpace < edgePad) {
-        baseRestRadius = 96;
-        startDeg = -66;
-        endDeg = 34;
-      } else if (leftSpace < edgePad) {
-        baseRestRadius = 96;
-        startDeg = -34;
-        endDeg = 66;
-      }
-      angles = distributeRadialAngles(startDeg, endDeg, count);
-      defaultTipPos = 'top';
-    } else {
-      const nearTop = topSpace < RADIAL_EDGE_MARGIN_PX;
-      const nearBottom = bottomSpace < RADIAL_EDGE_MARGIN_PX;
-      const nearLeft = leftSpace < RADIAL_EDGE_MARGIN_PX;
-      const nearRight = rightSpace < RADIAL_EDGE_MARGIN_PX;
-
-      if (!nearTop && !nearBottom && !nearLeft && !nearRight) {
-        isFull360 = true;
-        baseRestRadius = RADIAL_R_REST_360;
-        angles = distributeRadialAngles(0, 300, count);
-        defaultTipPos = 'top';
-      } else if (nearTop && nearLeft) {
-        baseRestRadius = 74;
-        angles = distributeRadialAngles(86, 184, count);
-        defaultTipPos = 'bottom';
-      } else if (nearTop && nearRight) {
-        baseRestRadius = 74;
-        angles = distributeRadialAngles(176, 274, count);
-        defaultTipPos = 'bottom';
-      } else if (nearBottom && nearLeft) {
-        baseRestRadius = 74;
-        angles = distributeRadialAngles(-4, 94, count);
-        defaultTipPos = 'top';
-      } else if (nearBottom && nearRight) {
-        baseRestRadius = 74;
-        angles = distributeRadialAngles(266, 364, count);
-        defaultTipPos = 'top';
-      } else if (nearTop) {
-        baseRestRadius = 68;
-        angles = distributeRadialAngles(100, 260, count);
-        defaultTipPos = 'bottom';
-      } else if (nearBottom) {
-        baseRestRadius = 68;
-        angles = distributeRadialAngles(-80, 80, count);
-        defaultTipPos = 'top';
-      } else if (nearLeft) {
-        baseRestRadius = 68;
-        angles = distributeRadialAngles(10, 170, count);
-        defaultTipPos = 'top';
-      } else {
-        baseRestRadius = 68;
-        angles = distributeRadialAngles(190, 350, count);
-        defaultTipPos = 'top';
-      }
-    }
-
-    const farRadius = Number((baseRestRadius * RADIAL_R_FAR_MULTIPLIER).toFixed(2));
-    const closeRadius = Number((baseRestRadius * RADIAL_R_CLOSE_MULTIPLIER).toFixed(2));
-    const itemHalf = (mode === 'topbar' || mode === 'bottombar') ? 18 : 19;
-    const safeMinX = itemHalf + 4;
-    const safeMaxX = Math.max(safeMinX, vw - itemHalf - 4);
-    let safeMinY = itemHalf + 4;
-    let safeMaxY = Math.max(safeMinY, vh - itemHalf - 4);
-    if (mode === 'topbar') {
-      const anchorBottom = Number.isFinite(Number(rect.top)) ? Number(rect.top) + Number(rect.height || 28) : (cy + 14);
-      safeMinY = Math.min(safeMaxY, Math.max(itemHalf + 4, anchorBottom + itemHalf + RADIAL_BAR_CLEARANCE_PX));
-    } else if (mode === 'bottombar') {
-      const anchorTop = Number.isFinite(Number(rect.top)) ? Number(rect.top) : (cy - 11);
-      safeMaxY = Math.max(safeMinY, Math.min(vh - itemHalf - 4, anchorTop - itemHalf - RADIAL_BAR_CLEARANCE_PX));
-    }
-
-    const LABEL_SAFE_X = 112;
-    const LABEL_SAFE_Y = 58;
-    const items = RADIAL_TARGETS.map((target, idx) => {
-      const deg = angles[idx] ?? 0;
-      const rad = (deg * Math.PI) / 180;
-      const rawDx = Math.sin(rad) * baseRestRadius;
-      const rawDy = -Math.cos(rad) * baseRestRadius;
-      const clampedAbsX = Math.max(safeMinX, Math.min(safeMaxX, cx + rawDx));
-      const clampedAbsY = Math.max(safeMinY, Math.min(safeMaxY, cy + rawDy));
-      const restX = Number((clampedAbsX - cx).toFixed(2));
-      const restY = Number((clampedAbsY - cy).toFixed(2));
-      // 从最终安全坐标反算极坐标角度与停靠半径，确保任何边缘夹紧后 CSS 极坐标依然 100% 对准安全坐标且不越界
-      const itemRestRadius = Number(Math.hypot(restX, restY).toFixed(2));
-      const effectiveDeg = itemRestRadius > 0.5
-        ? Number(((Math.atan2(restX, -restY) * 180) / Math.PI).toFixed(1))
-        : Number(deg.toFixed(1));
-      const itemFarRadius = Number((baseRestRadius * RADIAL_R_FAR_MULTIPLIER).toFixed(2));
-      const itemCloseRadius = Number((baseRestRadius * RADIAL_R_CLOSE_MULTIPLIER).toFixed(2));
-      const farX = Number((Math.sin(rad) * itemFarRadius).toFixed(2));
-      const farY = Number((-Math.cos(rad) * itemFarRadius).toFixed(2));
-      const closeX = Number((Math.sin(rad) * itemCloseRadius).toFixed(2));
-      const closeY = Number((-Math.cos(rad) * itemCloseRadius).toFixed(2));
-
-      // 沿卫星相对圆心的最终向量朝径向外侧弹出 Tooltip（-180°~180°：-90° 为正上、0° 为正右、+90° 为正下）
-      const vecLen = Math.hypot(restX, restY);
-      const mathDeg = vecLen > 0.5
-        ? (Math.atan2(restY, restX) * 180) / Math.PI
-        : ((((deg - 90) % 360) + 540) % 360) - 180;
-      let autoTipPos = defaultTipPos;
-      if (mathDeg >= -120 && mathDeg <= -60) {
-        autoTipPos = 'top';
-      } else if (mathDeg >= 60 && mathDeg <= 120) {
-        autoTipPos = 'bottom';
-      } else if (mathDeg > -60 && mathDeg < 60) {
-        autoTipPos = 'right';
-      } else {
-        autoTipPos = 'left';
-      }
-
-      // 贴近视口边缘时自动向安全方向翻转（优先正交外侧，避免向内盖住中心圆球）
-      if (autoTipPos === 'top' && clampedAbsY < LABEL_SAFE_Y) {
-        if (vh - clampedAbsY >= LABEL_SAFE_Y) autoTipPos = 'bottom';
-        else autoTipPos = restX >= 0 ? 'right' : 'left';
-      } else if (autoTipPos === 'bottom' && (vh - clampedAbsY) < LABEL_SAFE_Y) {
-        if (clampedAbsY >= LABEL_SAFE_Y) autoTipPos = 'top';
-        else autoTipPos = restX >= 0 ? 'right' : 'left';
-      } else if (autoTipPos === 'right' && (vw - clampedAbsX) < LABEL_SAFE_X) {
-        if (restY <= 0 && clampedAbsY >= LABEL_SAFE_Y) autoTipPos = 'top';
-        else if (restY > 0 && (vh - clampedAbsY) >= LABEL_SAFE_Y) autoTipPos = 'bottom';
-        else if (clampedAbsX >= LABEL_SAFE_X) autoTipPos = 'left';
-        else autoTipPos = (vh - clampedAbsY) >= clampedAbsY ? 'bottom' : 'top';
-      } else if (autoTipPos === 'left' && clampedAbsX < LABEL_SAFE_X) {
-        if (restY <= 0 && clampedAbsY >= LABEL_SAFE_Y) autoTipPos = 'top';
-        else if (restY > 0 && (vh - clampedAbsY) >= LABEL_SAFE_Y) autoTipPos = 'bottom';
-        else if ((vw - clampedAbsX) >= LABEL_SAFE_X) autoTipPos = 'right';
-        else autoTipPos = (vh - clampedAbsY) >= clampedAbsY ? 'bottom' : 'top';
-      }
-      return {
-        target,
-        index: idx,
-        angleDeg: isFull360 ? Number(deg.toFixed(1)) : effectiveDeg,
-        rawAngleDeg: Number(deg.toFixed(1)),
-        rRest: itemRestRadius,
-        rFar: itemFarRadius,
-        rClose: itemCloseRadius,
-        restX,
-        restY,
-        farX,
-        farY,
-        closeX,
-        closeY,
-        absX: Number(clampedAbsX.toFixed(2)),
-        absY: Number(clampedAbsY.toFixed(2)),
-        labelPos: autoTipPos
-      };
-    });
-
-    return {
-      mode,
-      centerX: Number(cx.toFixed(2)),
-      centerY: Number(cy.toFixed(2)),
-      restRadius: baseRestRadius,
-      farRadius,
-      closeRadius,
-      isFull360,
-      items
-    };
-  }
-
-  function applyRadialLayoutToDom(mode = quickMenuStyle, anchorNode = null) {
-    if (state.disposed || radialDisposed) return null;
-    const layer = el('ctx-radial-layer');
-    if (!layer) return null;
-    const effectiveMode = mode === 'classic' ? 'floating' : mode;
-    let anchorEl = anchorNode;
-    if (!anchorEl) {
-      anchorEl = effectiveMode === 'topbar'
-        ? el('badge')
-        : (effectiveMode === 'bottombar' ? el('csb-group-context') : el('ctx-radial-orb'));
-    }
-    const { width: vw, height: vh } = getViewportSizeSafe();
-    let rect = null;
-    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
-      const r = anchorEl.getBoundingClientRect();
-      if (r && (r.width > 0 || r.height > 0 || r.left > 0 || r.top > 0)) {
-        rect = r;
-      }
-    }
-    if (!rect) {
-      const orbPos = clampOrbPosition(radialOrbPos, vw, vh);
-      rect = { left: orbPos.x, top: orbPos.y, width: 40, height: 40 };
-    }
-
-    const geom = computeRadialGeometry(effectiveMode, rect, vw, vh);
-    layer.setAttribute?.('data-mode', effectiveMode);
-    if (layer.style) {
-      layer.style.left = `${geom.centerX}px`;
-      layer.style.top = `${geom.centerY}px`;
-    }
-    const closeBtn = el('ctx-radial-center-close');
-    const orbEl = el('ctx-radial-orb');
-    if (closeBtn) {
-      // 顶栏与底栏彻底移除假大圆盖子；悬浮球可见时也直接使用悬浮球自身
-      closeBtn.hidden = effectiveMode !== 'floating' || Boolean(orbEl && !orbEl.hidden);
-      if (closeBtn.style) {
-        closeBtn.style.left = `${geom.centerX}px`;
-        closeBtn.style.top = `${geom.centerY}px`;
-      }
-    }
-
-    for (const itemGeom of geom.items) {
-      const slotEl = el(`radial-slot-${itemGeom.target}`);
-      const itemEl = el(`radial-item-${itemGeom.target}`);
-      if (slotEl?.style) {
-        slotEl.style.left = `${geom.centerX}px`;
-        slotEl.style.top = `${geom.centerY}px`;
-        slotEl.style.setProperty('--i', String(itemGeom.index));
-        slotEl.style.setProperty('--angle', `${itemGeom.angleDeg}deg`);
-        slotEl.style.setProperty('--r-rest', `${itemGeom.rRest}px`);
-        slotEl.style.setProperty('--r-far', `${itemGeom.rFar}px`);
-        slotEl.style.setProperty('--r-close', `${itemGeom.rClose}px`);
-      }
-      if (itemEl) {
-        itemEl.setAttribute?.('data-label-pos', itemGeom.labelPos);
-        if (itemEl.style) {
-          itemEl.style.setProperty('--far-x', `${itemGeom.farX}px`);
-          itemEl.style.setProperty('--far-y', `${itemGeom.farY}px`);
-          itemEl.style.setProperty('--rest-x', `${itemGeom.restX}px`);
-          itemEl.style.setProperty('--rest-y', `${itemGeom.restY}px`);
-          itemEl.style.setProperty('--close-x', `${itemGeom.closeX}px`);
-          itemEl.style.setProperty('--close-y', `${itemGeom.closeY}px`);
-        }
-      }
-    }
-    return geom;
-  }
-
-  function closeRadialMenu(immediate = false) {
-    const layer = el('ctx-radial-layer');
-    const orb = el('ctx-radial-orb');
-    const bCtx = el('badge');
-    const cCtx = el('csb-group-context');
-    if (state.radialCloseTimer) {
-      clearTimeout(state.radialCloseTimer);
-      state.radialCloseTimer = null;
-    }
-    if (state.radialAlignTimer) {
-      clearTimeout(state.radialAlignTimer);
-      state.radialAlignTimer = null;
-    }
-    state.radialMenuOpen = false;
-    if (orb) orb.setAttribute?.('aria-expanded', 'false');
-    bCtx?.removeAttribute?.('data-radial-open');
-    cCtx?.removeAttribute?.('data-radial-open');
-    const panelEl = el('panel');
-    const ctxPanelOpen = Boolean(panelEl && !panelEl.hidden);
-    if (bCtx) bCtx.setAttribute?.('aria-expanded', String(ctxPanelOpen && activeContextAnchorId === 'badge'));
-    if (cCtx) cCtx.setAttribute?.('aria-expanded', String(ctxPanelOpen && activeContextAnchorId === 'csb-group-context'));
-    const syncRadialElevationOnClose = () => {
-      syncHostStackingElevation(Boolean(isAnyPanelOpen() || (el('overflow-menu') && !el('overflow-menu').hidden) || state.radialMenuOpen));
-    };
-    if (!layer) {
-      state.radialClosing = false;
-      syncRadialElevationOnClose();
-      return;
-    }
-    if (immediate) {
-      state.radialClosing = false;
-      layer.setAttribute?.('data-state', 'closed');
-      layer.hidden = true;
-      syncRadialElevationOnClose();
-      return;
-    }
-    if (layer.hidden) {
-      state.radialClosing = false;
-      layer.setAttribute?.('data-state', 'closed');
-      syncRadialElevationOnClose();
-      return;
-    }
-    state.radialClosing = true;
-    layer.setAttribute?.('data-state', 'closing');
-    state.radialCloseTimer = setTimeout(() => {
-      state.radialCloseTimer = null;
-      state.radialClosing = false;
-      layer.hidden = true;
-      layer.setAttribute?.('data-state', 'closed');
-      syncRadialElevationOnClose();
-    }, 190);
-  }
-
-  function openRadialMenu(mode = quickMenuStyle, anchorNode = null) {
-    if (state.disposed || radialDisposed) return false;
-    if (enforceMarketplaceAvoidance()) return false;
-    const layer = el('ctx-radial-layer');
-    if (!layer) return false;
-    if (state.radialCloseTimer) {
-      clearTimeout(state.radialCloseTimer);
-      state.radialCloseTimer = null;
-    }
-    if (state.radialAlignTimer) {
-      clearTimeout(state.radialAlignTimer);
-      state.radialAlignTimer = null;
-    }
-    state.radialClosing = false;
-    suppressFocusPickerUntil = Date.now() + 450;
-    hideContextTooltip();
-    closePanelPicker();
-    syncHostStackingElevation(true);
-    closeColorPicker(true);
-    hideUpdatePopover();
-    hidePopover();
-    const tfl = el('token-five-line-card');
-    if (tfl && !tfl.hidden) {
-      tfl.hidden = true;
-      if (tfl.style) { tfl.style.display = 'none'; tfl.style.pointerEvents = 'none'; }
-      tflCardPinned = false;
-      el('csb-group-tokens')?.setAttribute?.('aria-expanded', 'false');
-      el('csb-status-btn')?.setAttribute?.('aria-expanded', 'false');
-      el('tfl-pin-badge')?.setAttribute?.('data-pinned', 'false');
-    }
-
-    ensureRadialHostAtBodyEnd();
-
-    const effectiveMode = mode === 'classic' ? 'floating' : mode;
-    state.radialAnchorMode = effectiveMode;
-    const orb = el('ctx-radial-orb');
-    const bCtx = el('badge');
-    const cCtx = el('csb-group-context');
-    if (orb) {
-      orb.classList?.add?.('has-interacted');
-      orb.setAttribute?.('aria-expanded', effectiveMode === 'floating' ? 'true' : 'false');
-    }
-    if (effectiveMode === 'topbar') {
-      bCtx?.setAttribute?.('data-radial-open', 'true');
-      bCtx?.setAttribute?.('aria-expanded', 'true');
-      cCtx?.removeAttribute?.('data-radial-open');
-    } else if (effectiveMode === 'bottombar') {
-      cCtx?.setAttribute?.('data-radial-open', 'true');
-      cCtx?.setAttribute?.('aria-expanded', 'true');
-      bCtx?.removeAttribute?.('data-radial-open');
-    } else {
-      bCtx?.removeAttribute?.('data-radial-open');
-      cCtx?.removeAttribute?.('data-radial-open');
-    }
-
-    applyRadialLayoutToDom(effectiveMode, anchorNode);
-
-    layer.hidden = false;
-    layer.setAttribute?.('data-state', 'entering');
-    state.radialMenuOpen = true;
-
-    const realignAnchor = () => {
-      if (!state.disposed && state.radialMenuOpen && (effectiveMode === 'topbar' || effectiveMode === 'bottombar')) {
-        applyRadialLayoutToDom(effectiveMode, anchorNode);
-      }
-    };
-
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => {
-        if (!state.disposed && state.radialMenuOpen) {
-          realignAnchor();
-          layer.setAttribute?.('data-state', 'open');
-        }
-      });
-    } else {
-      layer.setAttribute?.('data-state', 'open');
-    }
-    if (effectiveMode === 'topbar' || effectiveMode === 'bottombar') {
-      state.radialAlignTimer = setTimeout(() => {
-        state.radialAlignTimer = null;
-        realignAnchor();
-      }, 195);
-    }
-    return true;
-  }
-
-  function toggleRadialMenu(mode = quickMenuStyle, anchorNode = null) {
-    const effective = mode === 'classic' ? 'floating' : mode;
-    if (state.radialMenuOpen && state.radialAnchorMode === effective) {
-      closeRadialMenu(false);
-      return false;
-    }
-    // 三处入口共存，但屏幕任意时刻最多只展开一处：点新入口时先收起已展开的那一处
-    if (state.radialMenuOpen || state.radialClosing) closeRadialMenu(true);
-    return openRadialMenu(effective, anchorNode);
-  }
-
-  // 配置页快捷菜单样式切换、快捷隐藏开关与悬浮球拖拽绑定
-  // 3 个独立径向开关：任意组合多选共存，全部关闭即退回经典列表与原位直开
-  const radialSwitchHandlers = {
-    orb: (next) => setRadialOrbEnabled(next, { persist: true }),
-    topbar: (next) => setRadialTopbarEnabled(next, { persist: true }),
-    bottombar: (next) => setRadialBottombarEnabled(next, { persist: true })
-  };
-  for (const switchId of ['chk-radial-orb', 'chk-radial-topbar', 'chk-radial-bottombar']) {
-    const input = el(switchId);
-    if (!input) continue;
-    input.addEventListener('change', (e) => {
-      const switchKey = input.getAttribute?.('data-radial-switch') || '';
-      const handler = radialSwitchHandlers[switchKey];
-      if (!handler) return;
-      const next = e?.target ? Boolean(e.target.checked) : Boolean(input.checked);
-      handler(next);
-    });
-  }
-
-  el('chk-hide-radial-orb')?.addEventListener('change', (e) => {
-    const chk = el('chk-hide-radial-orb');
-    const next = e?.target ? Boolean(e.target.checked) : Boolean(chk?.checked);
-    setRadialOrbHidden(next, { persist: true });
-  });
-
-  el('ctx-radial-center-close')?.addEventListener('click', (e) => {
-    e?.stopPropagation?.();
-    closeRadialMenu(false);
-  });
-
-  for (const rTarget of RADIAL_TARGETS) {
-    const rBtn = el(`radial-item-${rTarget}`);
-    if (!rBtn) continue;
-    rBtn.addEventListener('click', (e) => {
-      e?.stopPropagation?.();
-      closeRadialMenu(false);
-      if (rTarget === 'cli') {
-        triggerOrbCliFeedback();
-      } else {
-        state.orbLinkedPanel = rTarget;
-      }
-      switchPanelFromPicker(rTarget);
-      if (rTarget !== 'cli') syncFloatingOrbState();
-    });
-    if (rTarget === 'cli') {
-      rBtn.addEventListener('contextmenu', (e) => {
-        e?.preventDefault?.();
-        e?.stopPropagation?.();
-        closeRadialMenu(true);
-        openContextSettings?.();
-      });
-    }
-  }
-
-  (() => {
-    const orb = el('ctx-radial-orb');
-    if (!orb) return;
-    let dragActive = false;
-    let didMoveBeyondThreshold = false;
-    let dragStartClientX = 0;
-    let dragStartClientY = 0;
-    let dragOrigX = 0;
-    let dragOrigY = 0;
-
-    const onOrbDragMove = (ev) => {
-      if (!dragActive) return;
-      const cx = Number(ev?.clientX ?? 0);
-      const cy = Number(ev?.clientY ?? 0);
-      const dx = cx - dragStartClientX;
-      const dy = cy - dragStartClientY;
-      if (!didMoveBeyondThreshold && Math.hypot(dx, dy) > RADIAL_DRAG_THRESHOLD_PX) {
-        didMoveBeyondThreshold = true;
-        orb.classList?.add?.('is-dragging');
-        if (state.radialMenuOpen) closeRadialMenu(true);
-      }
-      if (didMoveBeyondThreshold) {
-        const { width: vw, height: vh } = getViewportSizeSafe();
-        radialOrbPos = clampOrbPosition({ x: dragOrigX + dx, y: dragOrigY + dy }, vw, vh);
-        applyOrbPositionToDom();
-      }
-    };
-
-    const onOrbDragEnd = () => {
-      if (!dragActive) return;
-      dragActive = false;
-      orb.classList?.remove?.('is-pressing');
-      orb.classList?.remove?.('is-dragging');
-      if (didMoveBeyondThreshold && radialOrbPos) {
-        try {
-          if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_orb_pos', JSON.stringify(radialOrbPos));
-        } catch { }
-        if (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge()) {
-          userActionSeq++;
-          void saveSettingsPayloadBridge({ radialOrbPos });
-        }
-      }
-    };
-
-    const onOrbDown = (ev) => {
-      if (ev?.button && ev.button !== 0) return;
-      if (enforceMarketplaceAvoidance()) return;
-      dragActive = true;
-      didMoveBeyondThreshold = false;
-      dragStartClientX = Number(ev?.clientX ?? 0);
-      dragStartClientY = Number(ev?.clientY ?? 0);
-      const { width: vw, height: vh } = getViewportSizeSafe();
-      const basePos = clampOrbPosition(radialOrbPos, vw, vh);
-      dragOrigX = basePos.x;
-      dragOrigY = basePos.y;
-      orb.classList?.add?.('is-pressing');
-    };
-
-    orb.addEventListener('pointerdown', onOrbDown);
-    orb.addEventListener('mousedown', (ev) => {
-      if (!dragActive) onOrbDown(ev);
-    });
-    orb.addEventListener('click', (ev) => {
-      ev?.stopPropagation?.();
-      if (didMoveBeyondThreshold) {
-        didMoveBeyondThreshold = false;
-        return;
-      }
-      toggleRadialMenu('floating', orb);
-    });
-    orb.addEventListener('contextmenu', (ev) => {
-      ev?.preventDefault?.();
-      ev?.stopPropagation?.();
-      setRadialOrbHidden(true, { persist: true, notify: true });
-    });
-
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      const onRadialResize = () => {
-        if (state.disposed) return;
-        syncRadialOrbVisibility();
-        if (state.radialMenuOpen) {
-          applyRadialLayoutToDom(state.radialAnchorMode || quickMenuStyle);
-        }
-      };
-      window.addEventListener('pointermove', onOrbDragMove);
-      window.addEventListener('mousemove', onOrbDragMove);
-      window.addEventListener('pointerup', onOrbDragEnd);
-      window.addEventListener('mouseup', onOrbDragEnd);
-      window.addEventListener('resize', onRadialResize);
-      activeDisposers.add(() => {
-        window?.removeEventListener?.('pointermove', onOrbDragMove);
-        window?.removeEventListener?.('mousemove', onOrbDragMove);
-        window?.removeEventListener?.('pointerup', onOrbDragEnd);
-        window?.removeEventListener?.('mouseup', onOrbDragEnd);
-        window?.removeEventListener?.('resize', onRadialResize);
-      });
-    }
-  })();
-
   // 外观调色按钮进入设置视图并直接展开颜色自定义抽屉
   el('btn-panel-palette')?.addEventListener('click', () => {
     openContextSettings?.({ openColors: true });
   });
   el('btn-panel-tokens-palette')?.addEventListener('click', () => toggleTokenColorsDrawer());
-  // 顶栏入口形态与面板显示位置正交设置监听
+  // 顶栏状态条总开关与面板显示位置正交设置监听
+  el('chk-show-topbar')?.addEventListener('change', e => {
+    setTopbarMode(e.target?.checked ? 'full' : 'hidden', { persist: true });
+  });
   el('topbar-mode-segmented')?.addEventListener('click', e => {
     const btn = e.target?.closest?.('[data-topbar-mode]');
     const mode = btn?.getAttribute?.('data-topbar-mode');
@@ -6487,6 +5380,76 @@
       setComposerBarPosition(mode, { persist: true });
     }
   });
+
+  function syncAutoQuotaAndRiskControlUi() {
+    const chkAuto = el('chk-auto-quota-refresh');
+    if (chkAuto) chkAuto.checked = Boolean(autoQuotaRefreshEnabled);
+    const segIv = el('auto-quota-interval-segmented');
+    if (segIv) {
+      for (const btn of Array.from(segIv.children || [])) {
+        const iv = Number(btn.getAttribute?.('data-auto-quota-iv'));
+        const active = iv === autoQuotaRefreshIntervalMin;
+        btn.classList?.toggle?.('active', active);
+        btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+        btn.disabled = !autoQuotaRefreshEnabled;
+      }
+    }
+    const chkDirect = el('chk-direct-google-api');
+    if (chkDirect) chkDirect.checked = Boolean(directBackupAccountQuotaQueryEnabled);
+  }
+
+  function setAutoQuotaRefreshEnabled(enabled, opts = {}) {
+    autoQuotaRefreshEnabled = Boolean(enabled);
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_auto_quota_refresh_enabled', autoQuotaRefreshEnabled ? 'true' : 'false'); } catch { }
+    syncAutoQuotaAndRiskControlUi();
+    if (typeof scheduleQuotaAutoRefresh === 'function') scheduleQuotaAutoRefresh();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ autoQuotaRefreshEnabled });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return autoQuotaRefreshEnabled;
+  }
+
+  function setAutoQuotaRefreshIntervalMin(intervalMin, opts = {}) {
+    const parsed = Number(intervalMin);
+    const next = VALID_AUTO_QUOTA_INTERVAL_MINS.includes(parsed) ? parsed : 30;
+    autoQuotaRefreshIntervalMin = next;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_auto_quota_refresh_interval_min', String(next)); } catch { }
+    syncAutoQuotaAndRiskControlUi();
+    if (typeof scheduleQuotaAutoRefresh === 'function') scheduleQuotaAutoRefresh();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ autoQuotaRefreshIntervalMin: next });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return autoQuotaRefreshIntervalMin;
+  }
+
+  function setDirectGoogleApiEnabled(enabled, opts = {}) {
+    directBackupAccountQuotaQueryEnabled = Boolean(enabled);
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_direct_google_api_enabled', directBackupAccountQuotaQueryEnabled ? 'true' : 'false'); } catch { }
+    syncAutoQuotaAndRiskControlUi();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ directBackupAccountQuotaQueryEnabled });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return directBackupAccountQuotaQueryEnabled;
+  }
+
+  el('chk-auto-quota-refresh')?.addEventListener('change', (e) => {
+    setAutoQuotaRefreshEnabled(Boolean(e?.target?.checked), { persist: true });
+  });
+  el('auto-quota-interval-segmented')?.addEventListener('click', (e) => {
+    const btn = e?.target?.closest?.('[data-auto-quota-iv]');
+    if (!btn || btn.disabled) return;
+    setAutoQuotaRefreshIntervalMin(Number(btn.getAttribute?.('data-auto-quota-iv')), { persist: true });
+  });
+  el('chk-direct-google-api')?.addEventListener('change', (e) => {
+    setDirectGoogleApiEnabled(Boolean(e?.target?.checked), { persist: true });
+  });
+  syncAutoQuotaAndRiskControlUi();
   function cleanupLegacyModelPickerArtifacts() {
     try {
       document.getElementById?.('ag-model-picker-style')?.remove?.();
@@ -8522,7 +7485,8 @@
     const latestSessionCall = Array.isArray(state.sessionCalls) && state.sessionCalls.length > 0
       ? state.sessionCalls[state.sessionCalls.length - 1]
       : null;
-    const speedCandidate = (state.liveSpeed?.isActivelyStreaming && Number.isFinite(Number(state.liveSpeed?.emaTps)) && Number(state.liveSpeed.emaTps) > 0)
+    const maxSafeTps = Number.isFinite(Number(MAX_REASONABLE_TPS)) ? Number(MAX_REASONABLE_TPS) : 1500;
+    const rawSpeedCandidate = (state.liveSpeed?.isActivelyStreaming && Number.isFinite(Number(state.liveSpeed?.emaTps)) && Number(state.liveSpeed.emaTps) > 0)
       ? state.liveSpeed.emaTps
       : (
         state.lastSpeedEval?.streamSpeed
@@ -8539,6 +7503,27 @@
         ?? latestSessionCall?.tps
         ?? null
       );
+    // Issue #166：过滤短耗时异常高 tok/s 尖峰（< 0.45s 降级为端到端，> 1500 tok/s 置空）
+    const speedCandidate = (() => {
+      const sampleForGuard = state.latest?.speed || latestSessionCall || state.lastSpeedEval || null;
+      const streamingSecVal = Number(sampleForGuard?.streamingSec ?? state.lastSpeedEval?.streamingSec);
+      const isShortBurst = Number.isFinite(streamingSecVal) && streamingSecVal > 0 && streamingSecVal < 0.45;
+      if (typeof computeUnifiedDisplaySpeed === 'function' && (isShortBurst || (rawSpeedCandidate != null && Number(rawSpeedCandidate) > maxSafeTps))) {
+        const unified = computeUnifiedDisplaySpeed({
+          outputTokens: sampleForGuard?.outputTokens ?? sampleForGuard?.output ?? state.lastSpeedEval?.outputTokens,
+          ttftSec: sampleForGuard?.ttftSec ?? sampleForGuard?.ttft ?? state.lastSpeedEval?.ttftSec,
+          streamingSec: Number.isFinite(streamingSecVal) ? streamingSecVal : undefined,
+          durationSec: sampleForGuard?.durationSec ?? sampleForGuard?.duration ?? state.lastSpeedEval?.totalDurationSec,
+          streamingTps: rawSpeedCandidate,
+          tps: state.lastSpeedEval?.overallTps ?? state.latest?.speed?.tps ?? latestSessionCall?.tps
+        }, { lang: currentPanelLanguage, decimals: 0 });
+        return unified.valid ? unified.tps : null;
+      }
+      if (rawSpeedCandidate != null && Number.isFinite(Number(rawSpeedCandidate)) && Number(rawSpeedCandidate) > maxSafeTps) {
+        return null;
+      }
+      return rawSpeedCandidate;
+    })();
     const isPendingWait = Boolean(state.livePendingRequest && state.livePendingRequest.cascadeId === state.route);
     const isPendingQueued = Boolean(isPendingWait && state.livePendingRequest.stage === 'queued');
     const hasSpeedVal = speedCandidate !== null && speedCandidate !== undefined && Number.isFinite(Number(speedCandidate)) && Number(speedCandidate) >= 0;
@@ -9271,7 +8256,6 @@
     }
     positionFloatingPanels();
     syncPanelPickerActiveState();
-    if (state.orbLinkedPanel && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
   }
   el('tok-view-tokens')?.addEventListener('click', () => switchTokenView('tokens'));
   el('tok-view-models')?.addEventListener('click', () => switchTokenView('models'));
@@ -9611,12 +8595,12 @@
   }
 
   el('badge-quota')?.addEventListener('click', e => {
-    if (e?.altKey || e?.detail === 0) {
+    if (e?.altKey) {
       e?.preventDefault?.();
-      toggleQuota('badge-quota');
+      cycleQuotaBadgeWindowMode();
       return;
     }
-    cycleQuotaBadgeWindowMode();
+    toggleQuota('badge-quota');
   });
   let badgeLongPressTimer = null;
   let badgeLongPressTriggered = false;
@@ -9626,14 +8610,9 @@
       badgeLongPressTimer = null;
     }
   };
-  el('badge').addEventListener('click', (e) => {
+  el('badge').addEventListener('click', () => {
     if (badgeLongPressTriggered) {
       badgeLongPressTriggered = false;
-      return;
-    }
-    if (radialTopbarEnabled) {
-      e?.stopPropagation?.();
-      toggleRadialMenu('topbar', el('badge'));
       return;
     }
     toggleContext('badge');
@@ -9651,10 +8630,6 @@
   el('overflow-requests-btn')?.addEventListener('click', () => switchPanelFromPicker('requests'));
   el('overflow-cache-btn')?.addEventListener('click', () => switchPanelFromPicker('cache'));
   el('overflow-cli-btn')?.addEventListener('click', () => switchPanelFromPicker('cli'));
-  el('overflow-show-orb-btn')?.addEventListener('click', () => {
-    setRadialOrbHidden(false, { persist: true });
-    closePanelPicker();
-  });
 
   const overflowMenuEl = el('overflow-menu');
   if (overflowMenuEl) {
@@ -9666,7 +8641,9 @@
     overflowMenuEl.addEventListener('focusin', () => cancelClosePanelPicker());
     overflowMenuEl.addEventListener('focusout', () => scheduleClosePanelPicker(120));
     overflowMenuEl.addEventListener('keydown', (e) => {
-      const items = Array.from(overflowMenuEl.children || []).filter(n => !n.hidden);
+      const items = Array.from(overflowMenuEl.children || []).filter(
+        n => !n.hidden && (n.tagName === 'BUTTON' || n.getAttribute?.('role') === 'menuitem')
+      );
       if (!items.length) return;
       const curIdx = items.findIndex(n => n === shadow.activeElement || n === document.activeElement);
       if (e.key === 'ArrowDown') {
@@ -9700,9 +8677,10 @@
   el('close-tokens')?.addEventListener('click', () => showPanel('none'));
   el('close-quota')?.addEventListener('click', () => showPanel('none'));
   el('badge-quota')?.addEventListener('contextmenu', e => {
-    e.preventDefault();
-    e.stopPropagation();
-    toggleQuota('badge-quota');
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    e?.stopImmediatePropagation?.();
+    cycleQuotaBadgeWindowMode();
   });
 
   // 输入框紧凑状态条 (Composer Status Bar) 交互事件：四组全部恢复交互、点击首帧直达（二次点击关闭）与顶层居中悬停缩略卡
@@ -9745,8 +8723,7 @@
     // 收起浮卡后恢复宿主层叠高度，避免长期顶在最上层挡住宿主弹层
     try {
       syncHostStackingElevation(Boolean(isAnyPanelOpen()
-        || (el('overflow-menu') && !el('overflow-menu').hidden)
-        || state.radialMenuOpen));
+        || (el('overflow-menu') && !el('overflow-menu').hidden)));
     } catch { }
   };
 
@@ -9971,7 +8948,7 @@
     csbStatusBtn.addEventListener('click', (e) => {
       e?.stopPropagation?.();
       closeAllCsbMiniCards();
-      openRequestsLivePanel('csb-group-tokens', { toggleWhenSameAnchor: true });
+      openRequestsLivePanel('csb-group-status', { toggleWhenSameAnchor: true });
     });
   }
 
@@ -9982,11 +8959,7 @@
     csbContextBtn.addEventListener('click', (e) => {
       e?.stopPropagation?.();
       closeAllCsbMiniCards();
-      if (radialBottombarEnabled) {
-        toggleRadialMenu('bottombar', csbContextBtn);
-      } else {
-        openContextSessionPanel('csb-group-context', { toggleWhenSameAnchor: true });
-      }
+      openContextSessionPanel('csb-group-context', { toggleWhenSameAnchor: true });
     });
   }
 
@@ -9999,9 +8972,10 @@
       closeAllCsbMiniCards();
       const pQuota = el('panel-quota');
       const isCurrentQuota = pQuota && !pQuota.hidden;
-      if (isCurrentQuota) {
+      if (isCurrentQuota && activeQuotaAnchorId === 'csb-group-quota') {
         showPanel('none');
       } else {
+        activeQuotaAnchorId = 'csb-group-quota';
         showPanel('quota');
       }
     });
@@ -10033,10 +9007,9 @@
     if (enforceMarketplaceAvoidance()) return;
     badgeLongPressTriggered = false;
     clearBadgeLongPress();
-    if (state.radialMenuOpen || state.radialClosing) return;
     badgeLongPressTimer = setTimeout(() => {
       badgeLongPressTimer = null;
-      if (enforceMarketplaceAvoidance() || state.radialMenuOpen || state.radialClosing) return;
+      if (enforceMarketplaceAvoidance()) return;
       badgeLongPressTriggered = true;
       activePickerAnchorId = 'badge';
       switchPanelFromPicker('context_detail');
@@ -10047,15 +9020,8 @@
   }
   el('badge').addEventListener('mouseenter', () => {
     if (enforceMarketplaceAvoidance()) return;
-    if (state.radialMenuOpen || state.radialClosing) return;
-    if (radialTopbarEnabled) {
-      if (!isAnyPanelOpen()) showContextTooltip();
-      return;
-    }
+    hideContextTooltip();
     openPanelPicker('badge', { viaHover: true });
-    if (!isAnyPanelOpen()) {
-      showContextTooltip();
-    }
   });
   el('badge').addEventListener('mouseleave', () => {
     hideContextTooltip();
@@ -10063,15 +9029,10 @@
   });
   el('badge').addEventListener('focus', () => {
     if (enforceMarketplaceAvoidance()) return;
-    if (state.radialMenuOpen || state.radialClosing) return;
     if (Date.now() < suppressFocusPickerUntil) return;
-    if (radialTopbarEnabled) {
-      if (!isAnyPanelOpen()) showContextTooltip();
-      return;
-    }
     if (!canOpenPickerOnFocus(el('badge'))) return;
+    hideContextTooltip();
     openPanelPicker('badge');
-    if (!isAnyPanelOpen()) showContextTooltip();
   });
   el('badge').addEventListener('blur', () => {
     hideContextTooltip();
@@ -12314,7 +11275,6 @@
     }
     positionFloatingPanels();
     syncPanelPickerActiveState();
-    if (state.orbLinkedPanel && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
   }
 
   function focusSettingsCardSection(targetId) {
@@ -12412,7 +11372,7 @@
         const blockingModal = typeof document?.querySelector === 'function'
           ? document.querySelector('.settings-modal-container, [role="dialog"]')
           : null;
-        if (blockingModal && !blockingModal.closest?.('#ag-context-meter, #ag-context-meter-radial-host')) {
+        if (blockingModal && !blockingModal.closest?.('#ag-context-meter')) {
           const closeBtn = blockingModal.querySelector?.('button[aria-label*="close" i], button[aria-label*="关闭" i], button[aria-label*="關閉" i], button[data-testid*="close" i]');
           if (closeBtn && typeof closeBtn.click === 'function') closeBtn.click();
         }
@@ -16665,9 +15625,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     setPanelLanguageInternal(nextLang);
     syncPanelLanguageButtons(nextLang);
     applyStaticPanelTranslations(shadow);
-    if (radialShadow) {
-      applyStaticPanelTranslations(radialShadow);
-    }
     if (composerSummary && composerSummary.parentElement !== shadow) {
       applyStaticPanelTranslations(composerSummary);
     }
@@ -16677,6 +15634,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     syncHostSettingsUi();
     syncComposerBarPositionUi();
+    syncBarEditorsUi();
     renderComposerStatusBar();
 
     try {
@@ -19859,20 +18817,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       closePanelPicker();
     }
   };
-  const closeRadialIfOutside = (e) => {
-    if (!state.radialMenuOpen && !state.radialClosing) return;
-    const path = typeof e?.composedPath === 'function' ? e.composedPath() : [];
-    const hitRadial = ['ctx-radial-layer', 'ctx-radial-orb', 'badge', 'csb-group-context'].some((id) => {
-      const node = el(id);
-      return Boolean(node && (path.includes(node) || (e?.target && node.contains?.(e.target))));
-    });
-    if (!hitRadial) closeRadialMenu(false);
-  };
   if (typeof shadow?.addEventListener === 'function') {
     const onShadowOutsideUiClick = (e) => {
       closeColorPickerIfOutside(e);
       closePanelPickerIfOutside(e);
-      closeRadialIfOutside(e);
     };
     shadow.addEventListener('click', onShadowOutsideUiClick);
     activeDisposers.add(() => { shadow?.removeEventListener?.('click', onShadowOutsideUiClick); });
@@ -19886,7 +18834,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       || (hsRoot && (path.includes(hsRoot) || hsRoot.contains?.(e?.target)))
     );
     const insideHost = path.includes(host)
-      || Boolean(radialHost && path.includes(radialHost))
       || Boolean(modalTopHost && (path.includes(modalTopHost) || path.includes(modalTopShadow)))
       || insideHostSettings;
     if (!insideHost) {
@@ -19899,12 +18846,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       hideContextTooltip();
       closePanelPicker();
-      closeRadialMenu(false);
       return;
     }
     closeColorPickerIfOutside(e);
     closePanelPickerIfOutside(e);
-    closeRadialIfOutside(e);
     if (typeof closeAllDropdowns === 'function') {
       const hitDropdown = path.find(n => n?.classList?.contains?.('ag-dropdown-wrapper'));
       closeAllDropdowns(hitDropdown || null);
@@ -19916,8 +18861,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     return typeof document !== 'undefined'
       && (document.activeElement === host
         || Boolean(shadow?.activeElement)
-        || Boolean(radialHost && document.activeElement === radialHost)
-        || Boolean(radialShadow?.activeElement)
         || Boolean(modalTopHost && document.activeElement === modalTopHost)
         || Boolean(modalTopShadow?.activeElement)
         || Boolean(hsHost && document.activeElement === hsHost)
@@ -19926,17 +18869,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const escape = e => {
     if (e.key === 'Escape') {
       if (globalRestartModal?.open) return;
-      if (state.radialMenuOpen) {
-        suppressFocusPickerUntil = Date.now() + 300;
-        closeRadialMenu(false);
-        if (isFocusInsidePlugin()) {
-          const rAnchor = state.radialAnchorMode === 'topbar'
-            ? el('badge')
-            : (state.radialAnchorMode === 'bottombar' ? el('csb-group-context') : el('ctx-radial-orb'));
-          rAnchor?.focus?.();
-        }
-        return;
-      }
       if (accountsUiState.removeModal?.open) {
         if (!accountsUiState.removeModal.busy) closeRemoveAccountModal();
         return;
@@ -20555,7 +19487,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (badgeAmt) badgeAmt.textContent = fmtCardM(totalTokens);
     if (badgeExtra) badgeExtra.textContent = t('tokens.badge.today', { val: fmtCardM(shownToday) });
     if (overAmt) overAmt.textContent = fmtCardM(totalTokens);
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
 
     const tTotalVal = el('t-total-val');
     const tTotalSub = el('t-total-sub');
@@ -21037,52 +19968,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         } else {
           syncQuotaWindowModeUi();
         }
-        const savedQuickMenuStyle = settingsRes.quickMenuStyle || settingsRes.uiPreferences?.quickMenuStyle;
-        const savedOrbPos = settingsRes.radialOrbPos !== undefined ? settingsRes.radialOrbPos : settingsRes.uiPreferences?.radialOrbPos;
-        if (savedOrbPos && typeof savedOrbPos === 'object' && Number.isFinite(Number(savedOrbPos.x)) && Number.isFinite(Number(savedOrbPos.y))) {
-          radialOrbPos = { x: Math.round(Number(savedOrbPos.x)), y: Math.round(Number(savedOrbPos.y)) };
-          try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_radial_orb_pos', JSON.stringify(radialOrbPos)); } catch { }
-        }
-        // 无损迁移：优先读三开关新字段，缺失时回退旧 quickMenuStyle 单选与 floatingOrbHidden
-        const readSwitchPref = (topKey, nestedKey) => {
-          const top = settingsRes[topKey];
-          if (typeof top === 'boolean') return top;
-          const nested = settingsRes.uiPreferences?.[nestedKey || topKey];
-          if (typeof nested === 'boolean') return nested;
-          return null;
-        };
-        const savedOrbEnabled = readSwitchPref('radialOrbEnabled');
-        const savedTopbarEnabled = readSwitchPref('radialTopbarEnabled');
-        const savedBottombarEnabled = readSwitchPref('radialBottombarEnabled');
-        const savedFloatingOrbHidden = (() => {
-          const fromNested = settingsRes.uiPreferences?.floatingOrbHidden;
-          if (typeof fromNested === 'boolean') return fromNested;
-          if (typeof settingsRes.floatingOrbHidden === 'boolean') return settingsRes.floatingOrbHidden;
-          if (typeof settingsRes.radialOrbHidden === 'boolean') return settingsRes.radialOrbHidden;
-          return null;
-        })();
-        const legacyStyle = VALID_QUICK_MENU_STYLES.includes(savedQuickMenuStyle) ? savedQuickMenuStyle : null;
-        radialTopbarEnabled = savedTopbarEnabled !== null ? savedTopbarEnabled : legacyStyle === 'topbar';
-        radialBottombarEnabled = savedBottombarEnabled !== null ? savedBottombarEnabled : legacyStyle === 'bottombar';
-        const orbEnabledResolved = (() => {
-          if (savedOrbEnabled !== null) return savedOrbEnabled;
-          if (savedFloatingOrbHidden !== null) return !savedFloatingOrbHidden;
-          if (legacyStyle) return legacyStyle === 'floating';
-          return radialOrbEnabled;
-        })();
-        radialOrbEnabled = orbEnabledResolved;
-        radialOrbHidden = !orbEnabledResolved;
-        if (legacyStyle) legacyQuickMenuStyle = legacyStyle;
-        try {
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('ag_radial_topbar_enabled', radialTopbarEnabled ? 'true' : 'false');
-            localStorage.setItem('ag_radial_bottombar_enabled', radialBottombarEnabled ? 'true' : 'false');
-            localStorage.setItem('ag_radial_orb_enabled', radialOrbEnabled ? 'true' : 'false');
-            localStorage.setItem('ag_radial_orb_hidden', radialOrbHidden ? 'true' : 'false');
-          }
-        } catch { }
-        syncQuickMenuStyleUi();
-        syncRadialOrbVisibility();
         const savedLang = settingsRes.uiPreferences?.panelLanguage
           || (settingsRes.panelLanguageExplicit !== false ? settingsRes.panelLanguage : null);
         if (savedLang && ['zh-CN', 'zh-TW', 'en'].includes(savedLang)) {
@@ -21134,6 +20019,19 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           syncComposerBarPositionUi();
         }
         cleanupLegacyModelPickerArtifacts();
+        const savedAutoQuotaEn = settingsRes.autoQuotaRefreshEnabled ?? settingsRes.uiPreferences?.autoQuotaRefreshEnabled;
+        if (typeof savedAutoQuotaEn === 'boolean') {
+          setAutoQuotaRefreshEnabled(savedAutoQuotaEn, { persist: false, syncHostSettings: false });
+        }
+        const savedAutoQuotaIv = settingsRes.autoQuotaRefreshIntervalMin ?? settingsRes.uiPreferences?.autoQuotaRefreshIntervalMin;
+        if (VALID_AUTO_QUOTA_INTERVAL_MINS.includes(Number(savedAutoQuotaIv))) {
+          setAutoQuotaRefreshIntervalMin(Number(savedAutoQuotaIv), { persist: false, syncHostSettings: false });
+        }
+        const savedDirectGoogle = settingsRes.directBackupAccountQuotaQueryEnabled ?? settingsRes.uiPreferences?.directBackupAccountQuotaQueryEnabled;
+        if (typeof savedDirectGoogle === 'boolean') {
+          setDirectGoogleApiEnabled(savedDirectGoogle, { persist: false, syncHostSettings: false });
+        }
+        syncAutoQuotaAndRiskControlUi();
         const savedNextPrompt = settingsRes.nextPromptEnabled ?? settingsRes.uiPreferences?.nextPromptEnabled;
         if (savedNextPrompt !== undefined) {
           try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_next_prompt_enabled', savedNextPrompt === true ? 'true' : 'false'); } catch { }
@@ -21161,11 +20059,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const savedShowCli = settingsRes.showCliButton !== undefined
           ? settingsRes.showCliButton
           : settingsRes.uiPreferences?.showCliButton;
-        const nextShowCli = savedShowCli === true;
+        const savedTopbarItems = settingsRes.topbarItemsConfig ?? settingsRes.uiPreferences?.topbarItemsConfig;
+        const nextShowCli = savedShowCli !== undefined
+          ? savedShowCli === true
+          : (savedTopbarItems && Array.isArray(savedTopbarItems.hidden) ? !savedTopbarItems.hidden.includes('cli') : false);
         applyCliButtonVisibility(nextShowCli, nextShowCli !== showCliButton);
         try {
           localStorage?.setItem('ag_ui_show_cli', nextShowCli ? '1' : '0');
         } catch { }
+        if (savedTopbarItems && typeof savedTopbarItems === 'object') {
+          setTopbarItemsConfig(savedTopbarItems, { persist: false, syncHostSettings: false });
+        }
+        const savedComposerItems = settingsRes.composerBarItemsConfig ?? settingsRes.uiPreferences?.composerBarItemsConfig;
+        if (savedComposerItems && typeof savedComposerItems === 'object') {
+          setComposerBarItemsConfig(savedComposerItems, { persist: false, syncHostSettings: false });
+        }
+        syncBarEditorsUi();
         const savedSidecarChinese = settingsRes.sidecarChinese !== undefined
           ? settingsRes.sidecarChinese
           : settingsRes.uiPreferences?.sidecarChinese;
@@ -22010,17 +20919,21 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           : (proxyStatusDesc?.textContent || t('ns.proxyEnabled.desc'));
 
         return {
+          t,
           settings: {
             themeMode: typeof currentThemeMode !== 'undefined' ? currentThemeMode : 'auto',
             topbarMode,
+            showTopbar: topbarMode !== 'hidden',
+            topbarItemsConfig,
             panelDockMode,
             quotaWindowMode: quotaBadgeWindowMode,
             autoHideTopbarOnDock: Boolean(autoHideTopbarOnDockedPanel),
-            radialOrb: Boolean(!radialOrbHidden && radialOrbEnabled),
-            radialTopbar: Boolean(radialTopbarEnabled),
-            radialBottombar: Boolean(radialBottombarEnabled),
             showComposerBar: Boolean(showComposerQuotaSummary),
             composerBarPosition,
+            composerBarItemsConfig,
+            autoQuotaRefreshEnabled: Boolean(autoQuotaRefreshEnabled),
+            autoQuotaRefreshIntervalMin: String(autoQuotaRefreshIntervalMin),
+            directBackupAccountQuotaQueryEnabled: Boolean(directBackupAccountQuotaQueryEnabled),
             showTurnFooter: Boolean(showTurnFooterStats),
             nextPromptEnabled: Boolean(nextPromptEnabled),
             autoSwitchEnabled: Boolean(asCfg.enabled),
@@ -22051,11 +20964,11 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           },
           status: {
             switchFeedback: {
+              showTopbar: buildSwFb('topbarMode', topbarMode !== 'hidden'),
               autoHideTopbarOnDock: buildSwFb('autoHideTopbarOnDockedPanel', autoHideTopbarOnDockedPanel),
-              radialOrb: buildSwFb('radialOrbEnabled', !radialOrbHidden && radialOrbEnabled),
-              radialTopbar: buildSwFb('radialTopbarEnabled', radialTopbarEnabled),
-              radialBottombar: buildSwFb('radialBottombarEnabled', radialBottombarEnabled),
               showComposerBar: buildSwFb('showComposerQuotaSummary', showComposerQuotaSummary),
+              autoQuotaRefreshEnabled: buildSwFb('autoQuotaRefreshEnabled', autoQuotaRefreshEnabled),
+              directBackupAccountQuotaQueryEnabled: buildSwFb('directBackupAccountQuotaQueryEnabled', directBackupAccountQuotaQueryEnabled),
               showTurnFooter: buildSwFb('showTurnFooterStats', showTurnFooterStats),
               nextPromptEnabled: buildSwFb('nextPromptEnabled', nextPromptEnabled),
               autoCheckUpdate: buildSwFb('autoCheckUpdate', autoCheckUpdate),
@@ -22115,6 +21028,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           }
           return;
         }
+        if (key === 'showTopbar') { setTopbarMode(value ? 'full' : 'hidden', { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'topbarMode') { setTopbarMode(value, { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'panelDockMode') { setPanelDockMode(value, { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'quotaWindowMode') { setQuotaBadgeWindowMode(value, { persist: true }); syncHostSettingsUi(); return; }
@@ -22132,78 +21046,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           });
           return;
         }
-        if (key === 'radialOrb') {
-          const prev = !radialOrbHidden && radialOrbEnabled;
-          void persistBooleanPreferenceToggle({
-            payloadKey: 'radialOrbEnabled',
-            next: Boolean(value),
-            prev,
-            checkboxEl: el('chk-radial-orb'),
-            statusId: '',
-            localStorageKey: 'ag_radial_orb_enabled',
-            onLocalStorageSync: (val) => {
-              try {
-                if (typeof localStorage !== 'undefined') {
-                  localStorage.setItem('ag_radial_orb_hidden', val ? 'false' : 'true');
-                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
-                }
-              } catch { }
-            },
-            extraPayload: (val) => ({
-              floatingOrbHidden: !val,
-              quickMenuStyle: deriveLegacyQuickMenuStyle()
-            }),
-            onApplyState: (val) => { setRadialOrbHidden(!val, { persist: false }); },
-            onUiSync: () => { syncHostSettingsUi(); }
-          });
-          return;
-        }
-        if (key === 'radialTopbar') {
-          const prev = radialTopbarEnabled;
-          void persistBooleanPreferenceToggle({
-            payloadKey: 'radialTopbarEnabled',
-            next: Boolean(value),
-            prev,
-            checkboxEl: el('chk-radial-topbar'),
-            statusId: '',
-            localStorageKey: 'ag_radial_topbar_enabled',
-            onLocalStorageSync: () => {
-              try {
-                if (typeof localStorage !== 'undefined') {
-                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
-                }
-              } catch { }
-            },
-            extraPayload: () => ({ quickMenuStyle: deriveLegacyQuickMenuStyle() }),
-            onApplyState: (val) => { setRadialTopbarEnabled(val, { persist: false }); },
-            onUiSync: () => { syncHostSettingsUi(); }
-          });
-          return;
-        }
-        if (key === 'radialBottombar') {
-          const prev = radialBottombarEnabled;
-          void persistBooleanPreferenceToggle({
-            payloadKey: 'radialBottombarEnabled',
-            next: Boolean(value),
-            prev,
-            checkboxEl: el('chk-radial-bottombar'),
-            statusId: '',
-            localStorageKey: 'ag_radial_bottombar_enabled',
-            onLocalStorageSync: () => {
-              try {
-                if (typeof localStorage !== 'undefined') {
-                  localStorage.setItem('ag_quick_menu_style', deriveLegacyQuickMenuStyle());
-                }
-              } catch { }
-            },
-            extraPayload: () => ({ quickMenuStyle: deriveLegacyQuickMenuStyle() }),
-            onApplyState: (val) => { setRadialBottombarEnabled(val, { persist: false }); },
-            onUiSync: () => { syncHostSettingsUi(); }
-          });
-          return;
-        }
         if (key === 'showComposerBar') { onShowComposerQuotaToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'composerBarPosition') { setComposerBarPosition(value, { persist: true }); return; }
+        if (key === 'topbarItemsConfig') { setTopbarItemsConfig(value, { persist: true }); return; }
+        if (key === 'composerBarItemsConfig') { setComposerBarItemsConfig(value, { persist: true }); return; }
+        if (key === 'autoQuotaRefreshEnabled') { setAutoQuotaRefreshEnabled(Boolean(value), { persist: true }); return; }
+        if (key === 'autoQuotaRefreshIntervalMin') { setAutoQuotaRefreshIntervalMin(Number(value), { persist: true }); return; }
+        if (key === 'directBackupAccountQuotaQueryEnabled') { setDirectGoogleApiEnabled(Boolean(value), { persist: true }); return; }
         if (key === 'showTurnFooter') { onShowTurnFooterToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'nextPromptEnabled') { void setNextPromptEnabledState(Boolean(value), { persist: true }); return; }
         if (key === 'autoCheckUpdate') {
@@ -22644,9 +21493,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
     }
 
-    // 同步悬浮圆球实时状态机与进度环
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
-
     // 2. 悬停信息气泡三层文案（标题 — 使用比例 — 用量与容量）
     if (!tipTitle || !tipPct || !tipDetail) return;
 
@@ -22729,6 +21575,13 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       tipDetail.textContent = t('tip.detail.readingSession');
     }
 
+    const omCtxTitle = el('om-ctx-title');
+    const omCtxPct = el('om-ctx-pct');
+    const omCtxDetail = el('om-ctx-detail');
+    if (omCtxTitle) omCtxTitle.textContent = tipTitle.textContent;
+    if (omCtxPct) omCtxPct.textContent = tipPct.textContent;
+    if (omCtxDetail) omCtxDetail.textContent = tipDetail.textContent;
+
     if (state.tooltipOpen) positionContextTooltip();
   }
 
@@ -22742,7 +21595,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function clearLivePendingRequestWait() {
     state.livePendingRequest = null;
     stopLiveWaitTickTimer();
-    if (!state.disposed && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
   }
   earlyDisposeHooks.push(clearLivePendingRequestWait);
 
@@ -23064,18 +21916,22 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (waitSvgWrap) waitSvgWrap.hidden = true;
       bSpeed?.setAttribute?.('aria-label', t('badge.speed.aria'));
       if (speedAmount) {
+        const maxSafeTopTps = Number.isFinite(Number(MAX_REASONABLE_TPS)) ? Number(MAX_REASONABLE_TPS) : 1500;
+        const safeAvgTps = (avgSp?.avgTps != null && Number(avgSp.avgTps) <= maxSafeTopTps) ? avgSp.avgTps : null;
+        const safeStreamSpeed = (evalRes.streamSpeed != null && Number(evalRes.streamSpeed) <= maxSafeTopTps) ? evalRes.streamSpeed : null;
+        const safeOverallTps = (evalRes.overallTps != null && Number(evalRes.overallTps) <= maxSafeTopTps) ? evalRes.overallTps : null;
         if (evalRes.isSampleSparse) {
           speedAmount.textContent = shortSampleText;
           if (overflowSpeedVal) overflowSpeedVal.textContent = shortSampleText;
-        } else if (avgSp?.avgTps != null) {
-          speedAmount.textContent = isCompact ? `${avgSp.avgTps}` : `${avgSp.avgTps} tok/s`;
-          if (overflowSpeedVal) overflowSpeedVal.textContent = `${avgSp.avgTps} tok/s`;
-        } else if (evalRes.streamSpeed != null) {
-          speedAmount.textContent = isCompact ? `${evalRes.streamSpeed}` : `${evalRes.streamSpeed} tok/s`;
-          if (overflowSpeedVal) overflowSpeedVal.textContent = `${evalRes.streamSpeed} tok/s`;
-        } else if (evalRes.overallTps != null) {
-          speedAmount.textContent = isCompact ? `${evalRes.overallTps}` : `${evalRes.overallTps} tok/s`;
-          if (overflowSpeedVal) overflowSpeedVal.textContent = `${evalRes.overallTps} tok/s`;
+        } else if (safeAvgTps != null) {
+          speedAmount.textContent = isCompact ? `${safeAvgTps}` : `${safeAvgTps} tok/s`;
+          if (overflowSpeedVal) overflowSpeedVal.textContent = `${safeAvgTps} tok/s`;
+        } else if (safeStreamSpeed != null) {
+          speedAmount.textContent = isCompact ? `${safeStreamSpeed}` : `${safeStreamSpeed} tok/s`;
+          if (overflowSpeedVal) overflowSpeedVal.textContent = `${safeStreamSpeed} tok/s`;
+        } else if (safeOverallTps != null) {
+          speedAmount.textContent = isCompact ? `${safeOverallTps}` : `${safeOverallTps} tok/s`;
+          if (overflowSpeedVal) overflowSpeedVal.textContent = `${safeOverallTps} tok/s`;
         } else {
           speedAmount.textContent = isCompact ? '--' : '-- tok/s';
           if (overflowSpeedVal) overflowSpeedVal.textContent = '-- tok/s';
@@ -23268,7 +22124,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
     }
     state.lastSpeedEval = evalRes;
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
   }
 
   function isPriorTurnActivelyGenerating(cascadeId) {
@@ -23338,7 +22193,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     startPendingWaitTickTimer();
     if (!state.disposed && typeof syncComposerStatusBar === 'function') syncComposerStatusBar();
-    if (!state.disposed && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
     return state.livePendingRequest;
   }
 
@@ -23355,7 +22209,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     req.baselineCount = state.count || req.baselineCount || 0;
     startPendingWaitTickTimer();
     if (!state.disposed && typeof syncComposerStatusBar === 'function') syncComposerStatusBar();
-    if (!state.disposed && typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
     return true;
   }
 
@@ -27524,8 +26377,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   // =========================================================================
   // 模块 5: 模型额度看板（ELV-34）—— 顶栏圆环入口、共享池归组、多状态机与定时刷新
   // =========================================================================
-  const QUOTA_REFRESH_FG_MS = 60000;
-  const QUOTA_REFRESH_BG_MS = 180000;
+  const QUOTA_REFRESH_FG_MS = 30 * 60 * 1000;
+  const QUOTA_REFRESH_BG_MS = 30 * 60 * 1000;
   const QUOTA_STALE_MS = 180000;
   const QUOTA_ANIM_DURATION_MS = 220;
   const QUOTA_CAL_STORAGE_PREFIX = 'ag_quota_token_cal_v2_';
@@ -29599,7 +28452,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         `${currentPanelLanguage === 'en' ? 'Updated' : '更新'}: ${updatedStr}`,
         t('settings.quotaBadgeMode.desc')
       ].filter(Boolean).join('\n');
-      if (bQuota.title !== nextTitle) bQuota.title = nextTitle;
+      if (bQuota.title) bQuota.title = '';
+      bQuota.removeAttribute?.('title');
       setQuotaAttrIfChanged(bQuota, 'aria-label', `${t('badge.quota.aria')}: ${view.badge.text} (${view.activeStatusLabel})`);
     }
     if (qPaceDot) {
@@ -29702,7 +28556,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       const dispTag = (!useDualDisplay && qTag && !qTag.hidden) ? qTag.textContent : '';
       setQuotaTextIfChanged(oQuotaVal, dispTag ? `${dispTxt} · ${dispTag}` : dispTxt);
     }
-    if (typeof syncFloatingOrbState === 'function') syncFloatingOrbState();
 
     // 2. 刷新按钮与横幅渲染（请求中维持现有文字、宽度与卡片数据，避免闪烁与布局抽动）
     const btnRefresh = el('btn-quota-refresh');
@@ -30409,27 +29262,36 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function scheduleQuotaAutoRefresh(delayMs = null) {
     if (state.disposed) return;
     if (quotaAutoTimer) { clearTimeout(quotaAutoTimer); quotaAutoTimer = null; }
-    const isWindowActive = host.getAttribute('data-window-active') !== 'false' && (typeof document === 'undefined' || !document.hidden);
+    // 防风控策略：默认关闭后台自动轮询，开启后仅使用 15 / 30 / 60 分钟低频间隔
+    if (!autoQuotaRefreshEnabled) {
+      quotaState.nextRefreshAtMs = null;
+      return;
+    }
+    const configuredMs = (VALID_AUTO_QUOTA_INTERVAL_MINS.includes(Number(autoQuotaRefreshIntervalMin)) ? Number(autoQuotaRefreshIntervalMin) : 30) * 60 * 1000;
     let interval = delayMs;
     if (!Number.isFinite(interval) || interval <= 0) {
       if (quotaState.consecutiveErrors > 0) {
-        interval = Math.min(180000, 30000 * Math.pow(2, Math.min(2, quotaState.consecutiveErrors - 1)));
+        interval = Math.max(configuredMs, 15 * 60 * 1000);
       } else {
-        interval = isWindowActive ? QUOTA_REFRESH_FG_MS : QUOTA_REFRESH_BG_MS;
+        interval = configuredMs;
       }
+    } else {
+      interval = Math.max(interval, 15 * 60 * 1000);
     }
     quotaState.nextRefreshAtMs = Date.now() + interval;
     quotaAutoTimer = setTimeout(() => {
       quotaAutoTimer = null;
-      if (!state.disposed) void syncQuotaFromHost(false, { silent: true });
+      if (!state.disposed && autoQuotaRefreshEnabled) void syncQuotaFromHost(false, { silent: true });
     }, interval);
   }
 
   function onQuotaWindowFocus() {
     if (state.disposed) return;
     quotaState.autoPaused = false;
+    if (!autoQuotaRefreshEnabled) return;
+    const minCooldownMs = (VALID_AUTO_QUOTA_INTERVAL_MINS.includes(Number(autoQuotaRefreshIntervalMin)) ? Number(autoQuotaRefreshIntervalMin) : 30) * 60 * 1000;
     const elapsed = quotaState.lastFetchedAtMs ? (Date.now() - quotaState.lastFetchedAtMs) : Infinity;
-    if (elapsed >= 20000 && !quotaState.busy) {
+    if (elapsed >= minCooldownMs && !quotaState.busy) {
       void syncQuotaFromHost(false, { silent: true });
     } else {
       scheduleQuotaAutoRefresh();
@@ -33172,6 +32034,10 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     },
     getComposerBarPositionForTest: () => composerBarPosition,
     setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
+    getTopbarItemsConfigForTest: () => ({ order: topbarItemsConfig.order.slice(), hidden: topbarItemsConfig.hidden.slice() }),
+    setTopbarItemsConfigForTest: (cfg, opts = { persist: false }) => setTopbarItemsConfig(cfg, opts),
+    getComposerBarItemsConfigForTest: () => ({ order: composerBarItemsConfig.order.slice(), hidden: composerBarItemsConfig.hidden.slice() }),
+    setComposerBarItemsConfigForTest: (cfg, opts = { persist: false }) => setComposerBarItemsConfig(cfg, opts),
     getComposerStatusBarMountStateForTest: () => {
       const bar = el('composer-status-bar');
       return {
@@ -33557,68 +32423,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       return { width: state.forcedPanelWidthForTest, tier };
     },
     jumpToStepOrTurnForTest: (opts) => jumpToStepOrTurn(opts),
-    getRadialMenuStateForTest: () => ({
-      quickMenuStyle,
-      radialOrbEnabled: Boolean(radialOrbEnabled),
-      radialTopbarEnabled: Boolean(radialTopbarEnabled),
-      radialBottombarEnabled: Boolean(radialBottombarEnabled),
-      radialModesAttr: host.getAttribute?.('data-radial-modes') || null,
-      radialOrbPos: radialOrbPos ? { ...radialOrbPos } : null,
-      open: Boolean(state.radialMenuOpen),
-      closing: Boolean(state.radialClosing),
-      anchorMode: state.radialAnchorMode,
-      topLayerMounted: Boolean(radialHost && radialShadow),
-      topLayerHostId: radialHost?.id || null,
-      topLayerParentTag: radialHost?.parentElement?.tagName || null,
-      topLayerZIndex: radialHost?.style?.zIndex || null,
-      radialOrbHidden: Boolean(radialOrbHidden),
-      showOrbMenuBtnHidden: Boolean(el('overflow-show-orb-btn')?.hidden),
-      orbHidden: Boolean(el('ctx-radial-orb')?.hidden),
-      layerHidden: Boolean(el('ctx-radial-layer')?.hidden),
-      layerState: el('ctx-radial-layer')?.getAttribute?.('data-state') || null,
-      centerCloseHidden: Boolean(el('ctx-radial-center-close')?.hidden),
-      badgeRadialOpen: el('badge')?.getAttribute?.('data-radial-open') === 'true',
-      badgeAriaExpanded: el('badge')?.getAttribute?.('aria-expanded') === 'true',
-      csbRadialOpen: el('csb-group-context')?.getAttribute?.('data-radial-open') === 'true',
-      csbAriaExpanded: el('csb-group-context')?.getAttribute?.('aria-expanded') === 'true',
-      marketplaceActive: host.getAttribute?.('data-marketplace-active') === 'true',
-      constants: {
-        STAGGER_MS: RADIAL_STAGGER_MS,
-        R_REST_360: RADIAL_R_REST_360,
-        R_REST_180: RADIAL_R_REST_180,
-        R_FAR_MULTIPLIER: RADIAL_R_FAR_MULTIPLIER,
-        R_CLOSE_MULTIPLIER: RADIAL_R_CLOSE_MULTIPLIER,
-        BLUR_START_PX: RADIAL_BLUR_START_PX
-      }
-    }),
-    getFloatingOrbStateForTest: () => {
-      const snap = syncFloatingOrbState();
-      const orbEl = el('ctx-radial-orb');
-      const pctEl = el('ctx-orb-pct');
-      const fillEl = el('ctx-orb-ring-fill');
-      return {
-        ...snap,
-        hidden: Boolean(orbEl?.hidden),
-        modeAttr: orbEl?.getAttribute?.('data-orb-mode') || null,
-        toneAttr: orbEl?.getAttribute?.('data-orb-tone') || null,
-        linkedPanel: state.orbLinkedPanel || null,
-        text: pctEl?.textContent || '',
-        compact: pctEl?.getAttribute?.('data-compact') === 'true',
-        dashArray: fillEl?.getAttribute?.('stroke-dasharray') || '',
-        ariaExpanded: orbEl?.getAttribute?.('aria-expanded') === 'true'
-      };
-    },
-    setFloatingOrbLiveOverrideForTest: (ov) => {
-      state.orbOverrideForTest = (ov && typeof ov === 'object') ? { ...ov } : null;
-      return syncFloatingOrbState();
-    },
-    syncFloatingOrbStateForTest: () => syncFloatingOrbState(),
-    setQuickMenuStyleForTest: (mode, opts) => setQuickMenuStyle(mode, opts),
-    setRadialOrbEnabledForTest: (enabled, opts) => setRadialOrbEnabled(enabled, opts),
-    setRadialTopbarEnabledForTest: (enabled, opts) => setRadialTopbarEnabled(enabled, opts),
-    setRadialBottombarEnabledForTest: (enabled, opts) => setRadialBottombarEnabled(enabled, opts),
-    setRadialOrbHiddenForTest: (hidden, opts) => setRadialOrbHidden(hidden, opts),
-    openRadialMenuForTest: (mode, anchorNode) => openRadialMenu(mode, anchorNode),
     snapCockpitSpanForTest: (raw, tier) => (typeof snapCockpitSpan === 'function' ? snapCockpitSpan(raw, tier) : null),
     applyCockpitLayoutForTest: () => (typeof applyCockpitLayoutToDom === 'function'
       ? applyCockpitLayoutToDom({ renderManager: false })
@@ -33654,9 +32458,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       shimmerActive: el('ctx-main-track')?.getAttribute?.('data-refresh-shimmer') === 'on'
     }),
     triggerOverviewTrackShimmerForTest: () => triggerOverviewTrackShimmer(),
-    toggleRadialMenuForTest: (mode, anchorNode) => toggleRadialMenu(mode, anchorNode),
-    closeRadialMenuForTest: (immediate) => closeRadialMenu(Boolean(immediate)),
-    computeRadialGeometryForTest: (mode, rect, vw, vh) => computeRadialGeometry(mode, rect, vw, vh),
     switchCockpitAuditTabForTest: (tabName) => switchCockpitAuditTab(tabName),
     getSessionDashboardStateForTest: () => ({
       widthTier: el('panel')?.getAttribute?.('data-ctx-width-tier') || state.ctxWidthTier,
@@ -33880,13 +32681,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       try { autoSwitchFloatingNoticeEl?.remove?.(); } catch { }
       autoSwitchFloatingNoticeEl = null;
       cancelClosePanelPicker();
-      if (state.radialCloseTimer) { clearTimeout(state.radialCloseTimer); state.radialCloseTimer = null; }
-      if (state.radialAlignTimer) { clearTimeout(state.radialAlignTimer); state.radialAlignTimer = null; }
-      if (state.orbCliFeedbackTimer) { clearTimeout(state.orbCliFeedbackTimer); state.orbCliFeedbackTimer = null; }
-      if (state.orbSwapAnimTimer) { clearTimeout(state.orbSwapAnimTimer); state.orbSwapAnimTimer = null; }
-      state.orbCliFeedbackUntil = 0;
-      state.orbLinkedPanel = null;
-      state.orbOverrideForTest = null;
       clearBadgeLongPress();
       for (const tm of saveDefaultFeedbackTimers.values()) clearTimeout(tm);
       saveDefaultFeedbackTimers.clear();
@@ -33928,7 +32722,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       turnFooterScopeState.clear();
       cleanupLegacyModelPickerArtifacts();
       if (typeof disposeNextPrompt === 'function') disposeNextPrompt();
-      disposeRadialTopLayer();
       composerSummary?.remove?.();
       host.remove();
     }
@@ -33938,17 +32731,40 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   syncDockPositionUi();
   syncQuotaWindowModeUi();
   syncAllViewPrefControlsUi();
-  syncRadialOrbHiddenUi();
   if (el('chk-show-composer-quota')) el('chk-show-composer-quota').checked = showComposerQuotaSummary;
   syncComposerBarPositionUi();
+  try {
+    if (typeof buildBarItemsEditorCss === 'function' && shadow) {
+      const existingStyle = shadow.querySelector?.('style');
+      if (existingStyle) {
+        existingStyle.textContent = `${existingStyle.textContent || ''}\n${buildBarItemsEditorCss()}`;
+      }
+    }
+  } catch { }
+  if (typeof initBarItemsEditor === 'function') {
+    const popTopbarEd = el('popover-bar-editor-topbar');
+    if (popTopbarEd) {
+      initBarItemsEditor(popTopbarEd, 'topbar', {
+        t,
+        onChange: (cfg) => { setTopbarItemsConfig(cfg, { persist: true }); }
+      });
+    }
+    const popCsbEd = el('popover-bar-editor-composer');
+    if (popCsbEd) {
+      initBarItemsEditor(popCsbEd, 'composer', {
+        t,
+        onChange: (cfg) => { setComposerBarItemsConfig(cfg, { persist: true }); }
+      });
+    }
+  }
+  applyTopbarItemsLayout();
+  applyComposerBarItemsLayout();
+  syncBarEditorsUi();
   cleanupLegacyModelPickerArtifacts();
   if (el('chk-next-prompt-enabled')) el('chk-next-prompt-enabled').checked = nextPromptEnabled;
   if (el('chk-show-turn-footer-stats')) el('chk-show-turn-footer-stats').checked = showTurnFooterStats;
   if (typeof bindNextPromptComposerListeners === 'function') bindNextPromptComposerListeners();
   applyStaticPanelTranslations(shadow);
-  if (radialShadow) {
-    applyStaticPanelTranslations(radialShadow);
-  }
   if (composerSummary && composerSummary.parentElement !== shadow) {
     applyStaticPanelTranslations(composerSummary);
   }

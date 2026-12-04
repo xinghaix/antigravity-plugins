@@ -712,6 +712,7 @@ test('ELV-89 OAuth 代理隧道与本地直连隔离 + 身份入列/额度分离
       stateDir,
       credentialStore: makeMockCredStore(),
       fetch: customFetch,
+      directBackupAccountQuotaQueryEnabled: true,
       oauthClientId: 'mock-oauth-client-id',
       oauthClientSecret: 'mock-super-client-secret-999',
       openExternal: (authUrl) => {
@@ -1674,6 +1675,7 @@ test('v0.8.8 OAuth配对与切号刷新闭环: 401 client_secret 错配不误标
       stateDir,
       oauthClientId: 'mock-cid',
       oauthClientSecret: 'mock-sec',
+      directBackupAccountQuotaQueryEnabled: true,
       credentialStore: credStore,
       fetch: mockFetch,
       getHostUserStatus: async () => ({ email: hostActiveEmail }),
@@ -1832,6 +1834,7 @@ test('v0.9.0 自动切号精修 7+ 场景闭环: blocked_missing_pool 精确分�
   const mgr = accountsMod.createAccountsManager({
     stateDir,
     credentialStore: credStore,
+    directBackupAccountQuotaQueryEnabled: true,
     fetch: async (url) => {
       const u = String(url || '');
       if (u.includes('loadCodeAssist')) {

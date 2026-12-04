@@ -12,13 +12,13 @@ A curated monorepo of native **Google Antigravity** plugins (Desktop & IDE). Eve
 
 ## Plugin Catalog
 
-> Verified for **Google Antigravity 2.36+** (including live Sidecar `theme-change` synchronization, macOS `Gemini.app/Contents/Helpers/agy` CLI discovery, and zero-finding `agy plugin validate --strict` gates).
+> Verified for **Google Antigravity 2.36+–2.38+** (including live Sidecar `theme-change` synchronization, macOS `Gemini.app/Contents/Helpers/agy` CLI discovery, and zero-finding `agy plugin validate --strict` gates).
 
 | Plugin ID | Name | Version | Origin & License | Summary | Components | Entry / Panel | Docs |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `mcp-manager` | **MCP Manager** | `1.3.0` | First-party · MIT | Multi-scope MCP manager, 2.36+ host `ToggleMcpServer` live toggle & `RefreshMcpServers` reload, `GetMcpAppResource` / `LaunchMcpApp` (`ui://`) inspector, `tools/call` runner & `hooks.json` prompts | 1 Skill · Hooks · 1 Sidecar UI | `sidecar://mcp-manager/mcp_manager/` | [Details](plugins/mcp-manager/README.en.md) |
 | `mattpocock-skills` | **Mattpocock Skills** | `1.3.2` | Native port ([`mattpocock/skills`](https://github.com/mattpocock/skills)) · MIT | 40 skills, 4 leaf subagents, 2.36+ stateful `run_workflow` DAGs & model tiers, Swarm channels/`fork`/`plan.json`, full `ConversationService` tracking & 24KB/20K rules budget inspector | 28 Default Skills · 4 Subagents · 1 Sidecar UI | `sidecar://mattpocock-skills/mp_studio/` | [Details](plugins/mattpocock-skills/README.en.md) |
-| `antigravity-context-viewer` | **Context Viewer** | `0.9.3-6` | Modified edition (upstream: [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer)) · MIT | 2.36+–2.38+ Aux Pane live context board & native Settings integration, default-on inline/below switchable composer status bar (with narrow-pane auto-fallback), fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full cross-restart settings persistence & write locking, 2.36 model catalog & 4-row Bento workbench | 1 Skill · 1 Sidecar UI & Auto-Loader | `sidecar://antigravity-context-viewer/live-loader/` | [Details](plugins/antigravity-context-viewer/README.en.md) |
+| `antigravity-context-viewer` | **Context Viewer** | `0.9.3-7` | Modified edition (upstream: [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer) + `v2.38.0` zh-CN) · MIT | 2.36+–2.38+ Aux Pane live dashboard & native Settings integration, anti-risk-control quota defaults (direct Google API OFF & opt-in 15/30/60m timer), dynamic client UA, short-burst `tok/s` spike guard, default-on inline/below switchable composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence | 1 Skill · 1 Sidecar UI & Auto-Loader | `sidecar://antigravity-context-viewer/live-loader/` | [Details](plugins/antigravity-context-viewer/README.en.md) |
 
 ---
 

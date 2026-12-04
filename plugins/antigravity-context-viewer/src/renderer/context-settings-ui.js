@@ -5,7 +5,10 @@ const {
   buildNativeSettingsPageCss,
   buildNativeSettingsPageHtml,
   initContextSettingsUI,
-  renderContextSettingsUI
+  renderContextSettingsUI,
+  buildBarItemsEditorCss,
+  renderBarItemsEditor,
+  initBarItemsEditor
 } = (function () {
   'use strict';
 
@@ -19,6 +22,744 @@ const {
       return root.querySelector('#' + id);
     }
     return null;
+  }
+
+  // =========================================================================
+  // 可视化区块显隐与排序编辑器（顶栏 & 输入栏状态条共用，支持示例实时预览 + 拖拽 + 箭头微调 + 独立开关）
+  // =========================================================================
+  var BAR_EDITOR_SPECS = {
+    topbar: {
+      defaultOrder: ['quota', 'context', 'speed', 'tokens', 'cli'],
+      defaultHidden: ['cli'],
+      items: {
+        quota: {
+          i18nKey: 'barEdit.item.topbar.quota',
+          fallbackLabel: '模型额度',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="14" height="14" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="2.1"/><circle cx="9" cy="9" r="6.5" stroke="#d4d4d8" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="34 7" transform="rotate(-90 9 9)"/></svg></span><span class="ag-be-chip-stack"><span>5h 84%</span><span class="ag-be-chip-sub">7d 87%</span></span>',
+          sampleText: '5h 84% · 7d 87%'
+        },
+        context: {
+          i18nKey: 'barEdit.item.topbar.context',
+          fallbackLabel: '上下文占比',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="14" height="14" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="2.1"/><circle cx="9" cy="9" r="6.5" stroke="#d4d4d8" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="9 32" transform="rotate(-90 9 9)"/></svg></span><span class="ag-be-chip-val">133K <span class="ag-be-chip-dim">· 17%</span></span>',
+          sampleText: '133K · 17%'
+        },
+        speed: {
+          i18nKey: 'barEdit.item.topbar.speed',
+          fallbackLabel: '生成速度',
+          previewHtml: '<span class="ag-be-chip-ico" style="color:#a78bfa">★</span><span class="ag-be-chip-val">178.2 tok/s</span>',
+          sampleText: '★ 178.2 tok/s'
+        },
+        tokens: {
+          i18nKey: 'barEdit.item.topbar.tokens',
+          fallbackLabel: '累计用量',
+          previewHtml: '<span class="ag-be-chip-ico" style="color:#a78bfa"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13V9M8 13V4M13 13V7"/></svg></span><span class="ag-be-chip-val">3.67B</span>',
+          sampleText: '3.67B'
+        },
+        cli: {
+          i18nKey: 'barEdit.item.topbar.cli',
+          fallbackLabel: 'CLI 快捷入口',
+          previewHtml: '<span class="ag-be-chip-ico" style="font-family:ui-monospace,monospace;font-size:10px">&gt;_</span><span class="ag-be-chip-val">CLI</span>',
+          sampleText: '>_ CLI'
+        }
+      }
+    },
+    composer: {
+      defaultOrder: ['status', 'speed', 'tokens', 'context', 'quota'],
+      defaultHidden: [],
+      items: {
+        status: {
+          i18nKey: 'barEdit.item.composer.status',
+          fallbackLabel: '运行状态',
+          previewHtml: '<span class="ag-be-dot-running"></span><span class="ag-be-chip-val">生成中</span>',
+          sampleText: '● 生成中'
+        },
+        speed: {
+          i18nKey: 'barEdit.item.composer.speed',
+          fallbackLabel: '轮步与速度',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M10 2h4"/></svg></span><span class="ag-be-chip-val">6 轮 77 步 · 173 tok/s</span>',
+          sampleText: '6 轮 77 步 · 173 tok/s'
+        },
+        tokens: {
+          i18nKey: 'barEdit.item.composer.tokens',
+          fallbackLabel: '用量与缓存',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg></span><span class="ag-be-chip-val">857.4K · 缓存 84%</span>',
+          sampleText: '857.4K · 缓存 84%'
+        },
+        context: {
+          i18nKey: 'barEdit.item.composer.context',
+          fallbackLabel: '上下文占比',
+          previewHtml: '<span class="ag-be-chip-ico"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8.5" stroke-opacity="0.25"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="10 44" transform="rotate(-90 12 12)"/></svg></span><span class="ag-be-chip-val">17%</span>',
+          sampleText: '17%'
+        },
+        quota: {
+          i18nKey: 'barEdit.item.composer.quota',
+          fallbackLabel: '模型额度',
+          previewHtml: '<span class="ag-be-q-pair"><span class="ag-be-q-ring is-green"></span>5h 84%</span><span class="ag-be-q-pair"><span class="ag-be-q-ring is-amber"></span>7d 87%</span><span class="ag-be-q-pace">7d 偏快</span>',
+          sampleText: '5h 84% · 7d 87%'
+        }
+      }
+    }
+  };
+
+  function normalizeBarEditorConfig(kind, raw) {
+    var spec = BAR_EDITOR_SPECS[kind] || BAR_EDITOR_SPECS.topbar;
+    var allowed = spec.defaultOrder;
+    var order = [];
+    if (raw && Array.isArray(raw.order)) {
+      for (var i = 0; i < raw.order.length; i++) {
+        var k = String(raw.order[i] || '').trim();
+        if (allowed.indexOf(k) !== -1 && order.indexOf(k) === -1) order.push(k);
+      }
+    }
+    for (var j = 0; j < allowed.length; j++) {
+      if (order.indexOf(allowed[j]) === -1) order.push(allowed[j]);
+    }
+    var hidden = [];
+    var rawHidden = raw && Array.isArray(raw.hidden) ? raw.hidden : spec.defaultHidden;
+    for (var h = 0; h < rawHidden.length; h++) {
+      var hk = String(rawHidden[h] || '').trim();
+      if (allowed.indexOf(hk) !== -1 && hidden.indexOf(hk) === -1) hidden.push(hk);
+    }
+    return { order: order, hidden: hidden };
+  }
+
+  function isDefaultBarConfig(kind, cfg) {
+    var spec = BAR_EDITOR_SPECS[kind] || BAR_EDITOR_SPECS.topbar;
+    if (!cfg || !Array.isArray(cfg.order) || !Array.isArray(cfg.hidden)) return true;
+    if (cfg.order.length !== spec.defaultOrder.length) return false;
+    for (var i = 0; i < spec.defaultOrder.length; i++) {
+      if (cfg.order[i] !== spec.defaultOrder[i]) return false;
+    }
+    if (cfg.hidden.length !== spec.defaultHidden.length) return false;
+    for (var j = 0; j < spec.defaultHidden.length; j++) {
+      if (cfg.hidden.indexOf(spec.defaultHidden[j]) === -1) return false;
+    }
+    return true;
+  }
+
+  function buildBarItemsEditorCss() {
+    return `
+.ag-be-host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ag-be-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ag-be-preview-shell {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.10)));
+  background: var(--ag-ns-surface, rgba(255, 255, 255, 0.03));
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+:host([data-theme="light"]) .ag-be-preview-shell,
+:host([data-panel-tone="light"]) .ag-be-preview-shell {
+  background: rgba(0, 0, 0, 0.025);
+  border-color: rgba(0, 0, 0, 0.10);
+}
+.ag-be-preview-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+}
+.ag-be-preview-hdr-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+.ag-be-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--ag-host-accent, var(--primary, #3274f6)) 14%, transparent);
+  color: var(--ag-host-accent, var(--primary, #60a5fa));
+  white-space: nowrap;
+}
+.ag-be-preview-hint {
+  font-size: 10.5px;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-be-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.12)));
+  background: transparent;
+  color: var(--ag-ns-fg, var(--ag-text-secondary, #c8c8d0));
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+.ag-be-reset-btn:hover:not(:disabled) {
+  background: var(--ag-ns-hover, rgba(255, 255, 255, 0.08));
+  border-color: var(--ag-host-accent, var(--primary, #3274f6));
+}
+.ag-be-reset-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.ag-be-preview-canvas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ag-be-preview-canvas::-webkit-scrollbar { display: none; }
+:host([data-theme="light"]) .ag-be-preview-canvas,
+:host([data-panel-tone="light"]) .ag-be-preview-canvas {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(0, 0, 0, 0.09);
+}
+.ag-be-preview-canvas[data-bar-kind="topbar"] {
+  justify-content: flex-end;
+}
+.ag-be-preview-canvas[data-bar-kind="composer"] {
+  justify-content: space-between;
+}
+.ag-be-mock-chrome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  opacity: 0.48;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+  pointer-events: none;
+}
+.ag-be-preview-items {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.ag-be-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ag-ns-fg, var(--ag-text-primary, #ececef));
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.ag-be-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+:host([data-theme="light"]) .ag-be-chip,
+:host([data-panel-tone="light"]) .ag-be-chip {
+  color: #18181b;
+}
+:host([data-theme="light"]) .ag-be-chip:hover,
+:host([data-panel-tone="light"]) .ag-be-chip:hover {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+.ag-be-chip-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.ag-be-chip-stack {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.05;
+  font-size: 9.5px;
+  font-weight: 600;
+  text-align: left;
+}
+.ag-be-chip-sub,
+.ag-be-chip-dim {
+  opacity: 0.65;
+  font-weight: 500;
+}
+.ag-be-dot-running {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.ag-be-q-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 3px;
+}
+.ag-be-q-ring {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.8px solid #22c55e;
+  box-sizing: border-box;
+  display: inline-block;
+}
+.ag-be-q-ring.is-amber {
+  border-color: #f59e0b;
+}
+.ag-be-q-pace {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  line-height: 15px;
+}
+:host([data-theme="light"]) .ag-be-q-pace,
+:host([data-panel-tone="light"]) .ag-be-q-pace {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.16);
+}
+.ag-be-preview-empty {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  opacity: 0.8;
+  padding: 0 4px;
+}
+.ag-be-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ag-be-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  min-height: 30px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.08)));
+  background: var(--ag-ns-surface, rgba(255, 255, 255, 0.025));
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease, transform 140ms ease;
+  user-select: none;
+  box-sizing: border-box;
+}
+:host([data-theme="light"]) .ag-be-row,
+:host([data-panel-tone="light"]) .ag-be-row {
+  background: rgba(0, 0, 0, 0.02);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+.ag-be-row:hover {
+  border-color: color-mix(in srgb, var(--ag-host-accent, var(--primary, #3274f6)) 40%, transparent);
+  background: var(--ag-ns-hover, rgba(255, 255, 255, 0.05));
+}
+.ag-be-row.is-hidden {
+  opacity: 0.56;
+}
+.ag-be-row.is-hidden .ag-be-row-name {
+  text-decoration: line-through;
+}
+.ag-be-row.is-dragging {
+  opacity: 0.42;
+  border-style: dashed;
+}
+.ag-be-row.is-drop-before::before,
+.ag-be-row.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ag-host-accent, var(--primary, #3274f6));
+  pointer-events: none;
+}
+.ag-be-row.is-drop-before::before { top: -4px; }
+.ag-be-row.is-drop-after::after { bottom: -4px; }
+.ag-be-row-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+.ag-be-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  cursor: grab;
+  flex-shrink: 0;
+  opacity: 0.72;
+  touch-action: none;
+}
+.ag-be-grip:hover { opacity: 1; color: var(--ag-ns-fg, var(--ag-text-primary, #ececef)); }
+.ag-be-grip:active { cursor: grabbing; }
+.ag-be-index {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  flex-shrink: 0;
+}
+:host([data-theme="light"]) .ag-be-index,
+:host([data-panel-tone="light"]) .ag-be-index {
+  background: rgba(0, 0, 0, 0.07);
+}
+.ag-be-row-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ag-ns-fg, var(--ag-text-primary, #ececef));
+  white-space: nowrap;
+}
+:host([data-theme="light"]) .ag-be-row-name,
+:host([data-panel-tone="light"]) .ag-be-row-name {
+  color: #18181b;
+}
+.ag-be-row-sample {
+  font-size: 10.5px;
+  color: var(--ag-ns-muted, var(--ag-text-muted, #8a8a94));
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.045);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+:host([data-theme="light"]) .ag-be-row-sample,
+:host([data-panel-tone="light"]) .ag-be-row-sample {
+  background: rgba(0, 0, 0, 0.05);
+}
+.ag-be-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.ag-be-move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.10)));
+  background: transparent;
+  color: var(--ag-ns-fg, var(--ag-text-secondary, #c8c8d0));
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+.ag-be-move-btn:hover:not(:disabled) {
+  background: var(--ag-ns-hover, rgba(255, 255, 255, 0.10));
+  border-color: var(--ag-host-accent, var(--primary, #3274f6));
+}
+.ag-be-move-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+.ag-be-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--ag-ns-border, var(--ag-border-card, rgba(255, 255, 255, 0.14)));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+:host([data-theme="light"]) .ag-be-switch,
+:host([data-panel-tone="light"]) .ag-be-switch {
+  background: rgba(0, 0, 0, 0.14);
+}
+.ag-be-switch::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e4e4e7;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform 160ms cubic-bezier(0.22, 1.2, 0.36, 1), background-color 160ms ease;
+}
+.ag-be-switch.is-on {
+  background: var(--ag-host-accent, var(--primary, #3274f6));
+  border-color: transparent;
+}
+.ag-be-switch.is-on::after {
+  transform: translateX(14px);
+  background: #ffffff;
+}
+`;
+  }
+
+  function renderBarItemsEditor(containerEl, kind, rawConfig, opts) {
+    if (!containerEl) return;
+    var spec = BAR_EDITOR_SPECS[kind] || BAR_EDITOR_SPECS.topbar;
+    var cfg = normalizeBarEditorConfig(kind, rawConfig);
+    var tFn = (opts && typeof opts.t === 'function') ? opts.t : (typeof t === 'function' ? t : function (k) { return k; });
+    var tr = function (k, fb) {
+      var val = tFn(k);
+      return (val && val !== k) ? val : fb;
+    };
+    var sig = kind + '|' + cfg.order.join(',') + '|' + cfg.hidden.join(',') + '|' + tr('barEdit.previewLabel', '实时效果示例');
+    if (containerEl._agBeRenderedSig === sig) return;
+    containerEl._agBeRenderedSig = sig;
+    containerEl._agBeConfig = cfg;
+    containerEl._agBeKind = kind;
+
+    var visibleKeys = [];
+    for (var vi = 0; vi < cfg.order.length; vi++) {
+      if (cfg.hidden.indexOf(cfg.order[vi]) === -1) visibleKeys.push(cfg.order[vi]);
+    }
+    var previewChipsHtml = visibleKeys.length > 0
+      ? visibleKeys.map(function (k) {
+        var item = spec.items[k];
+        var label = tr(item.i18nKey, item.fallbackLabel);
+        return '<button type="button" class="ag-be-chip" data-be-action="toggle" data-be-key="' + k + '" title="' + label + ' · ' + tr('barEdit.previewHint', '点击隐藏') + '">' + item.previewHtml + '</button>';
+      }).join('')
+      : '<span class="ag-be-preview-empty">' + tr('barEdit.allHidden', '已隐藏全部区块') + '</span>';
+
+    var chromeHtml = kind === 'composer'
+      ? '<span class="ag-be-mock-chrome">+ ✦ Gemini 4 ▾</span><div class="ag-be-preview-items">' + previewChipsHtml + '</div><span class="ag-be-mock-chrome">🛡 🎤</span>'
+      : '<div class="ag-be-preview-items">' + previewChipsHtml + '</div><span class="ag-be-mock-chrome">⋮</span>';
+
+    var atDefault = isDefaultBarConfig(kind, cfg);
+    var rowsHtml = cfg.order.map(function (k, idx) {
+      var item = spec.items[k];
+      var isHidden = cfg.hidden.indexOf(k) !== -1;
+      var label = tr(item.i18nKey, item.fallbackLabel);
+      return (
+        '<div class="ag-be-row' + (isHidden ? ' is-hidden' : '') + '" data-be-row="' + k + '" data-be-index="' + idx + '">' +
+          '<div class="ag-be-row-left">' +
+            '<span class="ag-be-grip" data-be-grip="' + k + '" title="' + tr('barEdit.dragTip', '按住拖动调整顺序') + '" aria-hidden="true">' +
+              '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.2"/><circle cx="10.5" cy="3.5" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12.5" r="1.2"/><circle cx="10.5" cy="12.5" r="1.2"/></svg>' +
+            '</span>' +
+            '<span class="ag-be-index">' + (idx + 1) + '</span>' +
+            '<span class="ag-be-row-name">' + label + '</span>' +
+            '<span class="ag-be-row-sample">' + item.sampleText + '</span>' +
+          '</div>' +
+          '<div class="ag-be-row-right">' +
+            '<button type="button" class="ag-be-move-btn" data-be-action="up" data-be-key="' + k + '"' + (idx === 0 ? ' disabled' : '') + ' title="' + tr('barEdit.moveUp', '前移一位') + '" aria-label="' + label + ' ' + tr('barEdit.moveUp', '前移一位') + '">' +
+              '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg>' +
+            '</button>' +
+            '<button type="button" class="ag-be-move-btn" data-be-action="down" data-be-key="' + k + '"' + (idx === cfg.order.length - 1 ? ' disabled' : '') + ' title="' + tr('barEdit.moveDown', '后移一位') + '" aria-label="' + label + ' ' + tr('barEdit.moveDown', '后移一位') + '">' +
+              '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>' +
+            '</button>' +
+            '<button type="button" class="ag-be-switch' + (isHidden ? '' : ' is-on') + '" role="switch" aria-checked="' + (isHidden ? 'false' : 'true') + '" aria-label="' + label + '" data-be-action="toggle" data-be-key="' + k + '"></button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    containerEl.innerHTML =
+      '<div class="ag-be-root" data-be-kind="' + kind + '">' +
+        '<div class="ag-be-preview-shell">' +
+          '<div class="ag-be-preview-hdr">' +
+            '<span class="ag-be-preview-hdr-left">' +
+              '<span class="ag-be-preview-badge">' + tr('barEdit.previewLabel', '实时效果示例') + '</span>' +
+              '<span class="ag-be-preview-hint">' + tr('barEdit.previewHint', '拖拽手柄或点击箭头调整顺序，点击示例胶囊可快速隐藏') + '</span>' +
+            '</span>' +
+            '<button type="button" class="ag-be-reset-btn" data-be-action="reset"' + (atDefault ? ' disabled' : '') + '>' + tr('barEdit.reset', '恢复默认') + '</button>' +
+          '</div>' +
+          '<div class="ag-be-preview-canvas" data-bar-kind="' + kind + '">' + chromeHtml + '</div>' +
+        '</div>' +
+        '<div class="ag-be-list" role="list">' + rowsHtml + '</div>' +
+      '</div>';
+  }
+
+  function initBarItemsEditor(containerEl, kind, callbacks) {
+    if (!containerEl || containerEl._agBeInitialized) return;
+    containerEl._agBeInitialized = true;
+    var cbs = callbacks || {};
+
+    function emitNext(nextCfg) {
+      var clean = normalizeBarEditorConfig(kind, nextCfg);
+      containerEl._agBeRenderedSig = '';
+      renderBarItemsEditor(containerEl, kind, clean, cbs);
+      if (typeof cbs.onChange === 'function') cbs.onChange(clean);
+    }
+
+    containerEl.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-be-action]') : null;
+      if (!btn || btn.disabled) return;
+      var action = btn.getAttribute('data-be-action');
+      var key = btn.getAttribute('data-be-key') || '';
+      var cur = normalizeBarEditorConfig(kind, containerEl._agBeConfig);
+      if (action === 'reset') {
+        var spec = BAR_EDITOR_SPECS[kind] || BAR_EDITOR_SPECS.topbar;
+        emitNext({ order: spec.defaultOrder.slice(), hidden: spec.defaultHidden.slice() });
+        return;
+      }
+      if (action === 'toggle' && key) {
+        var nextHidden = cur.hidden.slice();
+        var hIdx = nextHidden.indexOf(key);
+        if (hIdx >= 0) nextHidden.splice(hIdx, 1);
+        else nextHidden.push(key);
+        emitNext({ order: cur.order.slice(), hidden: nextHidden });
+        return;
+      }
+      if ((action === 'up' || action === 'down') && key) {
+        var nextOrder = cur.order.slice();
+        var idx = nextOrder.indexOf(key);
+        var targetIdx = action === 'up' ? idx - 1 : idx + 1;
+        if (idx >= 0 && targetIdx >= 0 && targetIdx < nextOrder.length) {
+          var tmp = nextOrder[idx];
+          nextOrder[idx] = nextOrder[targetIdx];
+          nextOrder[targetIdx] = tmp;
+          emitNext({ order: nextOrder, hidden: cur.hidden.slice() });
+        }
+      }
+    });
+
+    // Pointer-based drag-and-drop（Shadow DOM 安全，零原生 DnD 闪烁）
+    containerEl.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+      var row = ev.target && ev.target.closest ? ev.target.closest('.ag-be-row') : null;
+      if (!row) return;
+      var dragKey = row.getAttribute('data-be-row');
+      var listEl = row.parentElement;
+      if (!dragKey || !listEl) return;
+      var doc = containerEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+      if (!doc || typeof doc.addEventListener !== 'function') return;
+
+      var startY = Number(ev.clientY || 0);
+      var dragging = false;
+      var dropIdx = -1;
+      var rows = Array.from(listEl.querySelectorAll('.ag-be-row'));
+      var fromIdx = rows.indexOf(row);
+
+      var clearMarks = function () {
+        for (var i = 0; i < rows.length; i++) {
+          rows[i].classList.remove('is-dragging', 'is-drop-before', 'is-drop-after');
+        }
+      };
+
+      var onMove = function (moveEv) {
+        var cy = Number(moveEv.clientY || 0);
+        if (!dragging) {
+          if (Math.abs(cy - startY) < 4) return;
+          dragging = true;
+          row.classList.add('is-dragging');
+        }
+        var nextDrop = rows.length - 1;
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i].getBoundingClientRect ? rows[i].getBoundingClientRect() : null;
+          if (!r) continue;
+          var mid = r.top + r.height / 2;
+          if (cy < mid) { nextDrop = i; break; }
+        }
+        dropIdx = nextDrop;
+        for (var j = 0; j < rows.length; j++) {
+          rows[j].classList.remove('is-drop-before', 'is-drop-after');
+        }
+        if (dropIdx !== fromIdx && rows[dropIdx]) {
+          rows[dropIdx].classList.add(dropIdx < fromIdx ? 'is-drop-before' : 'is-drop-after');
+        }
+      };
+
+      var onUp = function () {
+        doc.removeEventListener('pointermove', onMove, true);
+        doc.removeEventListener('pointerup', onUp, true);
+        doc.removeEventListener('pointercancel', onUp, true);
+        clearMarks();
+        if (!dragging || dropIdx < 0 || dropIdx === fromIdx) return;
+        var cur = normalizeBarEditorConfig(kind, containerEl._agBeConfig);
+        var nextOrder = cur.order.slice();
+        var curIdx = nextOrder.indexOf(dragKey);
+        if (curIdx < 0) return;
+        nextOrder.splice(curIdx, 1);
+        nextOrder.splice(dropIdx, 0, dragKey);
+        emitNext({ order: nextOrder, hidden: cur.hidden.slice() });
+      };
+
+      doc.addEventListener('pointermove', onMove, true);
+      doc.addEventListener('pointerup', onUp, true);
+      doc.addEventListener('pointercancel', onUp, true);
+    });
   }
 
   function showToast(root, message) {
@@ -1096,7 +1837,7 @@ const {
     grid-template-columns: 1fr;
   }
 }
-`;
+` + buildBarItemsEditorCss();
   }
 
   function buildNativeSettingsPageHtml() {
@@ -1134,14 +1875,13 @@ const {
 
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="ns.topbarMode.title">顶栏入口形态</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.topbarMode.desc">控制顶栏常驻状态入口的展示形式</div>
+          <div class="ag-ns-row-title" data-i18n="ns.topbarMode.title">顶栏状态条</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.topbarMode.desc">在会话顶栏显示状态入口，可在下方逐项调整显示与顺序</div>
         </div>
         <div class="ag-ns-control">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="topbarMode">
-            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="full" data-i18n="settings.topbarMode.full">完整显示</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="compact" data-i18n="settings.topbarMode.compact">精简圆环</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="hidden" data-i18n="settings.topbarMode.hidden">隐藏</button>
+          <div class="ag-ns-switch-wrap">
+            <span class="ag-ns-switch-state" data-ag-ns-sw-status="showTopbar" aria-live="polite"></span>
+            <button type="button" id="ag-ns-sw-showTopbar" class="ag-ns-switch" role="switch" aria-checked="true" data-ag-ns-switch="showTopbar"></button>
           </div>
         </div>
       </div>
@@ -1163,7 +1903,7 @@ const {
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="settings.quotaBadgeMode.label">顶栏额度窗口</div>
-          <div class="ag-ns-row-desc" data-i18n="settings.quotaBadgeMode.desc">支持右键或 Alt 加点击切换</div>
+          <div class="ag-ns-row-desc" data-i18n="settings.quotaBadgeMode.desc">左键打开额度面板，右键或 Alt 加点击切换额度窗口。</div>
         </div>
         <div class="ag-ns-control">
           <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="quotaWindowMode">
@@ -1173,6 +1913,14 @@ const {
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="both" data-i18n="settings.quotaBadgeMode.both">5h 与周双显</button>
           </div>
         </div>
+      </div>
+
+      <div class="ag-ns-row ag-ns-row-stack">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="barEdit.topbar.title">顶栏区块显示与排序</div>
+          <div class="ag-ns-row-desc" data-i18n="barEdit.topbar.desc">自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
+        </div>
+        <div id="ag-ns-bar-editor-topbar" class="ag-be-host"></div>
       </div>
 
       <div class="ag-ns-row">
@@ -1290,45 +2038,6 @@ const {
     <div class="ag-ns-card">
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="settings.radial.orb.title">悬浮圆环</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.radialOrb.desc">窗口顶层可拖拽悬浮球，点击展开 360° 六瓣花环</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-switch-wrap">
-            <span class="ag-ns-switch-state" data-ag-ns-sw-status="radialOrb" aria-live="polite"></span>
-            <button type="button" id="ag-ns-sw-radialOrb" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="radialOrb"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="settings.radial.topbar.title">顶栏径向展开</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.radialTopbar.desc">点击顶栏上下文圆环原地收缩为正圆并向下展开 180° 扇形</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-switch-wrap">
-            <span class="ag-ns-switch-state" data-ag-ns-sw-status="radialTopbar" aria-live="polite"></span>
-            <button type="button" id="ag-ns-sw-radialTopbar" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="radialTopbar"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="settings.radial.bottombar.title">底栏径向展开</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.radialBottombar.desc">点击输入框下方上下文入口原地收缩为正圆并向上展开 180° 扇形</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-switch-wrap">
-            <span class="ag-ns-switch-state" data-ag-ns-sw-status="radialBottombar" aria-live="polite"></span>
-            <button type="button" id="ag-ns-sw-radialBottombar" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="radialBottombar"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入栏状态摘要条</div>
           <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要</div>
         </div>
@@ -1351,6 +2060,14 @@ const {
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="below" data-i18n="settings.composerBarPos.below">输入框下方</button>
           </div>
         </div>
+      </div>
+
+      <div class="ag-ns-row ag-ns-row-stack">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="barEdit.composer.title">输入栏状态条区块显示与排序</div>
+          <div class="ag-ns-row-desc" data-i18n="barEdit.composer.desc">自由开关输入栏状态条每个区块，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
+        </div>
+        <div id="ag-ns-bar-editor-composer" class="ag-be-host"></div>
       </div>
 
       <div class="ag-ns-row">
@@ -1385,6 +2102,46 @@ const {
   <div id="ag-ns-sec-accounts" class="ag-ns-group" data-section-id="settings-accounts-card">
     <h2 class="ag-ns-group-title" data-i18n="ns.group.accounts">多账号与阈值自动切号</h2>
     <div class="ag-ns-card">
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.autoQuotaRefresh.title">自动定时刷新配额</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.autoQuotaRefresh.desc">默认关闭以降低后台请求频率，仅支持 15 / 30 / 60 分钟低频轮询</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span class="ag-ns-switch-state" data-ag-ns-sw-status="autoQuotaRefreshEnabled" aria-live="polite"></span>
+            <button type="button" id="ag-ns-sw-autoQuotaRefreshEnabled" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="autoQuotaRefreshEnabled"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.autoQuotaInterval.title">自动刷新间隔</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.autoQuotaInterval.desc">开启自动定时刷新后按此低频周期刷新宿主配额快照</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="autoQuotaRefreshIntervalMin">
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="15" data-i18n="settings.autoQuotaInterval.15">15 分钟</button>
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="30" data-i18n="settings.autoQuotaInterval.30">30 分钟</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="60" data-i18n="settings.autoQuotaInterval.60">60 分钟</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.directGoogleApi.title">允许插件直接请求 Google 接口</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.directGoogleApi.desc">默认关闭以降低风控，仅在 OAuth 登录或主动直查备用账号时按需开启</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span class="ag-ns-switch-state" data-ag-ns-sw-status="directBackupAccountQuotaQueryEnabled" aria-live="polite"></span>
+            <button type="button" id="ag-ns-sw-directBackupAccountQuotaQueryEnabled" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="directBackupAccountQuotaQueryEnabled"></button>
+          </div>
+        </div>
+      </div>
+
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="accounts.autoSwitchEnable">启用阈值自动切号，默认关闭</div>
@@ -2318,6 +3075,24 @@ const {
         });
       })(actionBtns[n]);
     }
+    var topbarEditorEl = byId(root, 'ag-ns-bar-editor-topbar');
+    if (topbarEditorEl) {
+      initBarItemsEditor(topbarEditorEl, 'topbar', {
+        t: cbs.t,
+        onChange: function (nextCfg) {
+          if (typeof cbs.onChange === 'function') cbs.onChange('topbarItemsConfig', nextCfg);
+        }
+      });
+    }
+    var composerEditorEl = byId(root, 'ag-ns-bar-editor-composer');
+    if (composerEditorEl) {
+      initBarItemsEditor(composerEditorEl, 'composer', {
+        t: cbs.t,
+        onChange: function (nextCfg) {
+          if (typeof cbs.onChange === 'function') cbs.onChange('composerBarItemsConfig', nextCfg);
+        }
+      });
+    }
   }
 
   function renderContextSettingsUI(root, data) {
@@ -2339,6 +3114,15 @@ const {
         var isActive = btns[b].getAttribute('data-val') === curVal;
         btns[b].classList?.toggle?.('is-active', isActive);
         btns[b].setAttribute?.('aria-checked', isActive ? 'true' : 'false');
+        if (segKey === 'autoQuotaRefreshIntervalMin') {
+          var intervalDisabled = !settings.autoQuotaRefreshEnabled;
+          btns[b].disabled = intervalDisabled;
+          if (intervalDisabled) {
+            btns[b].title = typeof t === 'function' ? t('settings.autoQuotaInterval.desc') : '仅在开启自动定时刷新配额后生效';
+          } else {
+            btns[b].removeAttribute?.('title');
+          }
+        }
       }
     }
 
@@ -2547,6 +3331,15 @@ const {
       cacheDesc.textContent = status.cacheDescText;
     }
 
+    var topbarEditorEl = byId(root, 'ag-ns-bar-editor-topbar');
+    if (topbarEditorEl) {
+      renderBarItemsEditor(topbarEditorEl, 'topbar', settings.topbarItemsConfig, { t: data.t });
+    }
+    var composerEditorEl = byId(root, 'ag-ns-bar-editor-composer');
+    if (composerEditorEl) {
+      renderBarItemsEditor(composerEditorEl, 'composer', settings.composerBarItemsConfig, { t: data.t });
+    }
+
     if (data.toastMessage) {
       showToast(root, data.toastMessage);
     }
@@ -2556,7 +3349,10 @@ const {
     buildNativeSettingsPageCss,
     buildNativeSettingsPageHtml,
     initContextSettingsUI,
-    renderContextSettingsUI
+    renderContextSettingsUI,
+    buildBarItemsEditorCss,
+    renderBarItemsEditor,
+    initBarItemsEditor
   };
 })();
 if (typeof module !== 'undefined' && module.exports) {
@@ -2564,6 +3360,9 @@ if (typeof module !== 'undefined' && module.exports) {
     buildNativeSettingsPageCss,
     buildNativeSettingsPageHtml,
     initContextSettingsUI,
-    renderContextSettingsUI
+    renderContextSettingsUI,
+    buildBarItemsEditorCss,
+    renderBarItemsEditor,
+    initBarItemsEditor
   };
 }

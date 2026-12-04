@@ -1,7 +1,6 @@
 <!-- 顶部基本单元 0: 模型额度圆环入口（工具组最左侧） -->
 <button id="badge-quota" class="ag-unit ag-unit-quota" type="button" aria-label="模型剩余额度与重置状态"
-  data-i18n-aria="badge.quota.aria" aria-expanded="false" data-quota-state="unknown" title="模型额度看板"
-  data-i18n-title="quota.panel.aria">
+  data-i18n-aria="badge.quota.aria" aria-expanded="false" data-quota-state="unknown">
   <svg id="quota-ring-svg" class="quota-ring-svg" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
     <circle id="quota-ring-track" class="quota-ring-track" cx="9" cy="9" r="6.5" fill="none" stroke-width="2.1">
     </circle>
@@ -24,11 +23,6 @@
       <circle id="ring-track" class="ring-track" cx="9" cy="9" r="6.5" fill="none" stroke-width="2.1"></circle>
       <circle id="ring-fill" class="ring-fill" cx="9" cy="9" r="6.5" fill="none" stroke-width="2.1"
         stroke-linecap="round" transform="rotate(-90 9 9)" stroke-dasharray="3.2 4.97"></circle>
-    </svg>
-    <svg id="badge-radial-close-svg" class="ag-ring-close-svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
-      <line x1="12" y1="5" x2="12" y2="19"></line>
-      <line x1="5" y1="12" x2="19" y2="12"></line>
     </svg>
   </span>
   <span id="badge-pct-val" class="badge-pct-val"><span id="badge-ctx-len" class="badge-ctx-len">--%</span><span id="badge-ctx-pct" class="badge-ctx-pct" hidden></span></span>
@@ -103,15 +97,20 @@
 <!-- CLI 启动反馈提示气泡 -->
 <div id="cli-launch-toast" hidden role="status" aria-live="polite"></div>
 
-<!-- 上下文圆环悬停/聚焦信息气泡（参考图三层结构） -->
+<!-- 精简圆环模式下的上下文悬停/聚焦信息气泡 -->
 <div id="context-tooltip" role="tooltip" data-visible="false" data-placement="bottom">
   <div id="ctx-tip-title" class="ctx-tip-title" data-i18n="tip.title.default">上下文窗口：</div>
   <div id="ctx-tip-pct" class="ctx-tip-pct" data-i18n="tip.pct.notReady">数据尚未就绪</div>
   <div id="ctx-tip-detail" class="ctx-tip-detail" data-i18n="tip.detail.loading">正在读取当前会话上下文用量…</div>
 </div>
 
-<!-- 紧凑面板切换选择器（悬停圆形入口或点击省略号展开） -->
+<!-- 紧凑面板切换选择器（悬停上下文入口时在顶部内嵌上下文摘要，合为单张浮框） -->
 <div id="overflow-menu" hidden role="menu" aria-label="切换统计面板" data-i18n-aria="overflow.panelSwitcherAria">
+  <div id="om-ctx-summary" class="om-ctx-summary" hidden>
+    <div id="om-ctx-title" class="ctx-tip-title" data-i18n="tip.title.default">上下文窗口：</div>
+    <div id="om-ctx-pct" class="ctx-tip-pct" data-i18n="tip.pct.notReady">数据尚未就绪</div>
+    <div id="om-ctx-detail" class="ctx-tip-detail" data-i18n="tip.detail.loading">正在读取当前会话上下文用量…</div>
+  </div>
   <button id="overflow-quota-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="quota">
     <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>◔</span><span
         data-i18n="overflow.quota">模型额度</span></span>
@@ -153,117 +152,6 @@
         class="cli-icon">&gt;_</span><span data-i18n="overflow.cli">启动 CLI 终端</span></span>
     <span id="overflow-cli-val" class="overflow-item-val">agy</span>
   </button>
-  <button id="overflow-show-orb-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="show_orb"
-    hidden>
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>◎</span><span
-        data-i18n="overflow.showRadialOrb">显示悬浮圆球</span></span>
-    <span id="overflow-show-orb-val" class="overflow-item-val" data-i18n="overflow.showRadialOrbAction">恢复</span>
-  </button>
-</div>
-
-<!-- 上下文悬浮进度圆环球（悬浮圆环模式专用，可自由拖拽并点击展开 360° 六瓣径向菜单） -->
-<button id="ctx-radial-orb" class="ctx-radial-orb" type="button" hidden aria-label="上下文悬浮圆环与快捷径向菜单"
-  data-i18n-aria="radial.orb.aria" title="点击展开或收起径向菜单 · 拖动调位 · 右键隐藏" data-i18n-title="radial.orb.title"
-  aria-expanded="false" data-orb-mode="idle" data-orb-tone="normal">
-  <span class="ctx-orb-pulse" aria-hidden="true"></span>
-  <svg class="ctx-orb-ring-svg" viewBox="0 0 46 46" aria-hidden="true">
-    <circle class="ctx-orb-ring-track" cx="23" cy="23" r="19.5" fill="none" stroke-width="2.6"></circle>
-    <circle id="ctx-orb-ring-fill" class="ctx-orb-ring-fill" cx="23" cy="23" r="19.5" fill="none" stroke-width="2.6"
-      stroke-linecap="round" transform="rotate(-90 23 23)" stroke-dasharray="0 122.52" data-empty="true"
-      stroke-opacity="0"></circle>
-  </svg>
-  <span id="ctx-orb-pct" class="ctx-orb-pct">--%</span>
-  <span class="ctx-orb-cross" aria-hidden="true">
-    <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"
-      stroke-linecap="round">
-      <path d="M8 3.2v9.6M3.2 8h9.6"></path>
-    </svg>
-  </span>
-</button>
-
-<!-- 上下文外向内虚化汇聚径向菜单层（双层槽-钮解耦 · 极坐标外向内汇聚 + 图标正向抵消旋转） -->
-<div id="ctx-radial-layer" class="ctx-radial-layer" hidden role="menu" aria-label="切换统计面板"
-  data-i18n-aria="overflow.panelSwitcherAria" data-mode="floating" data-state="closed">
-  <button id="ctx-radial-center-close" class="ctx-radial-center-close" type="button" aria-label="收起径向菜单"
-    data-i18n-aria="radial.center.closeAria" title="点击或按 Esc 收起" data-i18n-title="radial.center.closeTitle">
-    <svg class="ctx-radial-center-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
-      stroke-width="1.9" stroke-linecap="round">
-      <path d="M8 3.2v9.6M3.2 8h9.6"></path>
-    </svg>
-  </button>
-  <div id="radial-slot-context" class="ctx-radial-slot" data-radial-slot="context" style="--i:0">
-    <button id="radial-item-context" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="context"
-      data-sat-tone="mint" aria-label="当前会话" data-i18n-aria="radial.item.context">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 2 2 7l10 5 10-5-10-5Z"></path>
-        <path d="m2 12 10 5 10-5"></path>
-        <path d="m2 17 10 5 10-5"></path>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.context">当前会话</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-quota" class="ctx-radial-slot" data-radial-slot="quota" style="--i:1">
-    <button id="radial-item-quota" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="quota"
-      data-sat-tone="yellow" aria-label="模型额度" data-i18n-aria="radial.item.quota">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 2a10 10 0 1 0 10 10H12V2Z"></path>
-        <path d="M21.18 8.02A10 10 0 0 0 15.98 2.82"></path>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.quota">模型额度</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-tokens" class="ctx-radial-slot" data-radial-slot="tokens" style="--i:2">
-    <button id="radial-item-tokens" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="tokens"
-      data-sat-tone="lilac" aria-label="Token 统计" data-i18n-aria="radial.item.tokens">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="3" y="12" width="4" height="9" rx="1"></rect>
-        <rect x="10" y="7" width="4" height="14" rx="1"></rect>
-        <rect x="17" y="3" width="4" height="18" rx="1"></rect>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.tokens">Token 统计</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-speed" class="ctx-radial-slot" data-radial-slot="speed" style="--i:3">
-    <button id="radial-item-speed" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="speed"
-      data-sat-tone="orange" aria-label="速度对比" data-i18n-aria="radial.item.speed">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.speed">速度对比</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-requests" class="ctx-radial-slot" data-radial-slot="requests" style="--i:4">
-    <button id="radial-item-requests" class="ctx-radial-item" type="button" role="menuitem"
-      data-radial-target="requests" data-sat-tone="pink" aria-label="实时请求" data-i18n-aria="radial.item.requests">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.requests">实时请求</span></span>
-    </button>
-  </div>
-  <div id="radial-slot-cli" class="ctx-radial-slot" data-radial-slot="cli" style="--i:5">
-    <button id="radial-item-cli" class="ctx-radial-item" type="button" role="menuitem" data-radial-target="cli"
-      data-sat-tone="fuchsia" aria-label="启动 CLI" data-i18n-aria="radial.item.cli" title="启动 CLI · 右键直达配置"
-      data-i18n-title="radial.item.cliRightHint">
-      <svg class="ctx-radial-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="4 17 10 11 4 5"></polyline>
-        <line x1="12" y1="19" x2="20" y2="19"></line>
-      </svg>
-      <span class="ctx-radial-label"><span class="ctx-radial-label-dot" aria-hidden="true"></span><span
-          data-i18n="radial.item.cli">启动 CLI</span></span>
-    </button>
-  </div>
 </div>
 
 <!-- 右侧辅助栏左缘宽窄拖拽条（仅 aux 且未回退时显示） -->
@@ -1942,77 +1830,23 @@
             </div>
           </section>
 
-          <!-- 分组 2 · 径向快捷菜单 · 可多选共存 -->
-          <section class="ctx-prefs-group" id="ctx-prefs-group-radial" aria-labelledby="ctx-prefs-group-radial-title">
-            <div class="ctx-prefs-group-title" id="ctx-prefs-group-radial-title" data-i18n="settings.groups.radial">
-              径向快捷菜单 · 可多选共存</div>
-            <div class="ctx-prefs-rows">
-              <div class="ctx-prefs-row" id="row-radial-orb">
-                <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-radial-orb" for="chk-radial-orb">
-                  <span class="ctx-prefs-row-title" data-i18n="settings.radial.orb.title">悬浮圆环</span>
-                  <span class="ctx-prefs-row-sub" data-i18n="settings.radial.orb.desc">
-                    窗口顶层可拖拽悬浮球，点击展开 360° 六瓣花环.</span>
-                </label>
-                <div class="ctx-prefs-row-ctl">
-                  <label class="ctx-toggle" for="chk-radial-orb">
-                    <input id="chk-radial-orb" class="ctx-toggle-input" type="checkbox" data-radial-switch="orb">
-                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="ctx-prefs-row" id="row-radial-topbar">
-                <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-radial-topbar" for="chk-radial-topbar">
-                  <span class="ctx-prefs-row-title" data-i18n="settings.radial.topbar.title">顶栏径向展开</span>
-                  <span class="ctx-prefs-row-sub" data-i18n="settings.radial.topbar.desc">
-                    点击顶栏上下文圆环原地收缩为正圆并向下展开 180° 扇形.</span>
-                </label>
-                <div class="ctx-prefs-row-ctl">
-                  <label class="ctx-toggle" for="chk-radial-topbar">
-                    <input id="chk-radial-topbar" class="ctx-toggle-input" type="checkbox" data-radial-switch="topbar">
-                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="ctx-prefs-row" id="row-radial-bottombar">
-                <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-radial-bottombar"
-                  for="chk-radial-bottombar">
-                  <span class="ctx-prefs-row-title" data-i18n="settings.radial.bottombar.title">底栏径向展开</span>
-                  <span class="ctx-prefs-row-sub" data-i18n="settings.radial.bottombar.desc">
-                    点击输入框下方上下文入口原地收缩为正圆并向上展开 180° 扇形.</span>
-                </label>
-                <div class="ctx-prefs-row-ctl">
-                  <label class="ctx-toggle" for="chk-radial-bottombar">
-                    <input id="chk-radial-bottombar" class="ctx-toggle-input" type="checkbox"
-                      data-radial-switch="bottombar">
-                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- 分组 3 · 页面常驻显示 -->
+          <!-- 分组 2 · 页面常驻显示 -->
           <section class="ctx-prefs-group" id="ctx-prefs-group-display" aria-labelledby="ctx-prefs-group-display-title">
             <div class="ctx-prefs-group-title" id="ctx-prefs-group-display-title" data-i18n="settings.groups.display">
               页面常驻显示</div>
             <div class="ctx-prefs-rows">
               <div class="ctx-prefs-row" id="row-topbar-mode">
-                <div class="ctx-prefs-row-main">
-                  <div class="ctx-prefs-row-title" data-i18n="settings.topbarMode.label">顶栏状态条</div>
-                  <div class="ctx-prefs-row-sub" id="topbar-mode-desc" data-i18n="settings.topbarMode.fullDesc">
-                    会话顶栏完整显示上下文、额度、速度与 Token 状态入口.</div>
-                </div>
+                <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-topbar-visible"
+                  for="chk-show-topbar">
+                  <span class="ctx-prefs-row-title" data-i18n="settings.topbarMode.label">顶栏状态条</span>
+                  <span class="ctx-prefs-row-sub" id="topbar-mode-desc" data-i18n="settings.topbarMode.fullDesc">
+                    在会话顶栏显示状态入口，可在下方细分调整各项显示与顺序.</span>
+                </label>
                 <div class="ctx-prefs-row-ctl">
-                  <div id="topbar-mode-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="顶栏状态条">
-                    <button id="btn-topbar-full" class="ctx-seg-btn active" type="button" data-topbar-mode="full"
-                      data-i18n="settings.topbarMode.full">完整显示</button>
-                    <button id="btn-topbar-compact" class="ctx-seg-btn" type="button" data-topbar-mode="compact"
-                      data-i18n="settings.topbarMode.compact">精简圆环</button>
-                    <button id="btn-topbar-hidden" class="ctx-seg-btn" type="button" data-topbar-mode="hidden"
-                      data-i18n="settings.topbarMode.hidden">隐藏</button>
-                  </div>
+                  <label class="ctx-toggle" aria-label="顶栏状态条">
+                    <input id="chk-show-topbar" type="checkbox" checked />
+                    <span class="ctx-toggle-track"><span class="ctx-toggle-thumb"></span></span>
+                  </label>
                 </div>
               </div>
 
@@ -2063,6 +1897,62 @@
                     <button id="btn-csb-pos-below" class="ctx-seg-btn" type="button" data-composer-bar-pos="below"
                       data-i18n="settings.composerBarPos.below">输入框下方</button>
                   </div>
+                </div>
+              </div>
+
+              <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-topbar-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="barEdit.topbar.title">顶栏区块显示与排序</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="barEdit.topbar.desc">自由开关顶栏每个指标，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
+                </div>
+                <div id="popover-bar-editor-topbar" class="ag-be-host"></div>
+              </div>
+
+              <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-composer-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="barEdit.composer.title">输入栏状态条区块显示与排序</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="barEdit.composer.desc">自由开关输入栏状态条每个区块，拖拽或点击箭头调整先后顺序，实时预览同步生效</div>
+                </div>
+                <div id="popover-bar-editor-composer" class="ag-be-host"></div>
+              </div>
+
+              <div class="ctx-prefs-row" id="row-auto-quota-refresh">
+                <label class="ctx-prefs-row-main ctx-prefs-row-label" for="chk-auto-quota-refresh">
+                  <span class="ctx-prefs-row-title" data-i18n="settings.autoQuotaRefresh.label">自动定时刷新配额</span>
+                  <span class="ctx-prefs-row-sub" data-i18n="settings.autoQuotaRefresh.desc">默认关闭以减少后台请求频率；手动点击刷新或展开面板仍可按需获取.</span>
+                </label>
+                <div class="ctx-prefs-row-ctl">
+                  <label class="ctx-toggle" for="chk-auto-quota-refresh">
+                    <input id="chk-auto-quota-refresh" class="ctx-toggle-input" type="checkbox">
+                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="ctx-prefs-row" id="row-auto-quota-interval">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="settings.autoQuotaInterval.label">自动刷新间隔</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="settings.autoQuotaInterval.desc">仅在开启自动定时刷新配额后生效，可选 15 / 30 / 60 分钟.</div>
+                </div>
+                <div class="ctx-prefs-row-ctl">
+                  <div id="auto-quota-interval-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="自动刷新间隔">
+                    <button id="btn-quota-iv-15" class="ctx-seg-btn" type="button" data-auto-quota-iv="15" data-i18n="settings.autoQuotaInterval.15">15 分钟</button>
+                    <button id="btn-quota-iv-30" class="ctx-seg-btn active" type="button" data-auto-quota-iv="30" data-i18n="settings.autoQuotaInterval.30">30 分钟</button>
+                    <button id="btn-quota-iv-60" class="ctx-seg-btn" type="button" data-auto-quota-iv="60" data-i18n="settings.autoQuotaInterval.60">60 分钟</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ctx-prefs-row" id="row-direct-google-api">
+                <label class="ctx-prefs-row-main ctx-prefs-row-label" for="chk-direct-google-api">
+                  <span class="ctx-prefs-row-title" data-i18n="settings.directGoogleApi.label">允许插件直接请求 Google 接口</span>
+                  <span class="ctx-prefs-row-sub" data-i18n="settings.directGoogleApi.desc">默认关闭以降低风控，日常配额直接复用本地客户端快照；仅在 OAuth 登录或主动直查备用账号时开启.</span>
+                </label>
+                <div class="ctx-prefs-row-ctl">
+                  <label class="ctx-toggle" for="chk-direct-google-api">
+                    <input id="chk-direct-google-api" class="ctx-toggle-input" type="checkbox">
+                    <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
+                  </label>
                 </div>
               </div>
 
@@ -2133,9 +2023,7 @@
           <div id="dock-mode-desc" style="display:none" hidden></div>
           <div style="display:none" hidden>
             <input id="chk-hide-topbar" type="checkbox">
-            <input id="chk-hide-radial-orb" class="ctx-toggle-input" type="checkbox">
           </div>
-          <div id="radial-menu-style-desc" style="display:none" hidden></div>
           <div id="dock-fallback-actions" class="dock-fallback-actions" hidden></div>
         </div>
 
@@ -2614,12 +2502,11 @@
           </div>
         </div>
 
-        <!-- 5.5 顶栏功能与显示设置（默认关闭 CLI 按钮，兼容后续更新持久化） -->
+        <!-- 5.5 顶栏功能与显示设置 -->
         <div class="tech-drawer" id="display-settings-drawer">
           <button id="btn-toggle-display-settings" class="drawer-trigger" aria-expanded="false" type="button">
             <span class="drawer-trigger-left">
               <span data-i18n="settings.display.title">⚙️ 顶栏功能与显示设置</span>
-              <span id="cli-visibility-badge" class="key-pill pill-muted" style="margin-left:6px;font-size:10.5px;" data-i18n="settings.display.cliHidden">CLI 已隐藏</span>
             </span>
             <span id="display-settings-drawer-arrow" class="drawer-arrow" data-i18n="drawer.expand">▼ 展开设置</span>
           </button>
@@ -2630,13 +2517,6 @@
                 <span data-i18n="settings.display.liveChineseLabel">启用客户端界面汉化（免改盘热注入，关闭后重载恢复英文）</span>
               </label>
               <span style="color:var(--ag-text-muted);font-size:10.5px;white-space:nowrap;" data-i18n="settings.display.defaultOn">默认开启</span>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px;font-size:11px;border-top:1px dashed var(--ag-border-subcard);">
-              <label for="check-show-cli" style="display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--ag-text-primary);font-weight:500;">
-                <input id="check-show-cli" type="checkbox">
-                <span data-i18n-html="settings.display.showCliLabel">在顶栏显示 <code>&gt;_ CLI</code> 快捷启动按钮</span>
-              </label>
-              <span style="color:var(--ag-text-muted);font-size:10.5px;white-space:nowrap;" data-i18n="settings.display.defaultOff">默认关闭</span>
             </div>
             <div style="font-size:10.5px;color:var(--ag-text-muted);line-height:1.45;padding:2px 2px 2px;" data-i18n="settings.display.footnote">
               配置保存于宿主独立设置文件（跨插件版本与客户端更新自动保留）。
@@ -3918,14 +3798,6 @@
               <span data-i18n="settings.display.liveChineseShort">启用客户端界面汉化（默认开启）</span>
             </label>
           </div>
-          <div
-            style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px dashed var(--ag-border-subcard);font-size:11px">
-            <span style="color:var(--ag-text-primary);font-weight:500" data-i18n="settings.display.toolbarTitle">顶栏功能</span>
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ag-text-secondary)">
-              <input id="check-show-cli-tokens" type="checkbox">
-              <span data-i18n="settings.display.showCliShort">在顶栏显示 &gt;_ CLI 按钮（默认关闭）</span>
-            </label>
-          </div>
 
         </div>
       </div>
@@ -4287,11 +4159,6 @@
         <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-opacity="0.25"></circle>
         <circle id="csb-context-circle" cx="12" cy="12" r="8.5" stroke="currentColor" stroke-dasharray="53.4"
           stroke-dashoffset="53.4" transform="rotate(-90 12 12)"></circle>
-      </svg>
-      <svg id="csb-radial-close-svg" class="csb-ring-close-svg" width="12" height="12" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-        <line x1="12" y1="5" x2="12" y2="19"></line>
-        <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>
     </span>
     <span id="csb-context-text" class="csb-text">—</span>

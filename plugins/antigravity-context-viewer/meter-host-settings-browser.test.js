@@ -567,7 +567,7 @@ test('第 4 项浏览器实机布局回归：唯一滚动容器、滚轮顶到�
     // 2. 用真实鼠标滚轮从顶连续向下滚动至底部第 9 组，检查末项进入视口且右栏背景不跟随
     const wheelX = Math.round(initMetrics.pgLeft + initMetrics.pgWidth / 2);
     const wheelY = Math.round(initMetrics.pgTop + initMetrics.pgHeight / 2);
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 22; i++) {
       await cdp.send('Input.dispatchMouseEvent', {
         type: 'mouseWheel',
         x: wheelX,

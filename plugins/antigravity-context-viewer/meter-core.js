@@ -3797,6 +3797,89 @@
     return Math.round(num).toLocaleString('en-US');
   }
 
+  const MIN_SETTLED_STREAM_SEC = 0.45;
+  const MAX_REASONABLE_TPS = 1500;
+
+  function parseOptionalNonNegNum(val) {
+    if (val === undefined || val === null || val === '') return null;
+    const n = Number(val);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+
+  function parseOptionalPosNum(val) {
+    if (val === undefined || val === null || val === '') return null;
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  /**
+   * 统一速度计算函数（Issue #166）：
+   * 1) 流式口径下若 streamingSec < 0.45s 或尚未稳态，自动降级为端到端速度 output / duration；
+   * 2) 任何超过 1500 tok/s 的异常短耗时尖峰判为不可靠，返回 valid: false, tps: null, displayText: '—'。
+   */
+  function computeUnifiedDisplaySpeed(sample, options = {}) {
+    const lang = options.lang || 'zh-CN';
+    const requestedMode = options.mode === 'e2e' ? 'e2e' : 'streaming';
+    const decimals = Number.isInteger(options.decimals) ? Math.max(0, Math.min(2, options.decimals)) : 1;
+    const anomalyHint = lang === 'en'
+      ? 'Duration too short, speed unreliable'
+      : (lang === 'zh-TW' ? '耗時過短，速度不可靠' : '耗时过短，速度不可靠');
+
+    if (!sample || typeof sample !== 'object') {
+      return { valid: false, tps: null, rawTps: null, displayText: '—', compactText: '', actualKind: requestedMode, degradedToE2e: false, isAnomaly: false, hoverHint: '', reason: 'missing_sample' };
+    }
+
+    const outputTokens = parseOptionalNonNegNum(sample.outputTokens ?? sample.output);
+    const ttftSec = parseOptionalNonNegNum(sample.ttftSec ?? sample.ttft);
+    const streamingSec = parseOptionalNonNegNum(sample.streamingSec);
+    const rawDurationSec = parseOptionalPosNum(sample.durationSec ?? sample.totalDurationSec ?? sample.duration);
+    const summedDurationSec = (ttftSec !== null && streamingSec !== null && (ttftSec + streamingSec) > 0) ? (ttftSec + streamingSec) : null;
+    const durationSec = summedDurationSec ?? rawDurationSec ?? (streamingSec !== null && streamingSec > 0 ? streamingSec : null);
+
+    const providedStreamTps = parseOptionalPosNum(sample.streamingTps ?? sample.streamSpeed);
+    const providedE2eTps = parseOptionalPosNum(sample.tps ?? sample.overallTps);
+    const computedStreamTps = (outputTokens !== null && outputTokens > 0 && streamingSec !== null && streamingSec > 0)
+      ? (outputTokens / streamingSec)
+      : providedStreamTps;
+    const computedE2eTps = (outputTokens !== null && outputTokens > 0 && durationSec !== null && durationSec > 0)
+      ? (outputTokens / durationSec)
+      : providedE2eTps;
+
+    const explicitUnsettled = sample.isSettledStream === false || sample.isWarmingStream === true || sample.phase === 'warming';
+    const hasShortStreamSec = streamingSec !== null && streamingSec < MIN_SETTLED_STREAM_SEC;
+    const isSettledStream = !explicitUnsettled && !hasShortStreamSec && (
+      streamingSec !== null ? streamingSec >= MIN_SETTLED_STREAM_SEC : (computedStreamTps !== null)
+    );
+
+    const mkValid = (rawVal, actualKind, degradedToE2e) => {
+      const rounded = Number(rawVal.toFixed(decimals));
+      const txt = `${decimals === 0 ? Math.round(rawVal) : rounded} tok/s`;
+      return { valid: true, tps: rounded, rawTps: rawVal, displayText: txt, compactText: txt, actualKind, degradedToE2e: Boolean(degradedToE2e), isAnomaly: false, hoverHint: '', reason: degradedToE2e ? 'degraded_short_stream_to_e2e' : 'ok' };
+    };
+    const mkAnomaly = (rawVal, actualKind, degradedToE2e) => ({
+      valid: false, tps: null, rawTps: rawVal, displayText: '—', compactText: '—', actualKind, degradedToE2e: Boolean(degradedToE2e), isAnomaly: true, hoverHint: anomalyHint, reason: 'exceeds_max_reasonable_tps'
+    });
+    const mkUnavail = (actualKind, degradedToE2e) => ({
+      valid: false, tps: null, rawTps: null, displayText: '—', compactText: '', actualKind, degradedToE2e: Boolean(degradedToE2e), isAnomaly: false, hoverHint: '', reason: 'uncalculable'
+    });
+
+    if (requestedMode === 'e2e') {
+      if (computedE2eTps === null) return mkUnavail('e2e', false);
+      if (computedE2eTps > MAX_REASONABLE_TPS) return mkAnomaly(computedE2eTps, 'e2e', false);
+      return mkValid(computedE2eTps, 'e2e', false);
+    }
+
+    const isShortOrUnsettled = Boolean(explicitUnsettled || hasShortStreamSec);
+    if (!isSettledStream || computedStreamTps === null) {
+      if (computedE2eTps === null) return mkUnavail('e2e', isShortOrUnsettled);
+      if (computedE2eTps > MAX_REASONABLE_TPS) return mkAnomaly(computedE2eTps, 'e2e', isShortOrUnsettled);
+      return mkValid(computedE2eTps, 'e2e', isShortOrUnsettled);
+    }
+
+    if (computedStreamTps > MAX_REASONABLE_TPS) return mkAnomaly(computedStreamTps, 'streaming', false);
+    return mkValid(computedStreamTps, 'streaming', false);
+  }
+
   /**
    * 判定单条记录是否为有效的实测速度样本
    */
@@ -3808,6 +3891,9 @@
     const dur = Number(call.durationSec);
     if (!Number.isFinite(out) || out <= 0) return false;
     if (!Number.isFinite(dur) || dur <= 0) return false;
+    const e2eTps = out / dur;
+    if (!Number.isFinite(e2eTps) || e2eTps > MAX_REASONABLE_TPS) return false;
+    if (call.tps != null && Number.isFinite(Number(call.tps)) && Number(call.tps) > MAX_REASONABLE_TPS) return false;
     return true;
   }
 
@@ -3842,6 +3928,31 @@
     if (sTpsRaw !== null && !(sSecRaw !== null && sSecRaw <= 0)) {
       const exactRaw = (sSecRaw !== null && sSecRaw > 0) ? (outp / sSecRaw) : sTpsRaw;
       const calcVal = (sSecRaw !== null && sSecRaw > 0) ? exactRaw : sTpsRaw;
+      if (calcVal > MAX_REASONABLE_TPS) {
+        const e2eVal = (durRaw !== null && durRaw > 0) ? (outp / durRaw) : tpsRaw;
+        if (e2eVal !== null && Number.isFinite(e2eVal) && e2eVal > 0 && e2eVal <= MAX_REASONABLE_TPS) {
+          return {
+            calculable: true,
+            speed: Number(e2eVal.toFixed(1)),
+            rawSpeed: e2eVal,
+            source: 'total',
+            reasonCode: 'degraded_short_stream_to_e2e',
+            isShortStream: true,
+            streamingSec: sSecRaw,
+            durationSec: durRaw
+          };
+        }
+        return {
+          calculable: false,
+          speed: null,
+          rawSpeed: calcVal,
+          source: 'unavailable',
+          reasonCode: 'exceeds_max_reasonable_tps',
+          isShortStream: true,
+          streamingSec: sSecRaw,
+          durationSec: durRaw
+        };
+      }
       return {
         calculable: true,
         speed: Number(calcVal.toFixed(1)),
@@ -3856,6 +3967,31 @@
 
     if (sSecRaw !== null && sSecRaw > 0) {
       const calcRaw = outp / sSecRaw;
+      if (calcRaw > MAX_REASONABLE_TPS) {
+        const e2eVal = (durRaw !== null && durRaw > 0) ? (outp / durRaw) : tpsRaw;
+        if (e2eVal !== null && Number.isFinite(e2eVal) && e2eVal > 0 && e2eVal <= MAX_REASONABLE_TPS) {
+          return {
+            calculable: true,
+            speed: Number(e2eVal.toFixed(1)),
+            rawSpeed: e2eVal,
+            source: 'total',
+            reasonCode: 'degraded_short_stream_to_e2e',
+            isShortStream: true,
+            streamingSec: sSecRaw,
+            durationSec: durRaw
+          };
+        }
+        return {
+          calculable: false,
+          speed: null,
+          rawSpeed: calcRaw,
+          source: 'unavailable',
+          reasonCode: 'exceeds_max_reasonable_tps',
+          isShortStream: true,
+          streamingSec: sSecRaw,
+          durationSec: durRaw
+        };
+      }
       return {
         calculable: true,
         speed: Number(calcRaw.toFixed(1)),
@@ -7067,7 +7203,7 @@
    * - 正式版用户默认（allowBetaUpdates !== true）不推送预发布版本
    * - 预发布用户（如 0.8.9-beta.1）可识别并升级到后续 beta 或正式版（如 0.8.9）
    */
-  function filterReleases(releasesList, currentVersion = '0.9.3-6', options = {}) {
+  function filterReleases(releasesList, currentVersion = '0.9.3-7', options = {}) {
     if (!Array.isArray(releasesList)) return [];
     const allowBetaUpdates = options?.allowBetaUpdates === true;
     const currentParsed = parseSemver(currentVersion);
@@ -12513,6 +12649,9 @@
     detectModelVendor,
     groupModelProduct,
     formatTokensK,
+    MIN_SETTLED_STREAM_SEC,
+    MAX_REASONABLE_TPS,
+    computeUnifiedDisplaySpeed,
     isValidSpeedSample,
     resolveRequestRowSpeed,
     summarizeSessionSpeed,

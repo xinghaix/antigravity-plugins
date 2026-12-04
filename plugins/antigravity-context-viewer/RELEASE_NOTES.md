@@ -1,3 +1,24 @@
+## v0.9.3-7
+
+保持本仓简洁统一的 `v0.9.3-6` 界面（拒绝上游 `v0.9.4+` 碎片化多入口侵入），精准合入 **Antigravity `2.38.0` 适配与 4 项高价值底层升级**：
+
+- **内置客户端汉化词典升级至 `Antigravity-Chinese-Localization v2.38.0`**（`i18n/zh-CN.json`、`src/i18n/zh-CN.json`、`i18n/i18n-runtime.js`、`THIRD_PARTY_NOTICES.md`）：
+  - Antigravity 界面汉化基于 Antigravity-Chinese-Localization，感谢 aabbWei 与 antigravity-cn-community 贡献者；
+  - 合入 `v2.38.0` 新增词条（共 7,523 条精准词典 + 487 条动态正则规则，支持 `flags` 忽略大小写匹配），完整保留本仓专用译法、`6ms` `rAF` 分片与 Issue #58/#118 物理隔离。
+- **动态 Antigravity 客户端版本 User-Agent**（`meter-accounts.js`、`meter-next-prompt.js`、`live-host.js`）：
+  - 新增 `resolveAntigravityClientVersion()` 与 `buildAntigravityCloudCodeUserAgent()`，按环境变量 → Electron `app.getVersion()` → macOS `Info.plist` / `product.json` / `package.json` / `app.asar` → `language_server --override_ide_version` 顺序动态读取本机版本（兜底升级为 `2.38.0`），移除硬编码 `antigravity/2.36.0`。
+- **防风控配额策略与低频可选轮询**（`meter-accounts.js`、`meter-collector.js`、`src/renderer/{main.js,context-settings-ui.js,template.html,i18n.js}`、`sidecars/live-loader/{ui-server.js,app.js}`）：
+  - **默认关闭插件直连 Google 接口**（`directBackupAccountQuotaQueryEnabled: false`），日常配额仅复用本机宿主快照，拦截未授权的 OAuth / CloudCode 直接外发请求；
+  - **默认关闭后台 60s 定时轮询**（`autoQuotaRefreshEnabled: false`），在三端设置页提供低频可选轮询开关与 `15 / 30 / 60 分钟` 间隔选择（默认 `30 分钟`），手动点击刷新与面板按需打开仍即时可用。
+- **短耗时异常高 `tok/s` 尖峰过滤**（`meter-core.js`、`src/renderer/main.js`）：
+  - 引入 Issue #166 统一速度保护：`streamingSec < 0.45s` 时自动降级为端到端速度，任何 `> 1500 tok/s` 异常尖峰在顶栏、输入栏状态条、请求列表与历史速度样本统计中自动过滤。
+- **顶栏与输入栏状态条区块可视化自定义与弹层层级修复**（`src/renderer/{context-settings-ui.js,main.js,template.html,styles.css,i18n.js}`、`meter-collector.js`、`sidecars/live-loader/*`）：
+  - 为**顶栏指标条**（模型额度 / 上下文占比 / 生成速度 / 累计用量 / CLI 入口）与**输入栏状态条**（运行状态 / 轮步与速度 / 用量与缓存 / 上下文占比 / 模型额度）的全部区块新增**独立显隐开关与自由拖拽/箭头排序**；
+  - 在原生设置页（`Context Meter`）、浮层设置（`⚙`）与 Sidecar 侧边栏设置中提供**示例可视化实时预览条**（所见即所得，点击预览胶囊或开关即时切换、按住拖拽手柄或点按 `↑/↓` 排序、一键恢复默认），并支持跨重启写锁持久化与 `showCliButton` 双向同步；
+  - 将 `#ag-context-meter` 层级从 `z-index: 20` 提升至 `45`，解决插件弹层被 Antigravity 原生「概览」浮层（`z-30`）遮挡的问题。
+
+---
+
 ## v0.9.3-6
 
 输入栏状态条默认开启，并支持在设置中自由切换「工具栏内」与「输入框下方」位置：

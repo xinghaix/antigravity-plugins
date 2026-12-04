@@ -1461,9 +1461,9 @@ test('第 3 项：自动切号总开关直提与校验、双维度状态反馈�
 
   test('第 5 项：窗口拖动防吞区域、双向客户端语言切换保留品牌、与宿主强调色开关绑定', async () => {
     const CSS_SOURCE = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'styles.css'), 'utf8');
-    // 1. 验证径向浮层与顶栏拖动选择器安全隔离
+    // 1. 验证径向浮层已彻底移除且顶栏拖动选择器安全隔离
     assert.doesNotMatch(RENDERER_SOURCE, /#ag-context-meter-radial-host[^}]*-webkit-app-region:\s*no-drag/i, 'radialHost 外壳禁止带 no-drag');
-    assert.match(CSS_SOURCE, /\.ctx-radial-orb:not\(\[hidden\]\)[\s\S]*?-webkit-app-region:\s*no-drag/);
+    assert.doesNotMatch(CSS_SOURCE, /\.ctx-radial-orb/, '悬浮球样式应随径向功能一并移除');
     assert.match(RENDERER_SOURCE, /#ag-context-meter\[hidden\][\s\S]*?pointer-events:\s*none\s*!important/);
     assert.match(CSS_SOURCE, /--ag-host-accent,\s*#7748CF/);
 

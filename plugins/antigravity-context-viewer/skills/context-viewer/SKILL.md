@@ -1,11 +1,11 @@
 ---
 name: context-viewer
-description: "Inspect and manage the modified Antigravity Context Viewer & Token Dashboard plugin (v0.9.3-6: default-on inline/below switchable composer status bar with narrow auto-fallback, fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full-feature Aux Pane Sidecar UI for Antigravity 2.33+–2.38+, native Settings integration with full-screen drawer/standalone support, full cross-restart settings persistence & write locking, AGY_BROWSER_ACTIVE_PORT_FILE & Gemini.app agy CLI discovery, 2.36 model catalog, CDP auto-loader, and optional modules)."
+description: "Inspect and manage the modified Antigravity Context Viewer & Token Dashboard plugin (v0.9.3-7: Antigravity 2.36+–2.38+ compatibility, v2.38.0 zh-CN dictionary, dynamic client UA, anti-risk-control quota defaults, short-burst tok/s spike guard, default-on inline/below switchable composer status bar with narrow auto-fallback, fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full-feature Aux Pane Sidecar UI, native Settings integration, full cross-restart settings persistence & write locking, CDP auto-loader, and optional modules)."
 ---
 
 # Antigravity Context Viewer (`antigravity-context-viewer`)
 
-This plugin is a modified edition (`v0.9.3-6`, synced to upstream `v0.9.3`) of upstream [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer), packaged as a native Antigravity plugin with the `live-loader` background Sidecar.
+This plugin is a modified edition (`v0.9.3-7`, based on upstream `v0.9.3` with `v0.9.4` anti-risk-control / dynamic UA / speed-spike backports and `Antigravity-Chinese-Localization` `v2.38.0`) of upstream [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer), packaged as a native Antigravity plugin with the `live-loader` background Sidecar.
 
 ## How It Works
 

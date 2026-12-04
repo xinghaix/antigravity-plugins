@@ -454,12 +454,12 @@ test('底栏缩略卡居中锚定与空会话提示', async () => {
 test('界面可见文案零括号红线检测', async () => {
   const bracketRegex = /[（）\(\)]/;
 
-  // 1. template.html 中的分段器与复选框文案
-  const topbarModeSeg = TPL_SOURCE.match(/<div id="topbar-mode-segmented"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
+  // 1. template.html 中的开关、分段器与复选框文案
+  const topbarModeRow = TPL_SOURCE.match(/<div class="ctx-prefs-row" id="row-topbar-mode">([\s\S]*?)<\/div>\s*<\/div>/)?.[1] || '';
   const panelDockModeSeg = TPL_SOURCE.match(/<div id="panel-dock-mode-segmented"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
   const autoHideChk = TPL_SOURCE.match(/<label id="lbl-autohide-topbar-docked"[^>]*>([\s\S]*?)<\/label>/)?.[1] || '';
 
-  assert.doesNotMatch(topbarModeSeg, bracketRegex, 'topbar-mode-segmented 内文案严禁使用中英文括号');
+  assert.doesNotMatch(topbarModeRow, bracketRegex, 'row-topbar-mode 内文案严禁使用中英文括号');
   assert.doesNotMatch(panelDockModeSeg, bracketRegex, 'panel-dock-mode-segmented 内文案严禁使用中英文括号');
   assert.doesNotMatch(autoHideChk, bracketRegex, 'lbl-autohide-topbar-docked 文案严禁使用中英文括号');
 

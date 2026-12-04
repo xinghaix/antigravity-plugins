@@ -4547,6 +4547,33 @@ function sanitizeQuotaCalibrationByAccount(raw) {
   return out;
 }
 
+const TOPBAR_ITEM_DEFAULT_ORDER = Object.freeze(['quota', 'context', 'speed', 'tokens', 'cli']);
+const TOPBAR_ITEM_DEFAULT_HIDDEN = Object.freeze(['cli']);
+const COMPOSER_BAR_ITEM_DEFAULT_ORDER = Object.freeze(['status', 'speed', 'tokens', 'context', 'quota']);
+const COMPOSER_BAR_ITEM_DEFAULT_HIDDEN = Object.freeze([]);
+
+function sanitizeBarItemsConfig(raw, defaultOrder, defaultHidden = []) {
+  const allowed = new Set(defaultOrder);
+  const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+  const order = [];
+  if (src && Array.isArray(src.order)) {
+    for (const item of src.order) {
+      const k = String(item || '').trim();
+      if (allowed.has(k) && !order.includes(k)) order.push(k);
+    }
+  }
+  for (const k of defaultOrder) {
+    if (!order.includes(k)) order.push(k);
+  }
+  const hidden = [];
+  const rawHidden = src && Array.isArray(src.hidden) ? src.hidden : defaultHidden;
+  for (const item of rawHidden) {
+    const k = String(item || '').trim();
+    if (allowed.has(k) && !hidden.includes(k)) hidden.push(k);
+  }
+  return { order, hidden };
+}
+
 function getPluginSettings(options = {}) {
   const targetDir = typeof options === 'string'
     ? options
@@ -4574,6 +4601,16 @@ function getPluginSettings(options = {}) {
   const customColors = uiPrefs.customColors && typeof uiPrefs.customColors === 'object'
     ? sanitizeCustomColorsMap(uiPrefs.customColors)
     : null;
+  const topbarItemsConfig = sanitizeBarItemsConfig(
+    uiPrefs.topbarItemsConfig,
+    TOPBAR_ITEM_DEFAULT_ORDER,
+    uiPrefs.showCliButton === true ? [] : TOPBAR_ITEM_DEFAULT_HIDDEN
+  );
+  const composerBarItemsConfig = sanitizeBarItemsConfig(
+    uiPrefs.composerBarItemsConfig,
+    COMPOSER_BAR_ITEM_DEFAULT_ORDER,
+    COMPOSER_BAR_ITEM_DEFAULT_HIDDEN
+  );
   const heatPreset = VALID_HEAT_PRESETS.has(uiPrefs.heatPreset) ? uiPrefs.heatPreset : null;
   const preRestartSnapshot = sanitizePreRestartSnapshot(uiPrefs.preRestartSnapshot);
   const quotaCalibrationByAccount = sanitizeQuotaCalibrationByAccount(uiPrefs.quotaCalibrationByAccount);
@@ -4644,14 +4681,19 @@ function getPluginSettings(options = {}) {
     floatingOrbHidden: !resolvedRadialOrbEnabled,
     radialOrbPos: savedOrbPos,
     quotaBadgeWindowMode: validQuotaWindowModes.has(uiPrefs.quotaBadgeWindowMode) ? uiPrefs.quotaBadgeWindowMode : 'auto',
+    autoQuotaRefreshEnabled: uiPrefs.autoQuotaRefreshEnabled === true,
+    autoQuotaRefreshIntervalMin: [15, 30, 60].includes(Number(uiPrefs.autoQuotaRefreshIntervalMin)) ? Number(uiPrefs.autoQuotaRefreshIntervalMin) : 30,
+    directBackupAccountQuotaQueryEnabled: uiPrefs.directBackupAccountQuotaQueryEnabled === true,
     themeMode: validThemeModes.has(uiPrefs.themeMode) ? uiPrefs.themeMode : null,
     panelLanguage: hasExplicitPanelLanguage ? uiPrefs.panelLanguage : 'zh-CN',
     panelLanguageExplicit: hasExplicitPanelLanguage,
-    showCliButton: uiPrefs.showCliButton === true,
+    showCliButton: !topbarItemsConfig.hidden.includes('cli'),
+    topbarItemsConfig,
     sidecarChinese: uiPrefs.sidecarChinese !== false,
     showTurnFooterStats: uiPrefs.showTurnFooterStats !== false,
     showComposerQuotaSummary: uiPrefs.showComposerQuotaSummary !== false,
     composerBarPosition: validComposerBarPositions.has(uiPrefs.composerBarPosition) ? uiPrefs.composerBarPosition : 'inline',
+    composerBarItemsConfig,
     simplifiedModelPickerEnabled: uiPrefs.simplifiedModelPickerEnabled !== false,
     nextPromptEnabled: uiPrefs.nextPromptEnabled === true,
     cliAccountEmail: uiPrefs.cliAccountEmail || null,
@@ -4937,11 +4979,42 @@ function savePluginSettings(payload = {}, options = {}) {
       if (typeof payload.quotaBadgeWindowMode === 'string' && validQuotaWindowModes.has(payload.quotaBadgeWindowMode)) {
         topLevelUiPrefs.quotaBadgeWindowMode = payload.quotaBadgeWindowMode;
       }
+      if (typeof payload.autoQuotaRefreshEnabled === 'boolean') {
+        topLevelUiPrefs.autoQuotaRefreshEnabled = payload.autoQuotaRefreshEnabled;
+      }
+      if (payload.autoQuotaRefreshIntervalMin !== undefined) {
+        const ivMin = Number(payload.autoQuotaRefreshIntervalMin);
+        if ([15, 30, 60].includes(ivMin)) {
+          topLevelUiPrefs.autoQuotaRefreshIntervalMin = ivMin;
+        }
+      }
+      if (typeof payload.directBackupAccountQuotaQueryEnabled === 'boolean') {
+        topLevelUiPrefs.directBackupAccountQuotaQueryEnabled = payload.directBackupAccountQuotaQueryEnabled;
+      }
       if (typeof payload.panelLanguage === 'string' && validPanelLanguages.has(payload.panelLanguage)) {
         topLevelUiPrefs.panelLanguage = payload.panelLanguage;
       }
       if (typeof payload.showCliButton === 'boolean') {
         topLevelUiPrefs.showCliButton = payload.showCliButton;
+        if (payload.topbarItemsConfig === undefined) {
+          const prevTopbarCfg = sanitizeBarItemsConfig(
+            settings.uiPreferences?.topbarItemsConfig,
+            TOPBAR_ITEM_DEFAULT_ORDER,
+            settings.uiPreferences?.showCliButton === true ? [] : TOPBAR_ITEM_DEFAULT_HIDDEN
+          );
+          const nextHidden = prevTopbarCfg.hidden.filter(k => k !== 'cli');
+          if (!payload.showCliButton) nextHidden.push('cli');
+          topLevelUiPrefs.topbarItemsConfig = { order: prevTopbarCfg.order, hidden: nextHidden };
+        }
+      }
+      if (payload.topbarItemsConfig !== undefined) {
+        const cleanTopbarCfg = payload.topbarItemsConfig === null
+          ? sanitizeBarItemsConfig(null, TOPBAR_ITEM_DEFAULT_ORDER, TOPBAR_ITEM_DEFAULT_HIDDEN)
+          : sanitizeBarItemsConfig(payload.topbarItemsConfig, TOPBAR_ITEM_DEFAULT_ORDER, TOPBAR_ITEM_DEFAULT_HIDDEN);
+        topLevelUiPrefs.topbarItemsConfig = cleanTopbarCfg;
+        if (typeof payload.showCliButton !== 'boolean') {
+          topLevelUiPrefs.showCliButton = !cleanTopbarCfg.hidden.includes('cli');
+        }
       }
       if (typeof payload.sidecarChinese === 'boolean') {
         topLevelUiPrefs.sidecarChinese = payload.sidecarChinese;
@@ -4954,6 +5027,11 @@ function savePluginSettings(payload = {}, options = {}) {
       }
       if (typeof payload.composerBarPosition === 'string' && validComposerBarPositions.has(payload.composerBarPosition)) {
         topLevelUiPrefs.composerBarPosition = payload.composerBarPosition;
+      }
+      if (payload.composerBarItemsConfig !== undefined) {
+        topLevelUiPrefs.composerBarItemsConfig = payload.composerBarItemsConfig === null
+          ? sanitizeBarItemsConfig(null, COMPOSER_BAR_ITEM_DEFAULT_ORDER, COMPOSER_BAR_ITEM_DEFAULT_HIDDEN)
+          : sanitizeBarItemsConfig(payload.composerBarItemsConfig, COMPOSER_BAR_ITEM_DEFAULT_ORDER, COMPOSER_BAR_ITEM_DEFAULT_HIDDEN);
       }
       if (typeof payload.simplifiedModelPickerEnabled === 'boolean') {
         topLevelUiPrefs.simplifiedModelPickerEnabled = payload.simplifiedModelPickerEnabled;

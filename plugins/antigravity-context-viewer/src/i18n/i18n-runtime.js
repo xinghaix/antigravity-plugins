@@ -98,7 +98,7 @@
     var allPatterns = (data.patterns || []).concat(data.rules || []);
     var patterns = allPatterns.map(function (p) {
       return {
-        regex: new RegExp(p.regex),
+        regex: p.flags ? new RegExp(p.regex, p.flags) : new RegExp(p.regex),
         replacement: p.replacement
       };
     });

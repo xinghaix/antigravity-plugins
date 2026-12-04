@@ -44,9 +44,9 @@ async function loadSidecarSdk() {
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.3-6';
+    return pkg.version || '0.9.3-7';
   } catch {
-    return '0.9.3-6';
+    return '0.9.3-7';
   }
 }
 
@@ -133,9 +133,14 @@ function sanitizeSettingsPayload(settings) {
     heatPreset: settings.heatPreset || null,
     sidecarAutoRefresh: settings.sidecarAutoRefresh !== false,
     showCliButton: settings.showCliButton === true,
+    topbarItemsConfig: settings.topbarItemsConfig || { order: ['quota', 'context', 'speed', 'tokens', 'cli'], hidden: ['cli'] },
     sidecarChinese: settings.sidecarChinese !== false,
     showComposerQuotaSummary: settings.showComposerQuotaSummary !== false,
     composerBarPosition: (settings.composerBarPosition === 'below' || settings.composerBarPosition === 'inline') ? settings.composerBarPosition : 'inline',
+    composerBarItemsConfig: settings.composerBarItemsConfig || { order: ['status', 'speed', 'tokens', 'context', 'quota'], hidden: [] },
+    autoQuotaRefreshEnabled: settings.autoQuotaRefreshEnabled === true,
+    autoQuotaRefreshIntervalMin: [15, 30, 60].includes(Number(settings.autoQuotaRefreshIntervalMin)) ? Number(settings.autoQuotaRefreshIntervalMin) : 30,
+    directBackupAccountQuotaQueryEnabled: settings.directBackupAccountQuotaQueryEnabled === true,
     showTurnFooterStats: settings.showTurnFooterStats !== false,
     nextPromptEnabled: settings.nextPromptEnabled === true,
     topbarMode: settings.topbarMode || 'full',
@@ -488,10 +493,29 @@ function createUiHandlers(options = {}) {
   function handleSaveSettings(data = {}) {
     const patch = {};
     if (typeof data.sidecarChinese === 'boolean') patch.sidecarChinese = data.sidecarChinese;
+    if (typeof data.topbarMode === 'string' && ['full', 'compact', 'hidden'].includes(data.topbarMode)) {
+      patch.topbarMode = data.topbarMode;
+      patch.hideTopbar = data.topbarMode === 'hidden';
+    }
     if (typeof data.showCliButton === 'boolean') patch.showCliButton = data.showCliButton;
     if (typeof data.showComposerQuotaSummary === 'boolean') patch.showComposerQuotaSummary = data.showComposerQuotaSummary;
     if (typeof data.composerBarPosition === 'string' && ['inline', 'below'].includes(data.composerBarPosition)) {
       patch.composerBarPosition = data.composerBarPosition;
+    }
+    if (data.topbarItemsConfig && typeof data.topbarItemsConfig === 'object' && !Array.isArray(data.topbarItemsConfig)) {
+      patch.topbarItemsConfig = data.topbarItemsConfig;
+    }
+    if (data.composerBarItemsConfig && typeof data.composerBarItemsConfig === 'object' && !Array.isArray(data.composerBarItemsConfig)) {
+      patch.composerBarItemsConfig = data.composerBarItemsConfig;
+    }
+    if (typeof data.autoQuotaRefreshEnabled === 'boolean') {
+      patch.autoQuotaRefreshEnabled = data.autoQuotaRefreshEnabled;
+    }
+    if (data.autoQuotaRefreshIntervalMin !== undefined && [15, 30, 60].includes(Number(data.autoQuotaRefreshIntervalMin))) {
+      patch.autoQuotaRefreshIntervalMin = Number(data.autoQuotaRefreshIntervalMin);
+    }
+    if (typeof data.directBackupAccountQuotaQueryEnabled === 'boolean') {
+      patch.directBackupAccountQuotaQueryEnabled = data.directBackupAccountQuotaQueryEnabled;
     }
     if (typeof data.showTurnFooterStats === 'boolean') patch.showTurnFooterStats = data.showTurnFooterStats;
     if (typeof data.nextPromptEnabled === 'boolean') patch.nextPromptEnabled = data.nextPromptEnabled;

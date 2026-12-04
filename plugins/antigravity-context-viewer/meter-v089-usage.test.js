@@ -952,7 +952,7 @@ test('实时请求统计：后端 .db 耗时回填 + recentRequestLogs 排序去
       assert.equal(st.rowCount, 3);
       assert.equal(st.emptyVisible, false);
 
-      // 核对第一行（Desktop，0.1s 有效流式短输出不再一刀切丢弃 -> 184 / 0.1 = 1840 token/秒，4.3s 绿、0% 缓存、$0.031）
+      // 核对第一行（Desktop，0.1s 流式尖峰 184 / 0.1 = 1840 > 1500 tok/s，按 Issue #166 自动降级为端到端 184 / 4.3 = 42.8 token/秒）
       assert.equal(st.rows[0].length, 13, '表格每行必须包含完整 13 列');
       assert.equal(st.rows[0][1], 'Antigravity');
       assert.equal(st.rows[0][2], '—');
@@ -964,7 +964,7 @@ test('实时请求统计：后端 .db 耗时回填 + recentRequestLogs 排序去
       assert.equal(st.rows[0][8], '$0.031');
       assert.equal(st.rows[0][9], '≈4.2 秒');
       assert.equal(st.rows[0][10], '≈4.3 秒');
-      assert.equal(st.rows[0][11], '1840 token/秒');
+      assert.equal(st.rows[0][11], '42.8 token/秒');
       assert.equal(st.rows[0][12], '成功');
 
       // 核对第二行（Antigravity CLI，99% 缓存，$0.137，精确 3800 / 28.8 = 131.9 token/秒）

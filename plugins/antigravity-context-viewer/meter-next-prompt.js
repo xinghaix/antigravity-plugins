@@ -345,7 +345,9 @@ async function callCloudCodeGenerateContent(prompts, options = {}) {
     return { ok: false, error: 'missing_oauth_credential', reason: 'missing_oauth_credential' };
   }
 
-  const ua = `antigravity/2.36.0 ${process.platform === 'win32' ? 'windows' : process.platform}/${process.arch === 'x64' ? 'amd64' : process.arch}`;
+  const ua = typeof require('./meter-accounts').buildAntigravityCloudCodeUserAgent === 'function'
+    ? require('./meter-accounts').buildAntigravityCloudCodeUserAgent(options)
+    : `antigravity/hub/2.38.0 (os_type=${process.platform === 'win32' ? 'windows' : process.platform}; arch=${process.arch === 'x64' ? 'amd64' : process.arch})`;
   const headers = {
     Authorization: `Bearer ${accessToken}`,
     'User-Agent': ua,
