@@ -1,8 +1,8 @@
 {
   "name": "antigravity-context-viewer",
   "displayName": "Context Viewer",
-  "description": "Modified edition of antigravity-context-viewer (v0.9.3-7, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): Antigravity 2.36+–2.38+ compatibility, anti-risk-control quota defaults (direct Google API OFF & 15/30/60m timer opt-in), dynamic client version UA, short-burst tok/s spike guard, default-on inline/below switchable composer status bar, fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full cross-restart settings persistence & write locking, Aux Pane Sidecar UI, and cost analytics.",
-  "version": "0.9.3-7",
+  "description": "Modified edition of antigravity-context-viewer (v0.9.9, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): Antigravity 2.36+–2.38+ compatibility, anti-risk-control quota defaults (direct Google API OFF & 15/30/60m timer opt-in), dynamic client version UA, short-burst tok/s spike guard, default-on inline/below switchable composer status bar with compact/full modes & auto-fit hover cards, uniform topbar/composer spacing, fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full cross-restart settings persistence & write locking, Aux Pane Sidecar UI, and cost analytics.",
+  "version": "0.9.9",
   "logo": "assets/logo.svg",
   "author": {
     "name": "xinghaix (upstream: elviscjn-cjn)",

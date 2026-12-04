@@ -5,6 +5,10 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to **`v0.9.9`**:
+  - Upgraded all composer status bar hover mini-cards (`.ag-mini-float-card` and `.token-five-line-card`) from fixed `228px` to auto-fitting `width: max-content; min-width: 220px; max-width: min(380px, calc(100vw - 16px))` with `white-space: nowrap` labels, real `offsetWidth` centering/clamping, and human-readable quota pool titles (`p.title` instead of internal `shared_3p_pool`).
+  - Fixed `#csb-card-speed` TTFT (`首字延迟`), turn duration (`本轮耗时`), and output speed consistency by unifying `resolveComposerDisplaySpeed()` and wiring `lastSpeedEval.ttftFormatted` / `latest.speed.ttft` / `scan.turnTiming.wallDurationSec` / `sessionCalls`.
+  - Unified inter-item and icon-to-text spacing across the topbar (symmetric `0 6px` padding, `4px` gap, `width: auto` speed icon, zero trailing `min-width` dead air → identical `16px` gaps), composer status bar (`4px` icon-to-text, `12px` inter-pill, `CSB_HOST_STYLE_REV = 'csb-inline-v5'`), and bar-editor preview chips.
 - Bumped `antigravity-context-viewer` to `v0.9.3-7` for **Antigravity `2.38.0` compatibility, `v2.38.0` localization, anti-risk-control quota defaults, and speed-spike filtering** (while preserving the clean, unified `v0.9.3-6` UI):
   - Upgraded `i18n/zh-CN.json` and `src/i18n/zh-CN.json` to `Antigravity-Chinese-Localization` `v2.38.0` (7,523 exact entries + 487 dynamic regex rules with flag support in `i18n-runtime.js`), keeping Context Meter overrides, `6ms` `rAF` slicing, and Issue #58/#118 isolation.
   - Added dynamic Antigravity client version detection (`resolveAntigravityClientVersion` / `buildAntigravityCloudCodeUserAgent` with `2.38.0` fallback) across `meter-accounts.js`, `meter-next-prompt.js`, and `live-host.js`.

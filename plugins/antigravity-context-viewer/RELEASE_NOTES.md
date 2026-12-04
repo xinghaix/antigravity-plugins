@@ -1,3 +1,20 @@
+## v0.9.9
+
+聚焦细节打磨、信息准确性与视觉对齐的里程碑版本：
+
+- **底栏悬停缩略卡自适应宽度与最大宽度上限**（`src/renderer/styles.css`、`src/renderer/main.js`）：
+  - 将全部底栏悬停浮卡（`.ag-mini-float-card` 与 `.token-five-line-card`）由固定 `228px` 升级为 `width: max-content; min-width: 220px; max-width: min(380px, calc(100vw - 16px))`，左侧标签 `white-space: nowrap` 永不断词换行，并基于真实 `offsetWidth` 居中定位与辅助栏右边界夹紧；
+  - 额度浮卡「其余模型池」优先读取人类可读 `p.title`（如 `Claude and GPT models`），不再暴露 `shared_3p_pool` 内部键。
+- **底栏速度浮卡「首字延迟 / 本轮耗时 / 输出速度」取数修复**（`src/renderer/main.js`）：
+  - 抽离统一的 `resolveComposerDisplaySpeed()`，消除浮卡端到端均速与底栏流式流速不一致的问题；
+  - 对齐 `lastSpeedEval.ttftFormatted` / `latest.speed.ttft` / `scan.turnTiming.wallDurationSec` / `sessionCalls` 字段映射，彻底修复「首字延迟」与「本轮耗时」长期显示 `—` 的问题。
+- **顶栏、输入栏与预览条间距全面统一**（`src/renderer/styles.css`、`src/renderer/main.js`、`src/renderer/context-settings-ui.js`）：
+  - 顶栏全部 5 个区块统一对称 `padding: 0 6px; gap: 4px;`（紧凑态 `0 4px / 3px`），移除 `.badge-pct-val` / `.quota-badge-val` 多余左内边距、`.speed-icon` 固定宽度与 `#badge-tokens` / `#badge-speed` 冗余 `min-width`，相邻区块间距严格一致（`16px`）；
+  - 输入栏状态条移除 `.csb-svg-icon` / `.csb-ring-morph-wrap` 叠加 `margin-right`，5 个区块图文间距统一为 `4px`、区块间距统一为 `12px`，同步升级 `CSB_HOST_STYLE_REV = 'csb-inline-v5'` 支持免重启热更新；
+  - 清除设置预览条 `.ag-be-q-pair` 尾部多余 `margin-right`。
+
+---
+
 ## v0.9.3-7
 
 保持本仓简洁统一的 `v0.9.3-6` 界面（拒绝上游 `v0.9.4+` 碎片化多入口侵入），精准合入 **Antigravity `2.38.0` 适配与 4 项高价值底层升级**：
