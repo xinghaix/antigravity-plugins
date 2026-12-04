@@ -164,20 +164,26 @@ function createRendererHarness({ seedStorage = null, settingsSnapshot = null, ip
     } : {})
   };
 
+  const windowListeners = new Map();
   const winObj = {
     innerWidth: 1200,
     innerHeight: 800,
     __APP_CONFIG__: { csrfToken: 'test' },
     contextMeterAPI,
-    addEventListener() {},
-    removeEventListener() {}
+    addEventListener(type, fn) {
+      if (!windowListeners.has(type)) windowListeners.set(type, new Set());
+      windowListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      windowListeners.get(type)?.delete(fn);
+    }
   };
   if (settingsSnapshot) winObj.__AGContextMeterSettings = JSON.parse(JSON.stringify(settingsSnapshot));
   if (liveMode) {
     winObj.__AGContextMeterLive = {
       port: 49123,
       token: 'live-tok',
-      version: '0.9.3-5',
+      version: '0.9.3-6',
       capabilities: { settings: true, modules: true, sidecarChineseToggle: true }
     };
   }
@@ -256,6 +262,10 @@ function createRendererHarness({ seedStorage = null, settingsSnapshot = null, ip
     savedPayloads,
     moduleToggleCalls,
     sidecarChineseCalls,
+    windowListeners,
+    dispatchWindowEvent(type, ev = {}) {
+      for (const fn of Array.from(windowListeners.get(type) || [])) fn(ev);
+    },
     docEl,
     flush: () => new Promise(resolve => setImmediate(resolve))
   };
@@ -594,7 +604,7 @@ test('P0+P1 Sidecar ui-server & app.js: btn-lang & btn-auto persist, sidecarChin
           status: 200,
           json: async () => ({
             ok: true,
-            meta: { pluginVersion: '0.9.3-5', cdpEnabled: false, antigravityRunning: true },
+            meta: { pluginVersion: '0.9.3-6', cdpEnabled: false, antigravityRunning: true },
             conversations: [],
             settings: { panelLanguage: 'zh-CN', sidecarAutoRefresh: false, themeMode: 'light' }
           })
@@ -829,5 +839,233 @@ test('P0+P1 renderer: heatPreset-only restore without customColors, userActionSe
     assert.equal(hIpc.elements.get('btn-brand-english').getAttribute('aria-pressed'), 'false');
   } finally {
     hIpc.sandbox.__AGContextMeter.dispose();
+  }
+});
+
+test('composer status bar: 默认开启与默认工具栏内嵌、2.38 双组结构窄窗回落与恢复、设置切换及跨重启持久化', async () => {
+  // 0. 静态验证：状态条自身不额外放置挪动按钮，位置切换位于设置页中
+  const tplSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'template.html'), 'utf8');
+  const nsSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  assert.equal(tplSrc.includes('id="csb-btn-move-pos"'), false, '状态条上不得保留额外挪动按钮');
+  assert.ok(tplSrc.includes('id="composer-bar-pos-segmented"'), '浮层设置必须提供输入栏状态条位置切换');
+  assert.ok(nsSrc.includes('data-ag-ns-seg="composerBarPosition"'), '原生设置页必须提供输入栏状态条位置切换');
+
+  // 1. 首次默认启动：showComposerQuotaSummary 默认开启，composerBarPosition 默认 inline
+  const h = createRendererHarness({ ipcSettings: { ok: true, uiPreferences: {} } });
+  const api = h.sandbox.__AGContextMeter;
+  try {
+    await h.flush();
+    assert.equal(h.elements.get('chk-show-composer-quota').checked, true, '默认开启输入栏状态条');
+    assert.equal(api.getComposerBarPositionForTest(), 'inline', '默认位置为工具栏内');
+
+    // 2. 构造 Antigravity 2.38 .surface-composer -> .surface-composer-card -> .agy-composer-footer 双组 DOM
+    let footerW = 950;
+    const makeDomNode = (tag, cls = '', rectFn = null) => {
+      const attrs = new Map();
+      const node = {
+        tagName: tag.toUpperCase(),
+        id: '',
+        className: cls,
+        hidden: false,
+        isConnected: true,
+        parentElement: null,
+        children: [],
+        style: {},
+        classList: {
+          contains(c) { return String(node.className || '').split(/\s+/).includes(c); },
+          add(c) { if (!this.contains(c)) node.className = `${node.className} ${c}`.trim(); },
+          remove(c) { node.className = String(node.className || '').split(/\s+/).filter(x => x && x !== c).join(' '); }
+        },
+        getAttribute(k) { return attrs.get(k) ?? null; },
+        setAttribute(k, v) { attrs.set(k, String(v)); },
+        get nextElementSibling() {
+          if (!node.parentElement) return null;
+          const idx = node.parentElement.children.indexOf(node);
+          return idx >= 0 ? (node.parentElement.children[idx + 1] || null) : null;
+        },
+        get previousElementSibling() {
+          if (!node.parentElement) return null;
+          const idx = node.parentElement.children.indexOf(node);
+          return idx > 0 ? node.parentElement.children[idx - 1] : null;
+        },
+        appendChild(ch) {
+          if (ch.parentElement && Array.isArray(ch.parentElement.children)) {
+            const old = ch.parentElement.children.indexOf(ch);
+            if (old >= 0) ch.parentElement.children.splice(old, 1);
+          }
+          ch.parentElement = node;
+          ch.isConnected = true;
+          node.children.push(ch);
+          return ch;
+        },
+        insertBefore(ch, ref) {
+          if (ch.parentElement && Array.isArray(ch.parentElement.children)) {
+            const old = ch.parentElement.children.indexOf(ch);
+            if (old >= 0) ch.parentElement.children.splice(old, 1);
+          }
+          const idx = node.children.indexOf(ref);
+          ch.parentElement = node;
+          ch.isConnected = true;
+          if (idx >= 0) node.children.splice(idx, 0, ch);
+          else node.children.push(ch);
+          return ch;
+        },
+        after(sib) {
+          if (!node.parentElement) return;
+          if (sib.parentElement && Array.isArray(sib.parentElement.children)) {
+            const old = sib.parentElement.children.indexOf(sib);
+            if (old >= 0) sib.parentElement.children.splice(old, 1);
+          }
+          const idx = node.parentElement.children.indexOf(node);
+          sib.parentElement = node.parentElement;
+          sib.isConnected = true;
+          node.parentElement.children.splice(idx + 1, 0, sib);
+        },
+        contains(other) {
+          let cur = other;
+          while (cur) { if (cur === node) return true; cur = cur.parentElement; }
+          return false;
+        },
+        closest(sel) {
+          let cur = node;
+          while (cur) {
+            if (sel === '.surface-composer-card' && cur.classList.contains('surface-composer-card')) return cur;
+            if (sel === '.surface-composer' && cur.classList.contains('surface-composer')) return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        querySelector(sel) {
+          const walk = (root) => {
+            for (const ch of root.children || []) {
+              if (sel === '.agy-composer-footer' && ch.classList?.contains?.('agy-composer-footer')) return ch;
+              if (sel.includes('permissions-selector-trigger') && ch.getAttribute?.('data-testid') === 'permissions-selector-trigger') return ch;
+              if (sel.includes('contenteditable') && ch.getAttribute?.('contenteditable') === 'true') return ch;
+              if (sel === 'button' && ch.tagName === 'BUTTON') return ch;
+              const hit = walk(ch);
+              if (hit) return hit;
+            }
+            return null;
+          };
+          return walk(node);
+        },
+        querySelectorAll(sel) {
+          const out = [];
+          const walk = (root) => {
+            for (const ch of root.children || []) {
+              if (sel === 'button' && ch.tagName === 'BUTTON') out.push(ch);
+              walk(ch);
+            }
+          };
+          walk(node);
+          return out;
+        },
+        getBoundingClientRect() {
+          return rectFn ? rectFn() : { left: 0, right: 0, width: 0, height: 0 };
+        }
+      };
+      return node;
+    };
+
+    const surfaceComposer = makeDomNode('div', 'surface-composer flex flex-col', () => ({ left: 0, right: footerW, width: footerW, height: 106 }));
+    const composerCard = makeDomNode('div', 'surface-composer-card flex flex-col', () => ({ left: 0, right: footerW, width: footerW, height: 80 }));
+    const editorEl = makeDomNode('div', 'editor', () => ({ left: 0, right: footerW, width: footerW, height: 40 }));
+    editorEl.setAttribute('contenteditable', 'true');
+    const footerRow = makeDomNode('div', 'agy-composer-footer flex w-full items-center justify-between', () => ({ left: 0, right: footerW, width: footerW, height: 32 }));
+    const leftGroup = makeDomNode('div', 'flex min-w-0 flex-1 items-center', () => ({ left: 0, right: footerW - 164, width: footerW - 164, height: 28 }));
+    const addBtn = makeDomNode('button', '', () => ({ left: 0, right: 28, width: 28, height: 28 }));
+    const modelWrap = makeDomNode('div', '', () => ({ left: 28, right: 219, width: 191, height: 28 }));
+    leftGroup.appendChild(addBtn);
+    leftGroup.appendChild(modelWrap);
+
+    const rightGroup = makeDomNode('div', 'shrink-0 flex items-center gap-0.5', () => ({ left: footerW - 164, right: footerW, width: 164, height: 28 }));
+    const permBtn = makeDomNode('button', '', () => ({ left: footerW - 164, right: footerW - 94, width: 70, height: 28 }));
+    permBtn.setAttribute('data-testid', 'permissions-selector-trigger');
+    rightGroup.appendChild(permBtn);
+
+    footerRow.appendChild(leftGroup);
+    footerRow.appendChild(rightGroup);
+    composerCard.appendChild(editorEl);
+    composerCard.appendChild(footerRow);
+    surfaceComposer.appendChild(composerCard);
+
+    h.sandbox.document.querySelectorAll = (sel) => (sel === '.surface-composer' ? [surfaceComposer] : []);
+    h.sandbox.document.querySelector = (sel) => (sel === '.agy-composer-footer' ? footerRow : null);
+    h.sandbox.document.contains = (n) => surfaceComposer.contains(n);
+
+    const csbBar = h.elements.get('composer-status-bar');
+    // 2a. 宽窗（可用空白 950 - 219 - 164 - 20 = 547px）-> 工具栏内 normal
+    api.ensureComposerStatusBarMountedForTest();
+    h.dispatchWindowEvent('resize');
+    assert.equal(csbBar.parentElement, footerRow, '宽窗时应挂载在 .agy-composer-footer 内部');
+    assert.equal(footerRow.children.indexOf(csbBar), 1, '应位于左侧模型区与右侧按钮组之间');
+    assert.deepEqual({ ...api.getComposerStatusBarMountStateForTest() }, {
+      enabled: true,
+      preference: 'inline',
+      placement: 'inline',
+      fallback: null,
+      widthMode: 'normal',
+      hidden: false,
+      parentId: null,
+      parentClass: 'agy-composer-footer flex w-full items-center justify-between'
+    });
+
+    // 2b. 窄窗（可用空白 680 - 219 - 164 - 20 = 277px < 370px）-> 自动回落至输入框下方但保留偏好 inline
+    footerW = 680;
+    h.dispatchWindowEvent('resize');
+    assert.equal(csbBar.parentElement, surfaceComposer, '窄窗时应自动回落到输入框卡片之后');
+    assert.equal(composerCard.nextElementSibling, csbBar);
+    assert.equal(api.getComposerStatusBarMountStateForTest().preference, 'inline');
+    assert.equal(api.getComposerStatusBarMountStateForTest().placement, 'below');
+    assert.equal(api.getComposerStatusBarMountStateForTest().fallback, 'narrow');
+
+    // 2c. 窗口拉宽恢复（900 - 219 - 164 - 20 = 497px >= 395px）-> 自动恢复至工具栏内
+    footerW = 900;
+    h.dispatchWindowEvent('resize');
+    assert.equal(csbBar.parentElement, footerRow, '窗口恢复宽屏后应自动回到工具栏内');
+    assert.equal(api.getComposerStatusBarMountStateForTest().placement, 'inline');
+    assert.equal(api.getComposerStatusBarMountStateForTest().fallback, null);
+
+    // 3. 在设置中切换位置：工具栏内 -> 输入框下方 -> 工具栏内，同步落盘与 localStorage
+    h.savedPayloads.length = 0;
+    const posSeg = h.elements.get('composer-bar-pos-segmented');
+    const mkPosBtn = (mode) => ({
+      getAttribute: (k) => (k === 'data-composer-bar-pos' ? mode : null),
+      closest: (sel) => (sel === '[data-composer-bar-pos]' ? { getAttribute: (k) => (k === 'data-composer-bar-pos' ? mode : null) } : null)
+    });
+    posSeg.trigger('click', { target: mkPosBtn('below') });
+    assert.equal(api.getComposerBarPositionForTest(), 'below', '设置切换至 below 应生效');
+    assert.equal(csbBar.parentElement, surfaceComposer);
+    assert.equal(h.storageMap.get('ag_composer_bar_position'), 'below');
+    assert.ok(h.savedPayloads.some(p => p.composerBarPosition === 'below'), '设置切换应写入后端持久化');
+
+    h.savedPayloads.length = 0;
+    posSeg.trigger('click', { target: mkPosBtn('inline') });
+    assert.equal(api.getComposerBarPositionForTest(), 'inline', '设置切回 inline 应生效');
+    assert.equal(csbBar.parentElement, footerRow);
+    assert.equal(h.storageMap.get('ag_composer_bar_position'), 'inline');
+    assert.ok(h.savedPayloads.some(p => p.composerBarPosition === 'inline'));
+  } finally {
+    api.dispose();
+  }
+
+  // 4. 冷启动恢复显式保存的 below 与关闭态
+  const hBelow = createRendererHarness({
+    ipcSettings: {
+      ok: true,
+      showComposerQuotaSummary: false,
+      composerBarPosition: 'below',
+      uiPreferences: { showComposerQuotaSummary: false, composerBarPosition: 'below' }
+    }
+  });
+  try {
+    await hBelow.flush();
+    await hBelow.flush();
+    assert.equal(hBelow.elements.get('chk-show-composer-quota').checked, false);
+    assert.equal(hBelow.sandbox.__AGContextMeter.getComposerBarPositionForTest(), 'below');
+    assert.equal(hBelow.storageMap.get('ag_show_composer_quota'), 'false');
+    assert.equal(hBelow.storageMap.get('ag_composer_bar_position'), 'below');
+  } finally {
+    hBelow.sandbox.__AGContextMeter.dispose();
   }
 });

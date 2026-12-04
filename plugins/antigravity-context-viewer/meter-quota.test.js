@@ -3819,12 +3819,18 @@ test('额度消耗节奏 UI：双轨20格渲染、分层紧凑与展开、顶栏
   assert.equal(h.storageMap.get('ag_show_composer_quota'), 'true');
   assert.ok(savedSettingsPayloads.some(p => p.showComposerQuotaSummary === true));
 
-  // 主进程 settings 持久化往返
+  // 主进程 settings 持久化往返（默认开启且默认内嵌工具栏内）
   const tmpSettingsDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ag-pace-settings-'));
   try {
-    assert.equal(collector.getPluginSettings(tmpSettingsDir).showComposerQuotaSummary, false);
-    collector.savePluginSettings({ showComposerQuotaSummary: false }, tmpSettingsDir);
-    assert.equal(collector.getPluginSettings(tmpSettingsDir).showComposerQuotaSummary, false);
+    const defSettings = collector.getPluginSettings(tmpSettingsDir);
+    assert.equal(defSettings.showComposerQuotaSummary, true);
+    assert.equal(defSettings.composerBarPosition, 'inline');
+    collector.savePluginSettings({ showComposerQuotaSummary: false, composerBarPosition: 'below' }, tmpSettingsDir);
+    const updatedSettings = collector.getPluginSettings(tmpSettingsDir);
+    assert.equal(updatedSettings.showComposerQuotaSummary, false);
+    assert.equal(updatedSettings.composerBarPosition, 'below');
+    collector.savePluginSettings({ composerBarPosition: 'invalid-pos' }, tmpSettingsDir);
+    assert.equal(collector.getPluginSettings(tmpSettingsDir).composerBarPosition, 'below');
   } finally {
     fs.rmSync(tmpSettingsDir, { recursive: true, force: true });
   }

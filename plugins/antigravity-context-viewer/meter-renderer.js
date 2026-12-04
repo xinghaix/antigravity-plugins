@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.3-5';
-  const METER_DISPLAY_VERSION = 'v0.9.3-5';
+  const METER_VERSION = '0.9.3-6';
+  const METER_DISPLAY_VERSION = 'v0.9.3-6';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -239,12 +239,20 @@
       return saved === 'false' ? false : true;
     } catch { return true; }
   })();
+  const VALID_COMPOSER_BAR_POSITIONS = ['inline', 'below'];
   let showComposerQuotaSummary = (() => {
     try {
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_show_composer_quota') : null;
-      return saved === 'true';
-    } catch { return false; }
+      return saved === 'false' ? false : true;
+    } catch { return true; }
   })();
+  let composerBarPosition = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_composer_bar_position') : null;
+      return VALID_COMPOSER_BAR_POSITIONS.includes(saved) ? saved : 'inline';
+    } catch { return 'inline'; }
+  })();
+  let composerBarInlineFallback = false;
   const quotaExpandedPoolKeys = new Set();
   let lastComputedQuotaView = null;
   let tflCardPinned = false;
@@ -12870,6 +12878,23 @@
       display: none !important;
     }
 
+    .composer-status-bar[data-csb-placement="inline"] {
+      flex-wrap: nowrap;
+      flex: 0 1 auto;
+      min-width: 0;
+      height: 28px;
+      min-height: 28px;
+      margin: 0 4px;
+      padding: 0 2px;
+      row-gap: 0;
+      column-gap: 2px;
+    }
+
+    .composer-status-bar[data-csb-placement="inline"][data-csb-width="narrow"] .csb-pill,
+    .composer-status-bar[data-csb-placement="inline"][data-csb-width="tight"] .csb-pill {
+      padding: 0 3px;
+    }
+
     /* ELV-94 右侧辅助栏跟随控制条与交互备选操作栏 */
     .dock-aux-context-bar {
       display: flex;
@@ -17371,7 +17396,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">💬 当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.3-5</span>
+        data-i18n-title="header.versionBtn.title">v0.9.3-6</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -19108,15 +19133,31 @@
               <div class="ctx-prefs-row" id="row-composer-quota">
                 <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-composer-quota"
                   for="chk-show-composer-quota">
-                  <span class="ctx-prefs-row-title" data-i18n="settings.composerQuota.label">输入框下方状态条</span>
+                  <span class="ctx-prefs-row-title" data-i18n="settings.composerQuota.label">输入栏状态条</span>
                   <span class="ctx-prefs-row-sub" data-i18n="settings.composerQuota.desc">
-                    在聊天输入框下方显示速度、Token、上下文与额度摘要.</span>
+                    在聊天输入框工具栏内或下方显示速度、Token、上下文与额度摘要.</span>
                 </label>
                 <div class="ctx-prefs-row-ctl">
                   <label class="ctx-toggle" for="chk-show-composer-quota">
                     <input id="chk-show-composer-quota" class="ctx-toggle-input" type="checkbox">
                     <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
                   </label>
+                </div>
+              </div>
+
+              <div class="ctx-prefs-row" id="row-composer-bar-pos">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="settings.composerBarPos.label">输入栏状态条位置</div>
+                  <div class="ctx-prefs-row-sub" id="composer-bar-pos-desc" data-i18n="settings.composerBarPos.inlineDesc">
+                    默认嵌入输入框工具栏空白处，窄窗自动回落至下方.</div>
+                </div>
+                <div class="ctx-prefs-row-ctl">
+                  <div id="composer-bar-pos-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="输入栏状态条位置">
+                    <button id="btn-csb-pos-inline" class="ctx-seg-btn active" type="button" data-composer-bar-pos="inline"
+                      data-i18n="settings.composerBarPos.inline">工具栏内</button>
+                    <button id="btn-csb-pos-below" class="ctx-seg-btn" type="button" data-composer-bar-pos="below"
+                      data-i18n="settings.composerBarPos.below">输入框下方</button>
+                  </div>
                 </div>
               </div>
 
@@ -19862,7 +19903,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.3-5</span>
+        data-i18n-title="header.versionBtn.title">v0.9.3-6</span>
     </div>
     <div class="panel-header-actions">
       <button id="theme-toggle-tokens" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
@@ -21119,7 +21160,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">🚀 检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.3-5</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.3-6</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -22565,8 +22606,13 @@ const PANEL_I18N = {
   'settings.dock.pageHint': { 'zh-CN': '独立页面已开启，可使用顶部“返回聊天”切回常驻工具栏.', 'zh-TW': '獨立頁面已開啟，可使用頂部「返回聊天」切回常駐工具列.', en: 'Standalone view active; use top "Back to Chat" to return.' },
   'settings.turnFooter.label': { 'zh-CN': '每轮回复尾部统计', 'zh-TW': '每輪回覆尾部統計', en: 'Per-turn footer stats' },
   'settings.turnFooter.desc': { 'zh-CN': '在助手回复操作栏末尾显示本轮模型、用量与耗时微标.', 'zh-TW': '在助手回覆操作列末尾顯示本輪模型、用量與耗時微標.', en: 'Show this turn model, usage and duration chip at the end of the assistant action bar.' },
-  'settings.composerQuota.label': { 'zh-CN': '输入框下方状态条', 'zh-TW': '輸入框下方狀態列', en: 'Status bar under the composer' },
-  'settings.composerQuota.desc': { 'zh-CN': '在聊天输入框下方显示速度、Token、上下文与额度摘要.', 'zh-TW': '在聊天輸入框下方顯示速度、Token、上下文與額度摘要.', en: 'Show speed, tokens, context and quota summary below the chat composer.' },
+  'settings.composerQuota.label': { 'zh-CN': '输入栏状态条', 'zh-TW': '輸入列狀態列', en: 'Composer status bar' },
+  'settings.composerQuota.desc': { 'zh-CN': '在聊天输入框工具栏内或下方显示速度、Token、上下文与额度摘要.', 'zh-TW': '在聊天輸入框工具列內或下方顯示速度、Token、上下文與額度摘要.', en: 'Show speed, tokens, context and quota summary inside or below the chat composer.' },
+  'settings.composerBarPos.label': { 'zh-CN': '输入栏状态条位置', 'zh-TW': '輸入列狀態列位置', en: 'Composer status bar position' },
+  'settings.composerBarPos.inline': { 'zh-CN': '工具栏内', 'zh-TW': '工具列內', en: 'In toolbar' },
+  'settings.composerBarPos.below': { 'zh-CN': '输入框下方', 'zh-TW': '輸入框下方', en: 'Below composer' },
+  'settings.composerBarPos.inlineDesc': { 'zh-CN': '默认嵌入输入框工具栏空白处，窄窗自动回落至下方.', 'zh-TW': '預設嵌入輸入框工具列空白處，窄窗自動回落至下方.', en: 'Embedded inside the composer toolbar gap by default, auto-falling back below on narrow panes.' },
+  'settings.composerBarPos.belowDesc': { 'zh-CN': '固定在聊天输入框下方独立一行展示.', 'zh-TW': '固定在聊天輸入框下方獨立一行展示.', en: 'Shown on a dedicated row below the chat composer.' },
   'settings.nextPrompt.label': { 'zh-CN': '下一句预测建议', 'zh-TW': '下一句預測建議', en: 'Next prompt prediction' },
   'settings.nextPrompt.desc': { 'zh-CN': '默认关闭. 开启后每轮结束会调用当前账号模型并产生额外用量，按 Tab 填入草稿.', 'zh-TW': '預設關閉. 開啟後每輪結束會呼叫目前帳號模型並產生額外用量，按 Tab 填入草稿.', en: 'Off by default. Uses your current account model quota after each completed turn; press Tab to insert draft.' },
   'nextPrompt.tabFill': { 'zh-CN': 'Tab 填入', 'zh-TW': 'Tab 填入', en: 'Tab fill' },
@@ -24275,8 +24321,10 @@ const PANEL_I18N = {
   'ns.radialOrb.desc': { 'zh-CN': '窗口顶层可拖拽悬浮球，点击展开 360° 六瓣花环', 'zh-TW': '視窗頂層可拖曳懸浮球，點擊展開 360° 六瓣花環', en: 'Draggable floating orb that expands into a 360° six-petal ring' },
   'ns.radialTopbar.desc': { 'zh-CN': '点击顶栏上下文圆环原地收缩为正圆并向下展开 180° 扇形', 'zh-TW': '點擊頂欄上下文圓環原地收縮為正圓並向下展開 180° 扇形', en: 'Click the topbar ring to expand a downward 180° radial menu' },
   'ns.radialBottombar.desc': { 'zh-CN': '点击输入框下方上下文入口原地收缩为正圆并向上展开 180° 扇形', 'zh-TW': '點擊輸入框下方上下文入口原地收縮為正圓並向上展開 180° 扇形', en: 'Click the composer ring to expand an upward 180° radial menu' },
-  'ns.showComposerBar.title': { 'zh-CN': '输入框下方显示底栏状态摘要', 'zh-TW': '輸入框下方顯示底欄狀態摘要', en: 'Show status bar below composer' },
-  'ns.showComposerBar.desc': { 'zh-CN': '在输入框底部展示当前上下文、速率、缓存命中与额度摘要', 'zh-TW': '在輸入框底部展示目前上下文、速率、快取命中與額度摘要', en: 'Shows context, speed, cache hit rate, and quota below the input box' },
+  'ns.showComposerBar.title': { 'zh-CN': '输入栏状态摘要条', 'zh-TW': '輸入列狀態摘要列', en: 'Show composer status bar' },
+  'ns.showComposerBar.desc': { 'zh-CN': '在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要', 'zh-TW': '在輸入框工具列內或下方展示目前上下文、速率、快取命中與額度摘要', en: 'Shows context, speed, cache hit rate, and quota inside or below the composer' },
+  'ns.composerBarPos.title': { 'zh-CN': '输入栏状态条位置', 'zh-TW': '輸入列狀態列位置', en: 'Composer status bar position' },
+  'ns.composerBarPos.desc': { 'zh-CN': '默认嵌入输入框工具栏空白处，窄窗自动回落至下方', 'zh-TW': '預設嵌入輸入框工具列空白處，窄窗自動回落至下方', en: 'Embedded inside the composer toolbar gap by default; falls back below when narrow' },
   'ns.turnFooter.desc': { 'zh-CN': '在助手回复操作栏末尾显示本轮模型、用量与耗时微标', 'zh-TW': '在助手回覆操作欄末尾顯示本輪模型、用量與耗時微標', en: 'Shows per-turn model, token usage, and latency badge in reply actions' },
   'ns.nextPrompt.desc': { 'zh-CN': '默认关闭 · 开启后每轮结束会调用当前账号模型并消耗额外额度，按 Tab 填入草稿', 'zh-TW': '預設關閉 · 開啟後每輪結束會呼叫目前帳號模型並消耗額外額度，按 Tab 填入草稿', en: 'Off by default · queries active model after each turn using quota; press Tab to insert' },
   'ns.autoSwitch.desc': { 'zh-CN': '达阈值后等待当前生成空闲且单窗口时切往备选账号', 'zh-TW': '達閾值後等待目前生成空閒且單視窗時切往備選帳號', en: 'Switches to a candidate account once threshold hits, idle, and single window' },
@@ -27566,12 +27614,12 @@ function formatPeriodCalendarLabel(currentPeriod) {
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-5';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-6';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.3-5';
+      : 'v0.9.3-6';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -30355,23 +30403,94 @@ try {
     }
   }
 
+  function resolveComposerCardAncestor(node) {
+    if (!node) return null;
+    try {
+      const card = typeof node.closest === 'function'
+        ? (node.closest('.surface-composer-card') || node.closest('form'))
+        : null;
+      if (card) return card;
+      let cur = node;
+      while (cur && !cur.querySelector?.('[contenteditable="true"],textarea')) {
+        cur = cur.parentElement;
+      }
+      return cur || null;
+    } catch {
+      return null;
+    }
+  }
+
   function findComposerControlsContainer() {
     try {
       if (typeof document?.querySelector !== 'function') return null;
 
+      // 优先锁定可见的真实对话输入框根容器，避免误匹配设置弹窗或顶栏按钮
+      let scope = document;
+      try {
+        if (typeof document.querySelectorAll === 'function') {
+          const surfaceComposers = Array.from(document.querySelectorAll('.surface-composer') || [])
+            .filter(c => c && !c.closest?.('header,[role="dialog"],#ag-context-meter'));
+          if (surfaceComposers.length > 0) {
+            const visibleComposer = surfaceComposers.find(c => {
+              const r = c.getBoundingClientRect?.();
+              return !r || (Number(r.width) > 0 && Number(r.height) > 0);
+            }) || surfaceComposers[0];
+            if (visibleComposer && typeof visibleComposer.querySelector === 'function') {
+              scope = visibleComposer;
+            }
+          }
+        }
+      } catch { }
+
+      const queryOne = (sel) => (typeof scope.querySelector === 'function' ? scope.querySelector(sel) : null)
+        || (scope !== document ? document.querySelector(sel) : null);
+      const queryAll = (sel) => {
+        const scoped = typeof scope.querySelectorAll === 'function' ? Array.from(scope.querySelectorAll(sel) || []) : [];
+        if (scoped.length > 0 || scope === document) return scoped;
+        return typeof document.querySelectorAll === 'function' ? Array.from(document.querySelectorAll(sel) || []) : [];
+      };
+
+      // 0. Antigravity 2.36–2.38 原生双组底栏结构 (.agy-composer-footer)
+      const footerRow = queryOne('.agy-composer-footer');
+      if (footerRow && !footerRow.closest?.('header,[role="dialog"],#ag-context-meter')) {
+        const directKids = Array.from(footerRow.children || []).filter(
+          ch => ch && ch.id !== 'composer-status-bar'
+        );
+        const rightGroup = directKids.find(ch =>
+          Boolean(ch.querySelector?.(
+            '[data-testid="permissions-selector-trigger"], [data-testid="context-usage-indicator"], button[data-testid="stop-button"], button[aria-label*="Send" i], button[aria-label*="发送"], button[aria-label*="mic" i], button[aria-label*="麦克风"]'
+          ))
+        ) || (directKids.length >= 2 ? directKids[directKids.length - 1] : null);
+        const leftGroup = directKids.find(ch => ch !== rightGroup) || null;
+        const modelBtn = leftGroup?.querySelector?.('button') || null;
+        const composerCard = resolveComposerCardAncestor(footerRow);
+        return {
+          bar: rightGroup || footerRow,
+          footerRow,
+          inlineContainer: footerRow,
+          inlineInsertBefore: rightGroup || null,
+          leftGroup,
+          rightGroup,
+          composerCard,
+          modelBtn,
+          insertBeforeNode: rightGroup || null,
+          isRightGroup: Boolean(rightGroup && rightGroup !== footerRow)
+        };
+      }
+
       // 1. 寻找核心控制按钮
-      // A. 发送按钮
-      const sendBtn = document.querySelector(
-        'button[aria-label*="Send" i], button[aria-label*="发送"], [data-testid*="send" i], button.send-button, form button[type="submit"]'
+      // A. 发送 / 停止按钮
+      const sendBtn = queryOne(
+        'button[aria-label*="Send" i], button[aria-label*="发送"], [data-testid*="send" i], button[data-testid="stop-button"], button.send-button, form button[type="submit"]'
       );
 
       // B. 麦克风/语音按钮
-      const micBtn = document.querySelector(
+      const micBtn = queryOne(
         'button[aria-label*="mic" i], button[aria-label*="麦克风"], button[aria-label*="voice" i], [data-testid*="voice" i], button[aria-label*="Audio" i]'
       );
 
       // C. 本地权限/运行模式按钮 (如"极速", "fast", "local", "permission", 包含盾牌图标的按钮)
-      const allButtons = Array.from(document.querySelectorAll('button') || []);
+      const allButtons = queryAll('button').filter(b => b && !b.closest?.('#composer-status-bar,#ag-context-meter'));
       const permissionBtn = allButtons.find(b => {
         if (!b || b === sendBtn || b === micBtn) return false;
         const aria = (typeof b.getAttribute === 'function' ? (b.getAttribute('aria-label') || '') : '').toLowerCase();
@@ -30398,12 +30517,22 @@ try {
       const anchorBtn = permissionBtn || micBtn || sendBtn;
 
       if (!anchorBtn) {
-        const composer = document.querySelector('[data-testid="composer"], textarea');
+        const composer = queryOne('[data-testid="composer"], textarea');
         if (composer) {
           const parent = composer.closest('div[class*="composer"], div[class*="chat-input"]') || composer.parentElement;
           const bottomBar = parent?.querySelector?.('div.flex:last-child');
           if (bottomBar && bottomBar !== composer) {
-            return { bar: bottomBar, insertBeforeNode: null, isRightGroup: false };
+            return {
+              bar: bottomBar,
+              footerRow: bottomBar,
+              inlineContainer: bottomBar,
+              inlineInsertBefore: null,
+              leftGroup: null,
+              rightGroup: null,
+              composerCard: resolveComposerCardAncestor(bottomBar),
+              insertBeforeNode: null,
+              isRightGroup: false
+            };
           }
         }
         return null;
@@ -30414,13 +30543,26 @@ try {
       if (!directParent || directParent === document.body) return null;
 
       // 检查 directParent 是否是右侧独立按钮组 (例如包含 permissionBtn, micBtn, sendBtn 的右侧 flex wrapper)
-      // 如果 directParent 包含了 sendBtn 并且不包含 modelBtn，说明 directParent 就是右侧按钮组！
+      // 如果 directParent 包含了 sendBtn 并且不包含 modelBtn，说明 directParent 就是右侧按钮组
       if (modelBtn && !directParent.contains(modelBtn) && directParent.contains(sendBtn || anchorBtn)) {
+        const rowParent = directParent.parentElement;
+        const hasSplitRow = Boolean(rowParent && rowParent !== document.body && rowParent.contains?.(modelBtn));
         const targetInsertBefore = (permissionBtn && directParent.contains(permissionBtn))
           ? permissionBtn
           : (directParent.firstChild || anchorBtn);
+        const inlineContainer = hasSplitRow ? rowParent : directParent;
+        const inlineInsertBefore = hasSplitRow ? directParent : targetInsertBefore;
+        const leftGroup = hasSplitRow
+          ? (Array.from(rowParent.children || []).find(ch => ch && ch !== directParent && ch.id !== 'composer-status-bar') || null)
+          : null;
         return {
           bar: directParent,
+          footerRow: inlineContainer,
+          inlineContainer,
+          inlineInsertBefore,
+          leftGroup,
+          rightGroup: hasSplitRow ? directParent : null,
+          composerCard: resolveComposerCardAncestor(inlineContainer),
           insertBeforeNode: targetInsertBefore,
           modelBtn,
           isRightGroup: true
@@ -30430,6 +30572,12 @@ try {
       // 单层扁平工具栏
       return {
         bar: directParent,
+        footerRow: directParent,
+        inlineContainer: directParent,
+        inlineInsertBefore: anchorBtn,
+        leftGroup: null,
+        rightGroup: null,
+        composerCard: resolveComposerCardAncestor(directParent),
         insertBeforeNode: anchorBtn,
         modelBtn,
         isRightGroup: false
@@ -30439,12 +30587,71 @@ try {
     }
   }
 
+  function measureComposerInlineAvailableWidth(target, csbBar) {
+    try {
+      const container = target?.inlineContainer || target?.footerRow || target?.bar;
+      if (!container || typeof container.getBoundingClientRect !== 'function') return null;
+      const cRect = container.getBoundingClientRect();
+      const containerW = Number(cRect?.width || 0);
+      if (!Number.isFinite(containerW) || containerW <= 0) return null;
+
+      const measureItemOccupiedWidth = (node) => {
+        if (!node || node === csbBar || node.hidden) return 0;
+        const kids = Array.from(node.children || []).filter(
+          ch => ch && ch !== csbBar && !ch.hidden
+        );
+        const cls = String(node.className || '');
+        let isFlexGrow = /\bflex-1\b/.test(cls);
+        if (!isFlexGrow && typeof getComputedStyle === 'function') {
+          try {
+            const fg = parseFloat(getComputedStyle(node).flexGrow || '0');
+            if (Number.isFinite(fg) && fg > 0) isFlexGrow = true;
+          } catch { }
+        }
+        if (isFlexGrow && kids.length > 0) {
+          let minL = Infinity;
+          let maxR = -Infinity;
+          let sumW = 0;
+          for (const ch of kids) {
+            const r = ch.getBoundingClientRect?.();
+            const w = Number(r?.width || 0);
+            if (!Number.isFinite(w) || w <= 0) continue;
+            sumW += w;
+            if (Number.isFinite(r.left) && Number.isFinite(r.right) && r.right > r.left) {
+              minL = Math.min(minL, r.left);
+              maxR = Math.max(maxR, r.right);
+            }
+          }
+          if (maxR > minL) return Math.max(sumW, maxR - minL);
+          return sumW;
+        }
+        const r = node.getBoundingClientRect?.();
+        const w = Number(r?.width || 0);
+        return Number.isFinite(w) && w > 0 ? w : 0;
+      };
+
+      const siblings = Array.from(container.children || []).filter(
+        ch => ch && ch !== csbBar && !ch.hidden
+      );
+      let occupied = 0;
+      for (const sib of siblings) {
+        occupied += measureItemOccupiedWidth(sib);
+      }
+      return Math.max(0, Math.round(containerW - occupied - 20));
+    } catch {
+      return null;
+    }
+  }
+
+  const CSB_HOST_STYLE_REV = 'csb-inline-v3';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
-      if (document.getElementById('ag-csb-host-styles')) return;
-      const st = document.createElement('style');
+      const existing = document.getElementById('ag-csb-host-styles');
+      if (existing && existing.getAttribute?.('data-csb-style-rev') === CSB_HOST_STYLE_REV) return;
+      const st = existing || document.createElement('style');
       st.id = 'ag-csb-host-styles';
+      st.setAttribute?.('data-csb-style-rev', CSB_HOST_STYLE_REV);
       st.textContent = `
         #composer-status-bar {
           display: flex !important;
@@ -30842,8 +31049,28 @@ try {
         #composer-status-bar[data-csb-width="tight"] .csb-quota-win[data-secondary="true"] {
           display: none !important;
         }
+        #composer-status-bar[data-csb-placement="inline"] {
+          flex-wrap: nowrap !important;
+          flex: 0 1 auto !important;
+          min-width: 0 !important;
+          height: 28px !important;
+          min-height: 28px !important;
+          margin: 0 4px !important;
+          padding: 0 2px !important;
+          width: auto !important;
+          max-width: 100% !important;
+          row-gap: 0 !important;
+          column-gap: 2px !important;
+          align-items: center !important;
+          justify-content: flex-end !important;
+        }
+        #composer-status-bar[data-csb-placement="inline"][data-csb-width="narrow"] .csb-pill,
+        #composer-status-bar[data-csb-placement="inline"][data-csb-width="tight"] .csb-pill {
+          padding: 0 3px !important;
+          gap: 2px !important;
+        }
       `;
-      document.head.appendChild(st);
+      if (!existing) document.head.appendChild(st);
     } catch { }
   }
 
@@ -30860,33 +31087,106 @@ try {
         return;
       }
       ensureComposerStatusBarStyles();
-      // 已稳妥挂载在真实输入框表单之后时直接短路，避免高频 DOM 变动反复全页扫描按钮
-      if (
+
+      const CSB_INLINE_DROP_PX = 350;
+      const CSB_INLINE_RECOVER_PX = 375;
+      const isConnectedInDoc = Boolean(
         csbBar.isConnected === true &&
         csbBar.parentElement &&
         (!document.contains || document.contains(csbBar))
-      ) {
-        const prevSibling = csbBar.previousElementSibling;
-        if (
-          prevSibling &&
-          (prevSibling.tagName === 'FORM' || Boolean(prevSibling.querySelector?.('[contenteditable="true"],textarea')))
-        ) {
-          csbBar.hidden = false;
-          return;
+      );
+
+      // 快速短路：已稳妥挂载在期望位置且未跨过窄窗回落阈值，避免高频 DOM 变动反复扫描
+      if (isConnectedInDoc) {
+        const curPlacement = csbBar.getAttribute?.('data-csb-placement');
+        if (composerBarPosition === 'below' && curPlacement === 'below') {
+          const prevSibling = csbBar.previousElementSibling;
+          if (
+            prevSibling &&
+            (prevSibling.tagName === 'FORM' || Boolean(prevSibling.querySelector?.('[contenteditable="true"],textarea')))
+          ) {
+            composerBarInlineFallback = false;
+            csbBar.setAttribute?.('data-csb-pref', 'below');
+            csbBar.removeAttribute?.('data-csb-fallback');
+            csbBar.hidden = false;
+            return;
+          }
+        } else if (composerBarPosition === 'inline' && curPlacement === 'inline' && !composerBarInlineFallback) {
+          const parentEl = csbBar.parentElement;
+          const validInlineParent = Boolean(
+            parentEl &&
+            parentEl !== document.body &&
+            parentEl !== document.documentElement &&
+            !parentEl.closest?.('header,[role="dialog"],#ag-context-meter')
+          );
+          if (validInlineParent) {
+            const avail = measureComposerInlineAvailableWidth({ inlineContainer: parentEl }, csbBar);
+            if (avail === null || avail >= CSB_INLINE_DROP_PX) {
+              csbBar.setAttribute?.('data-csb-pref', 'inline');
+              csbBar.removeAttribute?.('data-csb-fallback');
+              csbBar.hidden = false;
+              return;
+            }
+          }
         }
       }
+
       csbBar.hidden = true;
       const target = findComposerControlsContainer();
-      if (!target || !target.bar) return;
+      if (!target || (!target.inlineContainer && !target.bar)) return;
 
-      let composer = target.bar.closest('form');
-      if (!composer) {
-        composer = target.bar;
-        while (composer && !composer.querySelector('[contenteditable="true"],textarea')) composer = composer.parentElement;
+      let composer = target.composerCard || resolveComposerCardAncestor(target.inlineContainer || target.bar);
+      if (composer && (composer === document.body || composer === document.documentElement ||
+          composer.closest?.('header,[role="dialog"],#ag-context-meter'))) {
+        composer = null;
       }
-      if (!composer || composer === document.body || composer === document.documentElement ||
-          composer.closest?.('header,[role="dialog"],#ag-context-meter')) return;
-      if (composer.nextElementSibling !== csbBar) composer.after(csbBar);
+
+      let effectivePlacement = 'below';
+      let nextFallback = false;
+      const inlineHost = target.inlineContainer || target.bar;
+      const inlineHostSafe = Boolean(
+        inlineHost &&
+        inlineHost !== document.body &&
+        inlineHost !== document.documentElement &&
+        !inlineHost.closest?.('header,[role="dialog"],#ag-context-meter')
+      );
+
+      if (composerBarPosition === 'inline' && inlineHostSafe) {
+        const avail = measureComposerInlineAvailableWidth(target, csbBar);
+        const minGap = composerBarInlineFallback ? CSB_INLINE_RECOVER_PX : CSB_INLINE_DROP_PX;
+        if (avail === null || avail >= minGap) {
+          effectivePlacement = 'inline';
+          nextFallback = false;
+        } else if (composer) {
+          effectivePlacement = 'below';
+          nextFallback = true;
+        } else {
+          effectivePlacement = 'inline';
+          nextFallback = false;
+        }
+      }
+
+      if (effectivePlacement === 'inline') {
+        const refNode = target.inlineInsertBefore && target.inlineInsertBefore.parentElement === inlineHost
+          ? target.inlineInsertBefore
+          : null;
+        if (refNode) {
+          if (csbBar.parentElement !== inlineHost || csbBar.nextElementSibling !== refNode) {
+            inlineHost.insertBefore(csbBar, refNode);
+          }
+        } else if (csbBar.parentElement !== inlineHost) {
+          inlineHost.appendChild(csbBar);
+        }
+      } else {
+        if (!composer) return;
+        if (composer.nextElementSibling !== csbBar) composer.after(csbBar);
+      }
+
+      composerBarInlineFallback = nextFallback;
+      csbBar.setAttribute?.('data-csb-placement', effectivePlacement);
+      csbBar.setAttribute?.('data-csb-pref', composerBarPosition);
+      if (nextFallback) csbBar.setAttribute?.('data-csb-fallback', 'narrow');
+      else csbBar.removeAttribute?.('data-csb-fallback');
       csbBar.hidden = false;
     } catch (e) {
       console.warn('[Context Meter CSB Mount Warning]:', e);
@@ -33787,6 +34087,51 @@ try {
     });
   };
   el('chk-show-composer-quota')?.addEventListener('change', onShowComposerQuotaToggle);
+
+  function syncComposerBarPositionUi() {
+    const seg = el('composer-bar-pos-segmented');
+    if (seg) {
+      for (const btn of Array.from(seg.children || [])) {
+        const mode = btn.getAttribute?.('data-composer-bar-pos');
+        const active = mode === composerBarPosition;
+        btn.classList?.toggle?.('active', active);
+        btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+    const descEl = el('composer-bar-pos-desc');
+    if (descEl) {
+      descEl.textContent = composerBarPosition === 'inline'
+        ? t('settings.composerBarPos.inlineDesc')
+        : t('settings.composerBarPos.belowDesc');
+    }
+  }
+
+  function setComposerBarPosition(pos, opts = {}) {
+    const next = VALID_COMPOSER_BAR_POSITIONS.includes(pos) ? pos : 'inline';
+    composerBarPosition = next;
+    composerBarInlineFallback = false;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_composer_bar_position', next);
+    } catch { }
+    syncComposerBarPositionUi();
+    ensureComposerStatusBarMounted();
+    syncComposerStatusBarWidth();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ composerBarPosition: next });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return composerBarPosition;
+  }
+
+  el('composer-bar-pos-segmented')?.addEventListener('click', (e) => {
+    const btn = e?.target?.closest?.('[data-composer-bar-pos]');
+    if (!btn) return;
+    const mode = btn.getAttribute?.('data-composer-bar-pos');
+    if (VALID_COMPOSER_BAR_POSITIONS.includes(mode)) {
+      setComposerBarPosition(mode, { persist: true });
+    }
+  });
   function cleanupLegacyModelPickerArtifacts() {
     try {
       document.getElementById?.('ag-model-picker-style')?.remove?.();
@@ -45988,6 +46333,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       applyStaticPanelTranslations(hsRoot);
     }
     syncHostSettingsUi();
+    syncComposerBarPositionUi();
     renderComposerStatusBar();
 
     try {
@@ -50434,6 +50780,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           }
           ensureComposerStatusBarMounted();
         }
+        const savedComposerBarPos = settingsRes.composerBarPosition ?? settingsRes.uiPreferences?.composerBarPosition;
+        if (typeof savedComposerBarPos === 'string' && VALID_COMPOSER_BAR_POSITIONS.includes(savedComposerBarPos)) {
+          if (savedComposerBarPos !== composerBarPosition) {
+            setComposerBarPosition(savedComposerBarPos, { persist: false, syncHostSettings: false });
+          } else {
+            syncComposerBarPositionUi();
+          }
+        } else {
+          syncComposerBarPositionUi();
+        }
         cleanupLegacyModelPickerArtifacts();
         const savedNextPrompt = settingsRes.nextPromptEnabled ?? settingsRes.uiPreferences?.nextPromptEnabled;
         if (savedNextPrompt !== undefined) {
@@ -50836,7 +51192,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-5';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-6';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -51030,7 +51386,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       if (state.disposed) return;
       if (res && res.ok) {
-        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-5';
+        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-6';
         const nextVer = res.version || res.targetVersion || res.installedVersion || cachedLatestRelease?.latestVersion || fallbackVer;
         const nextDisplayVer = formatDisplayVersion(nextVer);
         lastApplyUpdateResult = res;
@@ -56900,13 +57256,26 @@ const {
 
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入框下方显示底栏状态摘要</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框底部展示当前上下文、速率、缓存命中与额度摘要</div>
+          <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入栏状态摘要条</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要</div>
         </div>
         <div class="ag-ns-control">
           <div class="ag-ns-switch-wrap">
             <span class="ag-ns-switch-state" data-ag-ns-sw-status="showComposerBar" aria-live="polite"></span>
-            <button type="button" id="ag-ns-sw-showComposerBar" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="showComposerBar"></button>
+            <button type="button" id="ag-ns-sw-showComposerBar" class="ag-ns-switch" role="switch" aria-checked="true" data-ag-ns-switch="showComposerBar"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.composerBarPos.title">输入栏状态条位置</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.composerBarPos.desc">默认嵌入输入框工具栏空白处，窄窗自动回落至下方</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="composerBarPosition">
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="inline" data-i18n="settings.composerBarPos.inline">工具栏内</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="below" data-i18n="settings.composerBarPos.below">输入框下方</button>
           </div>
         </div>
       </div>
@@ -59779,6 +60148,7 @@ function createHostSettingsController(deps = {}) {
             radialTopbar: Boolean(radialTopbarEnabled),
             radialBottombar: Boolean(radialBottombarEnabled),
             showComposerBar: Boolean(showComposerQuotaSummary),
+            composerBarPosition,
             showTurnFooter: Boolean(showTurnFooterStats),
             nextPromptEnabled: Boolean(nextPromptEnabled),
             autoSwitchEnabled: Boolean(asCfg.enabled),
@@ -59961,6 +60331,7 @@ function createHostSettingsController(deps = {}) {
           return;
         }
         if (key === 'showComposerBar') { onShowComposerQuotaToggle({ target: { checked: Boolean(value) } }); return; }
+        if (key === 'composerBarPosition') { setComposerBarPosition(value, { persist: true }); return; }
         if (key === 'showTurnFooter') { onShowTurnFooterToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'nextPromptEnabled') { void setNextPromptEnabledState(Boolean(value), { persist: true }); return; }
         if (key === 'autoCheckUpdate') {
@@ -69493,6 +69864,35 @@ function initCrossSessionInsightsControls() {
   function syncComposerStatusBarWidth() {
     const csbBar = el('composer-status-bar');
     if (!csbBar) return 'normal';
+    const placement = csbBar.getAttribute?.('data-csb-placement') || 'below';
+
+    // 工具栏内嵌模式：按左/右原生控件间的真实可用空白宽度分级，并处理窄窗自动回落/恢复
+    if (!IS_SIDECAR_EMBED && composerBarPosition === 'inline') {
+      if (placement === 'inline' && csbBar.parentElement) {
+        const avail = measureComposerInlineAvailableWidth({ inlineContainer: csbBar.parentElement }, csbBar);
+        if (avail !== null) {
+          if (avail < 350) {
+            ensureComposerStatusBarMounted();
+          } else {
+            const inlineMode = avail < 430 ? 'tight' : (avail < 470 ? 'narrow' : 'normal');
+            setQuotaAttrIfChanged(csbBar, 'data-csb-width', inlineMode);
+            return inlineMode;
+          }
+        }
+      } else if (composerBarInlineFallback) {
+        const target = findComposerControlsContainer();
+        const avail = target ? measureComposerInlineAvailableWidth(target, csbBar) : null;
+        if (avail !== null && avail >= 375) {
+          ensureComposerStatusBarMounted();
+          if (csbBar.getAttribute?.('data-csb-placement') === 'inline') {
+            const inlineMode = avail < 430 ? 'tight' : (avail < 470 ? 'narrow' : 'normal');
+            setQuotaAttrIfChanged(csbBar, 'data-csb-width', inlineMode);
+            return inlineMode;
+          }
+        }
+      }
+    }
+
     let hostWidth = 0;
     try {
       const parentRect = csbBar.parentElement?.getBoundingClientRect?.();
@@ -73066,7 +73466,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '0f9d241c91042fd6',
+    buildId: 'f0f3ce5fc708cee2',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -73370,6 +73770,21 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       if (chk) chk.checked = showComposerQuotaSummary;
       renderComposerQuotaSummary(lastComputedQuotaView || null, Date.now());
       return showComposerQuotaSummary;
+    },
+    getComposerBarPositionForTest: () => composerBarPosition,
+    setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
+    getComposerStatusBarMountStateForTest: () => {
+      const bar = el('composer-status-bar');
+      return {
+        enabled: showComposerQuotaSummary,
+        preference: composerBarPosition,
+        placement: bar?.getAttribute?.('data-csb-placement') || null,
+        fallback: bar?.getAttribute?.('data-csb-fallback') || null,
+        widthMode: bar?.getAttribute?.('data-csb-width') || 'normal',
+        hidden: Boolean(bar?.hidden),
+        parentId: bar?.parentElement?.id || null,
+        parentClass: bar?.parentElement?.className || ''
+      };
     },
     showQuotaPanelForTest: (open = true) => {
       showPanel(open ? 'quota' : 'none');
@@ -74126,6 +74541,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   syncAllViewPrefControlsUi();
   syncRadialOrbHiddenUi();
   if (el('chk-show-composer-quota')) el('chk-show-composer-quota').checked = showComposerQuotaSummary;
+  syncComposerBarPositionUi();
   cleanupLegacyModelPickerArtifacts();
   if (el('chk-next-prompt-enabled')) el('chk-next-prompt-enabled').checked = nextPromptEnabled;
   if (el('chk-show-turn-footer-stats')) el('chk-show-turn-footer-stats').checked = showTurnFooterStats;

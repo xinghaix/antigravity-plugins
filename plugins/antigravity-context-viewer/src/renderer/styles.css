@@ -12393,6 +12393,23 @@
       display: none !important;
     }
 
+    .composer-status-bar[data-csb-placement="inline"] {
+      flex-wrap: nowrap;
+      flex: 0 1 auto;
+      min-width: 0;
+      height: 28px;
+      min-height: 28px;
+      margin: 0 4px;
+      padding: 0 2px;
+      row-gap: 0;
+      column-gap: 2px;
+    }
+
+    .composer-status-bar[data-csb-placement="inline"][data-csb-width="narrow"] .csb-pill,
+    .composer-status-bar[data-csb-placement="inline"][data-csb-width="tight"] .csb-pill {
+      padding: 0 3px;
+    }
+
     /* ELV-94 右侧辅助栏跟随控制条与交互备选操作栏 */
     .dock-aux-context-bar {
       display: flex;

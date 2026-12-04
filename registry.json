@@ -8,8 +8,8 @@
       "dirName": "antigravity-context-viewer",
       "path": "plugins/antigravity-context-viewer",
       "displayName": "Context Viewer",
-      "version": "0.9.3-5",
-      "description": "Modified edition of antigravity-context-viewer (v0.9.3-5, synced to upstream v0.9.3): Antigravity 2.36.0+ compatibility & native Settings integration, fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full cross-restart settings persistence & write locking, AGY_BROWSER_ACTIVE_PORT_FILE & Gemini.app agy CLI discovery, 2.36 model catalog & checkpointer/contextWindowOptions support, Aux Pane Sidecar theme-change sync, opt-in next-prompt suggestions, scoped multi-account auto-switch, and cost analytics.",
+      "version": "0.9.3-6",
+      "description": "Modified edition of antigravity-context-viewer (v0.9.3-6, synced to upstream v0.9.3): Antigravity 2.36+–2.38+ compatibility & native Settings integration, default-on inline/below switchable composer status bar with narrow-pane auto-fallback, fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full cross-restart settings persistence & write locking, AGY_BROWSER_ACTIVE_PORT_FILE & Gemini.app agy CLI discovery, 2.36 model catalog & checkpointer/contextWindowOptions support, Aux Pane Sidecar theme-change sync, opt-in next-prompt suggestions, scoped multi-account auto-switch, and cost analytics.",
       "logo": "assets/logo.svg",
       "components": {
         "skills": 1,

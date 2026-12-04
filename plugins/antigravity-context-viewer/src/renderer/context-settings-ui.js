@@ -1329,13 +1329,26 @@ const {
 
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入框下方显示底栏状态摘要</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框底部展示当前上下文、速率、缓存命中与额度摘要</div>
+          <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入栏状态摘要条</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要</div>
         </div>
         <div class="ag-ns-control">
           <div class="ag-ns-switch-wrap">
             <span class="ag-ns-switch-state" data-ag-ns-sw-status="showComposerBar" aria-live="polite"></span>
-            <button type="button" id="ag-ns-sw-showComposerBar" class="ag-ns-switch" role="switch" aria-checked="false" data-ag-ns-switch="showComposerBar"></button>
+            <button type="button" id="ag-ns-sw-showComposerBar" class="ag-ns-switch" role="switch" aria-checked="true" data-ag-ns-switch="showComposerBar"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.composerBarPos.title">输入栏状态条位置</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.composerBarPos.desc">默认嵌入输入框工具栏空白处，窄窗自动回落至下方</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="composerBarPosition">
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="inline" data-i18n="settings.composerBarPos.inline">工具栏内</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="below" data-i18n="settings.composerBarPos.below">输入框下方</button>
           </div>
         </div>
       </div>

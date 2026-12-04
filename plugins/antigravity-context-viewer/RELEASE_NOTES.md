@@ -1,3 +1,18 @@
+## v0.9.3-6
+
+输入栏状态条默认开启，并支持在设置中自由切换「工具栏内」与「输入框下方」位置：
+
+- **输入栏状态条默认开启且默认内嵌至工具栏空白处**（`src/renderer/main.js`、`meter-collector.js`、`sidecars/live-loader/{ui-server.js,app.js}`）：
+  - 将 `showComposerQuotaSummary` 默认值调整为开启（`!== false`），保留用户显式关闭的持久化状态；
+  - 新增 `composerBarPosition` 配置（`inline` / `below`，默认 `inline`），适配 Antigravity 2.36–2.38 `.agy-composer-footer` 左右控件组（及扁平工具栏），自动将状态条嵌入模型选择器与右侧权限/语音/发送按钮组之间的空白处，垂直居中对齐且不占额外底部行高；
+  - 新增真实可用中缝宽度测量与防抖回滞：窄窗或分屏可用空白 `< 350px` 时自动回落至输入框下方，窗口拉宽至 `≥ 375px` 时自动恢复回工具栏内（不覆盖用户偏好）；
+  - 为 `#ag-csb-host-styles` 补齐样式修订版本刷新（`data-csb-style-rev`），确保免重启热注入即时生效。
+- **三端设置页位置切换与跨重启持久化**（`src/renderer/{template.html,context-settings-ui.js,i18n.js,styles.css}`、`sidecars/live-loader/{ui-server.js,app.js}`、`meter-collector.js`）：
+  - 在 Antigravity 原生设置页（`Context Meter → 交互与显示偏好`）、插件浮层设置（`页面常驻显示`）及 Sidecar 侧边栏设置中统一增加「输入栏状态条位置」（`工具栏内` / `输入框下方`）切换项与三语词条，输入栏自身保持简洁无多余按钮；
+  - 完整接入 `localStorage`、`custom_plan_v1.json` 写锁持久化、`/api/settings` 与冷启动恢复，补齐对应单元测试与回归覆盖。
+
+---
+
 ## v0.9.3-5
 
 大幅优化 CDP 冷启动热注入速度，修复并发重复注入、重启竞态与旧 `live-host` 进程残留问题：

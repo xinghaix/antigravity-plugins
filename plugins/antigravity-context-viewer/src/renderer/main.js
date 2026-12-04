@@ -239,12 +239,20 @@
       return saved === 'false' ? false : true;
     } catch { return true; }
   })();
+  const VALID_COMPOSER_BAR_POSITIONS = ['inline', 'below'];
   let showComposerQuotaSummary = (() => {
     try {
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_show_composer_quota') : null;
-      return saved === 'true';
-    } catch { return false; }
+      return saved === 'false' ? false : true;
+    } catch { return true; }
   })();
+  let composerBarPosition = (() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_composer_bar_position') : null;
+      return VALID_COMPOSER_BAR_POSITIONS.includes(saved) ? saved : 'inline';
+    } catch { return 'inline'; }
+  })();
+  let composerBarInlineFallback = false;
   const quotaExpandedPoolKeys = new Set();
   let lastComputedQuotaView = null;
   let tflCardPinned = false;
@@ -1272,12 +1280,12 @@
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-5';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-6';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.3-5';
+      : 'v0.9.3-6';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -2750,23 +2758,94 @@
     }
   }
 
+  function resolveComposerCardAncestor(node) {
+    if (!node) return null;
+    try {
+      const card = typeof node.closest === 'function'
+        ? (node.closest('.surface-composer-card') || node.closest('form'))
+        : null;
+      if (card) return card;
+      let cur = node;
+      while (cur && !cur.querySelector?.('[contenteditable="true"],textarea')) {
+        cur = cur.parentElement;
+      }
+      return cur || null;
+    } catch {
+      return null;
+    }
+  }
+
   function findComposerControlsContainer() {
     try {
       if (typeof document?.querySelector !== 'function') return null;
 
+      // 优先锁定可见的真实对话输入框根容器，避免误匹配设置弹窗或顶栏按钮
+      let scope = document;
+      try {
+        if (typeof document.querySelectorAll === 'function') {
+          const surfaceComposers = Array.from(document.querySelectorAll('.surface-composer') || [])
+            .filter(c => c && !c.closest?.('header,[role="dialog"],#ag-context-meter'));
+          if (surfaceComposers.length > 0) {
+            const visibleComposer = surfaceComposers.find(c => {
+              const r = c.getBoundingClientRect?.();
+              return !r || (Number(r.width) > 0 && Number(r.height) > 0);
+            }) || surfaceComposers[0];
+            if (visibleComposer && typeof visibleComposer.querySelector === 'function') {
+              scope = visibleComposer;
+            }
+          }
+        }
+      } catch { }
+
+      const queryOne = (sel) => (typeof scope.querySelector === 'function' ? scope.querySelector(sel) : null)
+        || (scope !== document ? document.querySelector(sel) : null);
+      const queryAll = (sel) => {
+        const scoped = typeof scope.querySelectorAll === 'function' ? Array.from(scope.querySelectorAll(sel) || []) : [];
+        if (scoped.length > 0 || scope === document) return scoped;
+        return typeof document.querySelectorAll === 'function' ? Array.from(document.querySelectorAll(sel) || []) : [];
+      };
+
+      // 0. Antigravity 2.36–2.38 原生双组底栏结构 (.agy-composer-footer)
+      const footerRow = queryOne('.agy-composer-footer');
+      if (footerRow && !footerRow.closest?.('header,[role="dialog"],#ag-context-meter')) {
+        const directKids = Array.from(footerRow.children || []).filter(
+          ch => ch && ch.id !== 'composer-status-bar'
+        );
+        const rightGroup = directKids.find(ch =>
+          Boolean(ch.querySelector?.(
+            '[data-testid="permissions-selector-trigger"], [data-testid="context-usage-indicator"], button[data-testid="stop-button"], button[aria-label*="Send" i], button[aria-label*="发送"], button[aria-label*="mic" i], button[aria-label*="麦克风"]'
+          ))
+        ) || (directKids.length >= 2 ? directKids[directKids.length - 1] : null);
+        const leftGroup = directKids.find(ch => ch !== rightGroup) || null;
+        const modelBtn = leftGroup?.querySelector?.('button') || null;
+        const composerCard = resolveComposerCardAncestor(footerRow);
+        return {
+          bar: rightGroup || footerRow,
+          footerRow,
+          inlineContainer: footerRow,
+          inlineInsertBefore: rightGroup || null,
+          leftGroup,
+          rightGroup,
+          composerCard,
+          modelBtn,
+          insertBeforeNode: rightGroup || null,
+          isRightGroup: Boolean(rightGroup && rightGroup !== footerRow)
+        };
+      }
+
       // 1. 寻找核心控制按钮
-      // A. 发送按钮
-      const sendBtn = document.querySelector(
-        'button[aria-label*="Send" i], button[aria-label*="发送"], [data-testid*="send" i], button.send-button, form button[type="submit"]'
+      // A. 发送 / 停止按钮
+      const sendBtn = queryOne(
+        'button[aria-label*="Send" i], button[aria-label*="发送"], [data-testid*="send" i], button[data-testid="stop-button"], button.send-button, form button[type="submit"]'
       );
 
       // B. 麦克风/语音按钮
-      const micBtn = document.querySelector(
+      const micBtn = queryOne(
         'button[aria-label*="mic" i], button[aria-label*="麦克风"], button[aria-label*="voice" i], [data-testid*="voice" i], button[aria-label*="Audio" i]'
       );
 
       // C. 本地权限/运行模式按钮 (如"极速", "fast", "local", "permission", 包含盾牌图标的按钮)
-      const allButtons = Array.from(document.querySelectorAll('button') || []);
+      const allButtons = queryAll('button').filter(b => b && !b.closest?.('#composer-status-bar,#ag-context-meter'));
       const permissionBtn = allButtons.find(b => {
         if (!b || b === sendBtn || b === micBtn) return false;
         const aria = (typeof b.getAttribute === 'function' ? (b.getAttribute('aria-label') || '') : '').toLowerCase();
@@ -2793,12 +2872,22 @@
       const anchorBtn = permissionBtn || micBtn || sendBtn;
 
       if (!anchorBtn) {
-        const composer = document.querySelector('[data-testid="composer"], textarea');
+        const composer = queryOne('[data-testid="composer"], textarea');
         if (composer) {
           const parent = composer.closest('div[class*="composer"], div[class*="chat-input"]') || composer.parentElement;
           const bottomBar = parent?.querySelector?.('div.flex:last-child');
           if (bottomBar && bottomBar !== composer) {
-            return { bar: bottomBar, insertBeforeNode: null, isRightGroup: false };
+            return {
+              bar: bottomBar,
+              footerRow: bottomBar,
+              inlineContainer: bottomBar,
+              inlineInsertBefore: null,
+              leftGroup: null,
+              rightGroup: null,
+              composerCard: resolveComposerCardAncestor(bottomBar),
+              insertBeforeNode: null,
+              isRightGroup: false
+            };
           }
         }
         return null;
@@ -2809,13 +2898,26 @@
       if (!directParent || directParent === document.body) return null;
 
       // 检查 directParent 是否是右侧独立按钮组 (例如包含 permissionBtn, micBtn, sendBtn 的右侧 flex wrapper)
-      // 如果 directParent 包含了 sendBtn 并且不包含 modelBtn，说明 directParent 就是右侧按钮组！
+      // 如果 directParent 包含了 sendBtn 并且不包含 modelBtn，说明 directParent 就是右侧按钮组
       if (modelBtn && !directParent.contains(modelBtn) && directParent.contains(sendBtn || anchorBtn)) {
+        const rowParent = directParent.parentElement;
+        const hasSplitRow = Boolean(rowParent && rowParent !== document.body && rowParent.contains?.(modelBtn));
         const targetInsertBefore = (permissionBtn && directParent.contains(permissionBtn))
           ? permissionBtn
           : (directParent.firstChild || anchorBtn);
+        const inlineContainer = hasSplitRow ? rowParent : directParent;
+        const inlineInsertBefore = hasSplitRow ? directParent : targetInsertBefore;
+        const leftGroup = hasSplitRow
+          ? (Array.from(rowParent.children || []).find(ch => ch && ch !== directParent && ch.id !== 'composer-status-bar') || null)
+          : null;
         return {
           bar: directParent,
+          footerRow: inlineContainer,
+          inlineContainer,
+          inlineInsertBefore,
+          leftGroup,
+          rightGroup: hasSplitRow ? directParent : null,
+          composerCard: resolveComposerCardAncestor(inlineContainer),
           insertBeforeNode: targetInsertBefore,
           modelBtn,
           isRightGroup: true
@@ -2825,6 +2927,12 @@
       // 单层扁平工具栏
       return {
         bar: directParent,
+        footerRow: directParent,
+        inlineContainer: directParent,
+        inlineInsertBefore: anchorBtn,
+        leftGroup: null,
+        rightGroup: null,
+        composerCard: resolveComposerCardAncestor(directParent),
         insertBeforeNode: anchorBtn,
         modelBtn,
         isRightGroup: false
@@ -2834,12 +2942,71 @@
     }
   }
 
+  function measureComposerInlineAvailableWidth(target, csbBar) {
+    try {
+      const container = target?.inlineContainer || target?.footerRow || target?.bar;
+      if (!container || typeof container.getBoundingClientRect !== 'function') return null;
+      const cRect = container.getBoundingClientRect();
+      const containerW = Number(cRect?.width || 0);
+      if (!Number.isFinite(containerW) || containerW <= 0) return null;
+
+      const measureItemOccupiedWidth = (node) => {
+        if (!node || node === csbBar || node.hidden) return 0;
+        const kids = Array.from(node.children || []).filter(
+          ch => ch && ch !== csbBar && !ch.hidden
+        );
+        const cls = String(node.className || '');
+        let isFlexGrow = /\bflex-1\b/.test(cls);
+        if (!isFlexGrow && typeof getComputedStyle === 'function') {
+          try {
+            const fg = parseFloat(getComputedStyle(node).flexGrow || '0');
+            if (Number.isFinite(fg) && fg > 0) isFlexGrow = true;
+          } catch { }
+        }
+        if (isFlexGrow && kids.length > 0) {
+          let minL = Infinity;
+          let maxR = -Infinity;
+          let sumW = 0;
+          for (const ch of kids) {
+            const r = ch.getBoundingClientRect?.();
+            const w = Number(r?.width || 0);
+            if (!Number.isFinite(w) || w <= 0) continue;
+            sumW += w;
+            if (Number.isFinite(r.left) && Number.isFinite(r.right) && r.right > r.left) {
+              minL = Math.min(minL, r.left);
+              maxR = Math.max(maxR, r.right);
+            }
+          }
+          if (maxR > minL) return Math.max(sumW, maxR - minL);
+          return sumW;
+        }
+        const r = node.getBoundingClientRect?.();
+        const w = Number(r?.width || 0);
+        return Number.isFinite(w) && w > 0 ? w : 0;
+      };
+
+      const siblings = Array.from(container.children || []).filter(
+        ch => ch && ch !== csbBar && !ch.hidden
+      );
+      let occupied = 0;
+      for (const sib of siblings) {
+        occupied += measureItemOccupiedWidth(sib);
+      }
+      return Math.max(0, Math.round(containerW - occupied - 20));
+    } catch {
+      return null;
+    }
+  }
+
+  const CSB_HOST_STYLE_REV = 'csb-inline-v3';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
-      if (document.getElementById('ag-csb-host-styles')) return;
-      const st = document.createElement('style');
+      const existing = document.getElementById('ag-csb-host-styles');
+      if (existing && existing.getAttribute?.('data-csb-style-rev') === CSB_HOST_STYLE_REV) return;
+      const st = existing || document.createElement('style');
       st.id = 'ag-csb-host-styles';
+      st.setAttribute?.('data-csb-style-rev', CSB_HOST_STYLE_REV);
       st.textContent = `
         #composer-status-bar {
           display: flex !important;
@@ -3237,8 +3404,28 @@
         #composer-status-bar[data-csb-width="tight"] .csb-quota-win[data-secondary="true"] {
           display: none !important;
         }
+        #composer-status-bar[data-csb-placement="inline"] {
+          flex-wrap: nowrap !important;
+          flex: 0 1 auto !important;
+          min-width: 0 !important;
+          height: 28px !important;
+          min-height: 28px !important;
+          margin: 0 4px !important;
+          padding: 0 2px !important;
+          width: auto !important;
+          max-width: 100% !important;
+          row-gap: 0 !important;
+          column-gap: 2px !important;
+          align-items: center !important;
+          justify-content: flex-end !important;
+        }
+        #composer-status-bar[data-csb-placement="inline"][data-csb-width="narrow"] .csb-pill,
+        #composer-status-bar[data-csb-placement="inline"][data-csb-width="tight"] .csb-pill {
+          padding: 0 3px !important;
+          gap: 2px !important;
+        }
       `;
-      document.head.appendChild(st);
+      if (!existing) document.head.appendChild(st);
     } catch { }
   }
 
@@ -3255,33 +3442,106 @@
         return;
       }
       ensureComposerStatusBarStyles();
-      // 已稳妥挂载在真实输入框表单之后时直接短路，避免高频 DOM 变动反复全页扫描按钮
-      if (
+
+      const CSB_INLINE_DROP_PX = 350;
+      const CSB_INLINE_RECOVER_PX = 375;
+      const isConnectedInDoc = Boolean(
         csbBar.isConnected === true &&
         csbBar.parentElement &&
         (!document.contains || document.contains(csbBar))
-      ) {
-        const prevSibling = csbBar.previousElementSibling;
-        if (
-          prevSibling &&
-          (prevSibling.tagName === 'FORM' || Boolean(prevSibling.querySelector?.('[contenteditable="true"],textarea')))
-        ) {
-          csbBar.hidden = false;
-          return;
+      );
+
+      // 快速短路：已稳妥挂载在期望位置且未跨过窄窗回落阈值，避免高频 DOM 变动反复扫描
+      if (isConnectedInDoc) {
+        const curPlacement = csbBar.getAttribute?.('data-csb-placement');
+        if (composerBarPosition === 'below' && curPlacement === 'below') {
+          const prevSibling = csbBar.previousElementSibling;
+          if (
+            prevSibling &&
+            (prevSibling.tagName === 'FORM' || Boolean(prevSibling.querySelector?.('[contenteditable="true"],textarea')))
+          ) {
+            composerBarInlineFallback = false;
+            csbBar.setAttribute?.('data-csb-pref', 'below');
+            csbBar.removeAttribute?.('data-csb-fallback');
+            csbBar.hidden = false;
+            return;
+          }
+        } else if (composerBarPosition === 'inline' && curPlacement === 'inline' && !composerBarInlineFallback) {
+          const parentEl = csbBar.parentElement;
+          const validInlineParent = Boolean(
+            parentEl &&
+            parentEl !== document.body &&
+            parentEl !== document.documentElement &&
+            !parentEl.closest?.('header,[role="dialog"],#ag-context-meter')
+          );
+          if (validInlineParent) {
+            const avail = measureComposerInlineAvailableWidth({ inlineContainer: parentEl }, csbBar);
+            if (avail === null || avail >= CSB_INLINE_DROP_PX) {
+              csbBar.setAttribute?.('data-csb-pref', 'inline');
+              csbBar.removeAttribute?.('data-csb-fallback');
+              csbBar.hidden = false;
+              return;
+            }
+          }
         }
       }
+
       csbBar.hidden = true;
       const target = findComposerControlsContainer();
-      if (!target || !target.bar) return;
+      if (!target || (!target.inlineContainer && !target.bar)) return;
 
-      let composer = target.bar.closest('form');
-      if (!composer) {
-        composer = target.bar;
-        while (composer && !composer.querySelector('[contenteditable="true"],textarea')) composer = composer.parentElement;
+      let composer = target.composerCard || resolveComposerCardAncestor(target.inlineContainer || target.bar);
+      if (composer && (composer === document.body || composer === document.documentElement ||
+          composer.closest?.('header,[role="dialog"],#ag-context-meter'))) {
+        composer = null;
       }
-      if (!composer || composer === document.body || composer === document.documentElement ||
-          composer.closest?.('header,[role="dialog"],#ag-context-meter')) return;
-      if (composer.nextElementSibling !== csbBar) composer.after(csbBar);
+
+      let effectivePlacement = 'below';
+      let nextFallback = false;
+      const inlineHost = target.inlineContainer || target.bar;
+      const inlineHostSafe = Boolean(
+        inlineHost &&
+        inlineHost !== document.body &&
+        inlineHost !== document.documentElement &&
+        !inlineHost.closest?.('header,[role="dialog"],#ag-context-meter')
+      );
+
+      if (composerBarPosition === 'inline' && inlineHostSafe) {
+        const avail = measureComposerInlineAvailableWidth(target, csbBar);
+        const minGap = composerBarInlineFallback ? CSB_INLINE_RECOVER_PX : CSB_INLINE_DROP_PX;
+        if (avail === null || avail >= minGap) {
+          effectivePlacement = 'inline';
+          nextFallback = false;
+        } else if (composer) {
+          effectivePlacement = 'below';
+          nextFallback = true;
+        } else {
+          effectivePlacement = 'inline';
+          nextFallback = false;
+        }
+      }
+
+      if (effectivePlacement === 'inline') {
+        const refNode = target.inlineInsertBefore && target.inlineInsertBefore.parentElement === inlineHost
+          ? target.inlineInsertBefore
+          : null;
+        if (refNode) {
+          if (csbBar.parentElement !== inlineHost || csbBar.nextElementSibling !== refNode) {
+            inlineHost.insertBefore(csbBar, refNode);
+          }
+        } else if (csbBar.parentElement !== inlineHost) {
+          inlineHost.appendChild(csbBar);
+        }
+      } else {
+        if (!composer) return;
+        if (composer.nextElementSibling !== csbBar) composer.after(csbBar);
+      }
+
+      composerBarInlineFallback = nextFallback;
+      csbBar.setAttribute?.('data-csb-placement', effectivePlacement);
+      csbBar.setAttribute?.('data-csb-pref', composerBarPosition);
+      if (nextFallback) csbBar.setAttribute?.('data-csb-fallback', 'narrow');
+      else csbBar.removeAttribute?.('data-csb-fallback');
       csbBar.hidden = false;
     } catch (e) {
       console.warn('[Context Meter CSB Mount Warning]:', e);
@@ -6182,6 +6442,51 @@
     });
   };
   el('chk-show-composer-quota')?.addEventListener('change', onShowComposerQuotaToggle);
+
+  function syncComposerBarPositionUi() {
+    const seg = el('composer-bar-pos-segmented');
+    if (seg) {
+      for (const btn of Array.from(seg.children || [])) {
+        const mode = btn.getAttribute?.('data-composer-bar-pos');
+        const active = mode === composerBarPosition;
+        btn.classList?.toggle?.('active', active);
+        btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+    const descEl = el('composer-bar-pos-desc');
+    if (descEl) {
+      descEl.textContent = composerBarPosition === 'inline'
+        ? t('settings.composerBarPos.inlineDesc')
+        : t('settings.composerBarPos.belowDesc');
+    }
+  }
+
+  function setComposerBarPosition(pos, opts = {}) {
+    const next = VALID_COMPOSER_BAR_POSITIONS.includes(pos) ? pos : 'inline';
+    composerBarPosition = next;
+    composerBarInlineFallback = false;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_composer_bar_position', next);
+    } catch { }
+    syncComposerBarPositionUi();
+    ensureComposerStatusBarMounted();
+    syncComposerStatusBarWidth();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ composerBarPosition: next });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return composerBarPosition;
+  }
+
+  el('composer-bar-pos-segmented')?.addEventListener('click', (e) => {
+    const btn = e?.target?.closest?.('[data-composer-bar-pos]');
+    if (!btn) return;
+    const mode = btn.getAttribute?.('data-composer-bar-pos');
+    if (VALID_COMPOSER_BAR_POSITIONS.includes(mode)) {
+      setComposerBarPosition(mode, { persist: true });
+    }
+  });
   function cleanupLegacyModelPickerArtifacts() {
     try {
       document.getElementById?.('ag-model-picker-style')?.remove?.();
@@ -16371,6 +16676,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       applyStaticPanelTranslations(hsRoot);
     }
     syncHostSettingsUi();
+    syncComposerBarPositionUi();
     renderComposerStatusBar();
 
     try {
@@ -20817,6 +21123,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           }
           ensureComposerStatusBarMounted();
         }
+        const savedComposerBarPos = settingsRes.composerBarPosition ?? settingsRes.uiPreferences?.composerBarPosition;
+        if (typeof savedComposerBarPos === 'string' && VALID_COMPOSER_BAR_POSITIONS.includes(savedComposerBarPos)) {
+          if (savedComposerBarPos !== composerBarPosition) {
+            setComposerBarPosition(savedComposerBarPos, { persist: false, syncHostSettings: false });
+          } else {
+            syncComposerBarPositionUi();
+          }
+        } else {
+          syncComposerBarPositionUi();
+        }
         cleanupLegacyModelPickerArtifacts();
         const savedNextPrompt = settingsRes.nextPromptEnabled ?? settingsRes.uiPreferences?.nextPromptEnabled;
         if (savedNextPrompt !== undefined) {
@@ -21219,7 +21535,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-5';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-6';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -21413,7 +21729,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
       if (state.disposed) return;
       if (res && res.ok) {
-        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-5';
+        const fallbackVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.3-6';
         const nextVer = res.version || res.targetVersion || res.installedVersion || cachedLatestRelease?.latestVersion || fallbackVer;
         const nextDisplayVer = formatDisplayVersion(nextVer);
         lastApplyUpdateResult = res;
@@ -21704,6 +22020,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             radialTopbar: Boolean(radialTopbarEnabled),
             radialBottombar: Boolean(radialBottombarEnabled),
             showComposerBar: Boolean(showComposerQuotaSummary),
+            composerBarPosition,
             showTurnFooter: Boolean(showTurnFooterStats),
             nextPromptEnabled: Boolean(nextPromptEnabled),
             autoSwitchEnabled: Boolean(asCfg.enabled),
@@ -21886,6 +22203,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           return;
         }
         if (key === 'showComposerBar') { onShowComposerQuotaToggle({ target: { checked: Boolean(value) } }); return; }
+        if (key === 'composerBarPosition') { setComposerBarPosition(value, { persist: true }); return; }
         if (key === 'showTurnFooter') { onShowTurnFooterToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'nextPromptEnabled') { void setNextPromptEnabledState(Boolean(value), { persist: true }); return; }
         if (key === 'autoCheckUpdate') {
@@ -28945,6 +29263,35 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function syncComposerStatusBarWidth() {
     const csbBar = el('composer-status-bar');
     if (!csbBar) return 'normal';
+    const placement = csbBar.getAttribute?.('data-csb-placement') || 'below';
+
+    // 工具栏内嵌模式：按左/右原生控件间的真实可用空白宽度分级，并处理窄窗自动回落/恢复
+    if (!IS_SIDECAR_EMBED && composerBarPosition === 'inline') {
+      if (placement === 'inline' && csbBar.parentElement) {
+        const avail = measureComposerInlineAvailableWidth({ inlineContainer: csbBar.parentElement }, csbBar);
+        if (avail !== null) {
+          if (avail < 350) {
+            ensureComposerStatusBarMounted();
+          } else {
+            const inlineMode = avail < 430 ? 'tight' : (avail < 470 ? 'narrow' : 'normal');
+            setQuotaAttrIfChanged(csbBar, 'data-csb-width', inlineMode);
+            return inlineMode;
+          }
+        }
+      } else if (composerBarInlineFallback) {
+        const target = findComposerControlsContainer();
+        const avail = target ? measureComposerInlineAvailableWidth(target, csbBar) : null;
+        if (avail !== null && avail >= 375) {
+          ensureComposerStatusBarMounted();
+          if (csbBar.getAttribute?.('data-csb-placement') === 'inline') {
+            const inlineMode = avail < 430 ? 'tight' : (avail < 470 ? 'narrow' : 'normal');
+            setQuotaAttrIfChanged(csbBar, 'data-csb-width', inlineMode);
+            return inlineMode;
+          }
+        }
+      }
+    }
+
     let hostWidth = 0;
     try {
       const parentRect = csbBar.parentElement?.getBoundingClientRect?.();
@@ -32823,6 +33170,21 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       renderComposerQuotaSummary(lastComputedQuotaView || null, Date.now());
       return showComposerQuotaSummary;
     },
+    getComposerBarPositionForTest: () => composerBarPosition,
+    setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
+    getComposerStatusBarMountStateForTest: () => {
+      const bar = el('composer-status-bar');
+      return {
+        enabled: showComposerQuotaSummary,
+        preference: composerBarPosition,
+        placement: bar?.getAttribute?.('data-csb-placement') || null,
+        fallback: bar?.getAttribute?.('data-csb-fallback') || null,
+        widthMode: bar?.getAttribute?.('data-csb-width') || 'normal',
+        hidden: Boolean(bar?.hidden),
+        parentId: bar?.parentElement?.id || null,
+        parentClass: bar?.parentElement?.className || ''
+      };
+    },
     showQuotaPanelForTest: (open = true) => {
       showPanel(open ? 'quota' : 'none');
       return !el('panel-quota')?.hidden;
@@ -33578,6 +33940,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   syncAllViewPrefControlsUi();
   syncRadialOrbHiddenUi();
   if (el('chk-show-composer-quota')) el('chk-show-composer-quota').checked = showComposerQuotaSummary;
+  syncComposerBarPositionUi();
   cleanupLegacyModelPickerArtifacts();
   if (el('chk-next-prompt-enabled')) el('chk-next-prompt-enabled').checked = nextPromptEnabled;
   if (el('chk-show-turn-footer-stats')) el('chk-show-turn-footer-stats').checked = showTurnFooterStats;

@@ -1761,15 +1761,38 @@ test('输入框下方摘要与工具栏按钮独立挂载', async () => {
       return [];
     };
 
-    const composer = { after(node) { this.nextElementSibling = node; } };
+    const composer = {
+      tagName: 'FORM',
+      after(node) {
+        if (node.parentElement && Array.isArray(node.parentElement.children)) {
+          const idx = node.parentElement.children.indexOf(node);
+          if (idx !== -1) node.parentElement.children.splice(idx, 1);
+        }
+        node.parentElement = { tagName: 'DIV' };
+        node.previousElementSibling = this;
+        this.nextElementSibling = node;
+      }
+    };
     bar.closest = selector => selector === 'form' ? composer : null;
-    h.api.setComposerQuotaSummaryEnabledForTest(true);
+    // 默认开启且默认内嵌在工具栏中（位于模型选择器与权限按钮之间）
+    assert.equal(h.api.getComposerBarPositionForTest(), 'inline');
     h.api.ensureComposerStatusBarMountedForTest();
+    assert.ok(bar.children.includes(csbBar), '默认 inline 模式应挂载在输入框工具栏内');
+    assert.equal(bar.children.indexOf(csbBar), bar.children.indexOf(permBtn) - 1, '应位于权限按钮紧左侧');
+    assert.equal(csbBar.getAttribute('data-csb-placement'), 'inline');
+
+    // 切换至输入框下方模式（独立挂载于 composer 之后）
+    h.api.setComposerBarPositionForTest('below', { persist: false });
     assert.equal(composer.nextElementSibling, csbBar);
     assert.ok(!bar.children.includes(csbBar));
+    assert.equal(csbBar.getAttribute('data-csb-placement'), 'below');
+
+    // 在设置中切回工具栏内，并支持无权限按钮时落在麦克风按钮前
     bar.children = [addBtn, modelBtn, micBtn, sendBtn];
-    h.api.ensureComposerStatusBarMountedForTest();
-    assert.equal(composer.nextElementSibling, csbBar);
+    h.api.setComposerBarPositionForTest('inline', { persist: false });
+    assert.equal(h.api.getComposerBarPositionForTest(), 'inline');
+    assert.ok(bar.children.includes(csbBar));
+    assert.equal(bar.children.indexOf(csbBar), bar.children.indexOf(micBtn) - 1);
   } finally {
     h.api.dispose();
   }

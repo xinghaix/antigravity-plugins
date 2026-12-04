@@ -44,9 +44,9 @@ async function loadSidecarSdk() {
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.3-5';
+    return pkg.version || '0.9.3-6';
   } catch {
-    return '0.9.3-5';
+    return '0.9.3-6';
   }
 }
 
@@ -134,7 +134,8 @@ function sanitizeSettingsPayload(settings) {
     sidecarAutoRefresh: settings.sidecarAutoRefresh !== false,
     showCliButton: settings.showCliButton === true,
     sidecarChinese: settings.sidecarChinese !== false,
-    showComposerQuotaSummary: settings.showComposerQuotaSummary === true,
+    showComposerQuotaSummary: settings.showComposerQuotaSummary !== false,
+    composerBarPosition: (settings.composerBarPosition === 'below' || settings.composerBarPosition === 'inline') ? settings.composerBarPosition : 'inline',
     showTurnFooterStats: settings.showTurnFooterStats !== false,
     nextPromptEnabled: settings.nextPromptEnabled === true,
     topbarMode: settings.topbarMode || 'full',
@@ -489,6 +490,9 @@ function createUiHandlers(options = {}) {
     if (typeof data.sidecarChinese === 'boolean') patch.sidecarChinese = data.sidecarChinese;
     if (typeof data.showCliButton === 'boolean') patch.showCliButton = data.showCliButton;
     if (typeof data.showComposerQuotaSummary === 'boolean') patch.showComposerQuotaSummary = data.showComposerQuotaSummary;
+    if (typeof data.composerBarPosition === 'string' && ['inline', 'below'].includes(data.composerBarPosition)) {
+      patch.composerBarPosition = data.composerBarPosition;
+    }
     if (typeof data.showTurnFooterStats === 'boolean') patch.showTurnFooterStats = data.showTurnFooterStats;
     if (typeof data.nextPromptEnabled === 'boolean') patch.nextPromptEnabled = data.nextPromptEnabled;
     if (typeof data.sidecarAutoRefresh === 'boolean') patch.sidecarAutoRefresh = data.sidecarAutoRefresh;

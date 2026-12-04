@@ -5,6 +5,10 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to `v0.9.3-6` with **default-on inline/below switchable composer status bar**:
+  - Enabled the composer status bar (`showComposerQuotaSummary`) by default (`!== false`) and added persistent `composerBarPosition` (`inline` / `below`, default `inline`) across `meter-collector.js`, `src/renderer/main.js`, and Sidecar `ui-server.js` / `app.js`.
+  - Upgraded `findComposerControlsContainer()` / `ensureComposerStatusBarMounted()` / `syncComposerStatusBarWidth()` for Antigravity 2.36–2.38 `.agy-composer-footer` split-group and flat toolbars to mount cleanly in the middle gap between the model selector and right-side controls, with real gap measurement and narrow-pane hysteresis auto-fallback (`< 350px` → below, `>= 375px` → inline) plus style revision refresh on hot-inject.
+  - Added trilingual "Composer status bar position" controls (`In toolbar` / `Below composer`) in Antigravity Native Settings (`context-settings-ui.js`), popover Settings (`template.html`), and Sidecar Aux Pane Settings (`app.js`), with full unit/persistence regression coverage.
 - Synced `mattpocock-skills` to upstream `mattpocock/skills` `fe3b143` and bumped to `v1.3.1`:
   - Synced 16 upstream commits covering `implement` (commit before `code-review`, `#1478`), `domain-modeling` (bold cross-referenced glossary terms `#1485` and ADR superseding/deletion guidance `#1507`), `to-tickets` (`## Parent (optional)` with title `#1495`/`#1505`), `setup-matt-pocock-skills` (Wayfinder GitHub `sub_issues` frontier query `#1508`), `chief-of-staff` (`#1473`/`#1474`), and new experimental `in-progress` skill `perfect-docs` (`#1510`/`#1511`, bringing catalog total to 40 skills) with bilingual Studio metadata.
 - Bumped `antigravity-context-viewer` to `v0.9.3-5` with **fast non-blocking CDP cold-start hot-injection, restart race hardening & stale `live-host` auto-reclaim**:

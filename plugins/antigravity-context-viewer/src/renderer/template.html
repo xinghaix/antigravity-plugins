@@ -2038,15 +2038,31 @@
               <div class="ctx-prefs-row" id="row-composer-quota">
                 <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-composer-quota"
                   for="chk-show-composer-quota">
-                  <span class="ctx-prefs-row-title" data-i18n="settings.composerQuota.label">输入框下方状态条</span>
+                  <span class="ctx-prefs-row-title" data-i18n="settings.composerQuota.label">输入栏状态条</span>
                   <span class="ctx-prefs-row-sub" data-i18n="settings.composerQuota.desc">
-                    在聊天输入框下方显示速度、Token、上下文与额度摘要.</span>
+                    在聊天输入框工具栏内或下方显示速度、Token、上下文与额度摘要.</span>
                 </label>
                 <div class="ctx-prefs-row-ctl">
                   <label class="ctx-toggle" for="chk-show-composer-quota">
                     <input id="chk-show-composer-quota" class="ctx-toggle-input" type="checkbox">
                     <span class="ctx-toggle-track" aria-hidden="true"><span class="ctx-toggle-knob"></span></span>
                   </label>
+                </div>
+              </div>
+
+              <div class="ctx-prefs-row" id="row-composer-bar-pos">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="settings.composerBarPos.label">输入栏状态条位置</div>
+                  <div class="ctx-prefs-row-sub" id="composer-bar-pos-desc" data-i18n="settings.composerBarPos.inlineDesc">
+                    默认嵌入输入框工具栏空白处，窄窗自动回落至下方.</div>
+                </div>
+                <div class="ctx-prefs-row-ctl">
+                  <div id="composer-bar-pos-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="输入栏状态条位置">
+                    <button id="btn-csb-pos-inline" class="ctx-seg-btn active" type="button" data-composer-bar-pos="inline"
+                      data-i18n="settings.composerBarPos.inline">工具栏内</button>
+                    <button id="btn-csb-pos-below" class="ctx-seg-btn" type="button" data-composer-bar-pos="below"
+                      data-i18n="settings.composerBarPos.below">输入框下方</button>
+                  </div>
                 </div>
               </div>
 

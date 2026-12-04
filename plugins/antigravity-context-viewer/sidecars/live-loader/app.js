@@ -39,7 +39,10 @@
       settingsTitle: '面板与注入设置',
       optChinese: 'CDP 热注入时启用桌面端中文汉化',
       optCli: '顶栏面板显示 CLI 快捷入口',
-      optComposerBar: '在输入框下方显示上下文与配额状态条',
+      optComposerBar: '显示输入框上下文与配额状态条',
+      optComposerBarPos: '输入栏状态条位置',
+      optComposerBarPosInline: '输入框工具栏内',
+      optComposerBarPosBelow: '输入框下方',
       optTurnFooter: '在每条回复尾部显示统计微徽标',
       optNextPrompt: '启用下一句预测建议（默认关闭）',
       saveOk: '设置已保存',
@@ -79,7 +82,10 @@
       settingsTitle: '面板與注入設定',
       optChinese: 'CDP 熱注入時啟用桌面端簡體中文化',
       optCli: '頂欄面板顯示 CLI 快速入口',
-      optComposerBar: '在輸入框下方顯示上下文與配額狀態列',
+      optComposerBar: '顯示輸入框上下文與配額狀態列',
+      optComposerBarPos: '輸入列狀態列位置',
+      optComposerBarPosInline: '輸入框工具列內',
+      optComposerBarPosBelow: '輸入框下方',
       optTurnFooter: '在每則回覆尾部顯示統計微徽章',
       optNextPrompt: '啟用下一句預測建議（預設關閉）',
       saveOk: '設定已儲存',
@@ -119,7 +125,10 @@
       settingsTitle: 'Preferences',
       optChinese: 'Enable Chinese UI translation on CDP hot-inject',
       optCli: 'Show CLI quick button on topbar widget',
-      optComposerBar: 'Show compact context & quota strip below composer',
+      optComposerBar: 'Show compact context & quota strip on composer',
+      optComposerBarPos: 'Composer status strip position',
+      optComposerBarPosInline: 'Inside toolbar',
+      optComposerBarPosBelow: 'Below composer',
       optTurnFooter: 'Show mini stats footer on each assistant reply',
       optNextPrompt: 'Enable next-prompt prediction suggestions (off by default)',
       saveOk: 'Settings saved',
@@ -247,7 +256,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.3-5',
+      version: '0.9.3-6',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -586,7 +595,14 @@
         </label>
         <label class="toggle-row">
           <span>${esc(t('optComposerBar'))}</span>
-          <input id="chk-show-composer-bar" type="checkbox"${settings.showComposerQuotaSummary === true ? ' checked' : ''}>
+          <input id="chk-show-composer-bar" type="checkbox"${settings.showComposerQuotaSummary !== false ? ' checked' : ''}>
+        </label>
+        <label class="toggle-row">
+          <span>${esc(t('optComposerBarPos'))}</span>
+          <select id="sel-composer-bar-pos" class="select-input" style="max-width:160px">
+            <option value="inline"${settings.composerBarPosition !== 'below' ? ' selected' : ''}>${esc(t('optComposerBarPosInline'))}</option>
+            <option value="below"${settings.composerBarPosition === 'below' ? ' selected' : ''}>${esc(t('optComposerBarPosBelow'))}</option>
+          </select>
         </label>
         <label class="toggle-row">
           <span>${esc(t('optTurnFooter'))}</span>
@@ -626,6 +642,16 @@
     bindSettingsCheckbox('chk-sidecar-zh', 'sidecarChinese');
     bindSettingsCheckbox('chk-show-cli', 'showCliButton');
     bindSettingsCheckbox('chk-show-composer-bar', 'showComposerQuotaSummary');
+    const posSelect = $('sel-composer-bar-pos');
+    posSelect?.addEventListener('change', (ev) => {
+      const nextPos = ev.target.value === 'below' ? 'below' : 'inline';
+      const prevPos = nextPos === 'below' ? 'inline' : 'below';
+      void saveSetting({ composerBarPosition: nextPos }, {
+        revertFn: () => {
+          if (posSelect) posSelect.value = prevPos;
+        }
+      });
+    });
     bindSettingsCheckbox('chk-show-turn-footer', 'showTurnFooterStats');
     bindSettingsCheckbox('chk-next-prompt', 'nextPromptEnabled');
   }

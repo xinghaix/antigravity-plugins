@@ -949,11 +949,17 @@ test('sidecar ui-server exposes autostart status and saves v0.9.2 opt-in display
     assert.deepEqual(ov.autostart, { supported: true, enabled: true, platform: 'darwin', kind: 'launchagent', method: 'launchagent', reason: null });
     assert.equal(ov.autostart.file, undefined, 'autostart payload must omit filesystem paths');
     assert.equal(ov.settings.showComposerQuotaSummary, false);
+    assert.equal(ov.settings.composerBarPosition, 'inline');
     assert.equal(ov.settings.showTurnFooterStats, false);
 
-    const saved = await posts.get('/api/settings')({ showComposerQuotaSummary: true, showTurnFooterStats: true });
+    const saved = await posts.get('/api/settings')({
+      showComposerQuotaSummary: true,
+      composerBarPosition: 'below',
+      showTurnFooterStats: true
+    });
     assert.equal(saved.ok, true);
     assert.equal(saved.settings.showComposerQuotaSummary, true);
+    assert.equal(saved.settings.composerBarPosition, 'below');
     assert.equal(saved.settings.showTurnFooterStats, true);
 
     await srv.close();
@@ -1286,7 +1292,7 @@ test('CDP cold-start optimization: install.js fastInject skips history preload &
                 result: {
                   type: isVerify ? 'object' : 'boolean',
                   value: isVerify
-                    ? { rendererVersion: '0.9.3-5', backendStatus: { backendSource: 'live-host', backendVersion: '0.9.3-5' } }
+                    ? { rendererVersion: '0.9.3-6', backendStatus: { backendSource: 'live-host', backendVersion: '0.9.3-6' } }
                     : true
                 }
               }
@@ -1337,7 +1343,7 @@ test('CDP cold-start optimization: install.js fastInject skips history preload &
         token: 'tok-fast',
         origin: 'https://127.0.0.1:59876',
         origins: ['https://127.0.0.1:59876'],
-        version: '0.9.3-5',
+        version: '0.9.3-6',
         backendSource: 'live-host'
       }
     });
