@@ -870,7 +870,7 @@
       align-items: center;
       justify-content: center;
       height: 28px;
-      padding: 0 7px;
+      padding: 0 6px;
       border-radius: 8px;
       border: 1px solid transparent;
       background: transparent;
@@ -960,7 +960,7 @@
       width: auto !important;
       min-width: 28px;
       height: 28px;
-      padding: 0 7px 0 5px;
+      padding: 0 6px;
       gap: 4px;
       display: inline-flex;
       align-items: center;
@@ -1048,7 +1048,7 @@
       width: auto;
       min-width: 28px;
       height: 28px;
-      padding: 0 7px 0 5px;
+      padding: 0 6px;
       gap: 4px;
       display: inline-flex;
       align-items: center;
@@ -1182,7 +1182,7 @@
       font-weight: 500;
       font-variant-numeric: tabular-nums;
       color: var(--ag-custom-context-text, var(--ag-context-text-default));
-      padding-left: 2px;
+      padding-left: 0;
       letter-spacing: -0.01em;
     }
 
@@ -1298,8 +1298,8 @@
     }
 
     :host([data-layout="compact"]) #badge-quota {
-      padding: 0 4px 0 3px;
-      gap: 2.5px;
+      padding: 0 4px;
+      gap: 3px;
     }
 
     :host([data-layout="compact"]) .quota-badge-tag,
@@ -1315,8 +1315,8 @@
     /* 单元 2: 输出速度 */
     #badge-speed {
       color: var(--ag-custom-speed, var(--ag-speed-default));
-      min-width: 54px;
-      justify-content: flex-start;
+      min-width: 0;
+      justify-content: center;
     }
 
     #badge-speed[data-speed-phase="waiting"] {
@@ -1514,8 +1514,9 @@
     }
 
     .speed-icon {
-      width: 13px;
-      height: 13px;
+      width: auto;
+      min-width: 0;
+      height: 14px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1528,7 +1529,7 @@
     #speed-amount {
       font-variant-numeric: tabular-nums;
       display: inline-block;
-      min-width: 32px;
+      min-width: 0;
       text-align: left;
       color: inherit;
     }
@@ -1536,8 +1537,8 @@
     /* 单元 3: 累计 Token 用量 */
     #badge-tokens {
       color: var(--ag-custom-token-total, var(--ag-token-total-default));
-      min-width: 68px;
-      justify-content: flex-start;
+      min-width: 0;
+      justify-content: center;
     }
 
     #badge-tokens:hover,
@@ -1565,7 +1566,7 @@
       font-weight: 500;
       font-variant-numeric: tabular-nums;
       color: var(--ag-custom-context-text, var(--ag-context-text-default));
-      padding-left: 2px;
+      padding-left: 0;
       letter-spacing: -0.01em;
       max-width: 150px;
       overflow: hidden;
@@ -1694,9 +1695,9 @@
 
     #badge-cli {
       color: var(--ag-toolbar-fg);
-      min-width: 44px;
+      min-width: 0;
       padding: 0 6px;
-      gap: 3px;
+      gap: 4px;
       justify-content: center;
       transition: transform 0.08s cubic-bezier(0.2, 0, 0, 1), background-color 0.12s ease, opacity 0.12s ease;
       user-select: none;
@@ -1806,7 +1807,7 @@
     }
 
     :host([data-layout="compact"]) #badge.ag-unit-ring {
-      padding: 0 5px 0 4px;
+      padding: 0 4px;
       gap: 3px;
     }
 
@@ -1827,7 +1828,7 @@
     :host([data-layout="compact"]) #badge-speed,
     :host([data-layout="compact"]) #badge-tokens,
     :host([data-layout="compact"]) #badge-cli {
-      padding: 0 5px;
+      padding: 0 4px;
       font-size: 11.5px;
       gap: 3px;
     }
@@ -12238,7 +12239,7 @@
       align-items: center;
       justify-content: flex-end;
       row-gap: 2px;
-      column-gap: 4px;
+      column-gap: 2px;
       font-family: inherit, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       font-size: 11.5px;
       line-height: 1.2;
@@ -12263,11 +12264,11 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 4px;
       height: 22px;
       padding: 0 5px;
       border-radius: 4px;
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--ag-text-secondary, #94a3b8);
       cursor: pointer;
@@ -29576,7 +29577,7 @@ try {
     }
   }
 
-  const CSB_HOST_STYLE_REV = 'csb-inline-v4';
+  const CSB_HOST_STYLE_REV = 'csb-inline-v5';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
@@ -29622,7 +29623,7 @@ try {
           justify-content: center !important;
           height: 22px !important;
           padding: 0 5px !important;
-          gap: 3px !important;
+          gap: 4px !important;
           flex-shrink: 0 !important;
           max-width: 100% !important;
           box-sizing: border-box !important;
@@ -29650,7 +29651,7 @@ try {
           align-items: center !important;
           justify-content: center !important;
           flex-shrink: 0 !important;
-          margin-right: 3px !important;
+          margin-right: 0 !important;
           color: inherit !important;
         }
         #composer-status-bar .csb-svg-icon svg {
@@ -29666,7 +29667,7 @@ try {
           align-items: center !important;
           justify-content: center !important;
           flex-shrink: 0 !important;
-          margin-right: 3px !important;
+          margin-right: 0 !important;
           transition: margin 180ms ease !important;
         }
         #composer-status-bar .csb-text {
@@ -29773,7 +29774,7 @@ try {
         }
         #composer-status-bar .csb-runtime-pill {
           flex-shrink: 0 !important;
-          gap: 5px !important;
+          gap: 4px !important;
           cursor: pointer !important;
         }
         #composer-status-bar[data-csb-width="tight"] .csb-runtime-pill {
@@ -29896,7 +29897,7 @@ try {
         #composer-status-bar .csb-quota-win {
           display: inline-flex !important;
           align-items: center !important;
-          gap: 3px !important;
+          gap: 4px !important;
           white-space: nowrap !important;
           flex-shrink: 0 !important;
         }
@@ -54262,7 +54263,6 @@ const {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-right: 3px;
 }
 .ag-be-q-ring {
   width: 10px;
@@ -72380,7 +72380,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'bad697d15d257b5b',
+    buildId: 'c22081fd5a9d8b65',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {

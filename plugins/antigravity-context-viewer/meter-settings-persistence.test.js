@@ -1495,6 +1495,12 @@ test('底栏悬停缩略卡自适应宽度与最大宽度上限，且速度卡�
   const stylesSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'styles.css'), 'utf8');
   assert.match(stylesSrc, /\.ag-mini-float-card\s*\{[\s\S]*?width:\s*max-content;[\s\S]*?min-width:\s*220px;[\s\S]*?max-width:\s*min\(380px,/);
   assert.match(stylesSrc, /\.csb-mini-card-label\s*\{[\s\S]*?white-space:\s*nowrap;[\s\S]*?flex-shrink:\s*0;/);
+  // 顶栏全部 5 个区块对称 padding (0 6px)、统一 4px 图文间距且无多余 min-width 留白
+  assert.match(stylesSrc, /\.ag-unit\s*\{[\s\S]*?padding:\s*0 6px;[\s\S]*?gap:\s*4px;/);
+  assert.match(stylesSrc, /#badge\.ag-unit-ring\s*\{[\s\S]*?padding:\s*0 6px;\s*gap:\s*4px;/);
+  assert.match(stylesSrc, /#badge-quota\.ag-unit-quota\s*\{[\s\S]*?padding:\s*0 6px;\s*gap:\s*4px;/);
+  assert.match(stylesSrc, /#badge-tokens\s*\{[\s\S]*?min-width:\s*0;/);
+  assert.match(stylesSrc, /\.speed-icon\s*\{[\s\S]*?width:\s*auto;/);
 
   const h = createRendererHarness({
     ipcSettings: { ok: true, showComposerQuotaSummary: true }

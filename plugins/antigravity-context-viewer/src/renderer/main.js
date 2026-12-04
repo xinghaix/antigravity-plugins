@@ -2909,7 +2909,7 @@
     }
   }
 
-  const CSB_HOST_STYLE_REV = 'csb-inline-v4';
+  const CSB_HOST_STYLE_REV = 'csb-inline-v5';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
@@ -2955,7 +2955,7 @@
           justify-content: center !important;
           height: 22px !important;
           padding: 0 5px !important;
-          gap: 3px !important;
+          gap: 4px !important;
           flex-shrink: 0 !important;
           max-width: 100% !important;
           box-sizing: border-box !important;
@@ -2983,7 +2983,7 @@
           align-items: center !important;
           justify-content: center !important;
           flex-shrink: 0 !important;
-          margin-right: 3px !important;
+          margin-right: 0 !important;
           color: inherit !important;
         }
         #composer-status-bar .csb-svg-icon svg {
@@ -2999,7 +2999,7 @@
           align-items: center !important;
           justify-content: center !important;
           flex-shrink: 0 !important;
-          margin-right: 3px !important;
+          margin-right: 0 !important;
           transition: margin 180ms ease !important;
         }
         #composer-status-bar .csb-text {
@@ -3106,7 +3106,7 @@
         }
         #composer-status-bar .csb-runtime-pill {
           flex-shrink: 0 !important;
-          gap: 5px !important;
+          gap: 4px !important;
           cursor: pointer !important;
         }
         #composer-status-bar[data-csb-width="tight"] .csb-runtime-pill {
@@ -3229,7 +3229,7 @@
         #composer-status-bar .csb-quota-win {
           display: inline-flex !important;
           align-items: center !important;
-          gap: 3px !important;
+          gap: 4px !important;
           white-space: nowrap !important;
           flex-shrink: 0 !important;
         }

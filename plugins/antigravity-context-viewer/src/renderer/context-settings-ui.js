@@ -377,7 +377,6 @@ const {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-right: 3px;
 }
 .ag-be-q-ring {
   width: 10px;
