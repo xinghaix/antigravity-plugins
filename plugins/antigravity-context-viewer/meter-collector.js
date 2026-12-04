@@ -10538,7 +10538,8 @@ function collectTokenHistory(options = {}) {
 // 在线更新模块 (GitHub Releases 探测、SHA-256 校验与零依赖热安装)
 // ============================================================================
 
-const OFFICIAL_REPO = 'elviscjn-cjn/antigravity-context-viewer';
+const OFFICIAL_REPO = 'xinghaix/antigravity-plugins';
+const PLUGIN_RELEASE_TAG_PREFIX = 'antigravity-context-viewer-';
 const OFFICIAL_RELEASES_API = `https://api.github.com/repos/${OFFICIAL_REPO}/releases`;
 const OFFICIAL_RELEASES_WEB_BASE = `https://github.com/${OFFICIAL_REPO}/releases`;
 const OFFICIAL_RELEASES_ATOM = `${OFFICIAL_RELEASES_WEB_BASE}.atom`;
@@ -11102,11 +11103,11 @@ function parseReleasesAtom(xmlText) {
       const idText = decodeHtmlEntities(idMatch[1]).trim();
       const parts = idText.split('/');
       const cand = parts[parts.length - 1]?.trim();
-      if (cand && /^v?\d+\.\d+\.\d+/.test(cand)) tagName = cand;
+      if (cand && /^(?:antigravity-context-viewer-)?v?\d+\.\d+\.\d+/.test(cand)) tagName = cand;
     }
     if (!tagName && titleMatch) {
       const titleText = decodeHtmlEntities(titleMatch[1]).trim();
-      const verToken = titleText.match(/\bv?\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\b/);
+      const verToken = titleText.match(/\b(?:antigravity-context-viewer-)?v?\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\b/);
       if (verToken) tagName = verToken[0];
     }
     if (!tagName) continue;
@@ -11115,7 +11116,10 @@ function parseReleasesAtom(xmlText) {
     const title = titleMatch ? decodeHtmlEntities(titleMatch[1]).trim() : tagName;
     const body = contentMatch ? stripHtmlToPlainText(contentMatch[1]) : '';
     const publishedAt = updatedMatch ? decodeHtmlEntities(updatedMatch[1]).trim() : '';
-    const isPre = /alpha|beta|rc|pre-?release|draft/i.test(tagName) || /pre-?release/i.test(title);
+    const tagVerPart = tagName.startsWith(PLUGIN_RELEASE_TAG_PREFIX)
+      ? tagName.slice(PLUGIN_RELEASE_TAG_PREFIX.length)
+      : tagName;
+    const isPre = /alpha|beta|rc|pre-?release|draft/i.test(tagVerPart) || /pre-?release/i.test(title);
     releases.push({
       tag_name: tagName,
       name: title,
@@ -11153,6 +11157,9 @@ function parseLatestReleaseHtml(htmlText, finalUrl = '') {
         const rawTag = u.pathname.slice(expectedPrefix.length).split('/')[0];
         const tagName = decodeURIComponent(rawTag || '').trim();
         if (tagName && !tagName.includes('..') && tagName !== 'latest') {
+          const tagVerPart = tagName.startsWith(PLUGIN_RELEASE_TAG_PREFIX)
+            ? tagName.slice(PLUGIN_RELEASE_TAG_PREFIX.length)
+            : tagName;
           return [{
             tag_name: tagName,
             name: tagName,
@@ -11160,7 +11167,7 @@ function parseLatestReleaseHtml(htmlText, finalUrl = '') {
             body: '',
             published_at: '',
             draft: false,
-            prerelease: /alpha|beta|rc|pre-?release/i.test(tagName),
+            prerelease: /alpha|beta|rc|pre-?release/i.test(tagVerPart),
             assets: []
           }];
         }
@@ -11478,6 +11485,16 @@ const LIVE_RUNTIME_FILES = [
   'i18n/i18n-runtime.js'
 ];
 
+const OPTIONAL_SIDECAR_RUNTIME_FILES = [
+  'plugin.json',
+  'sidecar-live.js',
+  'sidecars/live-loader/sidecar.json',
+  'sidecars/live-loader/ui-server.js',
+  'sidecars/live-loader/index.html',
+  'sidecars/live-loader/styles.css',
+  'sidecars/live-loader/app.js'
+];
+
 function getLiveRuntimeDir(customStateDir = null) {
   const { getStateDir } = require('./asar-engine');
   const stateDir = customStateDir || getStateDir();
@@ -11519,6 +11536,16 @@ async function stageLiveUpdate(sourceDir, version, options) {
         const target = path.join(dir, file);
         await fs.promises.mkdir(path.dirname(target), { recursive: true });
         await fs.promises.copyFile(source, target);
+      }
+      for (const optFile of OPTIONAL_SIDECAR_RUNTIME_FILES) {
+        const source = path.join(sourceDir, optFile);
+        try {
+          if ((await fs.promises.lstat(source)).isFile()) {
+            const target = path.join(dir, optFile);
+            await fs.promises.mkdir(path.dirname(target), { recursive: true });
+            await fs.promises.copyFile(source, target);
+          }
+        } catch { }
       }
       const saved = safeWriteJsonSync(pointer, { version, bundle: path.basename(dir) });
       if (!saved.ok) throw new Error('无法保存免改盘更新指针');
@@ -11850,7 +11877,12 @@ async function applyUpdateAsync(options = {}) {
 
     let targetRelease = null;
     if (requestedVersion) {
-      targetRelease = validReleases.find(r => r.version === requestedVersion || r.tagName === requestedVersion || r.tagName === `v${requestedVersion}`);
+      targetRelease = validReleases.find(r =>
+        r.version === requestedVersion ||
+        r.tagName === requestedVersion ||
+        r.tagName === `v${requestedVersion}` ||
+        r.tagName === `${PLUGIN_RELEASE_TAG_PREFIX}v${requestedVersion}`
+      );
       if (!targetRelease) {
         return { ok: false, error: `未在官方仓库中找到版本 ${requestedVersion}`, htmlUrl: OFFICIAL_RELEASES_WEB_BASE };
       }
@@ -11876,33 +11908,41 @@ async function applyUpdateAsync(options = {}) {
     if (!packageAsset || !checksumAsset) {
       return {
         ok: false,
-        error: '当前版本未提供对应系统架构资产或缺少 checksums.txt 校验文件，请前往发布页手动下载',
+        error: '当前版本未提供对应系统架构资产或缺少 SHA256SUMS.txt / checksums.txt 校验文件，请前往发布页手动下载',
         htmlUrl: targetRelease.htmlUrl || `https://github.com/${OFFICIAL_REPO}/releases`
       };
     }
 
-    // 严格验证资产文件名是否符合规范（对齐官方打包脚本，同时向下兼容带 v 前缀）
-    if (checksumAsset.name !== 'checksums.txt') {
+    // 严格验证资产文件名是否符合当前仓库发布规范（兼容 monorepo 通用插件包与传统分架构包）
+    if (checksumAsset.name !== 'SHA256SUMS.txt' && checksumAsset.name !== 'checksums.txt') {
       return { ok: false, error: '校验资产文件名异常，拒绝安装', htmlUrl: targetRelease.htmlUrl };
     }
+    const monorepoVersionedZip = `antigravity-context-viewer-v${targetRelease.version}.zip`;
+    const monorepoPlainZip = 'antigravity-context-viewer.zip';
     const standardPackageName = `antigravity-context-viewer_${targetRelease.version}_${targetOs}_${targetArch}.zip`;
     const legacyPackageName = `antigravity-context-viewer_v${targetRelease.version}_${targetOs}_${targetArch}.zip`;
-    if (packageAsset.name !== standardPackageName && packageAsset.name !== legacyPackageName) {
-      return { ok: false, error: `安装包文件名 (${packageAsset.name}) 不符合官方命名规范 (${standardPackageName})，拒绝安装`, htmlUrl: targetRelease.htmlUrl };
+    const allowedPackageNames = new Set([
+      monorepoVersionedZip,
+      monorepoPlainZip,
+      standardPackageName,
+      legacyPackageName
+    ]);
+    if (!allowedPackageNames.has(packageAsset.name)) {
+      return { ok: false, error: `安装包文件名 (${packageAsset.name}) 不符合官方命名规范 (${monorepoVersionedZip})，拒绝安装`, htmlUrl: targetRelease.htmlUrl };
     }
 
-    // 严格验证下载地址的官方仓库归属
-    if (!isOfficialAssetDownloadUrl(checksumAsset.browser_download_url, 'checksums.txt')) {
+    // 严格验证下载地址归属于当前仓库 (xinghaix/antigravity-plugins)
+    if (!isOfficialAssetDownloadUrl(checksumAsset.browser_download_url, checksumAsset.name, targetRelease.tagName)) {
       return { ok: false, error: '校验文件下载地址不属于官方仓库，拒绝安装', htmlUrl: targetRelease.htmlUrl };
     }
-    if (!isOfficialAssetDownloadUrl(packageAsset.browser_download_url, packageAsset.name)) {
+    if (!isOfficialAssetDownloadUrl(packageAsset.browser_download_url, packageAsset.name, targetRelease.tagName)) {
       return { ok: false, error: '安装包下载地址不属于官方仓库，拒绝安装', htmlUrl: targetRelease.htmlUrl };
     }
 
     const crypto = require('crypto');
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-meter-update-'));
     const zipPath = path.join(tmpDir, packageAsset.name);
-    const checksumPath = path.join(tmpDir, 'checksums.txt');
+    const checksumPath = path.join(tmpDir, checksumAsset.name);
     const extractDir = path.join(tmpDir, 'extracted');
 
     const checksumDl = await downloadAssetFileWithRetry(
@@ -11938,7 +11978,8 @@ async function applyUpdateAsync(options = {}) {
     let expectedSha = null;
     for (const line of lines) {
       const parts = line.trim().split(/\s+/);
-      if (parts.length >= 2 && parts[1] === packageAsset.name) {
+      const entryName = parts.length >= 2 ? parts[1].replace(/^\*?(?:\.\/)?/, '') : '';
+      if (entryName === packageAsset.name) {
         const candSha = parts[0].toLowerCase();
         if (/^[0-9a-f]{64}$/.test(candSha)) {
           expectedSha = candSha;
@@ -11947,7 +11988,7 @@ async function applyUpdateAsync(options = {}) {
       }
     }
     if (!expectedSha) {
-      return { ok: false, error: 'checksums.txt 中未找到合法的 64 位 SHA-256 校验记录，拒绝安装', htmlUrl: targetRelease.htmlUrl };
+      return { ok: false, error: `${checksumAsset.name} 中未找到合法的 64 位 SHA-256 校验记录，拒绝安装`, htmlUrl: targetRelease.htmlUrl };
     }
 
     const fileBuf = await fs.promises.readFile(zipPath);
@@ -11984,13 +12025,20 @@ async function applyUpdateAsync(options = {}) {
       };
     }
 
-    const cliPath = path.join(extractDir, 'cli.js');
+    let extractedSourceDir = extractDir;
+    if (!fs.existsSync(path.join(extractedSourceDir, 'cli.js'))) {
+      const nestedDir = path.join(extractDir, 'antigravity-context-viewer');
+      if (fs.existsSync(path.join(nestedDir, 'cli.js'))) {
+        extractedSourceDir = nestedDir;
+      }
+    }
+    const cliPath = path.join(extractedSourceDir, 'cli.js');
     if (!fs.existsSync(cliPath)) {
       return { ok: false, error: '解压包中缺少 cli.js 安装入口', htmlUrl: targetRelease.htmlUrl };
     }
 
     if (options.liveOnly === true) {
-      const staged = await stageLiveUpdate(extractDir, targetRelease.version, options);
+      const staged = await stageLiveUpdate(extractedSourceDir, targetRelease.version, options);
       cachedUpdateCheck = null;
       cachedUpdateCheckAt = 0;
       return {
@@ -12053,7 +12101,7 @@ async function applyUpdateAsync(options = {}) {
           !options.allowIntegrityOverride
         ) {
           if (options.allowLiveFallback === true) {
-            const staged = await stageLiveUpdate(extractDir, targetRelease.version, options);
+            const staged = await stageLiveUpdate(extractedSourceDir, targetRelease.version, options);
             cachedUpdateCheck = null;
             cachedUpdateCheckAt = 0;
             return {
@@ -12110,7 +12158,7 @@ async function applyUpdateAsync(options = {}) {
 
       try {
         child = spawner(runtimeInfo.runtime, subArgs, {
-          cwd: extractDir,
+          cwd: extractedSourceDir,
           env: { ...(runtimeInfo.env || {}), AG_EMIT_INSTALL_META: '1' },
           stdio: ['ignore', 'pipe', 'pipe'],
           windowsHide: true
@@ -12141,7 +12189,7 @@ async function applyUpdateAsync(options = {}) {
     cachedUpdateCheck = null;
     cachedUpdateCheckAt = 0;
 
-    const liveRuntimeDir = options.diskOnly === true ? null : syncLiveRuntimeBundle(extractDir, {
+    const liveRuntimeDir = options.diskOnly === true ? null : syncLiveRuntimeBundle(extractedSourceDir, {
       version: targetRelease.version,
       stateDir: options.stateDir
     });

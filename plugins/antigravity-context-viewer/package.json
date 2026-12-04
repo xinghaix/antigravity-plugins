@@ -209,5 +209,14 @@
       "url": "https://github.com/U1tr0n-Lee"
     }
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xinghaix/antigravity-plugins.git",
+    "directory": "plugins/antigravity-context-viewer"
+  },
+  "homepage": "https://github.com/xinghaix/antigravity-plugins/tree/main/plugins/antigravity-context-viewer",
+  "bugs": {
+    "url": "https://github.com/xinghaix/antigravity-plugins/issues"
+  }
 }

@@ -155,13 +155,13 @@ async function runIsolatedVerification() {
     'install.bat': '@echo off\r\necho mock installed\r\n'
   });
   const testZipSha = sha256(testZipBuf);
-  const testZipName = 'antigravity-context-viewer_0.8.3_windows_amd64.zip';
+  const testZipName = 'antigravity-context-viewer-v0.8.3.zip';
   const testChecksums = `${testZipSha}  ${testZipName}\n`;
 
   const localTestRelease = [
     {
-      tag_name: 'v0.8.3',
-      name: 'v0.8.3 (本地隔离测试版)',
+      tag_name: 'antigravity-context-viewer-v0.8.3',
+      name: 'antigravity-context-viewer-v0.8.3 (本地隔离测试版)',
       draft: false,
       prerelease: false,
       published_at: new Date().toISOString(),
@@ -169,11 +169,11 @@ async function runIsolatedVerification() {
       assets: [
         {
           name: testZipName,
-          browser_download_url: `https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.3/${testZipName}`
+          browser_download_url: `https://github.com/xinghaix/antigravity-plugins/releases/download/antigravity-context-viewer-v0.8.3/${testZipName}`
         },
         {
-          name: 'checksums.txt',
-          browser_download_url: 'https://github.com/elviscjn-cjn/antigravity-context-viewer/releases/download/v0.8.3/checksums.txt'
+          name: 'SHA256SUMS.txt',
+          browser_download_url: 'https://github.com/xinghaix/antigravity-plugins/releases/download/antigravity-context-viewer-v0.8.3/SHA256SUMS.txt'
         }
       ]
     }
@@ -182,7 +182,7 @@ async function runIsolatedVerification() {
   // 本地隔离更新流 mock
   const localSourceFetcher = async (urlStr, opts = {}) => {
     if (opts.streamTo) {
-      if (urlStr.endsWith('checksums.txt')) {
+      if (urlStr.endsWith('SHA256SUMS.txt') || urlStr.endsWith('checksums.txt')) {
         await writeStreamAsync(opts.streamTo, testChecksums);
       } else if (urlStr.endsWith('.zip')) {
         await writeStreamAsync(opts.streamTo, testZipBuf);

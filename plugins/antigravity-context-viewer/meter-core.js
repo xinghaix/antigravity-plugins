@@ -7132,16 +7132,25 @@
    * 解析严格 v0.x.x(-prerelease | -rev) 格式的语义化版本
    * 防御性要求：只接受 ^v?0\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$，任何 v2.x 或其他前缀均返回 null
    */
+  const PLUGIN_RELEASE_TAG_PREFIX = 'antigravity-context-viewer-';
+
   function parseSemver(tag) {
     if (!tag || typeof tag !== 'string') return null;
-    const m = tag.trim().match(/^v?0\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/);
+    let s = tag.trim();
+    const hasPluginPrefix = s.startsWith(PLUGIN_RELEASE_TAG_PREFIX);
+    if (hasPluginPrefix) {
+      s = s.slice(PLUGIN_RELEASE_TAG_PREFIX.length);
+    }
+    const m = hasPluginPrefix
+      ? s.match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/)
+      : s.match(/^v?(0)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/);
     if (!m) return null;
-    const parsed = { major: 0, minor: parseInt(m[1], 10), patch: parseInt(m[2], 10) };
-    if (m[3]) {
-      if (/^\d+$/.test(m[3])) {
-        parsed.rev = parseInt(m[3], 10);
+    const parsed = { major: parseInt(m[1], 10), minor: parseInt(m[2], 10), patch: parseInt(m[3], 10) };
+    if (m[4]) {
+      if (/^\d+$/.test(m[4])) {
+        parsed.rev = parseInt(m[4], 10);
       } else {
-        parsed.prerelease = m[3];
+        parsed.prerelease = m[4];
       }
     }
     return parsed;
@@ -7187,6 +7196,7 @@
     if (!a && !b) return 0;
     if (!a) return -1;
     if (!b) return 1;
+    if (a.major !== b.major) return a.major > b.major ? 1 : -1;
     if (a.minor !== b.minor) return a.minor > b.minor ? 1 : -1;
     if (a.patch !== b.patch) return a.patch > b.patch ? 1 : -1;
     if (a.prerelease || b.prerelease) {
@@ -7212,15 +7222,18 @@
     const valid = [];
     for (const rel of releasesList) {
       if (!rel || rel.draft) continue;
-      const parsed = parseSemver(rel.tag_name);
-      if (!parsed) continue; // 忽略非 v0.x 编号
+      const rawTag = String(rel.tag_name || '').trim();
+      const isPrefixedPluginTag = rawTag.startsWith(PLUGIN_RELEASE_TAG_PREFIX);
+      const parsed = parseSemver(rawTag);
+      if (!parsed) continue; // 忽略其他插件标签（如 mattpocock-skills-v* / mcp-manager-v*）及非 semver 标签
+      if (!isPrefixedPluginTag && parsed.major !== 0) continue; // 忽略 monorepo 整仓 v1.x+ 捆绑标签
       const isRelPrerelease = Boolean(rel.prerelease || parsed.prerelease);
       if (isRelPrerelease && !acceptPrerelease) continue;
       const verStr = parsed.prerelease
-        ? `0.${parsed.minor}.${parsed.patch}-${parsed.prerelease}`
+        ? `${parsed.major}.${parsed.minor}.${parsed.patch}-${parsed.prerelease}`
         : (parsed.rev > 0
-          ? `0.${parsed.minor}.${parsed.patch}-${parsed.rev}`
-          : `0.${parsed.minor}.${parsed.patch}`);
+          ? `${parsed.major}.${parsed.minor}.${parsed.patch}-${parsed.rev}`
+          : `${parsed.major}.${parsed.minor}.${parsed.patch}`);
       if (compareVersions(verStr, currentVersion) > 0) {
         valid.push({
           tagName: rel.tag_name,
@@ -7248,18 +7261,28 @@
     const targetArch = (a === 'x64' || a === 'amd64') ? 'amd64' : 'arm64';
 
     let checksumAsset = null;
-    let packageAsset = null;
+    let legacyChecksumAsset = null;
+    let versionedUniversalZip = null;
+    let plainUniversalZip = null;
+    let platformZip = null;
 
     for (const item of assets) {
       const name = item.name || '';
-      if (name === 'checksums.txt') {
+      if (name === 'SHA256SUMS.txt') {
         checksumAsset = item;
+      } else if (name === 'checksums.txt') {
+        legacyChecksumAsset = item;
+      } else if (/^antigravity-context-viewer-v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.zip$/i.test(name)) {
+        versionedUniversalZip = item;
+      } else if (name === 'antigravity-context-viewer.zip') {
+        plainUniversalZip = item;
       } else if (name.endsWith('.zip') && name.includes(`_${targetOs}_${targetArch}`)) {
-        packageAsset = item;
+        platformZip = item;
       }
     }
 
-    return { packageAsset, checksumAsset, targetOs, targetArch };
+    const packageAsset = versionedUniversalZip || plainUniversalZip || platformZip;
+    return { packageAsset, checksumAsset: checksumAsset || legacyChecksumAsset, targetOs, targetArch };
   }
 
   function normalizeModelLookupName(raw) {
@@ -9043,7 +9066,7 @@
       if (u.protocol !== 'https:') return false;
       if (u.hostname === 'github.com') {
         const pathname = u.pathname.replace(/\/+$/, '');
-        const repoPrefix = '/elviscjn-cjn/antigravity-context-viewer';
+        const repoPrefix = '/xinghaix/antigravity-plugins';
         return pathname === repoPrefix || pathname.startsWith(repoPrefix + '/');
       }
       if (u.hostname === 'linux.do') {
@@ -12686,6 +12709,7 @@
     getDailyModelCost,
     calculateIntervalCost,
     clearDailyCostCache,
+    PLUGIN_RELEASE_TAG_PREFIX,
     parseSemver,
     compareVersions,
     filterReleases,
