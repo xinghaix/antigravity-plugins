@@ -1490,3 +1490,73 @@ test('v0.9.3-7 输入栏精简/完整融合切换、顶栏额度窗口融合及�
     h.sandbox.__AGContextMeter.dispose();
   }
 });
+
+test('底栏悬停缩略卡自适应宽度与最大宽度上限，且速度卡完整展示首字延迟、本轮耗时与一致流速，额度卡展示人类可读池名', async () => {
+  const stylesSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'styles.css'), 'utf8');
+  assert.match(stylesSrc, /\.ag-mini-float-card\s*\{[\s\S]*?width:\s*max-content;[\s\S]*?min-width:\s*220px;[\s\S]*?max-width:\s*min\(380px,/);
+  assert.match(stylesSrc, /\.csb-mini-card-label\s*\{[\s\S]*?white-space:\s*nowrap;[\s\S]*?flex-shrink:\s*0;/);
+
+  const h = createRendererHarness({
+    ipcSettings: { ok: true, showComposerQuotaSummary: true }
+  });
+  try {
+    await h.flush();
+    await h.flush();
+    const api = h.sandbox.__AGContextMeter;
+    const nowTs = Date.now();
+    api.setSpeedRecordsForTest([], [
+      { callId: 'c1', tps: 7.4, streamingTps: 134, ttftSec: 10.0, durationSec: 18.4, outputTokens: 820, inputTokens: 20000, cacheReadTokens: 19200 }
+    ]);
+    api.setQuotaSnapshotForTest({
+      ok: true,
+      fetchedAtMs: nowTs,
+      snapshot: {
+        status: 'ok',
+        activePoolKey: 'shared_gemini_main',
+        pools: [
+          {
+            poolKey: 'shared_gemini_main',
+            title: 'Gemini Models',
+            percentText: '60%',
+            primaryBucket: { bucketId: 'b5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.60, percentText: '60%', resetTimeIso: new Date(nowTs + 2 * 3600_000).toISOString() },
+            buckets: [
+              { bucketId: 'b5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.60, percentText: '60%', resetTimeIso: new Date(nowTs + 2 * 3600_000).toISOString() },
+              { bucketId: 'b7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.81, percentText: '81%', resetTimeIso: new Date(nowTs + 5 * 86400_000).toISOString() }
+            ]
+          },
+          {
+            poolKey: 'shared_3p_pool',
+            title: 'Claude and GPT models',
+            percentText: '100%',
+            primaryBucket: { bucketId: 'c5h', windowKey: '5h', windowShort: '5h', remainingFraction: 1.0, percentText: '100%' },
+            buckets: [{ bucketId: 'c5h', windowKey: '5h', windowShort: '5h', remainingFraction: 1.0, percentText: '100%' }]
+          }
+        ]
+      }
+    }, nowTs);
+    api.setComposerBarItemsConfigForTest({ order: ['status', 'tokens', 'speed', 'context', 'quota'], hidden: [] }, { persist: false });
+
+    const btnSpeed = h.elements.get('csb-group-speed');
+    const cardSpeed = h.elements.get('csb-card-speed');
+    btnSpeed.getBoundingClientRect = () => ({ left: 500, top: 750, width: 80, height: 24, right: 580, bottom: 774 });
+    cardSpeed.offsetWidth = 312;
+    btnSpeed.trigger('mouseenter');
+    assert.equal(h.elements.get('csb-card-speed-val').textContent, '134 tok/s', '悬停速度卡流速必须与底栏 streamingTps 一致');
+    assert.notEqual(h.elements.get('csb-card-speed-ttft').textContent, '—', '首字延迟不得显示为 —');
+    assert.match(h.elements.get('csb-card-speed-ttft').textContent, /10(\.0)?s/);
+    assert.notEqual(h.elements.get('csb-card-speed-duration').textContent, '—', '本轮耗时不得显示为 —');
+    assert.match(h.elements.get('csb-card-speed-duration').textContent, /18\.4s/);
+    assert.equal(cardSpeed.style.maxWidth, '380px', '自适应缩略卡最大宽度上限应为 380px');
+    assert.equal(cardSpeed.style.left, '384px', '按真实 offsetWidth=312 居中定位 (540 - 156 = 384)');
+    btnSpeed.trigger('mouseleave');
+
+    const btnQuota = h.elements.get('csb-group-quota');
+    btnQuota.getBoundingClientRect = () => ({ left: 600, top: 750, width: 120, height: 24, right: 720, bottom: 774 });
+    btnQuota.trigger('mouseenter');
+    assert.ok(h.elements.get('csb-card-quota-others').textContent.includes('Claude and GPT models'), '其余模型池应优先展示人类可读 title 而非 shared_3p_pool');
+    assert.equal(h.elements.get('csb-card-quota-others').textContent.includes('shared_3p_pool'), false);
+    btnQuota.trigger('mouseleave');
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
+  }
+});

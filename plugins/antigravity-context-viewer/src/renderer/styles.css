@@ -11862,7 +11862,9 @@
       position: fixed;
       z-index: 2147483000;
       pointer-events: none;
-      width: 228px;
+      width: max-content;
+      min-width: 220px;
+      max-width: min(380px, calc(100vw - 16px));
       box-sizing: border-box;
       padding: 10px 12px;
       border-radius: 8px;
@@ -11893,21 +11895,25 @@
 
     .csb-mini-card-row {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      gap: 8px;
+      gap: 14px;
       margin-bottom: 4px;
     }
 
     .csb-mini-card-label {
       color: var(--ag-text-secondary, #94a3b8);
       font-size: 11px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .csb-mini-card-val {
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       color: var(--ag-text-primary, #f1f5f9);
+      text-align: right;
+      overflow-wrap: anywhere;
     }
 
     .csb-mini-card-hint {
@@ -11997,7 +12003,9 @@
     /* 正上方 5 行卡片 (暗黑磨砂悬浮层，由 JS getBoundingClientRect 精准居中并在视口夹紧) */
     .token-five-line-card {
       position: fixed;
-      width: 260px;
+      width: max-content;
+      min-width: 240px;
+      max-width: min(380px, calc(100vw - 16px));
       padding: 8px 12px;
       border-radius: 8px;
       background: rgba(18, 18, 22, 0.94);

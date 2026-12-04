@@ -12349,7 +12349,9 @@
       position: fixed;
       z-index: 2147483000;
       pointer-events: none;
-      width: 228px;
+      width: max-content;
+      min-width: 220px;
+      max-width: min(380px, calc(100vw - 16px));
       box-sizing: border-box;
       padding: 10px 12px;
       border-radius: 8px;
@@ -12380,21 +12382,25 @@
 
     .csb-mini-card-row {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      gap: 8px;
+      gap: 14px;
       margin-bottom: 4px;
     }
 
     .csb-mini-card-label {
       color: var(--ag-text-secondary, #94a3b8);
       font-size: 11px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .csb-mini-card-val {
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       color: var(--ag-text-primary, #f1f5f9);
+      text-align: right;
+      overflow-wrap: anywhere;
     }
 
     .csb-mini-card-hint {
@@ -12484,7 +12490,9 @@
     /* 正上方 5 行卡片 (暗黑磨砂悬浮层，由 JS getBoundingClientRect 精准居中并在视口夹紧) */
     .token-five-line-card {
       position: fixed;
-      width: 260px;
+      width: max-content;
+      min-width: 240px;
+      max-width: min(380px, calc(100vw - 16px));
       padding: 8px 12px;
       border-radius: 8px;
       background: rgba(18, 18, 22, 0.94);
@@ -29705,8 +29713,9 @@ try {
           position: absolute !important;
           bottom: calc(100% + 8px) !important;
           right: 0 !important;
-          min-width: 220px !important;
-          max-width: 280px !important;
+          width: max-content !important;
+          min-width: 232px !important;
+          max-width: min(380px, calc(100vw - 24px)) !important;
           padding: 10px 12px !important;
           border-radius: 8px !important;
           border: 1px solid var(--border, rgba(128, 128, 128, 0.2)) !important;
@@ -36129,48 +36138,7 @@ let activeCnyTimerId = null;
       stepsFromScan > 0 || maxCallStep > 0 || callsCount > 0 || state.sessionStats?.stepCount != null
     );
 
-    const latestSessionCall = Array.isArray(state.sessionCalls) && state.sessionCalls.length > 0
-      ? state.sessionCalls[state.sessionCalls.length - 1]
-      : null;
-    const maxSafeTps = Number.isFinite(Number(MAX_REASONABLE_TPS)) ? Number(MAX_REASONABLE_TPS) : 1500;
-    const rawSpeedCandidate = (state.liveSpeed?.isActivelyStreaming && Number.isFinite(Number(state.liveSpeed?.emaTps)) && Number(state.liveSpeed.emaTps) > 0)
-      ? state.liveSpeed.emaTps
-      : (
-        state.lastSpeedEval?.streamSpeed
-        ?? state.lastSpeedEval?.streamingTps
-        ?? state.latest?.speed?.streamingTps
-        ?? latestSessionCall?.streamingTps
-        ?? state.liveSpeed?.emaTps
-        ?? state.liveSpeed?.tps
-        ?? state.lastSpeedEval?.tps
-        ?? state.speedOverrideForTest?.streamSpeed
-        ?? state.speedOverrideForTest?.tps
-        ?? state.lastSpeedEval?.overallTps
-        ?? state.latest?.speed?.tps
-        ?? latestSessionCall?.tps
-        ?? null
-      );
-    // Issue #166：过滤短耗时异常高 tok/s 尖峰（< 0.45s 降级为端到端，> 1500 tok/s 置空）
-    const speedCandidate = (() => {
-      const sampleForGuard = state.latest?.speed || latestSessionCall || state.lastSpeedEval || null;
-      const streamingSecVal = Number(sampleForGuard?.streamingSec ?? state.lastSpeedEval?.streamingSec);
-      const isShortBurst = Number.isFinite(streamingSecVal) && streamingSecVal > 0 && streamingSecVal < 0.45;
-      if (typeof computeUnifiedDisplaySpeed === 'function' && (isShortBurst || (rawSpeedCandidate != null && Number(rawSpeedCandidate) > maxSafeTps))) {
-        const unified = computeUnifiedDisplaySpeed({
-          outputTokens: sampleForGuard?.outputTokens ?? sampleForGuard?.output ?? state.lastSpeedEval?.outputTokens,
-          ttftSec: sampleForGuard?.ttftSec ?? sampleForGuard?.ttft ?? state.lastSpeedEval?.ttftSec,
-          streamingSec: Number.isFinite(streamingSecVal) ? streamingSecVal : undefined,
-          durationSec: sampleForGuard?.durationSec ?? sampleForGuard?.duration ?? state.lastSpeedEval?.totalDurationSec,
-          streamingTps: rawSpeedCandidate,
-          tps: state.lastSpeedEval?.overallTps ?? state.latest?.speed?.tps ?? latestSessionCall?.tps
-        }, { lang: currentPanelLanguage, decimals: 0 });
-        return unified.valid ? unified.tps : null;
-      }
-      if (rawSpeedCandidate != null && Number.isFinite(Number(rawSpeedCandidate)) && Number(rawSpeedCandidate) > maxSafeTps) {
-        return null;
-      }
-      return rawSpeedCandidate;
-    })();
+    const speedCandidate = resolveComposerDisplaySpeed();
     const isPendingWait = Boolean(state.livePendingRequest && state.livePendingRequest.cascadeId === state.route);
     const isPendingQueued = Boolean(isPendingWait && state.livePendingRequest.stage === 'queued');
     const hasSpeedVal = speedCandidate !== null && speedCandidate !== undefined && Number.isFinite(Number(speedCandidate)) && Number(speedCandidate) >= 0;
@@ -37416,6 +37384,59 @@ let activeCnyTimerId = null;
     return bound;
   };
 
+  function resolveComposerDisplaySpeed() {
+    const latestSessionCall = Array.isArray(state.sessionCalls) && state.sessionCalls.length > 0
+      ? state.sessionCalls[state.sessionCalls.length - 1]
+      : null;
+    const maxSafeTps = Number.isFinite(Number(MAX_REASONABLE_TPS)) ? Number(MAX_REASONABLE_TPS) : 1500;
+    const rawSpeedCandidate = (state.liveSpeed?.isActivelyStreaming && Number.isFinite(Number(state.liveSpeed?.emaTps)) && Number(state.liveSpeed.emaTps) > 0)
+      ? state.liveSpeed.emaTps
+      : (
+        state.lastSpeedEval?.streamSpeed
+        ?? state.lastSpeedEval?.streamingTps
+        ?? state.latest?.speed?.streamingTps
+        ?? latestSessionCall?.streamingTps
+        ?? state.liveSpeed?.emaTps
+        ?? state.liveSpeed?.tps
+        ?? state.lastSpeedEval?.tps
+        ?? state.speedOverrideForTest?.streamSpeed
+        ?? state.speedOverrideForTest?.tps
+        ?? state.lastSpeedEval?.overallTps
+        ?? state.latest?.speed?.tps
+        ?? latestSessionCall?.tps
+        ?? null
+      );
+    // Issue #166：过滤短耗时异常高 tok/s 尖峰（< 0.45s 降级为端到端，> 1500 tok/s 置空）
+    const sampleForGuard = state.latest?.speed || latestSessionCall || state.lastSpeedEval || null;
+    const streamingSecVal = Number(sampleForGuard?.streamingSec ?? state.lastSpeedEval?.streamingSec);
+    const isShortBurst = Number.isFinite(streamingSecVal) && streamingSecVal > 0 && streamingSecVal < 0.45;
+    if (typeof computeUnifiedDisplaySpeed === 'function' && (isShortBurst || (rawSpeedCandidate != null && Number(rawSpeedCandidate) > maxSafeTps))) {
+      const unified = computeUnifiedDisplaySpeed({
+        outputTokens: sampleForGuard?.outputTokens ?? sampleForGuard?.output ?? state.lastSpeedEval?.outputTokens,
+        ttftSec: sampleForGuard?.ttftSec ?? sampleForGuard?.ttft ?? state.lastSpeedEval?.ttftSec,
+        streamingSec: Number.isFinite(streamingSecVal) ? streamingSecVal : undefined,
+        durationSec: sampleForGuard?.durationSec ?? sampleForGuard?.duration ?? state.lastSpeedEval?.totalDurationSec,
+        streamingTps: rawSpeedCandidate,
+        tps: state.lastSpeedEval?.overallTps ?? state.latest?.speed?.tps ?? latestSessionCall?.tps
+      }, { lang: currentPanelLanguage, decimals: 0 });
+      return unified.valid ? unified.tps : null;
+    }
+    if (rawSpeedCandidate != null && Number.isFinite(Number(rawSpeedCandidate)) && Number(rawSpeedCandidate) > maxSafeTps) {
+      return null;
+    }
+    return rawSpeedCandidate;
+  }
+
+  function formatCsbMiniDurationSec(sec, decimals = 1) {
+    if (sec === null || sec === undefined) return '—';
+    const num = Number(sec);
+    if (!Number.isFinite(num) || num < 0) return '—';
+    if (typeof formatHumanDuration === 'function') {
+      return formatHumanDuration(num, currentPanelLanguage);
+    }
+    return `${num.toFixed(decimals)}s`;
+  }
+
   const positionCsbMiniCard = (card, anchor) => {
     if (!card || !anchor || typeof anchor.getBoundingClientRect !== 'function') return;
     try {
@@ -37428,8 +37449,17 @@ let activeCnyTimerId = null;
       const available = resolveCsbAuxRightBound();
       let rightBound = available;
       // 辅助栏左侧空间放不下整张浮卡时，回退到视口右缘，靠顶层 z-index 保证不被盖住
-      if (rightBound - 8 < 120) rightBound = screenW - 8;
-      const cardW = Math.min(228, Math.max(0, rightBound - 16));
+      if (rightBound - 8 < 220) rightBound = screenW - 8;
+      const maxCap = Math.min(380, Math.max(120, rightBound - 16));
+      card.style.maxWidth = `${maxCap}px`;
+      card.hidden = false;
+      if (card.style) {
+        card.style.display = '';
+        card.style.pointerEvents = 'none';
+      }
+      // 自适应读取真实内容宽度（受 maxCap 上限约束），无布局环境下回退 228px 保障单测居中一致
+      const measuredW = Number(card.offsetWidth || 0);
+      const cardW = measuredW > 20 ? Math.min(maxCap, Math.ceil(measuredW)) : Math.min(228, maxCap);
       const idealX = anchorCenter - cardW / 2;
       const clampMin = 8;
       const clampMax = Math.max(clampMin, rightBound - cardW);
@@ -37439,16 +37469,10 @@ let activeCnyTimerId = null;
       card.style.left = `${Math.round(clampedX)}px`;
       card.style.bottom = `${Math.round(bottomY)}px`;
       card.style.right = 'auto';
-      card.style.maxWidth = `${cardW}px`;
       // 记录夹紧偏移供实机与单测核对中心偏差
       card.setAttribute?.('data-csb-clamped', Math.abs(clampedX - idealX) > 0.5 ? 'true' : 'false');
       card.setAttribute?.('data-csb-right-bound', String(Math.round(rightBound)));
-      card.hidden = false;
       card.classList?.add?.('is-active');
-      if (card.style) {
-        card.style.display = '';
-        card.style.pointerEvents = 'none';
-      }
     } catch { }
   };
 
@@ -37463,21 +37487,49 @@ let activeCnyTimerId = null;
       const speedValEl = el('csb-card-speed-val');
       const speedTtftEl = el('csb-card-speed-ttft');
       const speedDurationEl = el('csb-card-speed-duration');
-      const speedCandidate = state.lastSpeedEval?.tps
-        ?? state.lastSpeedEval?.streamingTps
-        ?? state.liveSpeed?.tps
-        ?? state.latest?.speed?.tps
-        ?? state.speedOverrideForTest?.tps
-        ?? null;
+      const latestSessionCall = Array.isArray(state.sessionCalls) && state.sessionCalls.length > 0
+        ? state.sessionCalls[state.sessionCalls.length - 1]
+        : null;
+      const speedCandidate = resolveComposerDisplaySpeed();
       const hasSpeedVal = speedCandidate !== null && speedCandidate !== undefined && Number.isFinite(Number(speedCandidate)) && Number(speedCandidate) >= 0;
       const remoteSpeedText = !hasSpeedVal && state.lastSpeedEval?.phase === 'remote_unavailable'
         ? (state.lastSpeedEval?.badge?.text || '远程对话')
         : '—';
       if (speedValEl) speedValEl.textContent = hasSpeedVal ? `${Number(speedCandidate).toFixed(0)} tok/s` : remoteSpeedText;
-      const ttftCandidate = state.lastSpeedEval?.ttftSec ?? state.liveSpeed?.ttftSec ?? state.latest?.speed?.ttftSec ?? null;
-      if (speedTtftEl) speedTtftEl.textContent = (ttftCandidate != null && Number.isFinite(Number(ttftCandidate))) ? `${Number(ttftCandidate).toFixed(2)}s` : '—';
-      const durationCandidate = state.lastSpeedEval?.durationSec ?? state.liveSpeed?.durationSec ?? state.latest?.speed?.durationSec ?? null;
-      if (speedDurationEl) speedDurationEl.textContent = (durationCandidate != null && Number.isFinite(Number(durationCandidate))) ? `${Number(durationCandidate).toFixed(1)}s` : '—';
+      const evalTtftText = (typeof state.lastSpeedEval?.ttftFormatted === 'string' && state.lastSpeedEval.ttftFormatted && state.lastSpeedEval.ttftFormatted !== '—')
+        ? state.lastSpeedEval.ttftFormatted
+        : null;
+      const ttftCandidate = state.lastSpeedEval?.ttftSec
+        ?? state.lastSpeedEval?.ttft
+        ?? state.liveSpeed?.ttftSec
+        ?? state.liveSpeed?.ttft
+        ?? state.latest?.speed?.ttftSec
+        ?? state.latest?.speed?.ttft
+        ?? state.scan?.turnTiming?.latestTtftSec
+        ?? latestSessionCall?.ttftSec
+        ?? null;
+      if (speedTtftEl) {
+        speedTtftEl.textContent = evalTtftText || formatCsbMiniDurationSec(ttftCandidate, 2);
+      }
+      const turnWallSec = Number(state.scan?.turnTiming?.wallDurationSec);
+      const hasTurnWall = Number.isFinite(turnWallSec) && turnWallSec > 0;
+      const evalDurText = (typeof state.lastSpeedEval?.durationFormatted === 'string' && state.lastSpeedEval.durationFormatted && state.lastSpeedEval.durationFormatted !== '—')
+        ? state.lastSpeedEval.durationFormatted
+        : null;
+      const durationCandidate = state.lastSpeedEval?.durationSec
+        ?? state.lastSpeedEval?.totalDurationSec
+        ?? state.lastSpeedEval?.duration
+        ?? state.liveSpeed?.durationSec
+        ?? state.liveSpeed?.duration
+        ?? state.latest?.speed?.durationSec
+        ?? state.latest?.speed?.duration
+        ?? latestSessionCall?.durationSec
+        ?? null;
+      if (speedDurationEl) {
+        speedDurationEl.textContent = hasTurnWall
+          ? formatCsbMiniDurationSec(turnWallSec, 1)
+          : (evalDurText || formatCsbMiniDurationSec(durationCandidate, 1));
+      }
       positionCsbMiniCard(card, anchor);
       anchor.setAttribute?.('aria-expanded', 'true');
     } else if (type === 'tokens') {
@@ -37547,7 +37599,7 @@ let activeCnyTimerId = null;
       if (qOthersEl) {
         const others = pools.filter(p => p && p !== mainPool);
         const summaries = others.slice(0, 3).map(p => {
-          const name = String(p.label || p.displayName || p.poolLabel || p.poolKey || '').trim();
+          const name = String(p.title || p.label || p.displayName || p.poolLabel || p.poolKey || '').trim();
           if (p.noPermission) return [name, t('quota.short.no_permission')].filter(Boolean).join(' ');
           const pair = pairFn ? pairFn(p.buckets || []) : { bucket5h: null, bucket7d: null };
           const bucket = pair.bucket7d || pair.bucket5h;
@@ -72328,7 +72380,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'ca0e9321fc1be5b4',
+    buildId: 'bad697d15d257b5b',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
