@@ -154,33 +154,6 @@
   </button>
 </div>
 
-<!-- 右侧辅助栏左缘宽窄拖拽条（仅 aux 且未回退时显示） -->
-<div id="dock-aux-resizer" class="dock-aux-resizer" role="separator" aria-orientation="vertical"
-  aria-label="拖拽调整右侧辅助面板宽度" data-i18n-aria="settings.dock.auxResizeAria" title="左右拖拽调整宽度"
-  data-i18n-title="settings.dock.auxResizeTitle" hidden></div>
-
-<!-- 右侧辅助栏停靠控制条：置于面板外部顶层以保证切至浏览器或收起时仍可随时切换/恢复 -->
-<div id="dock-aux-context-bar" class="dock-aux-context-bar" hidden>
-  <span id="dock-aux-session-label" class="dock-aux-session-label"
-    data-i18n="settings.dock.auxUnresolved">当前未解析会话</span>
-  <div id="dock-aux-tab-switch" class="ctx-segmented dock-aux-tab-switch" role="tablist" aria-label="右侧辅助视图">
-    <button id="btn-dock-aux-view-plugin" class="ctx-seg-btn active" type="button" role="tab" aria-selected="true"
-      data-aux-view="plugin" data-i18n="settings.dock.auxTabPlugin">插件</button>
-    <button id="btn-dock-aux-view-browser" class="ctx-seg-btn" type="button" role="tab" aria-selected="false"
-      data-aux-view="browser" data-i18n="settings.dock.auxTabBrowser">浏览器</button>
-  </div>
-  <div class="dock-aux-actions">
-    <button id="btn-dock-aux-collapse" class="dock-aux-btn" type="button" aria-expanded="true"
-      data-i18n="settings.dock.auxCollapse">收起</button>
-    <button id="btn-dock-aux-copy-url" class="dock-aux-btn" type="button"
-      data-i18n="settings.dock.auxCopyUrl">复制链接</button>
-    <button id="btn-dock-aux-external" class="dock-aux-btn" type="button"
-      data-i18n="settings.dock.auxExternal">外部浏览器</button>
-    <button id="btn-dock-aux-back" class="dock-aux-btn dock-aux-btn-back" type="button" title="退出右侧停靠，返回顶部工具栏"
-      data-i18n-title="settings.dock.auxBackTitle" data-i18n="settings.dock.auxBack">返回顶栏</button>
-  </div>
-</div>
-
 <!-- 弹出式面板 1: 会话上下文与速度监控 (#panel, 450px) -->
 <section id="panel" class="ag-panel" hidden aria-label="会话与上下文详情" data-i18n-aria="panel.ctx.aria">
   <div class="panel-header-bar">
@@ -222,8 +195,8 @@
       <button id="theme-toggle" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
         data-i18n-aria="header.theme.aria" title="当前：跟随IDE（点击切换：浅色 / 深色 / 自动）"
         data-i18n-title="header.theme.title">🌓</button>
-      <button id="btn-open-right-panel" class="panel-icon-btn" type="button" aria-label="在右侧打开当前会话"
-        data-i18n-aria="settings.dock.openRightAria" title="在右侧打开并定位当前会话"
+      <button id="btn-open-right-panel" class="panel-icon-btn" type="button" aria-label="在右侧原生辅助栏打开 Context Viewer"
+        data-i18n-aria="settings.dock.openRightAria" title="在右侧原生辅助栏标签打开 Context Viewer"
         data-i18n-title="settings.dock.openRightTitle">◫</button>
       <button id="btn-quick-settings" class="panel-icon-btn" type="button" aria-label="配置"
         data-i18n-aria="settings.quickSettings" title="配置与首选项" data-i18n-title="settings.quickSettings">⚙️</button>

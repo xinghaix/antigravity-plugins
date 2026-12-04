@@ -6548,11 +6548,15 @@ test('v0.8.9 UI 精简 4 项实装: 标题栏/卡片瘦身、ELV-94 五态停靠
     assert.equal(h.elements.get('panel').hidden, false);
     assert.equal(h.elements.get('pane-ctx-settings').hidden, false);
 
-    // 3. 停靠位置支持四种形态: 常态 flow、缩略 compact、右侧辅助面板 aux、独立页面 page，hide 安全兼容为 flow
+    // 3. 停靠位置支持形态: 常态 flow、缩略 compact、原生右侧辅助栏 aux、独立页面 page，hide 安全兼容为 flow
     mockQueryMode = 'none';
     api.setDockPosition('aux');
     assert.equal(api.getDockPosition().dockPosition, 'aux');
-    assert.equal(api.getDockPosition().fallbackReason, 'aux', '无辅助栏容器时平滑回退并记录 fallbackReason');
+    assert.equal(api.getDockPosition().actualDock, 'flow', 'aux 改由原生 Aux 标签页承载，顶栏宿主保持 flow 不劫持侧栏 DOM');
+
+    api.setDockPosition('page');
+    assert.equal(api.getDockPosition().dockPosition, 'page');
+    assert.equal(api.getDockPosition().fallbackReason, 'page', '无独立页容器时平滑回退并记录 fallbackReason');
 
     mockQueryMode = 'compact';
     api.setDockPosition('compact');
@@ -8303,7 +8307,7 @@ test('Step 6: aux/page 停靠 data-panel-docked、返回聊天仅 page 显示、
     const panel = h.elements.get('panel');
     const backBtn = h.elements.get('btn-dock-page-back');
     h.sandbox.__AGContextMeter.setDockPosition('aux');
-    assert.equal(panel.getAttribute('data-panel-docked'), 'true');
+    assert.equal(panel.getAttribute('data-panel-docked'), null, 'aux 改走原生 Sidecar Aux 标签页，不再将主窗口 #panel 强行停靠到侧栏');
     assert.equal(backBtn.hidden, true, 'aux 模式不显示返回聊天按钮');
 
     h.sandbox.__AGContextMeter.setDockPosition('page');
@@ -8816,73 +8820,73 @@ test('ELV-94 2.34.0 右侧辅助栏 [data-side-panel-open="true"] 识别、展�
     }),
     saveSettings: async () => ({ ok: true })
   };
+  let activeTabId = 'newTab__empty';
+  let extMenuOpen = false;
+  const postedSidecarMsgs = [];
+  const sidePanelEl = {
+    getAttribute: k => (k === 'data-side-panel-open' ? (auxExpanded ? 'true' : 'false') : null)
+  };
+  const sidePanelFocusScope = {
+    style: { width: '912px', minWidth: '280px', flexBasis: '912px' }
+  };
+  const stripEl = {
+    getAttribute: k => (k === 'data-active-tab-id' ? activeTabId : null),
+    querySelectorAll: () => []
+  };
+  const extCardBtn = {
+    click() { extMenuOpen = true; },
+    dispatchEvent() { }
+  };
+  const pluginItemBtn = {
+    click() { activeTabId = 'sidecar__antigravity-context-viewer/live-loader__/'; extMenuOpen = false; },
+    dispatchEvent() { }
+  };
+  const sidecarFrame = {
+    src: 'plugin://antigravity-context-viewer--live-loader-60722/?token=abc',
+    contentWindow: { postMessage(msg) { postedSidecarMsgs.push(msg); } }
+  };
   h.sandbox.document.querySelector = (sel) => {
-    if (sel && sel.includes('toggle-aux-sidebar')) return toggleBtn;
-    if (auxExpanded && sel && (sel.includes('data-side-panel-open="true"') || sel.includes('data-aux-pane-open="true"'))) {
-      return sidePanelScopeEl;
+    if (!sel) return null;
+    if (sel.includes('toggle-aux-sidebar')) return toggleBtn;
+    if (sel === '[data-side-panel-open]') return sidePanelEl;
+    if (sel === '[data-side-panel-open="true"]') return auxExpanded ? sidePanelEl : null;
+    if (sel === '[data-side-panel-strip]') return auxExpanded ? stripEl : null;
+    if (sel === '[data-testid="new-tab-card-extensions"]') return (auxExpanded && activeTabId === 'newTab__empty') ? extCardBtn : null;
+    if (sel.includes('plugins-submenu-item') && sel.includes('antigravity-context-viewer/live-loader')) return extMenuOpen ? pluginItemBtn : null;
+    if (sel.includes('data-sidecar-id="antigravity-context-viewer/live-loader"][data-visible="true"]')) {
+      return (auxExpanded && activeTabId === 'sidecar__antigravity-context-viewer/live-loader__/') ? {} : null;
     }
     return null;
   };
   h.sandbox.document.querySelectorAll = (sel) => {
-    if (sel && sel.includes('data-tab-id')) return curTabs;
-    if (auxExpanded && sel && sel.includes('data-side-panel-focus-scope="true"')) return [sidePanelScopeEl];
+    if (!sel) return [];
+    if (sel.includes('data-side-panel-focus-scope')) return [sidePanelFocusScope];
+    if (sel.includes('sidecar-iframe')) return [sidecarFrame];
+    if (sel.includes('data-tab-id')) return curTabs;
     return [];
   };
 
   try {
     const api = h.sandbox.__AGContextMeter;
-    // 1. 初始折叠态点击右侧入口 -> 仅点击一次 toggle 展开、挂载到 sidePanelScopeEl、停靠 aux 且显示当前会话短 ID
+    // 1. 初始折叠态点击右侧入口 -> 展开原生侧边栏、点选原生插件菜单打开 Context Viewer 标签、同步会话与视图并清理历史写死的 912px 宽度
     const res1 = await api.openDashboardInRightPanelForTest();
     assert.equal(toggleClicks, 1);
     assert.equal(auxExpanded, true);
-    assert.equal(res1.mode, 'aux_dock');
-    const st1 = api.getAuxDockStateForTest();
-    assert.equal(st1.actualDock, 'aux');
-    assert.equal(st1.auxBarHidden, false);
-    assert.match(st1.auxSessionLabel, /aaaaaaaa/);
+    assert.equal(res1.mode, 'native_aux_tab');
+    assert.equal(res1.openedNative, true);
+    assert.equal(activeTabId, 'sidecar__antigravity-context-viewer/live-loader__/');
+    assert.equal(sidePanelFocusScope.style.width, '', '必须清除旧版写死在宿主 Aux 容器上的 inline width，避免右侧大片空白');
+    assert.equal(sidePanelFocusScope.style.flexBasis, '');
+    assert.equal(h.elements.get('panel').hidden, true, '打开原生 Aux 标签后应关闭顶栏浮动弹框');
+    assert.ok(postedSidecarMsgs.some(m => m.type === 'ag-sidecar-sync-view' && m.conversationId === 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'));
 
-    // 2. 已展开态再次点击右侧入口 -> 绝不误点 toggle 折叠，仍停靠于 aux
-    await api.openDashboardInRightPanelForTest();
-    assert.equal(toggleClicks, 1, '右侧栏已展开时不得再次点击 toggle-aux-sidebar 将其关闭');
-    assert.equal(auxExpanded, true);
-
-    // 3. 同项目内切会话 A -> B 与分屏焦点切换 -> Side Chat：右侧面板保持展开不关，并跟随新会话 ID
+    // 2. 已展开且 Context Viewer 标签已激活时再次点击 -> 绝不误点 toggle 折叠，仅同步当前会话
     h.sandbox.location.pathname = '/c/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     h.tick();
-    let st2 = api.getAuxDockStateForTest();
-    assert.equal(st2.panelHidden, false, 'aux 模式下切换会话应保持右侧面板展开跟随');
-    assert.match(st2.auxSessionLabel, /bbbbbbbb/);
-
-    h.sandbox.location.pathname = '/c/11111111-1111-4111-8111-111111111111+22222222-2222-4222-8222-222222222222';
-    h.sandbox.location.search = '?focused=22222222-2222-4222-8222-222222222222';
-    h.tick();
-    st2 = api.getAuxDockStateForTest();
-    assert.match(st2.auxSessionLabel, /22222222/);
-
-    curTabs = [{
-      getAttribute: k => (k === 'data-tab-id' ? 'side_question__33333333-3333-4333-8333-333333333333' : (k === 'aria-selected' ? 'true' : null)),
-      className: 'bg-secondary',
-      textContent: 'Side Question'
-    }];
-    h.tick();
-    api.selectConversationScopeForTest('33333333-3333-4333-8333-333333333333');
-    st2 = api.getAuxDockStateForTest();
-    assert.match(st2.auxSessionLabel, /Side Chat.*33333333/);
-
-    // 4. aux 停靠态下触发 host 外部点击不关闭已停靠面板；退回 flow 后再外部点击应关闭
-    h.sandbox.document.dispatchEvent({ type: 'click', composedPath: () => [{ id: 'left-chat-pane' }] });
-    assert.equal(h.elements.get('panel').hidden, false, 'aux 停靠态点击外部主聊天区不得误关已停靠面板');
-
-    // 5. 点击“返回顶栏”按钮退出 aux 停靠，之后外部点击应正常收起浮动面板
-    h.elements.get('btn-dock-aux-back').click();
-    const stBack = api.getAuxDockStateForTest();
-    assert.equal(stBack.dockPosition, 'flow');
-    assert.equal(stBack.auxBarHidden, true);
-
-    h.elements.get('badge').click();
-    assert.equal(h.elements.get('panel').hidden, false);
-    h.sandbox.document.dispatchEvent({ type: 'click', composedPath: () => [{ id: 'left-chat-pane' }] });
-    assert.equal(h.elements.get('panel').hidden, true, '退出 aux 回到 flow 浮动态后点击外部应正常收起面板');
+    const res2 = await api.openDashboardInRightPanelForTest();
+    assert.equal(toggleClicks, 1, '右侧栏已展开时不得再次点击 toggle-aux-sidebar 将其关闭');
+    assert.equal(res2.mode, 'native_aux_tab');
+    assert.ok(postedSidecarMsgs.some(m => m.type === 'ag-sidecar-sync-view' && m.conversationId === 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'));
   } finally {
     h.sandbox.__AGContextMeter.dispose();
   }
@@ -9007,16 +9011,16 @@ test('v0.9.0-beta.1 顶栏圆形入口悬停面板切换、不关闭右栏/重�
   const panelZ = Number((cssRaw.match(/\.ag-panel\s*\{[^}]*z-index\s*:\s*(\d+)/) || [])[1] || 0);
   assert.ok(overflowZ > panelZ && overflowZ >= 2147483645, `浮动面板开启时悬停菜单 z-index (${overflowZ}) 必须严格高于 .ag-panel (${panelZ})`);
 
-  const auxBox = { children: [], appendChild(n) { n.parentElement = this; this.children.push(n); } };
+  const pageBox = { children: [], appendChild(n) { n.parentElement = this; this.children.push(n); } };
   const h = harness(session(), {
     location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', search: '' }
   });
-  h.sandbox.document.querySelector = sel => (sel && sel.includes('data-aux-pane-focus-scope') ? auxBox : null);
+  h.sandbox.document.querySelector = sel => (sel && sel.includes('workbench.parts.editor') ? pageBox : null);
   try {
     const api = h.sandbox.__AGContextMeter;
-    api.setDockPosition('aux');
+    api.setDockPosition('page');
     api.showQuotaPanelForTest(true);
-    assert.equal(api.getAuxDockStateForTest().actualDock, 'aux');
+    assert.equal(api.getAuxDockStateForTest().actualDock, 'page');
     assert.equal(h.elements.get('panel-quota').hidden, false);
 
     // 悬停额度圆形图标 -> 展开选择器并标出 quota 为当前激活项；移入菜单取消关闭
@@ -9029,11 +9033,11 @@ test('v0.9.0-beta.1 顶栏圆形入口悬停面板切换、不关闭右栏/重�
     om.trigger('mouseenter');
     assert.equal(om.hidden, false, '鼠标跨越间隙进入选择器时必须保持展开');
 
-    // 在选择器中切到上下文详情 -> 直接原地替换且保留 aux 停靠与当前会话
+    // 在选择器中切到上下文详情 -> 直接原地替换且保留 page 停靠与当前会话
     h.elements.get('overflow-context-detail-btn').click();
     assert.equal(h.elements.get('panel-quota').hidden, true);
     assert.equal(h.elements.get('panel').hidden, false);
-    assert.equal(api.getAuxDockStateForTest().actualDock, 'aux');
+    assert.equal(api.getAuxDockStateForTest().actualDock, 'page');
     assert.equal(api.getConversationScopeStateForTest().activeRoute, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     assert.equal(api.getPanelPickerStateForTest().currentTarget, 'context_detail');
 
@@ -9043,7 +9047,7 @@ test('v0.9.0-beta.1 顶栏圆形入口悬停面板切换、不关闭右栏/重�
     h.elements.get('overflow-requests-btn').click();
     assert.equal(h.elements.get('panel-tokens').hidden, false);
     assert.equal(h.elements.get('requests-live-view').style.display, 'flex');
-    assert.equal(api.getAuxDockStateForTest().actualDock, 'aux');
+    assert.equal(api.getAuxDockStateForTest().actualDock, 'page');
 
     // 误点已选项 -> 面板继续保持展开；按 Esc 时若选择器打开则仅关闭选择器并保留面板（即使焦点回到触发按钮）
     const bOverflow = h.elements.get('badge-overflow');
@@ -9254,7 +9258,7 @@ test('PR #79: 右侧分屏防抢焦点、可编辑控件保留聚焦、点空白
     },
     querySelectorAll() { return []; },
     querySelector(sel) {
-      if (sel && sel.includes('data-aux-pane-focus-scope')) return auxBox;
+      if (sel && (sel.includes('data-aux-pane-focus-scope') || sel.includes('workbench.parts.editor'))) return auxBox;
       return null;
     },
     addEventListener(type, fn) {
@@ -9359,12 +9363,12 @@ test('PR #79: 右侧分屏防抢焦点、可编辑控件保留聚焦、点空白
 
     activeElement = rightEditor;
     shadowActive = null;
-    api.setDockPosition('aux');
+    api.setDockPosition('page');
     const panelTokens = shadowObj.getElementById('panel-tokens');
     panelTokens.hidden = false;
     docMock.dispatchEvent({ type: 'click', target: rightEditor, composedPath: () => [rightEditor] });
-    assert.equal(hostNode.getAttribute('data-dock'), 'aux');
-    assert.equal(panelTokens.hidden, false, 'aux 常驻停靠态点击宿主空白不应关闭主面板');
+    assert.equal(hostNode.getAttribute('data-dock'), 'page');
+    assert.equal(panelTokens.hidden, false, 'page 常驻停靠态点击宿主空白不应关闭主面板');
   } finally {
     api.dispose();
   }
@@ -9618,10 +9622,8 @@ test('v0.9.0-beta.1: Customizations/插件市场/详情子页(含搜索框)全�
     await new Promise(r => setImmediate(r));
     flushScheduledTimers();
     const api = sandbox.__AGContextMeter;
-    api.setDockPosition('aux');
     elements.get('badge').click();
     assert.equal(elements.get('panel').hidden, false);
-    assert.equal(elements.get('dock-aux-context-bar').hidden, false);
 
     // 切入 Customizations 页面（含搜索框）-> 自动全面避让且阻止一切弹窗/菜单打开
     mode = 'customizations';
@@ -9630,7 +9632,6 @@ test('v0.9.0-beta.1: Customizations/插件市场/详情子页(含搜索框)全�
 
     assert.equal(host.getAttribute('data-marketplace-active'), 'true');
     assert.equal(elements.get('panel').hidden, true);
-    assert.equal(elements.get('dock-aux-context-bar').hidden, true);
     elements.get('badge-overflow').click();
     assert.equal(elements.get('overflow-menu').hidden, true, '自定义扩展页点击溢出口禁止弹出 picker 菜单');
     elements.get('badge').trigger('mouseenter');
@@ -9708,8 +9709,8 @@ test('v0.9.0-beta.1: 正常状态隐藏空蓝框(#ctx-ov-pinned-banner / #dock-f
     assert.equal(pinnedBanner.hidden, true);
     assert.equal(pinnedBanner.textContent, '');
 
-    // 3. 配置页反馈条：进入不存在 aux 容器的回退态或打开反馈时正常显示，恢复后清空并隐藏
-    api.setDockPosition('aux', { persist: false });
+    // 3. 配置页反馈条：进入不存在 page 容器的回退态或打开反馈时正常显示，恢复后清空并隐藏
+    api.setDockPosition('page', { persist: false });
     assert.equal(dockFallbackNote.hidden, false);
     assert.ok(dockFallbackNote.textContent.trim().length > 0);
     api.setDockPosition('flow', { persist: false });
@@ -10655,95 +10656,46 @@ test('Phase 2C (PR #102 & Issue #106): 无独立菜单栏/macOS隐藏标题栏�
   }
 });
 
-test('Phase 4A (图 3): 右侧辅助分栏插件/浏览器共存切换(浏览器在最右)、保留滚动与网页状态、左缘宽窄拖拽与收起展开及设置持久化', async () => {
+test('v0.9.3-7 原生 Aux Sidecar 标签页替代旧 DOM 劫持停靠 + 全宽自适应与历史内联宽度自动清理', async () => {
   const tpl = fs.readFileSync(path.join(__dirname, 'src/renderer/template.html'), 'utf8');
-  const auxBarPos = tpl.indexOf('id="dock-aux-context-bar"');
-  const panelPos = tpl.indexOf('id="panel"');
-  assert.ok(auxBarPos > 0 && panelPos > auxBarPos, '#dock-aux-context-bar 必须位于 #panel 外部，切换浏览器或收起后仍保留入口');
-  const tabPlugPos = tpl.indexOf('id="btn-dock-aux-view-plugin"');
-  const tabBrwPos = tpl.indexOf('id="btn-dock-aux-view-browser"');
-  assert.ok(tabPlugPos > 0 && tabBrwPos > tabPlugPos, '辅助栏标签切换中 浏览器 按钮必须位于最右侧');
+  const css = fs.readFileSync(path.join(__dirname, 'src/renderer/styles.css'), 'utf8');
+  const sidecarCss = fs.readFileSync(path.join(__dirname, 'sidecars/live-loader/styles.css'), 'utf8');
+  const sidecarApp = fs.readFileSync(path.join(__dirname, 'sidecars/live-loader/app.js'), 'utf8');
 
-  const h = harness();
+  // 1. 旧版 DOM 劫持停靠条 (#dock-aux-context-bar) 与左缘硬改宽拖拽条 (#dock-aux-resizer) 已彻底移除
+  assert.equal(tpl.includes('id="dock-aux-context-bar"'), false, '#dock-aux-context-bar 必须移除，改用宿主原生 Aux 标签页');
+  assert.equal(tpl.includes('id="dock-aux-resizer"'), false, '#dock-aux-resizer 必须移除，交由宿主原生分栏拖拽控制宽度');
+  assert.doesNotMatch(css, /\.dock-aux-context-bar\s*\{/);
+  assert.doesNotMatch(css, /\.dock-aux-resizer\s*\{/);
+  assert.match(css, /:host\(\[data-dock="sidecar"\]\)\s+#btn-open-right-panel/);
+
+  // 2. Sidecar 原生 Aux 标签页全宽自适应（无最大宽度写死空白）+ ResizeObserver + 跨窗视图同步
+  assert.match(sidecarCss, /\.app-shell\s*\{[\s\S]*width:\s*100%;[\s\S]*max-width:\s*none;/);
+  assert.match(sidecarCss, /\.ag-sidecar-aux-host\s*\{[\s\S]*width:\s*100%;[\s\S]*max-width:\s*none;/);
+  assert.ok(sidecarApp.includes('ResizeObserver'), 'Sidecar 需监听容器尺寸变化实时触发 relayoutForSidecar');
+  assert.ok(sidecarApp.includes("msg.type === 'ag-sidecar-sync-view'"), 'Sidecar 需支持接收主窗口同步目标分页与会话');
+
+  // 3. 清理历史遗留的宿主 Aux 容器写死宽度与隐藏兄弟节点（打开原生 Aux 标签或退出停靠时均自动清扫）
+  const staleScope = { style: { width: '912px', minWidth: '280px', flexBasis: '912px' } };
+  const staleHidden = {
+    style: { display: 'none' },
+    attrs: new Map([['data-ag-aux-host-hidden', 'true'], ['data-ag-aux-orig-display', 'flex']]),
+    getAttribute(k) { return this.attrs.get(k) ?? null; },
+    removeAttribute(k) { this.attrs.delete(k); }
+  };
+  const h = harness(session());
+  h.sandbox.document.querySelectorAll = (sel) => {
+    if (sel && sel.includes('data-side-panel-focus-scope')) return [staleScope];
+    if (sel && sel.includes('data-ag-aux-host-hidden')) {
+      return staleHidden.getAttribute('data-ag-aux-host-hidden') === 'true' ? [staleHidden] : [];
+    }
+    return [];
+  };
   try {
-    if (!h.sandbox.document.head) h.sandbox.document.head = h.sandbox.document.createElement();
-    const api = h.sandbox.__AGContextMeter;
-
-    // 构造模拟宿主右侧辅助栏与 webview 浏览器节点
-    const hostSidebar = h.sandbox.document.createElement('div');
-    hostSidebar.setAttribute('data-aux-pane-focus-scope', 'true');
-    hostSidebar.getBoundingClientRect = () => ({ left: 800, top: 0, width: 420, height: 800, right: 1220, bottom: 800 });
-    const hostWebviewContainer = h.sandbox.document.createElement('div');
-    hostWebviewContainer.id = 'mock-host-browser-pane';
-    const webview = h.sandbox.document.createElement('webview');
-    webview.style.pointerEvents = 'auto';
-    hostSidebar.appendChild(hostWebviewContainer);
-    h.sandbox.document.body = h.sandbox.document.createElement('body');
-    h.sandbox.document.body.appendChild(hostSidebar);
-
-    const winListeners = new Map();
-    h.sandbox.window.addEventListener = (type, fn) => {
-      if (!winListeners.has(type)) winListeners.set(type, new Set());
-      winListeners.get(type).add(fn);
-    };
-    h.sandbox.window.removeEventListener = (type, fn) => {
-      winListeners.get(type)?.delete(fn);
-    };
-    h.sandbox.window.trigger = (type, ev = {}) => {
-      for (const fn of (winListeners.get(type) || [])) fn(ev);
-    };
-
-    const prevQueryAll = h.sandbox.document.querySelectorAll;
-    const prevQuery = h.sandbox.document.querySelector;
-    h.sandbox.document.querySelector = sel => (sel.includes('aux-pane-focus-scope') ? hostSidebar : prevQuery(sel));
-    h.sandbox.document.querySelectorAll = sel => {
-      if (sel.includes('webview')) return [webview];
-      return prevQueryAll ? prevQueryAll(sel) : [];
-    };
-
-    api.setDockPosition('aux', { persist: false });
-    let st = api.getAuxDockStateForTest();
-    assert.equal(st.auxBarHidden, false);
-    assert.equal(st.auxResizerHidden, false);
-    assert.equal(st.auxViewTab, 'plugin');
-    assert.equal(hostWebviewContainer.style.display, 'none', '插件态时宿主兄弟容器仅隐藏而不销毁 DOM');
-
-    // 记录面板滚动位置 -> 切至浏览器保留浏览器容器与面板滚动位置 -> 切回插件还原滚动位置
-    h.elements.get('panel').scrollTop = 240;
-    h.elements.get('btn-dock-aux-view-browser').click();
-    st = api.getAuxDockStateForTest();
-    assert.equal(st.auxViewTab, 'browser');
-    assert.equal(h.host.getAttribute('data-aux-view'), 'browser');
-    assert.equal(hostWebviewContainer.style.display, '', '切换浏览器后宿主原生浏览器内容立即可见且未被卸载');
-    assert.equal(st.auxBarHidden, false, '浏览器态仍保留辅助切换栏以便一键切回插件');
-
-    h.elements.get('btn-dock-aux-view-plugin').click();
-    st = api.getAuxDockStateForTest();
-    assert.equal(st.auxViewTab, 'plugin');
-    assert.equal(h.elements.get('panel').scrollTop, 240, '切回插件必须无损恢复先前滚动位置');
-    assert.equal(hostWebviewContainer.style.display, 'none');
-
-    // 收起 / 展开测试
-    h.elements.get('btn-dock-aux-collapse').click();
-    assert.equal(api.getAuxDockStateForTest().auxCollapsed, true);
-    assert.equal(h.host.getAttribute('data-aux-collapsed'), 'true');
-    h.elements.get('btn-dock-aux-collapse').click();
-    assert.equal(api.getAuxDockStateForTest().auxCollapsed, false);
-
-    // 拖拽左缘 resizer 期间禁用 webview pointer-events，结束后必还原并钳位宽度
-    const resizer = h.elements.get('dock-aux-resizer');
-    resizer.trigger('pointerdown', { pointerId: 1, button: 0, isPrimary: true, clientX: 900, preventDefault() { } });
-    assert.equal(webview.style.pointerEvents, 'none', '拖拽分栏宽窄期间必须禁用 webview pointer-events');
-    h.sandbox.window.trigger('pointermove', { clientX: 820 });
-    h.sandbox.window.trigger('pointerup', { clientX: 820 });
-    assert.equal(webview.style.pointerEvents, 'auto', '拖拽结束后必须恢复 webview pointer-events');
-    st = api.getAuxDockStateForTest();
-    assert.ok(st.auxWidthPx >= 280 && st.auxWidthPx <= 920);
-    assert.equal(hostSidebar.style.width, `${st.auxWidthPx}px`);
-
-    // 退出 aux 模式后必须清理隐藏标记恢复宿主浏览器显示
-    h.elements.get('btn-dock-aux-back').click();
-    assert.equal(hostWebviewContainer.style.display, '');
+    h.sandbox.__AGContextMeter.setDockPosition('flow', { persist: false });
+    assert.equal(staleScope.style.width, '', '必须清空旧版写死在宿主 Aux 焦点容器上的 width');
+    assert.equal(staleScope.style.flexBasis, '', '必须清空旧版写死的 flexBasis');
+    assert.equal(staleHidden.style.display, 'flex', '必须恢复旧版隐藏的宿主侧栏兄弟元素');
   } finally {
     h.sandbox.__AGContextMeter.dispose();
   }

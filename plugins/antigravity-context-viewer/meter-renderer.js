@@ -90,6 +90,23 @@
   try {
     document.documentElement?.removeAttribute?.('data-om-fullpage-active');
     if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('[data-side-panel-focus-scope="true"], [data-aux-pane-focus-scope="true"]').forEach(scopeEl => {
+        try {
+          if (scopeEl?.style) {
+            scopeEl.style.width = '';
+            scopeEl.style.minWidth = '';
+            scopeEl.style.flexBasis = '';
+          }
+        } catch { }
+      });
+      document.querySelectorAll('[data-ag-aux-host-hidden="true"]').forEach(hiddenEl => {
+        try {
+          const orig = hiddenEl.getAttribute?.('data-ag-aux-orig-display');
+          if (hiddenEl.style) hiddenEl.style.display = orig || '';
+          hiddenEl.removeAttribute?.('data-ag-aux-orig-display');
+          hiddenEl.removeAttribute?.('data-ag-aux-host-hidden');
+        } catch { }
+      });
       document.querySelectorAll(
         '#composer-status-bar, #ag-sidebar-insights-btn, #ag-sidebar-account-host, #ag-classic-topbar-strip-host, #ag-session-status-pill-host, #ag-om-session-tabs-host, #ag-om-main-capsule-host, #ag-aux-native-tab-wrap, #ag-account-switch-overlay-host, #ag-composer-glow-layer, #ag-context-insights-page, #ag-profile-home-page, [data-om-main-capsule-host], [data-om-session-tabs], #ag-cm-host-settings-compact-nav, #ag-cm-host-settings-accounts-nav, #ag-cm-host-settings-glow-nav, #ag-cm-host-compact-progress-page, #ag-cm-host-accounts-page, #ag-cm-host-composer-glow-page, [data-ag-hs-compact-nav-wrapper], [data-ag-hs-accounts-nav-wrapper], [data-ag-hs-glow-nav-wrapper]'
       ).forEach(stale => {
@@ -671,7 +688,6 @@
     :host([data-marketplace-active="true"]) #overflow-menu,
     :host([data-marketplace-active="true"]) #context-tooltip,
     :host([data-marketplace-active="true"]) #token-five-line-card,
-    :host([data-marketplace-active="true"]) #dock-aux-context-bar,
     :host([data-marketplace-active="true"]) #update-popover,
     :host([data-marketplace-active="true"]) #popover {
       display: none !important;
@@ -679,49 +695,11 @@
       pointer-events: none !important;
     }
 
-    :host([data-dock="aux"][data-marketplace-active="true"]),
     :host([data-dock="page"][data-marketplace-active="true"]) {
       display: none !important;
       pointer-events: none !important;
     }
 
-    :host([data-dock="aux"]) {
-      position: relative !important;
-      background: var(--ag-bg-panel);
-      border-bottom: 1px solid var(--ag-border-subtle);
-    }
-
-    :host([data-dock="aux"][data-aux-view="browser"]) .ag-panel[data-panel-docked="true"],
-    :host([data-dock="aux"][data-aux-collapsed="true"]) .ag-panel[data-panel-docked="true"] {
-      display: none !important;
-    }
-
-    .dock-aux-resizer {
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 6px;
-      cursor: ew-resize;
-      z-index: 60;
-      background: transparent;
-      transition: background-color 140ms ease;
-    }
-
-    .dock-aux-resizer:hover,
-    .dock-aux-resizer.is-resizing {
-      background: color-mix(in srgb, var(--ag-accent, #6366f1) 48%, transparent);
-    }
-
-    .dock-aux-resizer[hidden] {
-      display: none !important;
-    }
-
-    .dock-aux-tab-switch {
-      flex-shrink: 0;
-    }
-
-    :host([data-dock="aux"]) .ag-panel[data-panel-docked="true"],
     :host([data-dock="page"]) .ag-panel[data-panel-docked="true"] {
       position: static !important;
       top: auto !important;
@@ -12799,64 +12777,6 @@
       padding: 0 3px;
     }
 
-    /* ELV-94 右侧辅助栏跟随控制条与交互备选操作栏 */
-    .dock-aux-context-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      padding: 5px 8px;
-      margin-bottom: 6px;
-      border-radius: 8px;
-      background: var(--ag-bg-subcard, rgba(255, 255, 255, 0.04));
-      border: 1px solid var(--ag-border-subcard, rgba(255, 255, 255, 0.09));
-      font-size: 10.5px;
-      flex-wrap: wrap;
-    }
-
-    .dock-aux-context-bar[hidden] {
-      display: none !important;
-    }
-
-    .dock-aux-session-label {
-      color: var(--ag-text-primary);
-      font-weight: 600;
-      font-family: var(--ag-font-mono);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 190px;
-    }
-
-    .dock-aux-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-
-    .dock-aux-btn {
-      appearance: none;
-      border: 1px solid var(--ag-border-subcard, rgba(255, 255, 255, 0.14));
-      background: var(--ag-bg-card, transparent);
-      color: var(--ag-text-secondary);
-      font-size: 10px;
-      padding: 2px 7px;
-      border-radius: 5px;
-      cursor: pointer;
-      line-height: 1.3;
-    }
-
-    .dock-aux-btn:hover {
-      color: var(--ag-text-primary);
-      border-color: var(--ag-accent, #6366f1);
-    }
-
-    .dock-aux-btn-back {
-      color: var(--ag-accent, #60a5fa);
-      font-weight: 600;
-    }
-
     .dock-fallback-actions {
       display: flex;
       flex-wrap: wrap;
@@ -16244,8 +16164,7 @@
     :host([data-dock="sidecar"]) #overflow-menu,
     :host([data-dock="sidecar"]) #context-tooltip,
     :host([data-dock="sidecar"]) #token-five-line-card,
-    :host([data-dock="sidecar"]) #dock-aux-context-bar,
-    :host([data-dock="sidecar"]) #dock-aux-resizer,
+    :host([data-dock="sidecar"]) #btn-open-right-panel,
     :host([data-dock="sidecar"]) #ctx-settings-fallback-banner,
     :host([data-dock="sidecar"]) #ctx-scope-highlights,
     :host([data-dock="sidecar"]) #ctx-scope-menu,
@@ -16467,33 +16386,6 @@
   </button>
 </div>
 
-<!-- 右侧辅助栏左缘宽窄拖拽条（仅 aux 且未回退时显示） -->
-<div id="dock-aux-resizer" class="dock-aux-resizer" role="separator" aria-orientation="vertical"
-  aria-label="拖拽调整右侧辅助面板宽度" data-i18n-aria="settings.dock.auxResizeAria" title="左右拖拽调整宽度"
-  data-i18n-title="settings.dock.auxResizeTitle" hidden></div>
-
-<!-- 右侧辅助栏停靠控制条：置于面板外部顶层以保证切至浏览器或收起时仍可随时切换/恢复 -->
-<div id="dock-aux-context-bar" class="dock-aux-context-bar" hidden>
-  <span id="dock-aux-session-label" class="dock-aux-session-label"
-    data-i18n="settings.dock.auxUnresolved">当前未解析会话</span>
-  <div id="dock-aux-tab-switch" class="ctx-segmented dock-aux-tab-switch" role="tablist" aria-label="右侧辅助视图">
-    <button id="btn-dock-aux-view-plugin" class="ctx-seg-btn active" type="button" role="tab" aria-selected="true"
-      data-aux-view="plugin" data-i18n="settings.dock.auxTabPlugin">插件</button>
-    <button id="btn-dock-aux-view-browser" class="ctx-seg-btn" type="button" role="tab" aria-selected="false"
-      data-aux-view="browser" data-i18n="settings.dock.auxTabBrowser">浏览器</button>
-  </div>
-  <div class="dock-aux-actions">
-    <button id="btn-dock-aux-collapse" class="dock-aux-btn" type="button" aria-expanded="true"
-      data-i18n="settings.dock.auxCollapse">收起</button>
-    <button id="btn-dock-aux-copy-url" class="dock-aux-btn" type="button"
-      data-i18n="settings.dock.auxCopyUrl">复制链接</button>
-    <button id="btn-dock-aux-external" class="dock-aux-btn" type="button"
-      data-i18n="settings.dock.auxExternal">外部浏览器</button>
-    <button id="btn-dock-aux-back" class="dock-aux-btn dock-aux-btn-back" type="button" title="退出右侧停靠，返回顶部工具栏"
-      data-i18n-title="settings.dock.auxBackTitle" data-i18n="settings.dock.auxBack">返回顶栏</button>
-  </div>
-</div>
-
 <!-- 弹出式面板 1: 会话上下文与速度监控 (#panel, 450px) -->
 <section id="panel" class="ag-panel" hidden aria-label="会话与上下文详情" data-i18n-aria="panel.ctx.aria">
   <div class="panel-header-bar">
@@ -16535,8 +16427,8 @@
       <button id="theme-toggle" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
         data-i18n-aria="header.theme.aria" title="当前：跟随IDE（点击切换：浅色 / 深色 / 自动）"
         data-i18n-title="header.theme.title">🌓</button>
-      <button id="btn-open-right-panel" class="panel-icon-btn" type="button" aria-label="在右侧打开当前会话"
-        data-i18n-aria="settings.dock.openRightAria" title="在右侧打开并定位当前会话"
+      <button id="btn-open-right-panel" class="panel-icon-btn" type="button" aria-label="在右侧原生辅助栏打开 Context Viewer"
+        data-i18n-aria="settings.dock.openRightAria" title="在右侧原生辅助栏标签打开 Context Viewer"
         data-i18n-title="settings.dock.openRightTitle">◫</button>
       <button id="btn-quick-settings" class="panel-icon-btn" type="button" aria-label="配置"
         data-i18n-aria="settings.quickSettings" title="配置与首选项" data-i18n-title="settings.quickSettings">⚙️</button>
@@ -21542,7 +21434,7 @@ const PANEL_I18N = {
   'settings.panelDockMode.popover': { 'zh-CN': '顶栏浮层', 'zh-TW': '頂欄浮層', en: 'Topbar Popover' },
   'settings.panelDockMode.popoverDesc': { 'zh-CN': '点击顶栏或悬浮球时以浮动弹窗展开详情面板.', 'zh-TW': '點擊頂欄或懸浮球時以浮動彈窗展開詳情面板.', en: 'Open details panel as floating popover window.' },
   'settings.panelDockMode.aux': { 'zh-CN': '右侧辅助栏', 'zh-TW': '右側輔助欄', en: 'Right Aux Panel' },
-  'settings.panelDockMode.auxDesc': { 'zh-CN': '固定停靠在右侧辅助栏，与主编辑区并排并实时跟随.', 'zh-TW': '固定停靠在右側輔助欄，與主編輯區並排並即時跟隨.', en: 'Docked in right auxiliary panel alongside editor view.' },
+  'settings.panelDockMode.auxDesc': { 'zh-CN': '在右侧辅助栏以原生 Context Viewer 标签页打开，自适应全宽并与主编辑区并排.', 'zh-TW': '在右側輔助欄以原生 Context Viewer 分頁開啟，自適應全寬並與主編輯區並排.', en: 'Opens in the native right Aux Pane Context Viewer tab with adaptive full width.' },
   'settings.panelDockMode.page': { 'zh-CN': '独立页面', 'zh-TW': '獨立頁面', en: 'Standalone Page' },
   'settings.panelDockMode.pageDesc': { 'zh-CN': '以独立全宽页面展开详情面板，可一键返回聊天.', 'zh-TW': '以獨立全寬頁面展開詳情面板，可一鍵返回聊天.', en: 'Full-page standalone view, return to chat anytime.' },
   'settings.autoHideTopbarDocked.label': { 'zh-CN': '侧栏或独立页展开时收起顶栏', 'zh-TW': '側欄或獨立頁展開時收起頂欄', en: 'Hide topbar while the side panel or page is open' },
@@ -21561,8 +21453,8 @@ const PANEL_I18N = {
   'settings.dock.hideTopbar': { 'zh-CN': '隐藏顶栏主入口', 'zh-TW': '隱藏頂欄主入口', en: 'Hide Topbar Units' },
   'settings.dock.hideTopbarDesc': { 'zh-CN': '隐藏顶栏主入口并保留轻量唤醒按钮，底部状态条保持显示.', 'zh-TW': '隱藏頂欄主入口並保留輕量喚醒按鈕，底部狀態列維持顯示.', en: 'Hide topbar entries, keeping wake button only while composer bar stays visible.' },
   'settings.dock.openInBrowser': { 'zh-CN': '在浏览器打开', 'zh-TW': '在瀏覽器開啟', en: 'Open in Browser' },
-  'settings.dock.openRightAria': { 'zh-CN': '在右侧打开当前会话', 'zh-TW': '在右側開啟目前工作階段', en: 'Open current session on right' },
-  'settings.dock.openRightTitle': { 'zh-CN': '在右侧辅助栏打开当前会话并复制链接', 'zh-TW': '在右側輔助欄開啟目前工作階段並複製連結', en: 'Open current session in right sidebar and copy link' },
+  'settings.dock.openRightAria': { 'zh-CN': '在右侧原生辅助栏打开 Context Viewer', 'zh-TW': '在右側原生輔助欄開啟 Context Viewer', en: 'Open Context Viewer in native right Aux tab' },
+  'settings.dock.openRightTitle': { 'zh-CN': '在右侧原生辅助栏标签打开 Context Viewer', 'zh-TW': '在右側原生輔助欄分頁開啟 Context Viewer', en: 'Open Context Viewer in native right Aux Pane tab' },
   'settings.dock.openRightBtn': { 'zh-CN': '在右侧打开', 'zh-TW': '在右側開啟', en: 'Open on Right' },
   'settings.dock.openExternalBtn': { 'zh-CN': '外部浏览器', 'zh-TW': '外部瀏覽器', en: 'External' },
   'settings.dock.pageHint': { 'zh-CN': '独立页面已开启，可使用顶部“返回聊天”切回常驻工具栏.', 'zh-TW': '獨立頁面已開啟，可使用頂部「返回聊天」切回常駐工具列.', en: 'Standalone view active; use top "Back to Chat" to return.' },
@@ -28620,7 +28512,7 @@ try {
         if (typeof clearBadgeLongPress === 'function') clearBadgeLongPress();
         if (typeof cancelClosePanelPicker === 'function') cancelClosePanelPicker();
         state.tooltipOpen = false;
-        for (const id of ['panel', 'panel-tokens', 'panel-quota', 'overflow-menu', 'token-five-line-card', 'dock-aux-context-bar', 'composer-status-bar']) {
+        for (const id of ['panel', 'panel-tokens', 'panel-quota', 'overflow-menu', 'token-five-line-card', 'composer-status-bar']) {
           const node = el(id);
           if (node) {
             node.hidden = true;
@@ -28776,6 +28668,25 @@ try {
     }
   }
 
+  function clearStaleHostAuxInlineStyles() {
+    try {
+      if (typeof document?.querySelectorAll !== 'function') return;
+      document.querySelectorAll('[data-side-panel-focus-scope="true"], [data-aux-pane-focus-scope="true"]').forEach(scopeEl => {
+        if (scopeEl?.style) {
+          if (scopeEl.style.width) scopeEl.style.width = '';
+          if (scopeEl.style.minWidth) scopeEl.style.minWidth = '';
+          if (scopeEl.style.flexBasis) scopeEl.style.flexBasis = '';
+        }
+      });
+      document.querySelectorAll('[data-ag-aux-host-hidden="true"]').forEach(hiddenEl => {
+        const orig = hiddenEl.getAttribute?.('data-ag-aux-orig-display');
+        if (hiddenEl.style) hiddenEl.style.display = orig || '';
+        hiddenEl.removeAttribute?.('data-ag-aux-orig-display');
+        hiddenEl.removeAttribute?.('data-ag-aux-host-hidden');
+      });
+    } catch { }
+  }
+
   function restoreAuxHostSiblings() {
     for (const node of Array.from(auxHiddenHostNodes)) {
       try {
@@ -28787,6 +28698,7 @@ try {
       } catch { }
     }
     auxHiddenHostNodes.clear();
+    clearStaleHostAuxInlineStyles();
   }
 
   function clampAuxWidthPx(rawWidth) {
@@ -28797,158 +28709,187 @@ try {
     return Math.max(280, Math.min(maxW, Math.round(n)));
   }
 
-  function resolveAuxSizingContainer(auxEl) {
-    if (!auxEl) return null;
-    return auxEl.closest?.('[data-side-panel-focus-scope="true"], [data-aux-pane-focus-scope="true"]')
-      || auxEl;
-  }
-
-  function applyAuxWidthPx(widthPx, { persist = false } = {}) {
+  function applyAuxWidthPx(widthPx) {
+    clearStaleHostAuxInlineStyles();
     if (widthPx == null) return null;
     const clamped = clampAuxWidthPx(widthPx);
     auxWidthPx = clamped;
-    try {
-      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_aux_width_px', String(clamped));
-    } catch { }
-    const activeAux = dockPosition === 'aux' && !dockFallbackReason;
-    if (activeAux) {
-      const auxEl = findAuxSidebarContainer();
-      const target = resolveAuxSizingContainer(auxEl);
-      if (target && target.style) {
-        target.style.width = `${clamped}px`;
-        target.style.minWidth = '280px';
-        target.style.flexBasis = `${clamped}px`;
-      }
-      layoutMeasurementDirty = true;
-      updateResponsiveLayout(true);
-    }
-    if (persist && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
-      userActionSeq++;
-      void saveSettingsPayloadBridge({ auxWidthPx: clamped });
-    }
     return clamped;
   }
 
   function syncAuxHostCoexistence() {
-    const marketplaceBlocked = isHostMarketplaceActive();
-    const activeAux = !marketplaceBlocked && dockPosition === 'aux' && !dockFallbackReason;
-    const resizer = el('dock-aux-resizer');
-    if (!activeAux) {
-      host.removeAttribute('data-aux-view');
-      host.removeAttribute('data-aux-collapsed');
-      if (resizer) resizer.hidden = true;
-      restoreAuxHostSiblings();
-      return;
-    }
-    host.setAttribute('data-aux-view', auxViewTab);
-    host.setAttribute('data-aux-collapsed', auxCollapsed ? 'true' : 'false');
-    if (resizer) resizer.hidden = false;
-
-    const btnPlug = el('btn-dock-aux-view-plugin');
-    const btnBrw = el('btn-dock-aux-view-browser');
-    if (btnPlug) {
-      btnPlug.classList?.toggle?.('active', auxViewTab === 'plugin');
-      btnPlug.setAttribute?.('aria-selected', auxViewTab === 'plugin' ? 'true' : 'false');
-    }
-    if (btnBrw) {
-      btnBrw.classList?.toggle?.('active', auxViewTab === 'browser');
-      btnBrw.setAttribute?.('aria-selected', auxViewTab === 'browser' ? 'true' : 'false');
-    }
-    const collapseBtn = el('btn-dock-aux-collapse');
-    if (collapseBtn) {
-      collapseBtn.textContent = auxCollapsed ? t('settings.dock.auxRestore') : t('settings.dock.auxCollapse');
-      collapseBtn.setAttribute?.('aria-expanded', auxCollapsed ? 'false' : 'true');
-    }
-
-    const auxEl = findAuxSidebarContainer();
-    if (auxEl) {
-      if (auxWidthPx != null) applyAuxWidthPx(auxWidthPx, { persist: false });
-      const children = Array.from(auxEl.children || []);
-      const showHostBrowser = auxViewTab === 'browser';
-      if (showHostBrowser) {
-        captureAuxPanelScrolls();
-        restoreAuxHostSiblings();
-      } else {
-        for (const node of children) {
-          if (!node || node === host || node.id === 'ag-context-meter') continue;
-          if (!auxHiddenHostNodes.has(node) && node.getAttribute?.('data-ag-aux-host-hidden') !== 'true') {
-            const origDisp = node.style?.display || '';
-            node.setAttribute?.('data-ag-aux-orig-display', origDisp);
-            node.setAttribute?.('data-ag-aux-host-hidden', 'true');
-          }
-          if (node.style) node.style.display = 'none';
-          auxHiddenHostNodes.add(node);
-        }
-        if (!auxCollapsed) restoreAuxPanelScrolls();
-      }
-    }
+    host.removeAttribute('data-aux-view');
+    host.removeAttribute('data-aux-collapsed');
+    restoreAuxHostSiblings();
   }
 
-  function setAuxViewTab(tab, opts = {}) {
-    const next = tab === 'browser' ? 'browser' : 'plugin';
-    if (next !== auxViewTab && next === 'browser') {
-      captureAuxPanelScrolls();
-    }
-    auxViewTab = next;
-    try {
-      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_aux_view_tab', auxViewTab);
-    } catch { }
-    syncAuxHostCoexistence();
-    if (auxViewTab === 'plugin' && !auxCollapsed && dockPosition === 'aux' && !dockFallbackReason) {
-      if (!isAnyPanelOpen()) showPanel('context');
-      restoreAuxPanelScrolls();
-    }
-    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
-      userActionSeq++;
-      void saveSettingsPayloadBridge({ auxViewTab });
-    }
+  function setAuxViewTab(tab) {
+    auxViewTab = tab === 'browser' ? 'browser' : 'plugin';
     return auxViewTab;
   }
 
-  function setAuxCollapsed(collapsed, opts = {}) {
-    const next = Boolean(collapsed);
-    if (next && !auxCollapsed) captureAuxPanelScrolls();
-    auxCollapsed = next;
-    try {
-      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_aux_collapsed', auxCollapsed ? 'true' : 'false');
-    } catch { }
-    syncAuxHostCoexistence();
-    if (!auxCollapsed && auxViewTab === 'plugin' && dockPosition === 'aux' && !dockFallbackReason) {
-      if (!isAnyPanelOpen()) showPanel('context');
-      restoreAuxPanelScrolls();
-    }
-    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
-      userActionSeq++;
-      void saveSettingsPayloadBridge({ auxCollapsed });
-    }
+  function setAuxCollapsed(collapsed) {
+    auxCollapsed = Boolean(collapsed);
     return auxCollapsed;
   }
 
   function syncAuxContextBar() {
-    const bar = el('dock-aux-context-bar');
-    const lbl = el('dock-aux-session-label');
-    const marketplaceBlocked = isHostMarketplaceActive();
-    const activeAux = !marketplaceBlocked && dockPosition === 'aux' && !dockFallbackReason;
-    if (bar) bar.hidden = !activeAux;
-    if (lbl) {
-      if (activeAux && auxViewTab === 'browser') {
-        lbl.textContent = t('settings.dock.auxBrowserHint');
-        lbl.title = '';
-      } else {
-        const ft = resolveFocusedSessionTarget();
-        if (ft?.sessionId) {
-          lbl.textContent = t('settings.dock.auxFollowing', {
-            role: formatAuxRoleText(ft),
-            id: ft.sessionId.slice(0, 8)
-          });
-          lbl.title = ft.sessionId;
-        } else {
-          lbl.textContent = t('settings.dock.auxUnresolved');
-          lbl.title = '';
+    clearStaleHostAuxInlineStyles();
+  }
+
+  const NATIVE_SIDECAR_ID = 'antigravity-context-viewer/live-loader';
+  const NATIVE_SIDECAR_TAB_ID = `sidecar__${NATIVE_SIDECAR_ID}__/`;
+
+  function postSidecarSyncView({ tab = 'context', contextSubTab = null, conversationId = null } = {}) {
+    try {
+      if (typeof document?.querySelectorAll !== 'function') return 0;
+      const slots = Array.from(document.querySelectorAll(`[data-sidecar-id="${NATIVE_SIDECAR_ID}"] iframe[data-testid="sidecar-iframe"], iframe[data-testid="sidecar-iframe"]`));
+      let sent = 0;
+      const payload = {
+        type: 'ag-sidecar-sync-view',
+        tab: ['context', 'quota', 'tokens', 'diagnostics'].includes(tab) ? tab : 'context',
+        contextSubTab: contextSubTab || null,
+        conversationId: conversationId || null
+      };
+      for (const frame of slots) {
+        const src = String(frame?.src || frame?.getAttribute?.('src') || '');
+        if (src && !src.includes('antigravity-context-viewer--live-loader')) continue;
+        try {
+          frame.contentWindow?.postMessage?.(payload, '*');
+          sent++;
+        } catch { }
+      }
+      return sent;
+    } catch { return 0; }
+  }
+
+  function dispatchNativeUiClick(node) {
+    if (!node) return false;
+    try {
+      if (typeof PointerEvent === 'function' && typeof node.dispatchEvent === 'function') {
+        node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+      }
+    } catch { }
+    try {
+      node.click?.();
+      return true;
+    } catch { return false; }
+  }
+
+  async function waitForDomMatch(finder, timeoutMs = 450) {
+    const immediate = finder();
+    if (immediate) return immediate;
+    const deadline = Date.now() + Math.max(0, Number(timeoutMs) || 0);
+    while (Date.now() < deadline && !state.disposed) {
+      await new Promise(resolve => setTimeout(resolve, 40));
+      const found = finder();
+      if (found) return found;
+    }
+    return finder();
+  }
+
+  async function openNativeAuxSidecarTab({ tab = 'context', contextSubTab = null, conversationId = null } = {}) {
+    if (IS_SIDECAR_EMBED) {
+      return { ok: true, mode: 'sidecar_self', openedNative: true };
+    }
+    clearStaleHostAuxInlineStyles();
+    const resolvedCid = conversationId || state.route || resolveFocusedSessionTarget()?.sessionId || null;
+
+    // 1. 确认宿主具备原生 Aux 侧边栏能力（Antigravity 2.34+–2.38+）
+    const spEl = document?.querySelector?.('[data-side-panel-open]');
+    const auxToggle = document?.querySelector?.('[data-testid="toggle-aux-sidebar"]')
+      || document?.querySelector?.('[data-testid="mobile-toggle-aux-sidebar"]');
+    if (!spEl && !auxToggle) {
+      return { ok: false, mode: 'native_aux_unavailable', openedNative: false };
+    }
+
+    // 2. 若原生 Aux 侧边栏折叠，先点击原生开关展开
+    if (spEl?.getAttribute?.('data-side-panel-open') !== 'true') {
+      if (auxToggle) {
+        try { auxToggle.click(); } catch { }
+      }
+      await waitForDomMatch(
+        () => document?.querySelector?.('[data-side-panel-open="true"]'),
+        500
+      );
+    }
+
+    const isNativeTabActive = () => {
+      const strip = document?.querySelector?.('[data-side-panel-strip]');
+      if (strip?.getAttribute?.('data-active-tab-id') === NATIVE_SIDECAR_TAB_ID) return true;
+      const visSlot = document?.querySelector?.(`[data-sidecar-id="${NATIVE_SIDECAR_ID}"][data-visible="true"]`);
+      return Boolean(visSlot);
+    };
+
+    // 3. 若原生 Context Viewer 标签已激活，直接同步目标分页与会话
+    let opened = isNativeTabActive();
+
+    // 4. 若标签栏已有 Context Viewer 标签但未激活，直接点击切换
+    if (!opened) {
+      const strip = document?.querySelector?.('[data-side-panel-strip]');
+      const existingTabBtn = strip && Array.from(strip.querySelectorAll?.('button, [role="tab"]') || []).find(btn => {
+        const txt = String(btn?.textContent || '').trim();
+        const aria = String(btn?.getAttribute?.('aria-label') || '');
+        if (/^close\s/i.test(aria) || /关闭/.test(aria)) return false;
+        return /^Context Viewer$/i.test(txt);
+      });
+      if (existingTabBtn) {
+        dispatchNativeUiClick(existingTabBtn);
+        opened = Boolean(await waitForDomMatch(isNativeTabActive, 400));
+      }
+    }
+
+    // 5. 尚未打开 Context Viewer 标签：通过原生「新标签页 → 插件 → Context Viewer」或「+ → Plugins → Context Viewer」打开
+    if (!opened) {
+      let extBtn = document?.querySelector?.('[data-testid="new-tab-card-extensions"]');
+      if (!extBtn) {
+        const newTabBtn = document?.querySelector?.('[data-testid="side-panel-new-tab-button"]');
+        if (newTabBtn) {
+          dispatchNativeUiClick(newTabBtn);
+          extBtn = await waitForDomMatch(() => document?.querySelector?.('[data-testid="new-tab-card-extensions"]'), 350);
+        }
+      }
+      if (extBtn) {
+        dispatchNativeUiClick(extBtn);
+        const ctxItem = await waitForDomMatch(
+          () => document?.querySelector?.(`[data-testid="plugins-submenu-item"][data-sidecar-id="${NATIVE_SIDECAR_ID}"]`),
+          500
+        );
+        if (ctxItem) {
+          dispatchNativeUiClick(ctxItem);
+          opened = Boolean(await waitForDomMatch(isNativeTabActive, 600));
+        }
+      }
+      if (!opened) {
+        const plusBtn = document?.querySelector?.('[data-testid="aux-panel-plus-dropdown-trigger"]');
+        if (plusBtn) {
+          dispatchNativeUiClick(plusBtn);
+          const pluginsTrig = await waitForDomMatch(() => document?.querySelector?.('[data-testid="plugins-submenu-trigger"]'), 350);
+          if (pluginsTrig) {
+            try { pluginsTrig.dispatchEvent?.(new MouseEvent('mouseenter', { bubbles: true })); } catch { }
+            dispatchNativeUiClick(pluginsTrig);
+            const ctxItem = await waitForDomMatch(
+              () => document?.querySelector?.(`[data-testid="plugins-submenu-item"][data-sidecar-id="${NATIVE_SIDECAR_ID}"]`),
+              500
+            );
+            if (ctxItem) {
+              dispatchNativeUiClick(ctxItem);
+              opened = Boolean(await waitForDomMatch(isNativeTabActive, 600));
+            }
+          }
         }
       }
     }
-    syncAuxHostCoexistence();
+
+    if (opened) {
+      clearStaleHostAuxInlineStyles();
+      postSidecarSyncView({ tab, contextSubTab, conversationId: resolvedCid });
+      setTimeout(() => {
+        if (!state.disposed) postSidecarSyncView({ tab, contextSubTab, conversationId: resolvedCid });
+      }, 260);
+      return { ok: true, mode: 'native_aux_tab', openedNative: true, conversationId: resolvedCid };
+    }
+    return { ok: false, mode: 'native_aux_not_found', openedNative: false, conversationId: resolvedCid };
   }
 
   function findEditorPageContainer() {
@@ -29084,7 +29025,7 @@ try {
   }
 
   function syncDockedPanelsAttribute() {
-    const docked = IS_SIDECAR_EMBED || ((panelDockMode === 'aux' || panelDockMode === 'page' || dockPosition === 'aux' || dockPosition === 'page') && !dockFallbackReason);
+    const docked = IS_SIDECAR_EMBED || ((panelDockMode === 'page' || dockPosition === 'page') && !dockFallbackReason);
     for (const id of ['panel', 'panel-tokens', 'panel-quota']) {
       const p = el(id);
       if (!p) continue;
@@ -29301,20 +29242,33 @@ try {
     return { ok: false, focusTarget, error: '独立看板服务未就绪' };
   }
 
-  async function openDashboardInRightPanel() {
+  async function openDashboardInRightPanel(opts = {}) {
     if (enforceMarketplaceAvoidance()) {
       return { ok: false, blocked: 'marketplace', mode: 'blocked' };
     }
     const focusTarget = resolveFocusedSessionTarget();
-    // 1. 仅在辅助栏未展开时触发 toggle，并异步等待 2.34.0 右侧容器动画/挂载就绪后再执行停靠
-    try {
-      await ensureAuxSidebarExpanded({ timeoutMs: 1000 });
-      setDockPosition('aux', { persist: true });
-      if (typeof switchContextTab === 'function') switchContextTab('session');
-      showPanel('context');
-    } catch { }
+    const desiredTab = opts?.tab || (el('panel-quota') && !el('panel-quota').hidden ? 'quota' : (el('panel-tokens') && !el('panel-tokens').hidden ? 'tokens' : 'context'));
+    const desiredSubTab = opts?.contextSubTab || (desiredTab === 'context' && !isContextSettingsView ? activeContextTab : null);
 
-    // 2. 生成当前聚焦会话的精确看板 URL 并尝试复制到剪贴板，明确告知宿主 built-in browser 接口限制与可用动作
+    // 1. 优先以 Antigravity 原生 Aux 侧边栏 Sidecar 标签形式打开（不再注入/劫持侧边栏 DOM）
+    const nativeRes = await openNativeAuxSidecarTab({
+      tab: desiredTab,
+      contextSubTab: desiredSubTab,
+      conversationId: focusTarget?.sessionId || null
+    });
+    if (nativeRes?.ok) {
+      showPanel('none');
+      closePanelPicker();
+      setDockOpenFeedback('', false);
+      return {
+        ok: true,
+        mode: 'native_aux_tab',
+        openedNative: true,
+        focusTarget
+      };
+    }
+
+    // 2. 无原生 Sidecar 宿主环境时回退为生成精确链接并复制（绝不回退到旧 DOM 劫持形态）
     const srvRes = await resolvePreciseDashboardUrl({ openExternal: false });
     const targetUrl = srvRes?.url || '';
     if (targetUrl) lastPreciseDashboardUrl = targetUrl;
@@ -29323,22 +29277,11 @@ try {
     const copyNote = copied
       ? t(hasSid ? 'settings.dock.openRightCopiedSession' : 'settings.dock.openRightCopiedList')
       : t('settings.dock.openRightCopyFail');
-    const shortTag = focusTarget.sessionId ? focusTarget.sessionId.slice(0, 8) : '';
-    if (!hasSid) {
-      setDockOpenFeedback(t('settings.dock.openRightNoSession', { copyNote }), true, { showActions: true });
-    } else if (dockFallbackReason === 'aux') {
-      setDockOpenFeedback(t('settings.dock.openRightFallback', { copyNote }), true, { showActions: true });
-    } else {
-      setDockOpenFeedback(t('settings.dock.openRightOk', {
-        role: formatAuxRoleText(focusTarget),
-        id: shortTag,
-        copyNote
-      }), false, { showActions: true });
-    }
-    syncAuxContextBar();
+    setDockOpenFeedback(t(hasSid ? 'settings.dock.openRightFallback' : 'settings.dock.openRightNoSession', { copyNote }), true, { showActions: true });
     return {
-      ok: true,
-      mode: dockFallbackReason === 'aux' ? 'fallback_copy' : 'aux_dock',
+      ok: Boolean(targetUrl),
+      mode: 'fallback_copy',
+      openedNative: false,
       url: targetUrl,
       copied,
       focusTarget
@@ -30203,31 +30146,8 @@ try {
       host.removeAttribute('data-topbar-hidden');
     }
 
-    // 辅助栏内嵌模式
-    if (dockPosition === 'aux') {
-      const auxEl = findAuxSidebarContainer();
-      if (auxEl) {
-        if (host.parentElement !== auxEl) {
-          if (auxEl.firstChild) auxEl.insertBefore(host, auxEl.firstChild);
-          else auxEl.appendChild(host);
-        }
-        host.setAttribute('data-dock', 'aux');
-        host.style.right = '';
-        host.style.top = '';
-        host.style.bottom = '';
-        host.style.position = 'relative';
-        syncDockPositionUi();
-        syncDockedPanelsAttribute();
-        ensureComposerStatusBarMounted(marketActive);
-        syncAuxHostCoexistence();
-        updateResponsiveLayout(layoutMeasurementDirty);
-        return;
-      }
-      restoreAuxHostSiblings();
-      dockFallbackReason = 'aux';
-    } else {
-      restoreAuxHostSiblings();
-    }
+    // 原生 Aux 辅助栏已改为通过 Antigravity 原生 Sidecar 标签页承载，严禁劫持侧栏 DOM 或改写宿主容器宽度
+    restoreAuxHostSiblings();
 
     // 独立页面模式
     if (dockPosition === 'page') {
@@ -30254,7 +30174,7 @@ try {
     // 常态 (flow) 与 缩略态 (compact)：
     // 始终内联锚定在会话标题栏右侧工具组内，宿主原生 ⋮ 的紧左侧！从左往右：插件 -> 宿主 ⋮ -> 打开 IDE
     syncWindowControlsOverlay();
-    const effectiveDock = dockPosition === 'compact' ? 'compact' : 'flow';
+    const effectiveDock = (dockPosition === 'compact' || topbarMode === 'compact') ? 'compact' : 'flow';
     const titlebar = findHostTitlebar();
     if (titlebar) {
       try {
@@ -31360,6 +31280,17 @@ try {
     if (target !== 'quota' && typeof cancelQuotaScrollRestore === 'function') {
       cancelQuotaScrollRestore();
     }
+    // 面板显示位置为右侧辅助栏 (aux) 时，改为打开 Antigravity 原生 Aux 标签页 Context Viewer，不弹出旧 DOM 劫持视图
+    if (!IS_SIDECAR_EMBED && panelDockMode === 'aux' && target !== 'none' && !(target === 'context' && isContextSettingsView)) {
+      const hasNativeAux = Boolean(
+        document?.querySelector?.('[data-side-panel-open], [data-testid="toggle-aux-sidebar"], [data-testid="mobile-toggle-aux-sidebar"]')
+      );
+      if (hasNativeAux) {
+        const subTab = target === 'context' ? activeContextTab : null;
+        void openNativeAuxSidecarTab({ tab: target, contextSubTab: subTab });
+        target = 'none';
+      }
+    }
     if (target !== 'context') closeCockpitWidgetManager();
     const pContext = el('panel');
     const pTokens = el('panel-tokens');
@@ -31792,10 +31723,9 @@ try {
     const mode = btn?.getAttribute?.('data-panel-dock-mode');
     if (mode) {
       if (mode === 'aux') {
-        void (async () => {
-          await ensureAuxSidebarExpanded({ timeoutMs: 1000 });
-          setPanelDockMode('aux', { persist: true });
-        })();
+        setPanelDockMode('aux', { persist: true });
+        void openNativeAuxSidecarTab({ tab: 'context', contextSubTab: isContextSettingsView ? 'session' : activeContextTab });
+        showPanel('none');
         return;
       }
       setPanelDockMode(mode, { persist: true });
@@ -31814,10 +31744,9 @@ try {
     const mode = btn?.getAttribute?.('data-dock-mode');
     if (mode) {
       if (mode === 'aux') {
-        void (async () => {
-          await ensureAuxSidebarExpanded({ timeoutMs: 1000 });
-          setDockPosition('aux', { persist: true });
-        })();
+        setDockPosition('aux', { persist: true });
+        void openNativeAuxSidecarTab({ tab: 'context' });
+        showPanel('none');
         return;
       }
       setDockPosition(mode, { persist: true });
@@ -31829,106 +31758,6 @@ try {
   el('btn-dock-page-back')?.addEventListener('click', () => {
     setPanelDockMode('popover', { persist: true });
   });
-  el('btn-dock-aux-back')?.addEventListener('click', () => {
-    restoreAuxHostSiblings();
-    setPanelDockMode('popover', { persist: true });
-    setDockPosition('flow', { persist: true });
-    showPanel('none');
-  });
-  el('btn-dock-aux-view-plugin')?.addEventListener('click', () => {
-    setAuxViewTab('plugin', { persist: true });
-    syncAuxContextBar();
-  });
-  el('btn-dock-aux-view-browser')?.addEventListener('click', () => {
-    setAuxViewTab('browser', { persist: true });
-    syncAuxContextBar();
-  });
-  el('btn-dock-aux-collapse')?.addEventListener('click', () => {
-    setAuxCollapsed(!auxCollapsed, { persist: true });
-    syncAuxContextBar();
-  });
-
-  // 右侧辅助分栏宽度拖拽手柄（拖拽期间禁用 webview/iframe 指针拦截并保证结束/异常/销毁必还原）
-  {
-    const resizer = el('dock-aux-resizer');
-    if (resizer) {
-      let auxResizeDrag = null;
-      const savedFramePe = new Map();
-      const disableFramesPointerEvents = () => {
-        try {
-          const frames = Array.from(document?.querySelectorAll?.('webview, iframe') || []);
-          for (const f of frames) {
-            if (!f || !f.style) continue;
-            if (!savedFramePe.has(f)) savedFramePe.set(f, f.style.pointerEvents || '');
-            f.style.pointerEvents = 'none';
-          }
-        } catch { }
-      };
-      const restoreFramesPointerEvents = () => {
-        for (const [f, prev] of savedFramePe.entries()) {
-          try { if (f?.style) f.style.pointerEvents = prev; } catch { }
-        }
-        savedFramePe.clear();
-      };
-      const stopAuxResize = (commit = true) => {
-        if (!auxResizeDrag) {
-          restoreFramesPointerEvents();
-          return;
-        }
-        resizer.classList?.remove?.('is-resizing');
-        try { resizer.releasePointerCapture?.(auxResizeDrag.pointerId); } catch { }
-        restoreFramesPointerEvents();
-        const finalW = auxResizeDrag.lastWidth;
-        auxResizeDrag = null;
-        window.removeEventListener?.('pointermove', onAuxResizeMove);
-        window.removeEventListener?.('pointerup', onAuxResizeEnd);
-        window.removeEventListener?.('pointercancel', onAuxResizeCancel);
-        window.removeEventListener?.('blur', onAuxResizeCancel);
-        window.removeEventListener?.('keydown', onAuxResizeEsc, true);
-        if (commit && finalW != null) applyAuxWidthPx(finalW, { persist: true });
-      };
-      const onAuxResizeMove = (ev) => {
-        if (!auxResizeDrag) return;
-        const delta = auxResizeDrag.startX - (Number(ev.clientX) || 0);
-        const nextW = clampAuxWidthPx(auxResizeDrag.startWidth + delta);
-        auxResizeDrag.lastWidth = nextW;
-        applyAuxWidthPx(nextW, { persist: false });
-      };
-      const onAuxResizeEnd = () => stopAuxResize(true);
-      const onAuxResizeCancel = () => {
-        if (auxResizeDrag) applyAuxWidthPx(auxResizeDrag.startWidth, { persist: false });
-        stopAuxResize(false);
-      };
-      const onAuxResizeEsc = (ev) => {
-        if (ev.key === 'Escape' && auxResizeDrag) {
-          ev.preventDefault?.();
-          onAuxResizeCancel();
-        }
-      };
-      resizer.addEventListener('pointerdown', (ev) => {
-        if (ev.isPrimary === false || (ev.button != null && ev.button !== 0)) return;
-        const auxEl = findAuxSidebarContainer();
-        const target = resolveAuxSizingContainer(auxEl);
-        const startW = (target?.getBoundingClientRect?.().width) || auxWidthPx || 420;
-        auxResizeDrag = {
-          pointerId: ev.pointerId,
-          startX: Number(ev.clientX) || 0,
-          startWidth: clampAuxWidthPx(startW),
-          lastWidth: clampAuxWidthPx(startW)
-        };
-        resizer.classList?.add?.('is-resizing');
-        try { resizer.setPointerCapture?.(ev.pointerId); } catch { }
-        disableFramesPointerEvents();
-        window.addEventListener?.('pointermove', onAuxResizeMove);
-        window.addEventListener?.('pointerup', onAuxResizeEnd);
-        window.addEventListener?.('pointercancel', onAuxResizeCancel);
-        window.addEventListener?.('blur', onAuxResizeCancel);
-        window.addEventListener?.('keydown', onAuxResizeEsc, true);
-        ev.preventDefault?.();
-      });
-      earlyDisposeHooks.push(() => stopAuxResize(false));
-    }
-  }
   const handleCopyPreciseDashboardLink = async () => {
     const focusTarget = resolveFocusedSessionTarget();
     const srvRes = await resolvePreciseDashboardUrl({ openExternal: false });
@@ -47644,7 +47473,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (!insideHost) {
       closeColorPicker(true);
       if (typeof closeAllDropdowns === 'function') closeAllDropdowns();
-      const isPersistentDocked = IS_SIDECAR_EMBED || ((dockPosition === 'aux' || dockPosition === 'page') && !dockFallbackReason);
+      const isPersistentDocked = IS_SIDECAR_EMBED || (dockPosition === 'page' && !dockFallbackReason);
       if (!isPersistentDocked) {
         toggle(false);
         syncHostStackingElevation(false);
@@ -59106,7 +58935,12 @@ function createHostSettingsController(deps = {}) {
         }
         if (key === 'showTopbar') { setTopbarMode(value ? 'full' : 'hidden', { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'topbarMode') { setTopbarMode(value, { persist: true }); syncHostSettingsUi(); return; }
-        if (key === 'panelDockMode') { setPanelDockMode(value, { persist: true }); syncHostSettingsUi(); return; }
+        if (key === 'panelDockMode') {
+          setPanelDockMode(value, { persist: true });
+          if (value === 'aux') void openNativeAuxSidecarTab({ tab: 'context' });
+          syncHostSettingsUi();
+          return;
+        }
         if (key === 'quotaWindowMode') { setQuotaBadgeWindowMode(value, { persist: true }); syncHostSettingsUi(); return; }
         if (key === 'autoHideTopbarOnDock') {
           const prev = autoHideTopbarOnDockedPanel;
@@ -72276,7 +72110,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '4456a1e189590f01',
+    buildId: '1b214bd079356379',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {

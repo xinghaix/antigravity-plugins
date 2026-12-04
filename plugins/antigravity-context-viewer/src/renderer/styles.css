@@ -213,7 +213,6 @@
     :host([data-marketplace-active="true"]) #overflow-menu,
     :host([data-marketplace-active="true"]) #context-tooltip,
     :host([data-marketplace-active="true"]) #token-five-line-card,
-    :host([data-marketplace-active="true"]) #dock-aux-context-bar,
     :host([data-marketplace-active="true"]) #update-popover,
     :host([data-marketplace-active="true"]) #popover {
       display: none !important;
@@ -221,49 +220,11 @@
       pointer-events: none !important;
     }
 
-    :host([data-dock="aux"][data-marketplace-active="true"]),
     :host([data-dock="page"][data-marketplace-active="true"]) {
       display: none !important;
       pointer-events: none !important;
     }
 
-    :host([data-dock="aux"]) {
-      position: relative !important;
-      background: var(--ag-bg-panel);
-      border-bottom: 1px solid var(--ag-border-subtle);
-    }
-
-    :host([data-dock="aux"][data-aux-view="browser"]) .ag-panel[data-panel-docked="true"],
-    :host([data-dock="aux"][data-aux-collapsed="true"]) .ag-panel[data-panel-docked="true"] {
-      display: none !important;
-    }
-
-    .dock-aux-resizer {
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 6px;
-      cursor: ew-resize;
-      z-index: 60;
-      background: transparent;
-      transition: background-color 140ms ease;
-    }
-
-    .dock-aux-resizer:hover,
-    .dock-aux-resizer.is-resizing {
-      background: color-mix(in srgb, var(--ag-accent, #6366f1) 48%, transparent);
-    }
-
-    .dock-aux-resizer[hidden] {
-      display: none !important;
-    }
-
-    .dock-aux-tab-switch {
-      flex-shrink: 0;
-    }
-
-    :host([data-dock="aux"]) .ag-panel[data-panel-docked="true"],
     :host([data-dock="page"]) .ag-panel[data-panel-docked="true"] {
       position: static !important;
       top: auto !important;
@@ -12341,64 +12302,6 @@
       padding: 0 3px;
     }
 
-    /* ELV-94 右侧辅助栏跟随控制条与交互备选操作栏 */
-    .dock-aux-context-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      padding: 5px 8px;
-      margin-bottom: 6px;
-      border-radius: 8px;
-      background: var(--ag-bg-subcard, rgba(255, 255, 255, 0.04));
-      border: 1px solid var(--ag-border-subcard, rgba(255, 255, 255, 0.09));
-      font-size: 10.5px;
-      flex-wrap: wrap;
-    }
-
-    .dock-aux-context-bar[hidden] {
-      display: none !important;
-    }
-
-    .dock-aux-session-label {
-      color: var(--ag-text-primary);
-      font-weight: 600;
-      font-family: var(--ag-font-mono);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 190px;
-    }
-
-    .dock-aux-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-
-    .dock-aux-btn {
-      appearance: none;
-      border: 1px solid var(--ag-border-subcard, rgba(255, 255, 255, 0.14));
-      background: var(--ag-bg-card, transparent);
-      color: var(--ag-text-secondary);
-      font-size: 10px;
-      padding: 2px 7px;
-      border-radius: 5px;
-      cursor: pointer;
-      line-height: 1.3;
-    }
-
-    .dock-aux-btn:hover {
-      color: var(--ag-text-primary);
-      border-color: var(--ag-accent, #6366f1);
-    }
-
-    .dock-aux-btn-back {
-      color: var(--ag-accent, #60a5fa);
-      font-weight: 600;
-    }
-
     .dock-fallback-actions {
       display: flex;
       flex-wrap: wrap;
@@ -15786,8 +15689,7 @@
     :host([data-dock="sidecar"]) #overflow-menu,
     :host([data-dock="sidecar"]) #context-tooltip,
     :host([data-dock="sidecar"]) #token-five-line-card,
-    :host([data-dock="sidecar"]) #dock-aux-context-bar,
-    :host([data-dock="sidecar"]) #dock-aux-resizer,
+    :host([data-dock="sidecar"]) #btn-open-right-panel,
     :host([data-dock="sidecar"]) #ctx-settings-fallback-banner,
     :host([data-dock="sidecar"]) #ctx-scope-highlights,
     :host([data-dock="sidecar"]) #ctx-scope-menu,

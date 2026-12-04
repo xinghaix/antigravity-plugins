@@ -259,13 +259,13 @@ test('解耦设置项 A & B: topbarMode 与 panelDockMode 独立切换、正交�
     assert.equal(activeHost.getAttribute('data-topbar-mode'), 'compact');
     assert.equal(activeHost.getAttribute('data-dock'), 'compact');
 
-    // 2. 正交组合: compact + aux（顶栏保持 compact 圆环，面板显示在右侧辅助栏）
+    // 2. 正交组合: compact + aux（顶栏保持 compact 圆环，点击打开原生 Aux 标签页而非劫持侧栏 DOM）
     api.setPanelDockMode('aux', { persist: false });
     assert.equal(api.getTopbarMode(), 'compact', '切至 aux 时严禁强行将 topbarMode 恢复为 full');
     assert.equal(api.getPanelDockMode(), 'aux');
     assert.equal(activeHost.getAttribute('data-topbar-mode'), 'compact');
     assert.equal(activeHost.getAttribute('data-panel-dock-mode'), 'aux');
-    assert.equal(activeHost.getAttribute('data-dock'), 'aux');
+    assert.equal(activeHost.getAttribute('data-dock'), 'compact', 'aux 走原生 Sidecar Aux 标签页，主宿主保持顶栏形态不劫持侧栏 DOM');
 
     // 3. 正交组合: hidden + aux（顶栏隐藏，面板显示在右侧辅助栏）
     api.setTopbarMode('hidden', { persist: false });
@@ -296,24 +296,24 @@ test('autoHideTopbarOnDockedPanel 联动: 辅助栏/独立页展开时自动隐�
     await h.flush();
 
     api.setTopbarMode('full', { persist: false });
-    api.setPanelDockMode('aux', { persist: false });
+    api.setPanelDockMode('page', { persist: false });
     api.setAutoHideTopbarOnDockedPanel(true, { persist: false });
 
     // 面板未打开时，顶栏入口正常显示
     assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), null);
 
-    // 打开面板（停靠在 aux），顶栏入口自动收起零冗余
+    // 打开面板（停靠在 page），顶栏入口自动收起零冗余
     api.toggle(true, 'context');
-    assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), 'true', 'aux 面板展开时必须带有 data-dock-collapsed-topbar');
+    assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), 'true', 'page 面板展开时必须带有 data-dock-collapsed-topbar');
 
     // 关闭面板，顶栏入口自动恢复
     api.toggle(false);
     assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), null, '关闭面板后必须清除 data-dock-collapsed-topbar 恢复顶栏');
 
-    // 关闭 autoHide 开关，展开 aux 时不隐藏顶栏
+    // 关闭 autoHide 开关，展开 page 时不隐藏顶栏
     api.setAutoHideTopbarOnDockedPanel(false, { persist: false });
     api.toggle(true, 'context');
-    assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), null, '关闭自动隐藏时展开 aux 依然保留顶栏入口');
+    assert.equal(activeHost.getAttribute('data-dock-collapsed-topbar'), null, '关闭自动隐藏时展开 page 依然保留顶栏入口');
   } finally {
     api.dispose();
   }

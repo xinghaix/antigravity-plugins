@@ -1020,23 +1020,53 @@
     });
 
     let resizeTimerId = null;
-    window.addEventListener('resize', () => {
+    const scheduleSidecarRelayout = () => {
       if (resizeTimerId) clearTimeout(resizeTimerId);
       resizeTimerId = setTimeout(() => {
         resizeTimerId = null;
         if (state.embedReady && state.tab !== 'diagnostics' && window.__AGContextMeter?.relayoutForSidecar) {
           try { window.__AGContextMeter.relayoutForSidecar(); } catch { }
         }
-      }, 120);
-    });
+      }, 60);
+    };
+    window.addEventListener('resize', scheduleSidecarRelayout);
+    if (typeof ResizeObserver === 'function') {
+      try {
+        const ro = new ResizeObserver(scheduleSidecarRelayout);
+        const appEl = $('app') || document.body;
+        if (appEl) ro.observe(appEl);
+      } catch { }
+    }
   }
 
   syncTheme();
   window.addEventListener('message', (ev) => {
     const msg = ev?.data;
-    if (msg && msg.type === 'theme-change') {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'theme-change') {
       const themeType = msg.payload?.themeType || msg.themeType || null;
       syncTheme(themeType);
+      return;
+    }
+    if (msg.type === 'ag-sidecar-sync-view') {
+      const nextCid = typeof msg.conversationId === 'string' && msg.conversationId.trim() ? msg.conversationId.trim() : null;
+      if (nextCid && nextCid !== state.manualConvId) {
+        state.manualConvId = nextCid;
+        const sel = $('conv-select');
+        if (sel && Array.from(sel.options || []).some(o => o.value === nextCid)) {
+          sel.value = nextCid;
+        }
+        try { window.__AGContextMeter?.setSidecarRoute?.(nextCid); } catch { }
+      }
+      const nextTab = ['context', 'quota', 'tokens', 'diagnostics'].includes(msg.tab) ? msg.tab : null;
+      if (nextTab) {
+        switchTab(nextTab);
+      }
+      if (nextTab === 'context' && typeof msg.contextSubTab === 'string') {
+        const subBtn = document.getElementById('ag-context-meter')?.shadowRoot?.getElementById(`tab-ctx-${msg.contextSubTab}`);
+        try { subBtn?.click?.(); } catch { }
+      }
+      try { window.__AGContextMeter?.relayoutForSidecar?.(); } catch { }
     }
   });
   new MutationObserver(() => syncTheme()).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
