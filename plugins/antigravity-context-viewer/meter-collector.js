@@ -4552,6 +4552,16 @@ const TOPBAR_ITEM_DEFAULT_HIDDEN = Object.freeze(['cli']);
 const COMPOSER_BAR_ITEM_DEFAULT_ORDER = Object.freeze(['status', 'speed', 'tokens', 'context', 'quota']);
 const COMPOSER_BAR_ITEM_DEFAULT_HIDDEN = Object.freeze([]);
 const COMPOSER_BAR_ITEM_MODE_KEYS = Object.freeze(['speed', 'quota']);
+const COMPOSER_BAR_FONT_SIZE_DEFAULT = 12;
+const COMPOSER_BAR_FONT_SIZE_MIN = 9;
+const COMPOSER_BAR_FONT_SIZE_MAX = 16;
+
+function sanitizeComposerBarFontSize(raw) {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return COMPOSER_BAR_FONT_SIZE_DEFAULT;
+  const clamped = Math.max(COMPOSER_BAR_FONT_SIZE_MIN, Math.min(COMPOSER_BAR_FONT_SIZE_MAX, num));
+  return Math.round(clamped * 2) / 2;
+}
 
 function sanitizeBarItemsConfig(raw, defaultOrder, defaultHidden = [], modeKeys = []) {
   const allowed = new Set(defaultOrder);
@@ -4703,6 +4713,7 @@ function getPluginSettings(options = {}) {
     showTurnFooterStats: uiPrefs.showTurnFooterStats !== false,
     showComposerQuotaSummary: uiPrefs.showComposerQuotaSummary !== false,
     composerBarPosition: validComposerBarPositions.has(uiPrefs.composerBarPosition) ? uiPrefs.composerBarPosition : 'inline',
+    composerBarFontSize: sanitizeComposerBarFontSize(uiPrefs.composerBarFontSize),
     composerBarItemsConfig,
     simplifiedModelPickerEnabled: uiPrefs.simplifiedModelPickerEnabled !== false,
     nextPromptEnabled: uiPrefs.nextPromptEnabled === true,
@@ -5037,6 +5048,11 @@ function savePluginSettings(payload = {}, options = {}) {
       }
       if (typeof payload.composerBarPosition === 'string' && validComposerBarPositions.has(payload.composerBarPosition)) {
         topLevelUiPrefs.composerBarPosition = payload.composerBarPosition;
+      }
+      if (payload.composerBarFontSize !== undefined) {
+        topLevelUiPrefs.composerBarFontSize = payload.composerBarFontSize === null
+          ? COMPOSER_BAR_FONT_SIZE_DEFAULT
+          : sanitizeComposerBarFontSize(payload.composerBarFontSize);
       }
       if (payload.composerBarItemsConfig !== undefined) {
         topLevelUiPrefs.composerBarItemsConfig = payload.composerBarItemsConfig === null

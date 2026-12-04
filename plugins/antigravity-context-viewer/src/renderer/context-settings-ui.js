@@ -1618,6 +1618,73 @@ const {
   outline: none;
 }
 
+.ag-ns-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--ag-ns-border-control, rgba(255, 255, 255, 0.12));
+  background: var(--ag-ns-bg-input, rgba(255, 255, 255, 0.04));
+  box-sizing: border-box;
+  gap: 2px;
+}
+
+.ag-ns-stepper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ag-ns-text-primary, #ececef);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ag-ns-stepper-btn:hover:not(:disabled) {
+  background: var(--ag-ns-hover, rgba(255, 255, 255, 0.08));
+}
+
+.ag-ns-stepper-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.ag-ns-stepper-input {
+  width: 40px;
+  height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ag-ns-text-primary, #ececef);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.ag-ns-stepper-input::-webkit-inner-spin-button,
+.ag-ns-stepper-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.ag-ns-stepper-unit {
+  font-size: 11px;
+  color: var(--ag-ns-muted, #8a8a94);
+  padding-right: 3px;
+  user-select: none;
+}
+
 .ag-ns-dd-search-input:focus {
   border-color: var(--ag-ns-accent-soft);
 }
@@ -2248,6 +2315,21 @@ const {
           <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="composerBarPosition">
             <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="inline" data-i18n="settings.composerBarPos.inline">工具栏内</button>
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="below" data-i18n="settings.composerBarPos.below">输入框下方</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="settings.composerBarFontSize.label">输入栏字体大小</div>
+          <div class="ag-ns-row-desc" data-i18n="settings.composerBarFontSize.desc">支持 0.5px 精细调节，默认 12px 与官方工具栏一致</div>
+        </div>
+        <div class="ag-ns-control">
+          <div id="ag-ns-composer-font-stepper" class="ag-ns-stepper" role="group" aria-label="输入栏字体大小">
+            <button type="button" id="ag-ns-btn-csb-font-dec" class="ag-ns-stepper-btn" data-ag-ns-font-step="-0.5" aria-label="减小 0.5px" data-i18n-aria="settings.composerBarFontSize.decrease">−</button>
+            <input type="number" id="ag-ns-inp-composerBarFontSize" class="ag-ns-stepper-input" min="9" max="16" step="0.5" value="12" aria-label="输入栏字体大小" />
+            <span class="ag-ns-stepper-unit">px</span>
+            <button type="button" id="ag-ns-btn-csb-font-inc" class="ag-ns-stepper-btn" data-ag-ns-font-step="0.5" aria-label="增大 0.5px" data-i18n-aria="settings.composerBarFontSize.increase">+</button>
           </div>
         </div>
       </div>
@@ -3286,6 +3368,30 @@ const {
         }
       });
     }
+    var csbFontStepper = byId(root, 'ag-ns-composer-font-stepper');
+    var csbFontInput = byId(root, 'ag-ns-inp-composerBarFontSize');
+    var emitCsbFontSize = function (raw) {
+      var n = Number(raw);
+      if (!Number.isFinite(n)) n = 12;
+      var snapped = Math.round(Math.max(9, Math.min(16, n)) * 2) / 2;
+      if (csbFontInput) csbFontInput.value = Number.isInteger(snapped) ? String(snapped) : snapped.toFixed(1);
+      if (typeof cbs.onChange === 'function') cbs.onChange('composerBarFontSize', snapped);
+    };
+    if (csbFontStepper) {
+      csbFontStepper.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ag-ns-font-step]') : null;
+        if (!btn || btn.disabled) return;
+        var delta = Number(btn.getAttribute('data-ag-ns-font-step') || 0);
+        var cur = Number(csbFontInput ? csbFontInput.value : 12);
+        if (!Number.isFinite(cur)) cur = 12;
+        emitCsbFontSize(cur + delta);
+      });
+    }
+    if (csbFontInput) {
+      csbFontInput.addEventListener('change', function () {
+        emitCsbFontSize(csbFontInput.value);
+      });
+    }
   }
 
   function renderContextSettingsUI(root, data) {
@@ -3370,6 +3476,19 @@ const {
     if (thInput && settings.autoSwitchThreshold !== undefined && root.activeElement !== thInput) {
       var thStr = String(settings.autoSwitchThreshold);
       if (thInput.value !== thStr) thInput.value = thStr;
+    }
+
+    var csbFontInp = byId(root, 'ag-ns-inp-composerBarFontSize');
+    var csbFontDec = byId(root, 'ag-ns-btn-csb-font-dec');
+    var csbFontInc = byId(root, 'ag-ns-btn-csb-font-inc');
+    if (settings.composerBarFontSize !== undefined) {
+      var fsNum = Math.round(Math.max(9, Math.min(16, Number(settings.composerBarFontSize) || 12)) * 2) / 2;
+      var fsStr = Number.isInteger(fsNum) ? String(fsNum) : fsNum.toFixed(1);
+      if (csbFontInp && root.activeElement !== csbFontInp && csbFontInp.value !== fsStr) {
+        csbFontInp.value = fsStr;
+      }
+      if (csbFontDec) csbFontDec.disabled = fsNum <= 9;
+      if (csbFontInc) csbFontInc.disabled = fsNum >= 16;
     }
 
     var colorKeys = ['panelBg', 'ringUsed', 'ringTrack', 'contextText', 'speedText', 'tokenTotal', 'tokenAccent'];

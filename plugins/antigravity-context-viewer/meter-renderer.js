@@ -269,6 +269,33 @@
       return VALID_COMPOSER_BAR_POSITIONS.includes(saved) ? saved : 'inline';
     } catch { return 'inline'; }
   })();
+  const COMPOSER_BAR_FONT_SIZE_DEFAULT = 12;
+  const COMPOSER_BAR_FONT_SIZE_MIN = 9;
+  const COMPOSER_BAR_FONT_SIZE_MAX = 16;
+  function normalizeComposerBarFontSize(raw) {
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return COMPOSER_BAR_FONT_SIZE_DEFAULT;
+    const clamped = Math.max(COMPOSER_BAR_FONT_SIZE_MIN, Math.min(COMPOSER_BAR_FONT_SIZE_MAX, num));
+    return Math.round(clamped * 2) / 2;
+  }
+  function formatComposerBarFontSize(val) {
+    const clean = normalizeComposerBarFontSize(val);
+    return Number.isInteger(clean) ? String(clean) : clean.toFixed(1);
+  }
+  let composerBarFontSize = (() => {
+    try {
+      const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
+      const preFs = pre?.composerBarFontSize ?? pre?.uiPreferences?.composerBarFontSize;
+      if (preFs !== undefined && preFs !== null && Number.isFinite(Number(preFs))) {
+        return normalizeComposerBarFontSize(preFs);
+      }
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_composer_bar_font_size') : null;
+      if (saved !== null && saved !== '' && Number.isFinite(Number(saved))) {
+        return normalizeComposerBarFontSize(saved);
+      }
+    } catch { }
+    return COMPOSER_BAR_FONT_SIZE_DEFAULT;
+  })();
   let composerBarInlineFallback = false;
   const VALID_AUTO_QUOTA_INTERVAL_MINS = [15, 30, 60];
   let autoQuotaRefreshEnabled = (() => {
@@ -12241,9 +12268,9 @@
       row-gap: 2px;
       column-gap: 2px;
       font-family: inherit, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      font-size: 11.5px;
-      line-height: 1.2;
-      font-weight: 450;
+      font-size: var(--ag-csb-font-size, 12px);
+      line-height: var(--ag-csb-line-height, 16px);
+      font-weight: 400;
       color: var(--ag-text-secondary, #94a3b8);
       font-variant-numeric: tabular-nums;
       user-select: none;
@@ -12265,9 +12292,9 @@
       align-items: center;
       justify-content: center;
       gap: 4px;
-      height: 22px;
-      padding: 0 5px;
-      border-radius: 4px;
+      height: var(--ag-csb-pill-h, 26px);
+      padding: 0 6px;
+      border-radius: 6px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--ag-text-secondary, #94a3b8);
@@ -12276,9 +12303,9 @@
       flex-shrink: 0;
       max-width: 100%;
       font-family: inherit;
-      font-size: 11.5px;
-      line-height: 1;
-      font-weight: 450;
+      font-size: var(--ag-csb-font-size, 12px);
+      line-height: var(--ag-csb-line-height, 16px);
+      font-weight: 400;
       vertical-align: middle;
       transition: background-color .15s ease, color .15s ease;
       position: relative;
@@ -12664,8 +12691,8 @@
     }
 
     .csb-quota-svg {
-      width: 13px;
-      height: 13px;
+      width: var(--ag-csb-icon-size, 14px);
+      height: var(--ag-csb-icon-size, 14px);
       display: block;
       flex-shrink: 0;
       overflow: visible;
@@ -12722,11 +12749,11 @@
     .csb-quota-alt-warn {
       display: inline-flex;
       align-items: center;
-      padding: 1px 4px;
+      padding: 1px 5px;
       border-radius: 4px;
-      font-size: 9.5px;
+      font-size: var(--ag-csb-badge-font-size, 10.5px);
       font-weight: 600;
-      line-height: 1.15;
+      line-height: 1.2;
       white-space: nowrap;
       flex-shrink: 0;
     }
@@ -12746,11 +12773,100 @@
     }
 
     .csb-quota-more {
-      font-size: 9.5px;
+      font-size: var(--ag-csb-badge-font-size, 10.5px);
       font-weight: 600;
       opacity: 0.72;
       white-space: nowrap;
       flex-shrink: 0;
+    }
+
+    .ctx-font-stepper {
+      display: inline-flex;
+      align-items: center;
+      height: 28px;
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--ag-border-card, rgba(255, 255, 255, 0.12));
+      background: var(--ag-bg-input, rgba(255, 255, 255, 0.04));
+      box-sizing: border-box;
+      gap: 2px;
+    }
+
+    :host([data-theme="light"]) .ctx-font-stepper,
+    :host([data-panel-tone="light"]) .ctx-font-stepper {
+      background: rgba(0, 0, 0, 0.035);
+      border-color: rgba(0, 0, 0, 0.12);
+    }
+
+    .ctx-stepper-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ag-text-primary, #ececef);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color 120ms ease, opacity 120ms ease;
+    }
+
+    .ctx-stepper-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.10);
+    }
+
+    :host([data-theme="light"]) .ctx-stepper-btn,
+    :host([data-panel-tone="light"]) .ctx-stepper-btn {
+      color: #18181b;
+    }
+
+    :host([data-theme="light"]) .ctx-stepper-btn:hover:not(:disabled),
+    :host([data-panel-tone="light"]) .ctx-stepper-btn:hover:not(:disabled) {
+      background: rgba(0, 0, 0, 0.08);
+    }
+
+    .ctx-stepper-btn:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
+
+    .ctx-stepper-input {
+      width: 38px;
+      height: 22px;
+      padding: 0 2px;
+      border: 0;
+      background: transparent;
+      color: var(--ag-text-primary, #ececef);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+
+    .ctx-stepper-input::-webkit-inner-spin-button,
+    .ctx-stepper-input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    :host([data-theme="light"]) .ctx-stepper-input,
+    :host([data-panel-tone="light"]) .ctx-stepper-input {
+      color: #18181b;
+    }
+
+    .ctx-stepper-unit {
+      font-size: 10.5px;
+      color: var(--ag-text-muted, #8a8a94);
+      padding-right: 3px;
+      user-select: none;
     }
 
     .csb-quota-more[hidden] {
@@ -18115,6 +18231,24 @@
                 </div>
               </div>
 
+              <div class="ctx-prefs-row" id="row-composer-bar-font-size">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="settings.composerBarFontSize.label">输入栏字体大小</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="settings.composerBarFontSize.desc">支持 0.5px 精细调节，默认 12px 与官方工具栏一致</div>
+                </div>
+                <div class="ctx-prefs-row-ctl">
+                  <div id="composer-bar-font-stepper" class="ctx-font-stepper" role="group" aria-label="输入栏字体大小">
+                    <button id="btn-csb-font-dec" class="ctx-stepper-btn" type="button" data-csb-font-step="-0.5"
+                      aria-label="减小 0.5px" data-i18n-aria="settings.composerBarFontSize.decrease">−</button>
+                    <input id="inp-csb-font-size" class="ctx-stepper-input" type="number" min="9" max="16" step="0.5"
+                      value="12" aria-label="输入栏字体大小" />
+                    <span class="ctx-stepper-unit">px</span>
+                    <button id="btn-csb-font-inc" class="ctx-stepper-btn" type="button" data-csb-font-step="0.5"
+                      aria-label="增大 0.5px" data-i18n-aria="settings.composerBarFontSize.increase">+</button>
+                  </div>
+                </div>
+              </div>
+
               <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-composer-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
                 <div class="ctx-prefs-row-main">
                   <div class="ctx-prefs-row-title" data-i18n="barEdit.composer.title">输入栏状态条区块显示与排序</div>
@@ -23227,6 +23361,10 @@ const PANEL_I18N = {
   'barEdit.mode.compact': { 'zh-CN': '精简', 'zh-TW': '精簡', en: 'Compact' },
   'barEdit.modeTip': { 'zh-CN': '切换完整或精简显示', 'zh-TW': '切換完整或精簡顯示', en: 'Switch full or compact display' },
   'barEdit.quotaModeAria': { 'zh-CN': '顶栏额度窗口', 'zh-TW': '頂欄額度視窗', en: 'Topbar quota window' },
+  'settings.composerBarFontSize.label': { 'zh-CN': '输入栏字体大小', 'zh-TW': '輸入列字體大小', en: 'Composer bar font size' },
+  'settings.composerBarFontSize.desc': { 'zh-CN': '支持 0.5px 精细调节，默认 12px 与官方工具栏一致', 'zh-TW': '支援 0.5px 精細調節，預設 12px 與官方工具列一致', en: 'Fine-tune in 0.5px steps, default 12px matches native toolbar' },
+  'settings.composerBarFontSize.decrease': { 'zh-CN': '减小 0.5px', 'zh-TW': '減小 0.5px', en: 'Decrease 0.5px' },
+  'settings.composerBarFontSize.increase': { 'zh-CN': '增大 0.5px', 'zh-TW': '增大 0.5px', en: 'Increase 0.5px' },
   'ns.turnFooter.desc': { 'zh-CN': '在助手回复操作栏末尾显示本轮模型、用量与耗时微标', 'zh-TW': '在助手回覆操作欄末尾顯示本輪模型、用量與耗時微標', en: 'Shows per-turn model, token usage, and latency badge in reply actions' },
   'ns.nextPrompt.desc': { 'zh-CN': '默认关闭 · 开启后每轮结束会调用当前账号模型并消耗额外额度，按 Tab 填入草稿', 'zh-TW': '預設關閉 · 開啟後每輪結束會呼叫目前帳號模型並消耗額外額度，按 Tab 填入草稿', en: 'Off by default · queries active model after each turn using quota; press Tab to insert' },
   'ns.autoSwitch.desc': { 'zh-CN': '达阈值后等待当前生成空闲且单窗口时切往备选账号', 'zh-TW': '達閾值後等待目前生成空閒且單視窗時切往備選帳號', en: 'Switches to a candidate account once threshold hits, idle, and single window' },
@@ -29577,7 +29715,7 @@ try {
     }
   }
 
-  const CSB_HOST_STYLE_REV = 'csb-inline-v5';
+  const CSB_HOST_STYLE_REV = 'csb-inline-v6';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
@@ -29608,9 +29746,9 @@ try {
           row-gap: 2px !important;
           column-gap: 4px !important;
           font-family: inherit !important;
-          font-size: 10px !important;
-          font-weight: 450 !important;
-          line-height: 1 !important;
+          font-size: var(--ag-csb-font-size, 12px) !important;
+          font-weight: 400 !important;
+          line-height: var(--ag-csb-line-height, 16px) !important;
           color: var(--muted-foreground, #94a3b8) !important;
           user-select: none !important;
           -webkit-user-select: none !important;
@@ -29621,8 +29759,8 @@ try {
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
-          height: 22px !important;
-          padding: 0 5px !important;
+          height: var(--ag-csb-pill-h, 26px) !important;
+          padding: 0 6px !important;
           gap: 4px !important;
           flex-shrink: 0 !important;
           max-width: 100% !important;
@@ -29631,10 +29769,10 @@ try {
           background: transparent !important;
           color: inherit !important;
           font-family: inherit !important;
-          font-size: 10px !important;
-          font-weight: 450 !important;
-          line-height: 1 !important;
-          border-radius: 4px !important;
+          font-size: var(--ag-csb-font-size, 12px) !important;
+          font-weight: 400 !important;
+          line-height: var(--ag-csb-line-height, 16px) !important;
+          border-radius: 6px !important;
           cursor: pointer !important;
           transition: width 180ms ease, min-width 180ms ease, height 180ms ease, padding 180ms ease, gap 180ms ease, border-radius 180ms ease, background-color 0.15s ease, color 0.15s ease !important;
           white-space: nowrap !important;
@@ -29650,19 +29788,21 @@ try {
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
           flex-shrink: 0 !important;
           margin-right: 0 !important;
           color: inherit !important;
         }
         #composer-status-bar .csb-svg-icon svg {
           display: block !important;
-          width: 12px !important;
-          height: 12px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
         }
         #composer-status-bar .csb-ring-morph-wrap {
           position: relative !important;
-          width: 13px !important;
-          height: 13px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
@@ -29678,12 +29818,12 @@ try {
           transition: max-width 180ms ease, opacity 140ms ease, margin 180ms ease, padding 180ms ease !important;
         }
         #composer-status-bar #csb-group-context #csb-context-text {
-          max-width: 72px !important;
+          max-width: 92px !important;
           overflow: hidden !important;
         }
         #composer-status-bar .csb-ring-morph-wrap .csb-ring-svg {
-          width: 13px !important;
-          height: 13px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
           margin-right: 0 !important;
           transition: opacity 180ms ease, transform 220ms ease !important;
         }
@@ -29700,8 +29840,8 @@ try {
           transition: opacity 180ms ease, transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1) !important;
         }
         #composer-status-bar .csb-ring-svg {
-          width: 13px !important;
-          height: 13px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
         }
         #composer-status-bar .csb-sep {
           width: 1px !important;
@@ -29793,8 +29933,8 @@ try {
         }
         #composer-status-bar .csb-status-dot {
           display: inline-block !important;
-          width: 7px !important;
-          height: 7px !important;
+          width: var(--ag-csb-dot-size, 7px) !important;
+          height: var(--ag-csb-dot-size, 7px) !important;
           border-radius: 50% !important;
           background: #94a3b8 !important;
           flex-shrink: 0 !important;
@@ -29902,8 +30042,8 @@ try {
           flex-shrink: 0 !important;
         }
         #composer-status-bar .csb-quota-svg {
-          width: 13px !important;
-          height: 13px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
           display: block !important;
           flex-shrink: 0 !important;
           overflow: visible !important;
@@ -29925,11 +30065,11 @@ try {
         #composer-status-bar .csb-quota-alt-warn {
           display: inline-flex !important;
           align-items: center !important;
-          padding: 1px 4px !important;
+          padding: 1px 5px !important;
           border-radius: 4px !important;
-          font-size: 9.5px !important;
+          font-size: var(--ag-csb-badge-font-size, 10.5px) !important;
           font-weight: 600 !important;
-          line-height: 1.15 !important;
+          line-height: 1.2 !important;
           white-space: nowrap !important;
           flex-shrink: 0 !important;
         }
@@ -29942,7 +30082,7 @@ try {
           background: rgba(239, 68, 68, 0.18) !important;
         }
         #composer-status-bar .csb-quota-more {
-          font-size: 9.5px !important;
+          font-size: var(--ag-csb-badge-font-size, 10.5px) !important;
           font-weight: 600 !important;
           opacity: 0.72 !important;
           white-space: nowrap !important;
@@ -30099,6 +30239,7 @@ try {
       composerBarInlineFallback = nextFallback;
       csbBar.setAttribute?.('data-csb-placement', effectivePlacement);
       csbBar.setAttribute?.('data-csb-pref', composerBarPosition);
+      applyComposerBarFontSize();
       if (nextFallback) csbBar.setAttribute?.('data-csb-fallback', 'narrow');
       else csbBar.removeAttribute?.('data-csb-fallback');
       csbBar.hidden = false;
@@ -32024,6 +32165,78 @@ try {
     if (VALID_COMPOSER_BAR_POSITIONS.includes(mode)) {
       setComposerBarPosition(mode, { persist: true });
     }
+  });
+
+  function applyComposerBarFontSize() {
+    const fs = normalizeComposerBarFontSize(composerBarFontSize);
+    composerBarFontSize = fs;
+    const lh = Math.round((fs + 4) * 2) / 2;
+    const pillH = Math.max(22, Math.min(28, Math.round(fs + 14)));
+    const iconSz = Math.max(11, Math.min(18, Math.round((fs + 2) * 2) / 2));
+    const dotSz = Math.max(6, Math.min(9, Math.round((fs * 0.58) * 2) / 2));
+    const badgeFs = Math.max(8.5, Math.round((fs - 1.5) * 2) / 2);
+    const applyVars = (node) => {
+      if (!node || !node.style || typeof node.style.setProperty !== 'function') return;
+      node.style.setProperty('--ag-csb-font-size', `${fs}px`);
+      node.style.setProperty('--ag-csb-line-height', `${lh}px`);
+      node.style.setProperty('--ag-csb-pill-h', `${pillH}px`);
+      node.style.setProperty('--ag-csb-icon-size', `${iconSz}px`);
+      node.style.setProperty('--ag-csb-dot-size', `${dotSz}px`);
+      node.style.setProperty('--ag-csb-badge-font-size', `${badgeFs}px`);
+    };
+    applyVars(el('composer-status-bar'));
+    applyVars(host);
+  }
+
+  function syncComposerBarFontSizeUi() {
+    const fs = normalizeComposerBarFontSize(composerBarFontSize);
+    const inp = el('inp-csb-font-size');
+    if (inp && shadow?.activeElement !== inp) {
+      const formatted = formatComposerBarFontSize(fs);
+      if (inp.value !== formatted) inp.value = formatted;
+    }
+    const decBtn = el('btn-csb-font-dec');
+    const incBtn = el('btn-csb-font-inc');
+    if (decBtn) decBtn.disabled = fs <= COMPOSER_BAR_FONT_SIZE_MIN;
+    if (incBtn) incBtn.disabled = fs >= COMPOSER_BAR_FONT_SIZE_MAX;
+  }
+
+  function setComposerBarFontSize(rawVal, opts = {}) {
+    const next = normalizeComposerBarFontSize(rawVal);
+    composerBarFontSize = next;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_composer_bar_font_size', String(next));
+    } catch { }
+    applyComposerBarFontSize();
+    syncComposerBarFontSizeUi();
+    syncComposerStatusBarWidth();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ composerBarFontSize: next });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return composerBarFontSize;
+  }
+
+  el('composer-bar-font-stepper')?.addEventListener('click', (e) => {
+    const btn = e?.target?.closest?.('[data-csb-font-step]');
+    if (!btn || btn.disabled) return;
+    const delta = Number(btn.getAttribute?.('data-csb-font-step') || 0);
+    if (!Number.isFinite(delta) || delta === 0) return;
+    setComposerBarFontSize(composerBarFontSize + delta, { persist: true });
+  });
+  el('inp-csb-font-size')?.addEventListener('input', (e) => {
+    const raw = Number(e?.target?.value);
+    if (!Number.isFinite(raw) || raw < COMPOSER_BAR_FONT_SIZE_MIN || raw > COMPOSER_BAR_FONT_SIZE_MAX) return;
+    const snapped = normalizeComposerBarFontSize(raw);
+    if (Math.abs(raw - snapped) < 1e-6 && snapped !== composerBarFontSize) {
+      composerBarFontSize = snapped;
+      applyComposerBarFontSize();
+      syncComposerStatusBarWidth();
+    }
+  });
+  el('inp-csb-font-size')?.addEventListener('change', (e) => {
+    setComposerBarFontSize(e?.target?.value, { persist: true });
   });
 
   function syncAutoQuotaAndRiskControlUi() {
@@ -48725,6 +48938,19 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         } else {
           syncComposerBarPositionUi();
         }
+        const savedComposerFontSize = settingsRes.composerBarFontSize ?? settingsRes.uiPreferences?.composerBarFontSize;
+        if (savedComposerFontSize !== undefined && savedComposerFontSize !== null && Number.isFinite(Number(savedComposerFontSize))) {
+          const cleanFs = normalizeComposerBarFontSize(savedComposerFontSize);
+          if (cleanFs !== composerBarFontSize) {
+            setComposerBarFontSize(cleanFs, { persist: false, syncHostSettings: false });
+          } else {
+            applyComposerBarFontSize();
+            syncComposerBarFontSizeUi();
+          }
+        } else {
+          applyComposerBarFontSize();
+          syncComposerBarFontSizeUi();
+        }
         cleanupLegacyModelPickerArtifacts();
         const savedAutoQuotaEn = settingsRes.autoQuotaRefreshEnabled ?? settingsRes.uiPreferences?.autoQuotaRefreshEnabled;
         if (typeof savedAutoQuotaEn === 'boolean') {
@@ -55504,6 +55730,73 @@ const {
   outline: none;
 }
 
+.ag-ns-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--ag-ns-border-control, rgba(255, 255, 255, 0.12));
+  background: var(--ag-ns-bg-input, rgba(255, 255, 255, 0.04));
+  box-sizing: border-box;
+  gap: 2px;
+}
+
+.ag-ns-stepper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ag-ns-text-primary, #ececef);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ag-ns-stepper-btn:hover:not(:disabled) {
+  background: var(--ag-ns-hover, rgba(255, 255, 255, 0.08));
+}
+
+.ag-ns-stepper-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.ag-ns-stepper-input {
+  width: 40px;
+  height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ag-ns-text-primary, #ececef);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.ag-ns-stepper-input::-webkit-inner-spin-button,
+.ag-ns-stepper-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.ag-ns-stepper-unit {
+  font-size: 11px;
+  color: var(--ag-ns-muted, #8a8a94);
+  padding-right: 3px;
+  user-select: none;
+}
+
 .ag-ns-dd-search-input:focus {
   border-color: var(--ag-ns-accent-soft);
 }
@@ -56134,6 +56427,21 @@ const {
           <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="composerBarPosition">
             <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="inline" data-i18n="settings.composerBarPos.inline">工具栏内</button>
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="below" data-i18n="settings.composerBarPos.below">输入框下方</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="settings.composerBarFontSize.label">输入栏字体大小</div>
+          <div class="ag-ns-row-desc" data-i18n="settings.composerBarFontSize.desc">支持 0.5px 精细调节，默认 12px 与官方工具栏一致</div>
+        </div>
+        <div class="ag-ns-control">
+          <div id="ag-ns-composer-font-stepper" class="ag-ns-stepper" role="group" aria-label="输入栏字体大小">
+            <button type="button" id="ag-ns-btn-csb-font-dec" class="ag-ns-stepper-btn" data-ag-ns-font-step="-0.5" aria-label="减小 0.5px" data-i18n-aria="settings.composerBarFontSize.decrease">−</button>
+            <input type="number" id="ag-ns-inp-composerBarFontSize" class="ag-ns-stepper-input" min="9" max="16" step="0.5" value="12" aria-label="输入栏字体大小" />
+            <span class="ag-ns-stepper-unit">px</span>
+            <button type="button" id="ag-ns-btn-csb-font-inc" class="ag-ns-stepper-btn" data-ag-ns-font-step="0.5" aria-label="增大 0.5px" data-i18n-aria="settings.composerBarFontSize.increase">+</button>
           </div>
         </div>
       </div>
@@ -57172,6 +57480,30 @@ const {
         }
       });
     }
+    var csbFontStepper = byId(root, 'ag-ns-composer-font-stepper');
+    var csbFontInput = byId(root, 'ag-ns-inp-composerBarFontSize');
+    var emitCsbFontSize = function (raw) {
+      var n = Number(raw);
+      if (!Number.isFinite(n)) n = 12;
+      var snapped = Math.round(Math.max(9, Math.min(16, n)) * 2) / 2;
+      if (csbFontInput) csbFontInput.value = Number.isInteger(snapped) ? String(snapped) : snapped.toFixed(1);
+      if (typeof cbs.onChange === 'function') cbs.onChange('composerBarFontSize', snapped);
+    };
+    if (csbFontStepper) {
+      csbFontStepper.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ag-ns-font-step]') : null;
+        if (!btn || btn.disabled) return;
+        var delta = Number(btn.getAttribute('data-ag-ns-font-step') || 0);
+        var cur = Number(csbFontInput ? csbFontInput.value : 12);
+        if (!Number.isFinite(cur)) cur = 12;
+        emitCsbFontSize(cur + delta);
+      });
+    }
+    if (csbFontInput) {
+      csbFontInput.addEventListener('change', function () {
+        emitCsbFontSize(csbFontInput.value);
+      });
+    }
   }
 
   function renderContextSettingsUI(root, data) {
@@ -57256,6 +57588,19 @@ const {
     if (thInput && settings.autoSwitchThreshold !== undefined && root.activeElement !== thInput) {
       var thStr = String(settings.autoSwitchThreshold);
       if (thInput.value !== thStr) thInput.value = thStr;
+    }
+
+    var csbFontInp = byId(root, 'ag-ns-inp-composerBarFontSize');
+    var csbFontDec = byId(root, 'ag-ns-btn-csb-font-dec');
+    var csbFontInc = byId(root, 'ag-ns-btn-csb-font-inc');
+    if (settings.composerBarFontSize !== undefined) {
+      var fsNum = Math.round(Math.max(9, Math.min(16, Number(settings.composerBarFontSize) || 12)) * 2) / 2;
+      var fsStr = Number.isInteger(fsNum) ? String(fsNum) : fsNum.toFixed(1);
+      if (csbFontInp && root.activeElement !== csbFontInp && csbFontInp.value !== fsStr) {
+        csbFontInp.value = fsStr;
+      }
+      if (csbFontDec) csbFontDec.disabled = fsNum <= 9;
+      if (csbFontInc) csbFontInc.disabled = fsNum >= 16;
     }
 
     var colorKeys = ['panelBg', 'ringUsed', 'ringTrack', 'contextText', 'speedText', 'tokenTotal', 'tokenAccent'];
@@ -59104,6 +59449,7 @@ function createHostSettingsController(deps = {}) {
             autoHideTopbarOnDock: Boolean(autoHideTopbarOnDockedPanel),
             showComposerBar: Boolean(showComposerQuotaSummary),
             composerBarPosition,
+            composerBarFontSize,
             composerBarItemsConfig,
             autoQuotaRefreshEnabled: Boolean(autoQuotaRefreshEnabled),
             autoQuotaRefreshIntervalMin: String(autoQuotaRefreshIntervalMin),
@@ -59227,6 +59573,7 @@ function createHostSettingsController(deps = {}) {
         }
         if (key === 'showComposerBar') { onShowComposerQuotaToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'composerBarPosition') { setComposerBarPosition(value, { persist: true }); return; }
+        if (key === 'composerBarFontSize') { setComposerBarFontSize(value, { persist: true }); return; }
         if (key === 'topbarItemsConfig') { setTopbarItemsConfig(value, { persist: true }); return; }
         if (key === 'composerBarItemsConfig') { setComposerBarItemsConfig(value, { persist: true }); return; }
         if (key === 'autoQuotaRefreshEnabled') { setAutoQuotaRefreshEnabled(Boolean(value), { persist: true }); return; }
@@ -72380,7 +72727,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '5a22e5863c368b7a',
+    buildId: '5d69862471b4e3c1',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -72687,6 +73034,8 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     },
     getComposerBarPositionForTest: () => composerBarPosition,
     setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
+    getComposerBarFontSizeForTest: () => composerBarFontSize,
+    setComposerBarFontSizeForTest: (size, opts = { persist: false }) => setComposerBarFontSize(size, opts),
     getTopbarItemsConfigForTest: () => ({ order: topbarItemsConfig.order.slice(), hidden: topbarItemsConfig.hidden.slice() }),
     setTopbarItemsConfigForTest: (cfg, opts = { persist: false }) => setTopbarItemsConfig(cfg, opts),
     getComposerBarItemsConfigForTest: () => (
@@ -73390,6 +73739,8 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   syncAllViewPrefControlsUi();
   if (el('chk-show-composer-quota')) el('chk-show-composer-quota').checked = showComposerQuotaSummary;
   syncComposerBarPositionUi();
+  applyComposerBarFontSize();
+  syncComposerBarFontSizeUi();
   try {
     if (typeof buildBarItemsEditorCss === 'function' && shadow) {
       const existingStyle = shadow.querySelector?.('style');

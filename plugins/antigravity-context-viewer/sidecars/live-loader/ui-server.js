@@ -137,6 +137,7 @@ function sanitizeSettingsPayload(settings) {
     sidecarChinese: settings.sidecarChinese !== false,
     showComposerQuotaSummary: settings.showComposerQuotaSummary !== false,
     composerBarPosition: (settings.composerBarPosition === 'below' || settings.composerBarPosition === 'inline') ? settings.composerBarPosition : 'inline',
+    composerBarFontSize: Number.isFinite(Number(settings.composerBarFontSize)) ? Math.round(Math.max(9, Math.min(16, Number(settings.composerBarFontSize))) * 2) / 2 : 12,
     composerBarItemsConfig: settings.composerBarItemsConfig || { order: ['status', 'speed', 'tokens', 'context', 'quota'], hidden: [] },
     autoQuotaRefreshEnabled: settings.autoQuotaRefreshEnabled === true,
     autoQuotaRefreshIntervalMin: [15, 30, 60].includes(Number(settings.autoQuotaRefreshIntervalMin)) ? Number(settings.autoQuotaRefreshIntervalMin) : 30,
@@ -505,6 +506,9 @@ function createUiHandlers(options = {}) {
     if (typeof data.showComposerQuotaSummary === 'boolean') patch.showComposerQuotaSummary = data.showComposerQuotaSummary;
     if (typeof data.composerBarPosition === 'string' && ['inline', 'below'].includes(data.composerBarPosition)) {
       patch.composerBarPosition = data.composerBarPosition;
+    }
+    if (data.composerBarFontSize !== undefined && Number.isFinite(Number(data.composerBarFontSize))) {
+      patch.composerBarFontSize = Math.round(Math.max(9, Math.min(16, Number(data.composerBarFontSize))) * 2) / 2;
     }
     if (data.topbarItemsConfig && typeof data.topbarItemsConfig === 'object' && !Array.isArray(data.topbarItemsConfig)) {
       patch.topbarItemsConfig = data.topbarItemsConfig;

@@ -44,6 +44,7 @@
       optComposerBarPos: '输入栏状态条位置',
       optComposerBarPosInline: '输入框工具栏内',
       optComposerBarPosBelow: '输入框下方',
+      optComposerBarFontSize: '输入栏字体大小',
       optTurnFooter: '在每条回复尾部显示统计微徽标',
       optAutoQuotaRefresh: '自动定时刷新配额（默认关闭，防高频风控）',
       optAutoQuotaInterval: '自动刷新间隔',
@@ -95,6 +96,7 @@
       optComposerBarPos: '輸入列狀態列位置',
       optComposerBarPosInline: '輸入框工具列內',
       optComposerBarPosBelow: '輸入框下方',
+      optComposerBarFontSize: '輸入列字體大小',
       optTurnFooter: '在每則回覆尾部顯示統計微徽章',
       optAutoQuotaRefresh: '自動定時重新整理配額（預設關閉，防高頻風控）',
       optAutoQuotaInterval: '自動重新整理間隔',
@@ -146,6 +148,7 @@
       optComposerBarPos: 'Composer status strip position',
       optComposerBarPosInline: 'Inside toolbar',
       optComposerBarPosBelow: 'Below composer',
+      optComposerBarFontSize: 'Composer bar font size',
       optTurnFooter: 'Show mini stats footer on each assistant reply',
       optAutoQuotaRefresh: 'Auto-refresh quota on timer (off by default)',
       optAutoQuotaInterval: 'Auto-refresh interval',
@@ -629,6 +632,15 @@
             <option value="below"${settings.composerBarPosition === 'below' ? ' selected' : ''}>${esc(t('optComposerBarPosBelow'))}</option>
           </select>
         </label>
+        <div class="toggle-row">
+          <span>${esc(t('optComposerBarFontSize'))}</span>
+          <div class="sc-font-stepper" id="sc-composer-font-stepper">
+            <button type="button" class="bar-ed-btn" id="btn-sc-csb-font-dec" data-sc-font-step="-0.5">−</button>
+            <input type="number" id="inp-sc-csb-font-size" class="sc-font-input" min="9" max="16" step="0.5" value="${esc(Number.isInteger(Number(settings.composerBarFontSize ?? 12)) ? String(Number(settings.composerBarFontSize ?? 12)) : Number(settings.composerBarFontSize ?? 12).toFixed(1))}">
+            <span class="sc-font-unit">px</span>
+            <button type="button" class="bar-ed-btn" id="btn-sc-csb-font-inc" data-sc-font-step="0.5">+</button>
+          </div>
+        </div>
         <div id="sidecar-bar-editor-composer" class="bar-ed-block"></div>
         <label class="toggle-row">
           <span>${esc(t('optTurnFooter'))}</span>
@@ -703,6 +715,29 @@
         }
       });
     });
+    const scFontStepper = $('sc-composer-font-stepper');
+    const scFontInput = $('inp-sc-csb-font-size');
+    let scFontSizeVal = Number.isFinite(Number(settings.composerBarFontSize)) ? Math.round(Math.max(9, Math.min(16, Number(settings.composerBarFontSize))) * 2) / 2 : 12;
+    const commitScFontSize = (raw) => {
+      const prev = scFontSizeVal;
+      const n = Number(raw);
+      const next = Number.isFinite(n) ? Math.round(Math.max(9, Math.min(16, n)) * 2) / 2 : 12;
+      scFontSizeVal = next;
+      if (scFontInput) scFontInput.value = Number.isInteger(next) ? String(next) : next.toFixed(1);
+      void saveSetting({ composerBarFontSize: next }, {
+        revertFn: () => {
+          scFontSizeVal = prev;
+          if (scFontInput) scFontInput.value = Number.isInteger(prev) ? String(prev) : prev.toFixed(1);
+        }
+      });
+    };
+    scFontStepper?.addEventListener('click', (ev) => {
+      const btn = ev.target?.closest?.('[data-sc-font-step]');
+      if (!btn) return;
+      const delta = Number(btn.getAttribute('data-sc-font-step') || 0);
+      if (Number.isFinite(delta) && delta !== 0) commitScFontSize(scFontSizeVal + delta);
+    });
+    scFontInput?.addEventListener('change', (ev) => commitScFontSize(ev.target.value));
     bindSettingsCheckbox('chk-show-turn-footer', 'showTurnFooterStats');
     bindSettingsCheckbox('chk-auto-quota-refresh', 'autoQuotaRefreshEnabled');
     const ivSelect = $('sel-auto-quota-interval');

@@ -1862,6 +1862,24 @@
                 </div>
               </div>
 
+              <div class="ctx-prefs-row" id="row-composer-bar-font-size">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="settings.composerBarFontSize.label">输入栏字体大小</div>
+                  <div class="ctx-prefs-row-sub" data-i18n="settings.composerBarFontSize.desc">支持 0.5px 精细调节，默认 12px 与官方工具栏一致</div>
+                </div>
+                <div class="ctx-prefs-row-ctl">
+                  <div id="composer-bar-font-stepper" class="ctx-font-stepper" role="group" aria-label="输入栏字体大小">
+                    <button id="btn-csb-font-dec" class="ctx-stepper-btn" type="button" data-csb-font-step="-0.5"
+                      aria-label="减小 0.5px" data-i18n-aria="settings.composerBarFontSize.decrease">−</button>
+                    <input id="inp-csb-font-size" class="ctx-stepper-input" type="number" min="9" max="16" step="0.5"
+                      value="12" aria-label="输入栏字体大小" />
+                    <span class="ctx-stepper-unit">px</span>
+                    <button id="btn-csb-font-inc" class="ctx-stepper-btn" type="button" data-csb-font-step="0.5"
+                      aria-label="增大 0.5px" data-i18n-aria="settings.composerBarFontSize.increase">+</button>
+                  </div>
+                </div>
+              </div>
+
               <div class="ctx-prefs-row ctx-prefs-row-stack" id="row-composer-items-editor" style="flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;overflow:hidden">
                 <div class="ctx-prefs-row-main">
                   <div class="ctx-prefs-row-title" data-i18n="barEdit.composer.title">输入栏状态条区块显示与排序</div>

@@ -1566,3 +1566,81 @@ test('底栏悬停缩略卡自适应宽度与最大宽度上限，且速度卡�
     h.sandbox.__AGContextMeter.dispose();
   }
 });
+
+test('输入栏字体大小支持 0.5px 精度调节（默认 12px 匹配官方工具栏），支持步进、输入、比例缩放与跨重启持久化', async () => {
+  // 1. 后端清洗与持久化：默认 12px，0.5px 吸附，边界 [9, 16]
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-csb-fontsize-persist-'));
+  try {
+    const def = collector.getPluginSettings({ agDir: tmpDir });
+    assert.equal(def.composerBarFontSize, 12, '默认字体大小应为 12px（匹配官方工具栏）');
+
+    collector.savePluginSettings({ composerBarFontSize: 11.5 }, { agDir: tmpDir });
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).composerBarFontSize, 11.5);
+
+    collector.savePluginSettings({ composerBarFontSize: 12.74 }, { agDir: tmpDir });
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).composerBarFontSize, 12.5, '应按 0.5px 精度吸附');
+
+    collector.savePluginSettings({ composerBarFontSize: 24 }, { agDir: tmpDir });
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).composerBarFontSize, 16, '上限应夹紧至 16px');
+
+    collector.savePluginSettings({ composerBarFontSize: 5 }, { agDir: tmpDir });
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).composerBarFontSize, 9, '下限应夹紧至 9px');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 2. 渲染层：步进按钮 ±0.5px、输入值、CSS 变量联动与跨重启恢复
+  const h = createRendererHarness({
+    ipcSettings: {
+      ok: true,
+      composerBarFontSize: 12.5,
+      uiPreferences: { composerBarFontSize: 12.5 }
+    }
+  });
+  try {
+    await h.flush();
+    await h.flush();
+    const api = h.sandbox.__AGContextMeter;
+    assert.equal(api.getComposerBarFontSizeForTest(), 12.5, '冷启动应恢复持久化的 12.5px');
+    const csbBar = h.elements.get('composer-status-bar');
+    assert.equal(csbBar.style.getPropertyValue('--ag-csb-font-size'), '12.5px');
+    assert.equal(csbBar.style.getPropertyValue('--ag-csb-icon-size'), '14.5px');
+    assert.equal(h.elements.get('inp-csb-font-size').value, '12.5');
+
+    // 点击 +0.5 按钮 → 13px
+    const stepper = h.elements.get('composer-bar-font-stepper');
+    stepper.trigger('click', {
+      target: {
+        closest: () => ({ disabled: false, getAttribute: (k) => (k === 'data-csb-font-step' ? '0.5' : null) })
+      }
+    });
+    assert.equal(api.getComposerBarFontSizeForTest(), 13);
+    assert.equal(csbBar.style.getPropertyValue('--ag-csb-font-size'), '13px');
+    assert.equal(csbBar.style.getPropertyValue('--ag-csb-icon-size'), '15px');
+    assert.equal(h.elements.get('inp-csb-font-size').value, '13');
+    assert.ok(h.savedPayloads.some(p => p.composerBarFontSize === 13));
+
+    // 点击 -0.5 按钮 → 12.5px
+    stepper.trigger('click', {
+      target: {
+        closest: () => ({ disabled: false, getAttribute: (k) => (k === 'data-csb-font-step' ? '-0.5' : null) })
+      }
+    });
+    assert.equal(api.getComposerBarFontSizeForTest(), 12.5);
+
+    // 3. 浮层与原生设置页控件存在与顺序校验
+    const tplSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'template.html'), 'utf8');
+    const idxPos = tplSrc.indexOf('id="row-composer-bar-pos"');
+    const idxFont = tplSrc.indexOf('id="row-composer-bar-font-size"');
+    const idxEditor = tplSrc.indexOf('id="row-composer-items-editor"');
+    assert.ok(idxPos > 0 && idxPos < idxFont && idxFont < idxEditor, '字体大小设置行必须位于输入栏位置与输入栏区块排序之间');
+    assert.ok(tplSrc.includes('step="0.5"'), '数值输入框必须设置 step="0.5"');
+
+    const uiMod = require('./src/renderer/context-settings-ui');
+    const nativeHtml = uiMod.buildNativeSettingsPageHtml();
+    assert.ok(nativeHtml.includes('id="ag-ns-inp-composerBarFontSize"'));
+    assert.ok(nativeHtml.includes('step="0.5"'));
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
+  }
+});

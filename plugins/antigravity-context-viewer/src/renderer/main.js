@@ -269,6 +269,33 @@
       return VALID_COMPOSER_BAR_POSITIONS.includes(saved) ? saved : 'inline';
     } catch { return 'inline'; }
   })();
+  const COMPOSER_BAR_FONT_SIZE_DEFAULT = 12;
+  const COMPOSER_BAR_FONT_SIZE_MIN = 9;
+  const COMPOSER_BAR_FONT_SIZE_MAX = 16;
+  function normalizeComposerBarFontSize(raw) {
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return COMPOSER_BAR_FONT_SIZE_DEFAULT;
+    const clamped = Math.max(COMPOSER_BAR_FONT_SIZE_MIN, Math.min(COMPOSER_BAR_FONT_SIZE_MAX, num));
+    return Math.round(clamped * 2) / 2;
+  }
+  function formatComposerBarFontSize(val) {
+    const clean = normalizeComposerBarFontSize(val);
+    return Number.isInteger(clean) ? String(clean) : clean.toFixed(1);
+  }
+  let composerBarFontSize = (() => {
+    try {
+      const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
+      const preFs = pre?.composerBarFontSize ?? pre?.uiPreferences?.composerBarFontSize;
+      if (preFs !== undefined && preFs !== null && Number.isFinite(Number(preFs))) {
+        return normalizeComposerBarFontSize(preFs);
+      }
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_composer_bar_font_size') : null;
+      if (saved !== null && saved !== '' && Number.isFinite(Number(saved))) {
+        return normalizeComposerBarFontSize(saved);
+      }
+    } catch { }
+    return COMPOSER_BAR_FONT_SIZE_DEFAULT;
+  })();
   let composerBarInlineFallback = false;
   const VALID_AUTO_QUOTA_INTERVAL_MINS = [15, 30, 60];
   let autoQuotaRefreshEnabled = (() => {
@@ -2909,7 +2936,7 @@
     }
   }
 
-  const CSB_HOST_STYLE_REV = 'csb-inline-v5';
+  const CSB_HOST_STYLE_REV = 'csb-inline-v6';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
@@ -2940,9 +2967,9 @@
           row-gap: 2px !important;
           column-gap: 4px !important;
           font-family: inherit !important;
-          font-size: 10px !important;
-          font-weight: 450 !important;
-          line-height: 1 !important;
+          font-size: var(--ag-csb-font-size, 12px) !important;
+          font-weight: 400 !important;
+          line-height: var(--ag-csb-line-height, 16px) !important;
           color: var(--muted-foreground, #94a3b8) !important;
           user-select: none !important;
           -webkit-user-select: none !important;
@@ -2953,8 +2980,8 @@
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
-          height: 22px !important;
-          padding: 0 5px !important;
+          height: var(--ag-csb-pill-h, 26px) !important;
+          padding: 0 6px !important;
           gap: 4px !important;
           flex-shrink: 0 !important;
           max-width: 100% !important;
@@ -2963,10 +2990,10 @@
           background: transparent !important;
           color: inherit !important;
           font-family: inherit !important;
-          font-size: 10px !important;
-          font-weight: 450 !important;
-          line-height: 1 !important;
-          border-radius: 4px !important;
+          font-size: var(--ag-csb-font-size, 12px) !important;
+          font-weight: 400 !important;
+          line-height: var(--ag-csb-line-height, 16px) !important;
+          border-radius: 6px !important;
           cursor: pointer !important;
           transition: width 180ms ease, min-width 180ms ease, height 180ms ease, padding 180ms ease, gap 180ms ease, border-radius 180ms ease, background-color 0.15s ease, color 0.15s ease !important;
           white-space: nowrap !important;
@@ -2982,19 +3009,21 @@
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
           flex-shrink: 0 !important;
           margin-right: 0 !important;
           color: inherit !important;
         }
         #composer-status-bar .csb-svg-icon svg {
           display: block !important;
-          width: 12px !important;
-          height: 12px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
         }
         #composer-status-bar .csb-ring-morph-wrap {
           position: relative !important;
-          width: 13px !important;
-          height: 13px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
@@ -3010,12 +3039,12 @@
           transition: max-width 180ms ease, opacity 140ms ease, margin 180ms ease, padding 180ms ease !important;
         }
         #composer-status-bar #csb-group-context #csb-context-text {
-          max-width: 72px !important;
+          max-width: 92px !important;
           overflow: hidden !important;
         }
         #composer-status-bar .csb-ring-morph-wrap .csb-ring-svg {
-          width: 13px !important;
-          height: 13px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
           margin-right: 0 !important;
           transition: opacity 180ms ease, transform 220ms ease !important;
         }
@@ -3032,8 +3061,8 @@
           transition: opacity 180ms ease, transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1) !important;
         }
         #composer-status-bar .csb-ring-svg {
-          width: 13px !important;
-          height: 13px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
         }
         #composer-status-bar .csb-sep {
           width: 1px !important;
@@ -3125,8 +3154,8 @@
         }
         #composer-status-bar .csb-status-dot {
           display: inline-block !important;
-          width: 7px !important;
-          height: 7px !important;
+          width: var(--ag-csb-dot-size, 7px) !important;
+          height: var(--ag-csb-dot-size, 7px) !important;
           border-radius: 50% !important;
           background: #94a3b8 !important;
           flex-shrink: 0 !important;
@@ -3234,8 +3263,8 @@
           flex-shrink: 0 !important;
         }
         #composer-status-bar .csb-quota-svg {
-          width: 13px !important;
-          height: 13px !important;
+          width: var(--ag-csb-icon-size, 14px) !important;
+          height: var(--ag-csb-icon-size, 14px) !important;
           display: block !important;
           flex-shrink: 0 !important;
           overflow: visible !important;
@@ -3257,11 +3286,11 @@
         #composer-status-bar .csb-quota-alt-warn {
           display: inline-flex !important;
           align-items: center !important;
-          padding: 1px 4px !important;
+          padding: 1px 5px !important;
           border-radius: 4px !important;
-          font-size: 9.5px !important;
+          font-size: var(--ag-csb-badge-font-size, 10.5px) !important;
           font-weight: 600 !important;
-          line-height: 1.15 !important;
+          line-height: 1.2 !important;
           white-space: nowrap !important;
           flex-shrink: 0 !important;
         }
@@ -3274,7 +3303,7 @@
           background: rgba(239, 68, 68, 0.18) !important;
         }
         #composer-status-bar .csb-quota-more {
-          font-size: 9.5px !important;
+          font-size: var(--ag-csb-badge-font-size, 10.5px) !important;
           font-weight: 600 !important;
           opacity: 0.72 !important;
           white-space: nowrap !important;
@@ -3431,6 +3460,7 @@
       composerBarInlineFallback = nextFallback;
       csbBar.setAttribute?.('data-csb-placement', effectivePlacement);
       csbBar.setAttribute?.('data-csb-pref', composerBarPosition);
+      applyComposerBarFontSize();
       if (nextFallback) csbBar.setAttribute?.('data-csb-fallback', 'narrow');
       else csbBar.removeAttribute?.('data-csb-fallback');
       csbBar.hidden = false;
@@ -5356,6 +5386,78 @@
     if (VALID_COMPOSER_BAR_POSITIONS.includes(mode)) {
       setComposerBarPosition(mode, { persist: true });
     }
+  });
+
+  function applyComposerBarFontSize() {
+    const fs = normalizeComposerBarFontSize(composerBarFontSize);
+    composerBarFontSize = fs;
+    const lh = Math.round((fs + 4) * 2) / 2;
+    const pillH = Math.max(22, Math.min(28, Math.round(fs + 14)));
+    const iconSz = Math.max(11, Math.min(18, Math.round((fs + 2) * 2) / 2));
+    const dotSz = Math.max(6, Math.min(9, Math.round((fs * 0.58) * 2) / 2));
+    const badgeFs = Math.max(8.5, Math.round((fs - 1.5) * 2) / 2);
+    const applyVars = (node) => {
+      if (!node || !node.style || typeof node.style.setProperty !== 'function') return;
+      node.style.setProperty('--ag-csb-font-size', `${fs}px`);
+      node.style.setProperty('--ag-csb-line-height', `${lh}px`);
+      node.style.setProperty('--ag-csb-pill-h', `${pillH}px`);
+      node.style.setProperty('--ag-csb-icon-size', `${iconSz}px`);
+      node.style.setProperty('--ag-csb-dot-size', `${dotSz}px`);
+      node.style.setProperty('--ag-csb-badge-font-size', `${badgeFs}px`);
+    };
+    applyVars(el('composer-status-bar'));
+    applyVars(host);
+  }
+
+  function syncComposerBarFontSizeUi() {
+    const fs = normalizeComposerBarFontSize(composerBarFontSize);
+    const inp = el('inp-csb-font-size');
+    if (inp && shadow?.activeElement !== inp) {
+      const formatted = formatComposerBarFontSize(fs);
+      if (inp.value !== formatted) inp.value = formatted;
+    }
+    const decBtn = el('btn-csb-font-dec');
+    const incBtn = el('btn-csb-font-inc');
+    if (decBtn) decBtn.disabled = fs <= COMPOSER_BAR_FONT_SIZE_MIN;
+    if (incBtn) incBtn.disabled = fs >= COMPOSER_BAR_FONT_SIZE_MAX;
+  }
+
+  function setComposerBarFontSize(rawVal, opts = {}) {
+    const next = normalizeComposerBarFontSize(rawVal);
+    composerBarFontSize = next;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_composer_bar_font_size', String(next));
+    } catch { }
+    applyComposerBarFontSize();
+    syncComposerBarFontSizeUi();
+    syncComposerStatusBarWidth();
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ composerBarFontSize: next });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return composerBarFontSize;
+  }
+
+  el('composer-bar-font-stepper')?.addEventListener('click', (e) => {
+    const btn = e?.target?.closest?.('[data-csb-font-step]');
+    if (!btn || btn.disabled) return;
+    const delta = Number(btn.getAttribute?.('data-csb-font-step') || 0);
+    if (!Number.isFinite(delta) || delta === 0) return;
+    setComposerBarFontSize(composerBarFontSize + delta, { persist: true });
+  });
+  el('inp-csb-font-size')?.addEventListener('input', (e) => {
+    const raw = Number(e?.target?.value);
+    if (!Number.isFinite(raw) || raw < COMPOSER_BAR_FONT_SIZE_MIN || raw > COMPOSER_BAR_FONT_SIZE_MAX) return;
+    const snapped = normalizeComposerBarFontSize(raw);
+    if (Math.abs(raw - snapped) < 1e-6 && snapped !== composerBarFontSize) {
+      composerBarFontSize = snapped;
+      applyComposerBarFontSize();
+      syncComposerStatusBarWidth();
+    }
+  });
+  el('inp-csb-font-size')?.addEventListener('change', (e) => {
+    setComposerBarFontSize(e?.target?.value, { persist: true });
   });
 
   function syncAutoQuotaAndRiskControlUi() {
@@ -20045,6 +20147,19 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         } else {
           syncComposerBarPositionUi();
         }
+        const savedComposerFontSize = settingsRes.composerBarFontSize ?? settingsRes.uiPreferences?.composerBarFontSize;
+        if (savedComposerFontSize !== undefined && savedComposerFontSize !== null && Number.isFinite(Number(savedComposerFontSize))) {
+          const cleanFs = normalizeComposerBarFontSize(savedComposerFontSize);
+          if (cleanFs !== composerBarFontSize) {
+            setComposerBarFontSize(cleanFs, { persist: false, syncHostSettings: false });
+          } else {
+            applyComposerBarFontSize();
+            syncComposerBarFontSizeUi();
+          }
+        } else {
+          applyComposerBarFontSize();
+          syncComposerBarFontSizeUi();
+        }
         cleanupLegacyModelPickerArtifacts();
         const savedAutoQuotaEn = settingsRes.autoQuotaRefreshEnabled ?? settingsRes.uiPreferences?.autoQuotaRefreshEnabled;
         if (typeof savedAutoQuotaEn === 'boolean') {
@@ -20957,6 +21072,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             autoHideTopbarOnDock: Boolean(autoHideTopbarOnDockedPanel),
             showComposerBar: Boolean(showComposerQuotaSummary),
             composerBarPosition,
+            composerBarFontSize,
             composerBarItemsConfig,
             autoQuotaRefreshEnabled: Boolean(autoQuotaRefreshEnabled),
             autoQuotaRefreshIntervalMin: String(autoQuotaRefreshIntervalMin),
@@ -21080,6 +21196,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         }
         if (key === 'showComposerBar') { onShowComposerQuotaToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'composerBarPosition') { setComposerBarPosition(value, { persist: true }); return; }
+        if (key === 'composerBarFontSize') { setComposerBarFontSize(value, { persist: true }); return; }
         if (key === 'topbarItemsConfig') { setTopbarItemsConfig(value, { persist: true }); return; }
         if (key === 'composerBarItemsConfig') { setComposerBarItemsConfig(value, { persist: true }); return; }
         if (key === 'autoQuotaRefreshEnabled') { setAutoQuotaRefreshEnabled(Boolean(value), { persist: true }); return; }
@@ -32067,6 +32184,8 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     },
     getComposerBarPositionForTest: () => composerBarPosition,
     setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
+    getComposerBarFontSizeForTest: () => composerBarFontSize,
+    setComposerBarFontSizeForTest: (size, opts = { persist: false }) => setComposerBarFontSize(size, opts),
     getTopbarItemsConfigForTest: () => ({ order: topbarItemsConfig.order.slice(), hidden: topbarItemsConfig.hidden.slice() }),
     setTopbarItemsConfigForTest: (cfg, opts = { persist: false }) => setTopbarItemsConfig(cfg, opts),
     getComposerBarItemsConfigForTest: () => (
@@ -32770,6 +32889,8 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   syncAllViewPrefControlsUi();
   if (el('chk-show-composer-quota')) el('chk-show-composer-quota').checked = showComposerQuotaSummary;
   syncComposerBarPositionUi();
+  applyComposerBarFontSize();
+  syncComposerBarFontSizeUi();
   try {
     if (typeof buildBarItemsEditorCss === 'function' && shadow) {
       const existingStyle = shadow.querySelector?.('style');
