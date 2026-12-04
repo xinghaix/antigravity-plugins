@@ -258,11 +258,9 @@ const {
   background: rgba(255, 255, 255, 0.85);
   border-color: rgba(0, 0, 0, 0.09);
 }
-.ag-be-preview-canvas[data-bar-kind="topbar"] {
-  justify-content: flex-end;
-}
+.ag-be-preview-canvas[data-bar-kind="topbar"],
 .ag-be-preview-canvas[data-bar-kind="composer"] {
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 .ag-be-mock-chrome {
   display: inline-flex;
@@ -281,7 +279,8 @@ const {
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap;
-  min-width: 0;
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 .ag-be-chip {
   display: inline-flex;
