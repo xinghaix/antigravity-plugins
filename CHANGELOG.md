@@ -5,6 +5,8 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Synced `mattpocock-skills` to upstream `mattpocock/skills` `58af1d7` and bumped to `v1.3.2`:
+  - Synced 4 upstream commits covering `setup-matt-pocock-skills` (GitLab merge requests via `pr` `#1530`, stop listing config-reading skills `#1535`), `code-review` (review uncommitted work too `#1532`), and `implement-spec` (comment review reports on the PR `#1537`).
 - Bumped `antigravity-context-viewer` to `v0.9.3-6` with **default-on inline/below switchable composer status bar**:
   - Enabled the composer status bar (`showComposerQuotaSummary`) by default (`!== false`) and added persistent `composerBarPosition` (`inline` / `below`, default `inline`) across `meter-collector.js`, `src/renderer/main.js`, and Sidecar `ui-server.js` / `app.js`.
   - Upgraded `findComposerControlsContainer()` / `ensureComposerStatusBarMounted()` / `syncComposerStatusBarWidth()` for Antigravity 2.36–2.38 `.agy-composer-footer` split-group and flat toolbars to mount cleanly in the middle gap between the model selector and right-side controls, with real gap measurement and narrow-pane hysteresis auto-fallback (`< 350px` → below, `>= 375px` → inline) plus style revision refresh on hot-inject.

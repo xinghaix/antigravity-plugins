@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.2] - 2026-12-04
+
+### Changed
+- **Synced Upstream `mattpocock/skills` (`v1.3.2` @ `58af1d7`, +4 commits since `fe3b143`)**:
+  - **`setup-matt-pocock-skills` (`#1530`, `#1535`)**: Pointed GitLab repos at `pr` for merge requests and removed the brittle hardcoded list of config-reading skills.
+  - **`code-review` (`#1532`)**: Added support for reviewing uncommitted local changes alongside commit/branch diffs.
+  - **`implement-spec` (`#1537`)**: Updated close-out instructions to post the review reports directly as a PR comment.
+
 ## [1.3.1] - 2026-12-02
 
 ### Added & Changed
