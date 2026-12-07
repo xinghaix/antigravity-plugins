@@ -5,6 +5,9 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to **`v0.9.11`**:
+  - Sealed 3 cross-session data leakage vectors: dropped passive host WS messages lacking an explicit matching `conversationId`/`cascadeId`, scoped composer bar mounting / DOM turn detection / stop-button checks strictly to `findNativePane(state.route)` with split-pane focus migration, and added complete route-switch cleanup plus `routeId`/`cascadeId` guards on `state.liveSpeed` and `collectSessionCallsForSpeed`.
+  - Added `Current Session | All Sessions` scope toggles to both the Live Requests table and Speed Comparison tab, defaulting to `Current Session` when opened from the composer status bar or quick menu while letting users manually switch to global cross-session views at any time.
 - Bumped `antigravity-context-viewer` to **`v0.9.10`**:
   - Upgraded the composer status bar default typography (`12px` font size, `16px` line height, `26px` pill height, `14px` SVG icons) to match Antigravity's native composer toolbar controls 1:1.
   - Added persistent `composerBarFontSize` setting (`9px`–`16px` in `0.5px` precision steps, default `12px`) with proportional CSS variable scaling (`--ag-csb-font-size` / `--ag-csb-icon-size` / `--ag-csb-pill-h` / `--ag-csb-badge-font-size`) and `− / +` numeric stepper controls across Popover Settings, Native Settings, and Sidecar Aux Pane Settings.

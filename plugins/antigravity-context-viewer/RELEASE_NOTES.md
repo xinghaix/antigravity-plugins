@@ -1,3 +1,17 @@
+## v0.9.11
+
+全面封堵跨会话串数据隐患，并让底栏各入口默认聚焦当前会话（支持一键手动切回全局视图）：
+
+- **封堵 3 处跨会话数据隔离隐患**（`src/renderer/main.js`）：
+  - **WebSocket 被动消息严格校验会话 ID**：移除 `handlePassiveHostWsMessage` 的 `|| state.route` 兜底，无显式 `conversationId / cascadeId` 或来自其他会话的消息一律丢弃；
+  - **分屏 / 多窗格 DOM 严格隔离**：新增 `resolveActiveSessionDomRoot()`，输入栏状态条挂载、轮数检测（`detectedDomTurns`）与停止按钮状态检测全部限定在当前聚焦会话窗格 `findNativePane(state.route)` 内，切换分屏焦点时状态条自动迁移；
+  - **切会话完整重置与 `routeId` 守卫**：切会话补齐清理 `sessionStats` / `tokenUsage` / `allTurns` 及 DOM 缓存，所有 `state.liveSpeed` 与 `collectSessionCallsForSpeed` 读取均校验 `routeId / cascadeId === state.route`。
+- **实时请求与速度对比默认展示「当前会话」，支持一键切换「全部会话」**（`src/renderer/{template.html,main.js,i18n.js}`）：
+  - 「实时请求」（底栏运行状态、用量与缓存及菜单点开）与「速度对比」（底栏速度及菜单点开）工具栏均新增 **`当前会话 | 全部会话`** 切换胶囊；
+  - 点开默认锁定 `当前会话`（严格过滤 `cascadeId === state.route`），想看全历史数据时随时手动切至 `全部会话`。
+
+---
+
 ## v0.9.10
 
 输入栏状态条排版与官方工具栏 1:1 视觉对齐，并新增 `0.5px` 精细字号自定义能力：
