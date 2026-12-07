@@ -876,7 +876,16 @@ test('composer status bar: 默认开启与默认工具栏内嵌、2.38 双组结
           remove(c) { node.className = String(node.className || '').split(/\s+/).filter(x => x && x !== c).join(' '); }
         },
         getAttribute(k) { return attrs.get(k) ?? null; },
+        hasAttribute(k) { return attrs.has(k); },
         setAttribute(k, v) { attrs.set(k, String(v)); },
+        remove() {
+          if (node.parentElement && Array.isArray(node.parentElement.children)) {
+            const old = node.parentElement.children.indexOf(node);
+            if (old >= 0) node.parentElement.children.splice(old, 1);
+          }
+          node.parentElement = null;
+          node.isConnected = false;
+        },
         get nextElementSibling() {
           if (!node.parentElement) return null;
           const idx = node.parentElement.children.indexOf(node);
@@ -1024,6 +1033,49 @@ test('composer status bar: 默认开启与默认工具栏内嵌、2.38 双组结
     assert.equal(csbBar.parentElement, footerRow, '窗口恢复宽屏后应自动回到工具栏内');
     assert.equal(api.getComposerStatusBarMountStateForTest().placement, 'inline');
     assert.equal(api.getComposerStatusBarMountStateForTest().fallback, null);
+
+    // 2d. 点击输入框 + 号展开"添加上下文"浮层菜单或遮罩层时，脱离文档流的浮层不得计入可用宽度导致状态条掉到下方
+    const addContextMenu = makeDomNode('div', 'absolute bottom-full left-0 z-50 w-44', () => ({
+      left: 0, right: 180, width: 180, top: 10, bottom: 190, height: 180
+    }));
+    addContextMenu.setAttribute('role', 'menu');
+    const clickAwayBackdrop = makeDomNode('div', 'fixed inset-0 z-40', () => ({
+      left: 0, right: 1440, width: 1440, top: 0, bottom: 900, height: 900
+    }));
+    leftGroup.appendChild(addContextMenu);
+    leftGroup.appendChild(clickAwayBackdrop);
+    api.ensureComposerStatusBarMountedForTest();
+    h.dispatchWindowEvent('resize');
+    assert.equal(csbBar.parentElement, footerRow, '点击 + 展开左侧浮层菜单与全屏遮罩时，状态条必须保持在工具栏内');
+    assert.equal(api.getComposerStatusBarMountStateForTest().placement, 'inline');
+    assert.equal(api.getComposerStatusBarMountStateForTest().fallback, null);
+
+    // 直接挂在 .agy-composer-footer 下的浮层菜单（含 popover / 无 position class 但悬浮在底栏上方）同样不得挤落状态条
+    addContextMenu.remove();
+    clickAwayBackdrop.remove();
+    const footerFloatingMenu = makeDomNode('div', 'z-50', () => ({
+      left: 0, right: 200, width: 200, top: 10, bottom: 190, height: 180
+    }));
+    footerFloatingMenu.setAttribute('popover', 'auto');
+    footerRow.appendChild(footerFloatingMenu);
+    api.ensureComposerStatusBarMountedForTest();
+    h.dispatchWindowEvent('resize');
+    assert.equal(csbBar.parentElement, footerRow, '挂载于 .agy-composer-footer 下的浮层菜单不得挤落状态条');
+    assert.equal(api.getComposerStatusBarMountStateForTest().placement, 'inline');
+    assert.equal(api.getComposerStatusBarMountStateForTest().fallback, null);
+    footerFloatingMenu.remove();
+
+    // 即使浮层节点未带 position class / role / popover 属性，仅凭悬浮高度与垂直脱离底栏也应被忽略
+    const plainFloatingMenu = makeDomNode('div', 'shadow-lg rounded-lg', () => ({
+      left: 0, right: 200, width: 200, top: 10, bottom: 190, height: 180
+    }));
+    leftGroup.appendChild(plainFloatingMenu);
+    api.ensureComposerStatusBarMountedForTest();
+    h.dispatchWindowEvent('resize');
+    assert.equal(csbBar.parentElement, footerRow, '无语义属性的浮层菜单也应通过几何高度检查被忽略');
+    assert.equal(api.getComposerStatusBarMountStateForTest().placement, 'inline');
+    assert.equal(api.getComposerStatusBarMountStateForTest().fallback, null);
+    plainFloatingMenu.remove();
 
     // 3. 在设置中切换位置：工具栏内 -> 输入框下方 -> 工具栏内，同步落盘与 localStorage
     h.savedPayloads.length = 0;

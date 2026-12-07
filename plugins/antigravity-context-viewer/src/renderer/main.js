@@ -2763,8 +2763,9 @@
       // 0. Antigravity 2.36–2.38 原生双组底栏结构 (.agy-composer-footer)
       const footerRow = queryOne('.agy-composer-footer');
       if (footerRow && !footerRow.closest?.('header,[role="dialog"],#ag-context-meter')) {
+        const footerRect = typeof footerRow.getBoundingClientRect === 'function' ? footerRow.getBoundingClientRect() : null;
         const directKids = Array.from(footerRow.children || []).filter(
-          ch => ch && ch.id !== 'composer-status-bar'
+          ch => ch && ch.id !== 'composer-status-bar' && !isComposerOutOfFlowOverlay(ch, footerRect)
         );
         const rightGroup = directKids.find(ch =>
           Boolean(ch.querySelector?.(
@@ -2800,7 +2801,9 @@
       );
 
       // C. 本地权限/运行模式按钮 (如"极速", "fast", "local", "permission", 包含盾牌图标的按钮)
-      const allButtons = queryAll('button').filter(b => b && !b.closest?.('#composer-status-bar,#ag-context-meter'));
+      const allButtons = queryAll('button').filter(
+        b => b && !b.closest?.('#composer-status-bar,#ag-context-meter,[role="menu"],[role="listbox"],[role="dialog"]')
+      );
       const permissionBtn = allButtons.find(b => {
         if (!b || b === sendBtn || b === micBtn) return false;
         const aria = (typeof b.getAttribute === 'function' ? (b.getAttribute('aria-label') || '') : '').toLowerCase();
@@ -2862,8 +2865,9 @@
           : (directParent.firstChild || anchorBtn);
         const inlineContainer = hasSplitRow ? rowParent : directParent;
         const inlineInsertBefore = hasSplitRow ? directParent : targetInsertBefore;
+        const rowRect = hasSplitRow && typeof rowParent.getBoundingClientRect === 'function' ? rowParent.getBoundingClientRect() : null;
         const leftGroup = hasSplitRow
-          ? (Array.from(rowParent.children || []).find(ch => ch && ch !== directParent && ch.id !== 'composer-status-bar') || null)
+          ? (Array.from(rowParent.children || []).find(ch => ch && ch !== directParent && ch.id !== 'composer-status-bar' && !isComposerOutOfFlowOverlay(ch, rowRect)) || null)
           : null;
         return {
           bar: directParent,
@@ -2897,6 +2901,87 @@
     }
   }
 
+  function isComposerOutOfFlowOverlay(node, containerRect = null) {
+    if (!node) return true;
+    try {
+      if (node.hidden) return true;
+      const tag = String(node.tagName || '').toUpperCase();
+      if (tag === 'DIALOG' || tag === 'STYLE' || tag === 'SCRIPT' || tag === 'TEMPLATE') return true;
+      if (typeof node.hasAttribute === 'function') {
+        if (
+          node.hasAttribute('popover') ||
+          node.hasAttribute('data-radix-popper-content-wrapper') ||
+          node.hasAttribute('data-radix-focus-guard') ||
+          node.hasAttribute('data-floating-ui-portal') ||
+          node.hasAttribute('data-floating-ui-focus-guard') ||
+          node.hasAttribute('data-headlessui-portal')
+        ) {
+          return true;
+        }
+      }
+      if (typeof node.getAttribute === 'function') {
+        const role = String(node.getAttribute('role') || '').trim().toLowerCase();
+        if (role === 'menu' || role === 'listbox' || role === 'dialog' || role === 'alertdialog' || role === 'tooltip') {
+          return true;
+        }
+        if (node.getAttribute('aria-modal') === 'true') return true;
+      }
+      let pos = '';
+      let disp = '';
+      if (typeof getComputedStyle === 'function') {
+        try {
+          const cs = getComputedStyle(node);
+          if (cs) {
+            pos = String(cs.position || '').trim().toLowerCase();
+            disp = String(cs.display || '').trim().toLowerCase();
+          }
+        } catch { }
+      }
+      if (!disp) disp = String(node.style?.display || '').trim().toLowerCase();
+      if (disp === 'none') return true;
+      if (!pos) pos = String(node.style?.position || '').trim().toLowerCase();
+      if (!pos) {
+        const cls = String(node.className || '');
+        if (/(?:^|\s)(?:absolute|fixed)(?:\s|$)/.test(cls)) pos = 'absolute';
+      }
+      if (pos === 'absolute' || pos === 'fixed') return true;
+
+      if (containerRect && typeof node.getBoundingClientRect === 'function') {
+        const r = node.getBoundingClientRect();
+        if (r) {
+          if (
+            Number.isFinite(containerRect.top) &&
+            Number.isFinite(containerRect.bottom) &&
+            containerRect.bottom > containerRect.top &&
+            Number.isFinite(r.top) &&
+            Number.isFinite(r.bottom) &&
+            r.bottom > r.top &&
+            (r.bottom <= containerRect.top + 2 || r.top >= containerRect.bottom - 2)
+          ) {
+            return true;
+          }
+          const cHeight = Number(containerRect.height || (
+            Number.isFinite(containerRect.bottom) && Number.isFinite(containerRect.top)
+              ? (containerRect.bottom - containerRect.top)
+              : 0
+          ));
+          const rHeight = Number(r.height || (
+            Number.isFinite(r.bottom) && Number.isFinite(r.top)
+              ? (r.bottom - r.top)
+              : 0
+          ));
+          if (
+            Number.isFinite(cHeight) && cHeight >= 16 && cHeight <= 64 &&
+            Number.isFinite(rHeight) && rHeight > Math.max(cHeight * 2.5, 96)
+          ) {
+            return true;
+          }
+        }
+      }
+    } catch { }
+    return false;
+  }
+
   function measureComposerInlineAvailableWidth(target, csbBar) {
     try {
       const container = target?.inlineContainer || target?.footerRow || target?.bar;
@@ -2905,24 +2990,36 @@
       const containerW = Number(cRect?.width || 0);
       if (!Number.isFinite(containerW) || containerW <= 0) return null;
 
-      const measureItemOccupiedWidth = (node) => {
-        if (!node || node === csbBar || node.hidden) return 0;
-        const kids = Array.from(node.children || []).filter(
-          ch => ch && ch !== csbBar && !ch.hidden
-        );
-        const cls = String(node.className || '');
-        let isFlexGrow = /\bflex-1\b/.test(cls);
-        if (!isFlexGrow && typeof getComputedStyle === 'function') {
+      const isExpandableGroup = (node) => {
+        const cls = String(node?.className || '');
+        if (/(?:^|\s)(?:flex-1|grow|contents)(?:\s|$)/.test(cls)) return true;
+        if (typeof getComputedStyle === 'function') {
           try {
-            const fg = parseFloat(getComputedStyle(node).flexGrow || '0');
-            if (Number.isFinite(fg) && fg > 0) isFlexGrow = true;
+            const cs = getComputedStyle(node);
+            if (!cs) return false;
+            const fg = parseFloat(cs.flexGrow || '0');
+            if (Number.isFinite(fg) && fg > 0) return true;
+            if (String(cs.display || '').trim().toLowerCase() === 'contents') return true;
           } catch { }
         }
-        if (isFlexGrow && kids.length > 0) {
+        return false;
+      };
+
+      const measureItemOccupiedWidth = (node, depth = 0) => {
+        if (!node || node === csbBar || isComposerOutOfFlowOverlay(node, cRect)) return 0;
+        const kids = Array.from(node.children || []).filter(
+          ch => ch && ch !== csbBar && !isComposerOutOfFlowOverlay(ch, cRect)
+        );
+        if (isExpandableGroup(node) && kids.length > 0 && depth < 4) {
           let minL = Infinity;
           let maxR = -Infinity;
           let sumW = 0;
           for (const ch of kids) {
+            if (isExpandableGroup(ch) && ch.children?.length > 0) {
+              const subW = measureItemOccupiedWidth(ch, depth + 1);
+              if (Number.isFinite(subW) && subW > 0) sumW += subW;
+              continue;
+            }
             const r = ch.getBoundingClientRect?.();
             const w = Number(r?.width || 0);
             if (!Number.isFinite(w) || w <= 0) continue;
@@ -2941,11 +3038,11 @@
       };
 
       const siblings = Array.from(container.children || []).filter(
-        ch => ch && ch !== csbBar && !ch.hidden
+        ch => ch && ch !== csbBar && !isComposerOutOfFlowOverlay(ch, cRect)
       );
       let occupied = 0;
       for (const sib of siblings) {
-        occupied += measureItemOccupiedWidth(sib);
+        occupied += measureItemOccupiedWidth(sib, 0);
       }
       return Math.max(0, Math.round(containerW - occupied - 20));
     } catch {
