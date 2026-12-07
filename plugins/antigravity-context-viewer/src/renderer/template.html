@@ -1452,6 +1452,13 @@
     <div id="pane-ctx-speed" class="ctx-tab-pane" role="tabpanel" aria-labelledby="tab-ctx-speed" hidden>
       <!-- 44px 筛选工具栏：原型假顶栏已移除，页面直接从工具栏开始 -->
       <div id="speed-filter-bar" class="ctx-speed-filterbar">
+        <div id="speed-scope-filter-wrap" class="ctx-segmented ctx-speed-seg" role="group" aria-label="统计范围"
+          data-i18n-aria="speed.scope.aria">
+          <button id="speed-scope-session" class="ctx-seg-btn" type="button" data-speed-scope="session"
+            data-i18n="speed.scope.session">当前会话</button>
+          <button id="speed-scope-all" class="ctx-seg-btn active" type="button" data-speed-scope="all"
+            data-i18n="speed.scope.all">全部会话</button>
+        </div>
         <div class="ctx-segmented ctx-speed-seg" role="group" aria-label="时间范围" data-i18n-aria="speed.range.aria">
           <button id="speed-range-1d" class="ctx-seg-btn" type="button" data-i18n="speed.range.1d">今日</button>
           <button id="speed-range-3d" class="ctx-seg-btn" type="button" data-i18n="speed.range.3d">近 3 天</button>
@@ -3394,6 +3401,13 @@
           <span id="req-pricing-sync-note" class="req-pricing-sync-note" style="display:none"></span>
         </div>
         <div class="req-live-actions">
+          <div id="req-scope-bar" class="source-switch-bar req-scope-bar" role="group" aria-label="请求范围"
+            data-i18n-aria="reqLog.scopeAria">
+            <button id="req-scope-session" class="switch-pill-btn active" type="button" data-req-scope="session"
+              data-i18n="reqLog.scopeSession">当前会话</button>
+            <button id="req-scope-all" class="switch-pill-btn" type="button" data-req-scope="all"
+              data-i18n="reqLog.scopeAll">全部会话</button>
+          </div>
           <div class="source-switch-bar req-status-filter-bar">
             <button id="req-filter-all" class="switch-pill-btn active" type="button"
               data-i18n="reqLog.filterAll">全部</button>

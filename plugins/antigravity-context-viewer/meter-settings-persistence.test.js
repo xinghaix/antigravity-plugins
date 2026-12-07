@@ -1644,3 +1644,155 @@ test('输入栏字体大小支持 0.5px 精度调节（默认 12px 匹配官方�
     h.sandbox.__AGContextMeter.dispose();
   }
 });
+
+test('跨会话数据隔离与默认当前会话视图：WS 无 ID 拦截、底栏实时请求/速度对比默认仅当前会话且支持手动切全局', async () => {
+  const curRoute = '11111111-1111-1111-1111-111111111111';
+  const otherRoute = '22222222-2222-2222-2222-222222222222';
+  const h = createRendererHarness({
+    ipcSettings: { ok: true, showComposerQuotaSummary: true }
+  });
+  try {
+    await h.flush();
+    await h.flush();
+    const api = h.sandbox.__AGContextMeter;
+    const nowMs = Date.now();
+
+    // 1. 被动 WebSocket 消息缺少 conversationId/cascadeId 或来自其他会话时必须丢弃，严禁回退污染当前会话
+    api.simulateHostWsMessageForTest({
+      payload: {
+        update: {
+          contextWindowUsage: {
+            estimatedTokensUsed: 99999,
+            maxContextTokens: 256000,
+            lastStepIndex: 5,
+            estimatedAfterCompaction: true
+          }
+        }
+      }
+    });
+    assert.equal(api.snapshot().hostContextWindowUsage, null, '缺少显式 conversationId 的 WS 消息不得污染当前会话');
+
+    api.simulateHostWsMessageForTest({
+      payload: {
+        update: {
+          conversationId: otherRoute,
+          contextWindowUsage: {
+            estimatedTokensUsed: 88888,
+            maxContextTokens: 256000,
+            lastStepIndex: 6,
+            estimatedAfterCompaction: true
+          }
+        }
+      }
+    });
+    assert.equal(api.snapshot().hostContextWindowUsage, null, '其他会话的 WS 消息不得污染当前会话');
+
+    api.simulateHostWsMessageForTest({
+      payload: {
+        update: {
+          conversationId: curRoute,
+          contextWindowUsage: {
+            estimatedTokensUsed: 12345,
+            maxContextTokens: 256000,
+            lastStepIndex: 7,
+            estimatedAfterCompaction: false
+          }
+        }
+      }
+    });
+    assert.equal(api.snapshot().hostContextWindowUsage?.estimatedTokensUsed, 12345, '显式匹配当前会话的 WS 消息应正常接收');
+
+    // 2. 注入当前会话与历史其他会话的混合请求与速度记录
+    const curCall = {
+      callId: 'call-cur-1',
+      cascadeId: curRoute,
+      timestamp: nowMs - 1000,
+      date: '2026-12-07',
+      source: 'desktop',
+      modelKey: 'gemini-4-neon',
+      modelExactId: 'gemini-4-neon',
+      modelLabel: 'Gemini 4 Neon',
+      origin: 'chat',
+      inputTokens: 1000,
+      cacheReadTokens: 9000,
+      outputTokens: 500,
+      totalTokens: 10500,
+      cacheReadPct: 90,
+      ttftSec: 1.5,
+      streamingSec: 2.5,
+      durationSec: 4.0,
+      tps: 125,
+      streamingTps: 200,
+      status: 'final',
+      outcomeStatus: 'success'
+    };
+    const otherCall = {
+      callId: 'call-other-1',
+      cascadeId: otherRoute,
+      timestamp: nowMs - 2000,
+      date: '2026-12-07',
+      source: 'desktop',
+      modelKey: 'claude-sonnet-4-6',
+      modelExactId: 'claude-sonnet-4-6',
+      modelLabel: 'Claude Sonnet 4.6',
+      origin: 'chat',
+      inputTokens: 5000,
+      cacheReadTokens: 45000,
+      outputTokens: 800,
+      totalTokens: 50800,
+      cacheReadPct: 90,
+      ttftSec: 2.0,
+      streamingSec: 8.0,
+      durationSec: 10.0,
+      tps: 80,
+      streamingTps: 100,
+      status: 'final',
+      outcomeStatus: 'success'
+    };
+    api.applyTokenHistoryPayload({
+      schemaVersion: '0.8.8',
+      firstUseDate: '2026-12-07',
+      dailyMap: { '2026-12-07': { total: 61300, input: 6000, cache: 54000, output: 1300, steps: 2 } },
+      summary: { grandTotalTokens: 61300, todayTokens: 61300 },
+      recentRequestLogs: [curCall, otherCall],
+      speedRecords: [curCall, otherCall]
+    });
+    api.setSpeedRecordsForTest([curCall, otherCall], [curCall]);
+
+    // 3. 点击底栏「用量与缓存」打开实时请求：默认必须仅当前会话（1 条），手动点「全部会话」显示 2 条
+    h.elements.get('csb-group-tokens').trigger('click');
+    let reqSt = api.getRequestsViewStateForTest();
+    assert.equal(reqSt.activeView, 'requests');
+    assert.equal(reqSt.reqScope, 'session', '底栏点开实时请求默认必须是当前会话');
+    assert.equal(reqSt.rowCount, 1, '当前会话模式下不得混入其他会话的请求');
+
+    h.elements.get('req-scope-all').trigger('click');
+    reqSt = api.getRequestsViewStateForTest();
+    assert.equal(reqSt.reqScope, 'all', '手动点击全部会话应切换到全局视图');
+    assert.equal(reqSt.rowCount, 2, '全部会话模式应显示跨会话全部 2 条请求');
+
+    h.elements.get('req-scope-session').trigger('click');
+    reqSt = api.getRequestsViewStateForTest();
+    assert.equal(reqSt.reqScope, 'session');
+    assert.equal(reqSt.rowCount, 1, '手动切回当前会话应重新过滤为 1 条');
+
+    // 4. 点击底栏「速度」打开速度对比：默认必须仅当前会话，手动点「全部会话」切换到全局对比
+    h.elements.get('csb-group-speed').trigger('click');
+    assert.equal(api.getSpeedSessionScopeForTest(), 'session', '底栏速度按钮点开速度对比默认必须是当前会话');
+    h.elements.get('speed-scope-all').trigger('click');
+    assert.equal(api.getSpeedSessionScopeForTest(), 'all', '手动点击全部会话应切换到全局速度对比');
+    h.elements.get('speed-scope-session').trigger('click');
+    assert.equal(api.getSpeedSessionScopeForTest(), 'session', '手动切回当前会话应恢复仅当前会话统计');
+
+    // 5. 确认模板中两处切换控件均存在且源码含分屏窗格隔离与路由清理
+    const tplSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'template.html'), 'utf8');
+    assert.ok(tplSrc.includes('id="req-scope-session"') && tplSrc.includes('id="req-scope-all"'));
+    assert.ok(tplSrc.includes('id="speed-scope-session"') && tplSrc.includes('id="speed-scope-all"'));
+    const mainSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'main.js'), 'utf8');
+    assert.ok(mainSrc.includes('function resolveActiveSessionDomRoot()'));
+    assert.ok(mainSrc.includes('function getLiveSpeedForCurrentRoute()'));
+    assert.ok(mainSrc.includes('sessionStats: null, tokenUsage: null, allTurns: null'));
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
+  }
+});

@@ -17821,6 +17821,13 @@
     <div id="pane-ctx-speed" class="ctx-tab-pane" role="tabpanel" aria-labelledby="tab-ctx-speed" hidden>
       <!-- 44px 筛选工具栏：原型假顶栏已移除，页面直接从工具栏开始 -->
       <div id="speed-filter-bar" class="ctx-speed-filterbar">
+        <div id="speed-scope-filter-wrap" class="ctx-segmented ctx-speed-seg" role="group" aria-label="统计范围"
+          data-i18n-aria="speed.scope.aria">
+          <button id="speed-scope-session" class="ctx-seg-btn" type="button" data-speed-scope="session"
+            data-i18n="speed.scope.session">当前会话</button>
+          <button id="speed-scope-all" class="ctx-seg-btn active" type="button" data-speed-scope="all"
+            data-i18n="speed.scope.all">全部会话</button>
+        </div>
         <div class="ctx-segmented ctx-speed-seg" role="group" aria-label="时间范围" data-i18n-aria="speed.range.aria">
           <button id="speed-range-1d" class="ctx-seg-btn" type="button" data-i18n="speed.range.1d">今日</button>
           <button id="speed-range-3d" class="ctx-seg-btn" type="button" data-i18n="speed.range.3d">近 3 天</button>
@@ -19763,6 +19770,13 @@
           <span id="req-pricing-sync-note" class="req-pricing-sync-note" style="display:none"></span>
         </div>
         <div class="req-live-actions">
+          <div id="req-scope-bar" class="source-switch-bar req-scope-bar" role="group" aria-label="请求范围"
+            data-i18n-aria="reqLog.scopeAria">
+            <button id="req-scope-session" class="switch-pill-btn active" type="button" data-req-scope="session"
+              data-i18n="reqLog.scopeSession">当前会话</button>
+            <button id="req-scope-all" class="switch-pill-btn" type="button" data-req-scope="all"
+              data-i18n="reqLog.scopeAll">全部会话</button>
+          </div>
           <div class="source-switch-bar req-status-filter-bar">
             <button id="req-filter-all" class="switch-pill-btn active" type="button"
               data-i18n="reqLog.filterAll">全部</button>
@@ -23365,6 +23379,12 @@ const PANEL_I18N = {
   'settings.composerBarFontSize.desc': { 'zh-CN': '支持 0.5px 精细调节，默认 12px 与官方工具栏一致', 'zh-TW': '支援 0.5px 精細調節，預設 12px 與官方工具列一致', en: 'Fine-tune in 0.5px steps, default 12px matches native toolbar' },
   'settings.composerBarFontSize.decrease': { 'zh-CN': '减小 0.5px', 'zh-TW': '減小 0.5px', en: 'Decrease 0.5px' },
   'settings.composerBarFontSize.increase': { 'zh-CN': '增大 0.5px', 'zh-TW': '增大 0.5px', en: 'Increase 0.5px' },
+  'reqLog.scopeAria': { 'zh-CN': '请求范围', 'zh-TW': '請求範圍', en: 'Request scope' },
+  'reqLog.scopeSession': { 'zh-CN': '当前会话', 'zh-TW': '目前會話', en: 'Current Session' },
+  'reqLog.scopeAll': { 'zh-CN': '全部会话', 'zh-TW': '全部會話', en: 'All Sessions' },
+  'speed.scope.aria': { 'zh-CN': '统计范围', 'zh-TW': '統計範圍', en: 'Session scope' },
+  'speed.scope.session': { 'zh-CN': '当前会话', 'zh-TW': '目前會話', en: 'Current Session' },
+  'speed.scope.all': { 'zh-CN': '全部会话', 'zh-TW': '全部會話', en: 'All Sessions' },
   'ns.turnFooter.desc': { 'zh-CN': '在助手回复操作栏末尾显示本轮模型、用量与耗时微标', 'zh-TW': '在助手回覆操作欄末尾顯示本輪模型、用量與耗時微標', en: 'Shows per-turn model, token usage, and latency badge in reply actions' },
   'ns.nextPrompt.desc': { 'zh-CN': '默认关闭 · 开启后每轮结束会调用当前账号模型并消耗额外额度，按 Tab 填入草稿', 'zh-TW': '預設關閉 · 開啟後每輪結束會呼叫目前帳號模型並消耗額外額度，按 Tab 填入草稿', en: 'Off by default · queries active model after each turn using quota; press Tab to insert' },
   'ns.autoSwitch.desc': { 'zh-CN': '达阈值后等待当前生成空闲且单窗口时切往备选账号', 'zh-TW': '達閾值後等待目前生成空閒且單視窗時切往備選帳號', en: 'Switches to a candidate account once threshold hits, idle, and single window' },
@@ -29492,25 +29512,39 @@ try {
     }
   }
 
+  function resolveActiveSessionDomRoot() {
+    try {
+      if (!state.route || typeof findNativePane !== 'function') return null;
+      const pane = findNativePane(state.route);
+      if (pane && pane.isConnected !== false) return pane;
+    } catch { }
+    return null;
+  }
+
   function findComposerControlsContainer() {
     try {
       if (typeof document?.querySelector !== 'function') return null;
 
-      // 优先锁定可见的真实对话输入框根容器，避免误匹配设置弹窗或顶栏按钮
+      // 优先锁定当前聚焦会话窗格内的真实对话输入框，避免分屏/多窗格串挂或误匹配设置弹窗
       let scope = document;
       try {
-        if (typeof document.querySelectorAll === 'function') {
-          const surfaceComposers = Array.from(document.querySelectorAll('.surface-composer') || [])
+        const activePane = resolveActiveSessionDomRoot();
+        const paneRoot = activePane && typeof activePane.querySelectorAll === 'function' ? activePane : null;
+        const pickVisibleComposer = (rootNode) => {
+          if (!rootNode || typeof rootNode.querySelectorAll !== 'function') return null;
+          const surfaceComposers = Array.from(rootNode.querySelectorAll('.surface-composer') || [])
             .filter(c => c && !c.closest?.('header,[role="dialog"],#ag-context-meter'));
-          if (surfaceComposers.length > 0) {
-            const visibleComposer = surfaceComposers.find(c => {
-              const r = c.getBoundingClientRect?.();
-              return !r || (Number(r.width) > 0 && Number(r.height) > 0);
-            }) || surfaceComposers[0];
-            if (visibleComposer && typeof visibleComposer.querySelector === 'function') {
-              scope = visibleComposer;
-            }
-          }
+          if (!surfaceComposers.length) return null;
+          return surfaceComposers.find(c => {
+            const r = c.getBoundingClientRect?.();
+            return !r || (Number(r.width) > 0 && Number(r.height) > 0);
+          }) || surfaceComposers[0];
+        };
+        const visibleComposer = pickVisibleComposer(paneRoot) || pickVisibleComposer(document);
+        if (visibleComposer && typeof visibleComposer.querySelector === 'function') {
+          scope = visibleComposer;
+        } else if (paneRoot) {
+          scope = paneRoot;
         }
       } catch { }
 
@@ -30150,8 +30184,14 @@ try {
         (!document.contains || document.contains(csbBar))
       );
 
-      // 快速短路：已稳妥挂载在期望位置且未跨过窄窗回落阈值，避免高频 DOM 变动反复扫描
-      if (isConnectedInDoc) {
+      // 快速短路：已稳妥挂载在当前聚焦窗格的期望位置且未跨过窄窗回落阈值，避免高频 DOM 变动反复扫描
+      const activePaneForMount = resolveActiveSessionDomRoot();
+      const csbMountedInWrongPane = Boolean(
+        activePaneForMount &&
+        activePaneForMount.querySelector?.('.surface-composer, .agy-composer-footer') &&
+        !activePaneForMount.contains?.(csbBar)
+      );
+      if (isConnectedInDoc && !csbMountedInWrongPane) {
         const curPlacement = csbBar.getAttribute?.('data-csb-placement');
         if (composerBarPosition === 'below' && curPlacement === 'below') {
           const prevSibling = csbBar.previousElementSibling;
@@ -31743,6 +31783,7 @@ try {
       }
     } else if (target === 'speed') {
       activeContextAnchorId = resolvePickerTargetAnchor('badge-speed');
+      speedSessionScope = state.route ? 'session' : 'all';
       switchContextTab('speed');
       showPanel('context');
     } else if (target === 'tokens') {
@@ -31770,6 +31811,11 @@ try {
       return false;
     }
     activeTokensAnchorId = anchorId || 'badge-tokens';
+    reqLogSessionScope = (opts.scope === 'all' || opts.scope === 'session')
+      ? opts.scope
+      : (state.route ? 'session' : 'all');
+    reqLogPageLimit = 50;
+    reqLogLastRenderedSig = '';
     if (typeof switchTokenView === 'function') {
       switchTokenView('requests');
     }
@@ -35567,6 +35613,8 @@ let activeCnyTimerId = null;
   }
 
   let reqLogStatusFilter = 'all'; // 'all' | 'success' | 'error'
+  let reqLogSessionScope = 'all'; // 'session' | 'all'（从底栏/菜单打开时默认锁定当前会话，可手动切全局）
+  const getEffectiveReqLogSessionScope = () => (reqLogSessionScope === 'session' && state.route ? 'session' : 'all');
   let reqLogSortBy = defaultViewPrefs.reqLogSortBy;
   let reqLogPageLimit = 50;
   let reqLogLastRenderedSig = '';
@@ -36018,7 +36066,11 @@ let activeCnyTimerId = null;
       return String(b.callId || '').localeCompare(String(a.callId || ''));
     });
 
+    const effectiveSessionScope = getEffectiveReqLogSessionScope();
     const filteredByScope = allRows.filter((rec) => {
+      if (effectiveSessionScope === 'session' && state.route) {
+        if (!rec.cascadeId || !sameRouteId(rec.cascadeId, state.route)) return false;
+      }
       if (activeTokenSource === 'desktop' && rec.source !== 'desktop') return false;
       if (activeTokenSource === 'cli' && rec.source !== 'cli') return false;
       if (activeTokenAccountFilter === 'unattributed') {
@@ -36049,6 +36101,18 @@ let activeCnyTimerId = null;
     const moreBtn = el('btn-req-live-more');
     if (!viewEl || !tbody) return;
 
+    const effReqScope = getEffectiveReqLogSessionScope();
+    const scopeSessionBtn = el('req-scope-session');
+    const scopeAllBtn = el('req-scope-all');
+    if (scopeSessionBtn) {
+      scopeSessionBtn.disabled = !state.route;
+      setPillActive(scopeSessionBtn, effReqScope === 'session');
+      scopeSessionBtn.setAttribute?.('aria-pressed', effReqScope === 'session' ? 'true' : 'false');
+    }
+    if (scopeAllBtn) {
+      setPillActive(scopeAllBtn, effReqScope === 'all');
+      scopeAllBtn.setAttribute?.('aria-pressed', effReqScope === 'all' ? 'true' : 'false');
+    }
     setPillActive(el('req-filter-all'), reqLogStatusFilter === 'all');
     setPillActive(el('req-filter-success'), reqLogStatusFilter === 'success');
     setPillActive(el('req-filter-error'), reqLogStatusFilter === 'error');
@@ -36070,6 +36134,8 @@ let activeCnyTimerId = null;
     const pricingCat = typeof getDynamicPricingCatalog === 'function' ? getDynamicPricingCatalog() : null;
     const sig = [
       currentPanelLanguage,
+      effReqScope,
+      state.route || '',
       activeTokenSource,
       activeTokenAccountFilter,
       reqLogStatusFilter,
@@ -36311,7 +36377,8 @@ let activeCnyTimerId = null;
         if (curCsbRoute === lastCsbDomTurnsRoute && (nowCsbMs - lastCsbDomTurnsAt) < 1200) {
           detectedDomTurns = lastCsbDomTurnsCount;
         } else {
-          const userMsgEls = document.querySelectorAll(
+          const domRoot = resolveActiveSessionDomRoot() || document;
+          const userMsgEls = domRoot.querySelectorAll?.(
             '[data-testid*="user-message"], [data-role="user"], .user-message, div.items-end > div.rounded-2xl, div.items-end > div[class*="rounded"]'
           );
           if (userMsgEls && userMsgEls.length > 0) detectedDomTurns = userMsgEls.length;
@@ -36577,9 +36644,10 @@ let activeCnyTimerId = null;
       !state.scan.session?.currentError &&
       (state.scan.cascadeStatus === 'CASCADE_RUN_STATUS_RUNNING' || state.scan.turnTiming?.isRunning === true)
     );
+    const liveSpeedForRoute = getLiveSpeedForCurrentRoute();
     const liveSpeedStreaming = Boolean(
-      state.liveSpeed?.isActivelyStreaming &&
-      (latestCallCleanStreaming || state.liveSpeed?.emaTps != null)
+      liveSpeedForRoute?.isActivelyStreaming &&
+      (latestCallCleanStreaming || liveSpeedForRoute?.emaTps != null)
     );
     const isGeneratingNow = Boolean(
       hasLivePending ||
@@ -37092,7 +37160,23 @@ let activeCnyTimerId = null;
   el('tok-view-tokens')?.addEventListener('click', () => switchTokenView('tokens'));
   el('tok-view-models')?.addEventListener('click', () => switchTokenView('models'));
   el('tok-view-cost')?.addEventListener('click', () => switchTokenView('cost'));
-  el('tok-view-requests')?.addEventListener('click', () => switchTokenView('requests'));
+  el('tok-view-requests')?.addEventListener('click', () => {
+    if (activeTokenView !== 'requests' && state.route) {
+      reqLogSessionScope = 'session';
+    }
+    switchTokenView('requests');
+  });
+  el('req-scope-session')?.addEventListener('click', () => {
+    if (!state.route) return;
+    reqLogSessionScope = 'session';
+    reqLogPageLimit = 50;
+    renderRequestsLiveView({ force: true });
+  });
+  el('req-scope-all')?.addEventListener('click', () => {
+    reqLogSessionScope = 'all';
+    reqLogPageLimit = 50;
+    renderRequestsLiveView({ force: true });
+  });
   el('req-filter-all')?.addEventListener('click', () => { reqLogStatusFilter = 'all'; reqLogPageLimit = 50; renderRequestsLiveView({ force: true }); });
   el('req-filter-success')?.addEventListener('click', () => { reqLogStatusFilter = 'success'; reqLogPageLimit = 50; renderRequestsLiveView({ force: true }); });
   el('req-filter-error')?.addEventListener('click', () => { reqLogStatusFilter = 'error'; reqLogPageLimit = 50; renderRequestsLiveView({ force: true }); });
@@ -37598,20 +37682,27 @@ let activeCnyTimerId = null;
     return bound;
   };
 
+  function getLiveSpeedForCurrentRoute() {
+    if (!state.liveSpeed) return null;
+    if (state.liveSpeed.routeId && state.route && !sameRouteId(state.liveSpeed.routeId, state.route)) return null;
+    return state.liveSpeed;
+  }
+
   function resolveComposerDisplaySpeed() {
     const latestSessionCall = Array.isArray(state.sessionCalls) && state.sessionCalls.length > 0
       ? state.sessionCalls[state.sessionCalls.length - 1]
       : null;
+    const liveSp = getLiveSpeedForCurrentRoute();
     const maxSafeTps = Number.isFinite(Number(MAX_REASONABLE_TPS)) ? Number(MAX_REASONABLE_TPS) : 1500;
-    const rawSpeedCandidate = (state.liveSpeed?.isActivelyStreaming && Number.isFinite(Number(state.liveSpeed?.emaTps)) && Number(state.liveSpeed.emaTps) > 0)
-      ? state.liveSpeed.emaTps
+    const rawSpeedCandidate = (liveSp?.isActivelyStreaming && Number.isFinite(Number(liveSp?.emaTps)) && Number(liveSp.emaTps) > 0)
+      ? liveSp.emaTps
       : (
         state.lastSpeedEval?.streamSpeed
         ?? state.lastSpeedEval?.streamingTps
         ?? state.latest?.speed?.streamingTps
         ?? latestSessionCall?.streamingTps
-        ?? state.liveSpeed?.emaTps
-        ?? state.liveSpeed?.tps
+        ?? liveSp?.emaTps
+        ?? liveSp?.tps
         ?? state.lastSpeedEval?.tps
         ?? state.speedOverrideForTest?.streamSpeed
         ?? state.speedOverrideForTest?.tps
@@ -37713,10 +37804,11 @@ let activeCnyTimerId = null;
       const evalTtftText = (typeof state.lastSpeedEval?.ttftFormatted === 'string' && state.lastSpeedEval.ttftFormatted && state.lastSpeedEval.ttftFormatted !== '—')
         ? state.lastSpeedEval.ttftFormatted
         : null;
+      const liveSp = getLiveSpeedForCurrentRoute();
       const ttftCandidate = state.lastSpeedEval?.ttftSec
         ?? state.lastSpeedEval?.ttft
-        ?? state.liveSpeed?.ttftSec
-        ?? state.liveSpeed?.ttft
+        ?? liveSp?.ttftSec
+        ?? liveSp?.ttft
         ?? state.latest?.speed?.ttftSec
         ?? state.latest?.speed?.ttft
         ?? state.scan?.turnTiming?.latestTtftSec
@@ -37733,8 +37825,8 @@ let activeCnyTimerId = null;
       const durationCandidate = state.lastSpeedEval?.durationSec
         ?? state.lastSpeedEval?.totalDurationSec
         ?? state.lastSpeedEval?.duration
-        ?? state.liveSpeed?.durationSec
-        ?? state.liveSpeed?.duration
+        ?? liveSp?.durationSec
+        ?? liveSp?.duration
         ?? state.latest?.speed?.durationSec
         ?? state.latest?.speed?.duration
         ?? latestSessionCall?.durationSec
@@ -37842,6 +37934,7 @@ let activeCnyTimerId = null;
         showPanel('none');
       } else {
         activeContextAnchorId = 'csb-group-speed';
+        speedSessionScope = state.route ? 'session' : 'all';
         switchContextTab('speed');
         showPanel('context');
       }
@@ -38202,6 +38295,8 @@ let activeCnyTimerId = null;
   } catch { }
 
   let speedRangeDays = defaultViewPrefs.speedRangeDays;
+  let speedSessionScope = 'all'; // 'session' | 'all'（从底栏/菜单打开时默认锁定当前会话，可手动切全局）
+  const getEffectiveSpeedSessionScope = () => (speedSessionScope === 'session' && state.route ? 'session' : 'all');
   let speedDateRange = defaultViewPrefs.speedDateRange || null;
   let speedOriginFilter = 'all';
   let speedMetric = 'tps';
@@ -39141,7 +39236,10 @@ let activeCnyTimerId = null;
         ? envelopePayload.update
         : envelopePayload;
       if (!update || typeof update !== 'object') return;
-      const convId = update.conversationId || update.conversation_id || update.cascadeId || update.cascade_id || state.route;
+      const convId = update.conversationId || update.conversation_id || update.cascadeId || update.cascade_id
+        || envelopePayload?.conversationId || envelopePayload?.conversation_id || envelopePayload?.cascadeId || envelopePayload?.cascade_id
+        || parsed?.conversationId || parsed?.conversation_id || parsed?.cascadeId || parsed?.cascade_id
+        || null;
       if (!convId || String(convId).toLowerCase() !== String(state.route).toLowerCase()) return;
 
       const cwu = update.contextWindowUsage || update.context_window_usage;
@@ -43182,13 +43280,20 @@ let activeCnyTimerId = null;
 
   function mergeAvailableSpeedCalls() {
     const byId = new Map();
+    const effScope = getEffectiveSpeedSessionScope();
+    const curRoute = state.route || null;
     const hist = Array.isArray(ANTIGRAVITY_TOKEN_DATA.speedRecords) ? ANTIGRAVITY_TOKEN_DATA.speedRecords : [];
     for (const r of hist) {
-      if (r && r.callId) byId.set(r.callId, r);
+      if (!r || !r.callId) continue;
+      if (effScope === 'session' && curRoute) {
+        if (!r.cascadeId || !sameRouteId(r.cascadeId, curRoute)) continue;
+      }
+      byId.set(r.callId, r);
     }
     const cur = Array.isArray(state.sessionCalls) ? state.sessionCalls : [];
     for (const r of cur) {
       if (!r || !r.callId) continue;
+      if (effScope === 'session' && curRoute && r.cascadeId && !sameRouteId(r.cascadeId, curRoute)) continue;
       const prev = byId.get(r.callId);
       if (!prev || (!isValidSpeedSampleSafe(prev) && isValidSpeedSampleSafe(r)) || Number(r.outputTokens || 0) > Number(prev.outputTokens || 0)) {
         byId.set(r.callId, r);
@@ -44253,15 +44358,27 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function renderSpeedComparisonTab() {
+    const effScope = getEffectiveSpeedSessionScope();
+    const scopeSessionBtn = el('speed-scope-session');
+    const scopeAllBtn = el('speed-scope-all');
+    if (scopeSessionBtn) {
+      scopeSessionBtn.disabled = !state.route;
+      setPillActive(scopeSessionBtn, effScope === 'session');
+      scopeSessionBtn.setAttribute?.('aria-pressed', effScope === 'session' ? 'true' : 'false');
+    }
+    if (scopeAllBtn) {
+      setPillActive(scopeAllBtn, effScope === 'all');
+      scopeAllBtn.setAttribute?.('aria-pressed', effScope === 'all' ? 'true' : 'false');
+    }
     const rangeForm = el('speed-custom-dates');
-    if (rangeForm) rangeForm.hidden = speedRangeDays !== 'custom';
+    if (rangeForm) rangeForm.hidden = effScope === 'session' || speedRangeDays !== 'custom';
     const customButton = el('speed-range-custom');
-    if (customButton) setPillActive(customButton, speedRangeDays === 'custom');
+    if (customButton) setPillActive(customButton, effScope === 'all' && speedRangeDays === 'custom');
     const mergedCalls = mergeAvailableSpeedCalls();
-    const bounds = speedRangeDays === 'custom' ? parseSpeedDateRange?.(speedDateRange) : null;
+    const bounds = (effScope === 'all' && speedRangeDays === 'custom') ? parseSpeedDateRange?.(speedDateRange) : null;
     const groups = typeof summarizeSpeedByModel === 'function'
       ? summarizeSpeedByModel(mergedCalls, {
-        days: speedRangeDays,
+        days: effScope === 'session' ? 'all' : speedRangeDays,
         calendarDays: true,
         fullHistory: true,
         ...(bounds || {}),
@@ -44342,8 +44459,21 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     });
   }
 
-  bindSpeedFilterGroup(SPEED_RANGE_MAP, v => { speedRangeDays = v; });
+  el('speed-scope-session')?.addEventListener('click', () => {
+    if (!state.route) return;
+    speedSessionScope = 'session';
+    renderSpeedComparisonTab();
+  });
+  el('speed-scope-all')?.addEventListener('click', () => {
+    speedSessionScope = 'all';
+    renderSpeedComparisonTab();
+  });
+  bindSpeedFilterGroup(SPEED_RANGE_MAP, v => {
+    speedRangeDays = v;
+    if (speedSessionScope === 'session') speedSessionScope = 'all';
+  });
   el('speed-range-custom')?.addEventListener('click', () => {
+    if (speedSessionScope === 'session') speedSessionScope = 'all';
     const form = el('speed-custom-dates');
     if (!form) return;
     form.hidden = false;
@@ -62783,10 +62913,12 @@ function initCrossSessionInsightsControls() {
 
   function collectSessionCallsForSpeed() {
     const merged = new Map();
+    const curRoute = state.route || null;
     const addList = (arr) => {
       if (!Array.isArray(arr)) return;
       for (const c of arr) {
         if (!c || typeof c !== 'object') continue;
+        if (curRoute && c.cascadeId && !sameRouteId(c.cascadeId, curRoute)) continue;
         const k = c.callId || `__anon_${merged.size}`;
         const prev = merged.get(k);
         merged.set(k, prev ? { ...prev, ...c } : c);
@@ -63135,7 +63267,8 @@ function initCrossSessionInsightsControls() {
       return true;
     }
     try {
-      const stopBtn = typeof document !== 'undefined' && document.querySelector?.('.surface-composer button[data-testid="stop-button"], .surface-composer button[aria-label^="Stop"], .surface-composer button[aria-label^="停止"]');
+      const domRoot = resolveActiveSessionDomRoot() || document;
+      const stopBtn = typeof domRoot?.querySelector === 'function' && domRoot.querySelector('.surface-composer button[data-testid="stop-button"], .surface-composer button[aria-label^="Stop"], .surface-composer button[aria-label^="停止"]');
       if (stopBtn) return true;
     } catch { }
     return false;
@@ -72425,6 +72558,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       if (state.expandedTreeCats) state.expandedTreeCats.clear();
       Object.assign(state, {
         route: id, count: 0, latest: null, latestGenIndex: -1, latestMetaMaxStep: -1, sessionCalls: [], sessionCostTotal: 0,
+        sessionStats: null, tokenUsage: null, allTurns: null,
         callsHydrated: false, requestAt: 0, requestError: '', requestBusy: false, requestNext: 0,
         scanBusy: false, scanNext: 0, scanError: '', scan: null,
         displayedCallRecord: null, displayedCallSig: '', pendingLatestCallRecord: null,
@@ -72454,7 +72588,16 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       if (keepAuxOpen && activeContextTab === 'session') {
         state.historyDrawerOpen = true;
       }
+      lastCsbDomTurnsRoute = '';
+      lastCsbDomTurnsCount = 0;
+      reqLogLastRenderedSig = '';
       hideContextTooltip(); renderFiles(state.scan?.session || null); render();
+      if (el('panel-tokens') && !el('panel-tokens').hidden && activeTokenView === 'requests') {
+        renderRequestsLiveView({ force: true });
+      }
+      if (el('panel') && !el('panel').hidden && !isContextSettingsView && activeContextTab === 'speed') {
+        renderSpeedComparisonTab();
+      }
       syncAuxContextBar();
       if (keepAuxOpen && id && activeContextTab === 'session' && !state.timelineLoading) {
         void fetchSessionTimeline(id, { force: true });
@@ -72727,7 +72870,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'f3d8087964f83919',
+    buildId: 'f76a33ee875b53cf',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -73210,6 +73353,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       };
       return {
         activeView: activeTokenView,
+        reqScope: getEffectiveReqLogSessionScope(),
         wideClass: Boolean(pTokens?.classList?.contains?.('requests-wide-view') || clsStr.includes('requests-wide-view')),
         filterStatus: reqLogStatusFilter,
         summaryText: el('req-live-summary')?.textContent || '',
@@ -73220,6 +73364,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       };
     },
     switchTokenViewForTest: (v) => switchTokenView(v),
+    getSpeedSessionScopeForTest: () => getEffectiveSpeedSessionScope(),
     toggle: (open) => toggle(open),
     setComposerStateForTest: (customState = {}) => {
       if ('route' in customState) state.route = customState.route;
