@@ -44,9 +44,9 @@ async function loadSidecarSdk() {
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.9';
+    return pkg.version || '0.9.10';
   } catch {
-    return '0.9.9';
+    return '0.9.10';
   }
 }
 

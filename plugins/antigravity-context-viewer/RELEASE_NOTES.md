@@ -1,3 +1,15 @@
+## v0.9.10
+
+输入栏状态条排版与官方工具栏 1:1 视觉对齐，并新增 `0.5px` 精细字号自定义能力：
+
+- **输入栏状态条默认样式与官方工具栏 1:1 对齐**（`src/renderer/main.js`、`src/renderer/styles.css`）：
+  - 默认字号从 `10px` 提升至 **`12px`**（行高 `16px`、胶囊高 `26px`、圆角 `6px`、SVG 图标 `14×14px`），与 Antigravity 原生输入栏按钮（模型选择 / 权限模式）大小完全一致。
+- **支持 `0.5px` 精度字号调节与等比缩放**（`meter-collector.js`、`src/renderer/{main.js,template.html,context-settings-ui.js,styles.css,i18n.js}`、`sidecars/live-loader/{ui-server.js,app.js,styles.css}`）：
+  - 在浮层设置、原生设置页与 Sidecar 诊断设置中均新增「输入栏字体大小」`− [ 12 ] px +` 步进输入框，支持 `9px – 16px` 区间内按 **`0.5px`** 精度微调或直接输入；
+  - 通过 `--ag-csb-font-size` / `--ag-csb-line-height` / `--ag-csb-pill-h` / `--ag-csb-icon-size` / `--ag-csb-dot-size` / `--ag-csb-badge-font-size` 联动等比缩放文字、图标与圆环，零闪烁即时生效并跨重启写锁持久化（`CSB_HOST_STYLE_REV = 'csb-inline-v6'`）。
+
+---
+
 ## v0.9.9
 
 聚焦细节打磨、信息准确性与视觉对齐的里程碑版本：

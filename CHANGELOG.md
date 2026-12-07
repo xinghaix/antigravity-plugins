@@ -5,6 +5,9 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to **`v0.9.10`**:
+  - Upgraded the composer status bar default typography (`12px` font size, `16px` line height, `26px` pill height, `14px` SVG icons) to match Antigravity's native composer toolbar controls 1:1.
+  - Added persistent `composerBarFontSize` setting (`9px`–`16px` in `0.5px` precision steps, default `12px`) with proportional CSS variable scaling (`--ag-csb-font-size` / `--ag-csb-icon-size` / `--ag-csb-pill-h` / `--ag-csb-badge-font-size`) and `− / +` numeric stepper controls across Popover Settings, Native Settings, and Sidecar Aux Pane Settings.
 - Bumped `antigravity-context-viewer` to **`v0.9.9`**:
   - Upgraded all composer status bar hover mini-cards (`.ag-mini-float-card` and `.token-five-line-card`) from fixed `228px` to auto-fitting `width: max-content; min-width: 220px; max-width: min(380px, calc(100vw - 16px))` with `white-space: nowrap` labels, real `offsetWidth` centering/clamping, and human-readable quota pool titles (`p.title` instead of internal `shared_3p_pool`).
   - Fixed `#csb-card-speed` TTFT (`首字延迟`), turn duration (`本轮耗时`), and output speed consistency by unifying `resolveComposerDisplaySpeed()` and wiring `lastSpeedEval.ttftFormatted` / `latest.speed.ttft` / `scan.turnTiming.wallDurationSec` / `sessionCalls`.
