@@ -158,6 +158,9 @@ function restoreAppearancePreferences(prefs) {
       applyTheme();
     }
   }
+  if (prefs.uiPalette === 'native' || prefs.uiPalette === 'cobalt') {
+    setUiPalette(prefs.uiPalette, { persist: false });
+  }
 }
 
 // 色彩空间转换与格式化工具（HEX <-> RGB <-> HSV <-> HSL）
@@ -353,9 +356,30 @@ function interpolateHex(hexA, hexB, t) {
 }
 
 let currentThemeMode = 'auto';
+let currentUiPalette = 'native';
 try {
   currentThemeMode = (typeof localStorage !== 'undefined' && localStorage.getItem('ag_theme_mode')) || 'auto';
+  const savedPal = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_ui_palette') : null;
+  if (savedPal === 'cobalt' || savedPal === 'native') currentUiPalette = savedPal;
 } catch { }
+
+function setUiPalette(palette, opts = {}) {
+  const clean = palette === 'cobalt' ? 'cobalt' : 'native';
+  currentUiPalette = clean;
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_ui_palette', clean); } catch { }
+  try { host?.setAttribute?.('data-ui-palette', clean); } catch { }
+  try {
+    if (typeof IS_SIDECAR_EMBED !== 'undefined' && IS_SIDECAR_EMBED && document?.documentElement?.dataset) {
+      document.documentElement.dataset.palette = clean;
+    }
+  } catch { }
+  if (typeof syncHostSettingsThemeAttrs === 'function') syncHostSettingsThemeAttrs();
+  if (opts?.persist === true && (typeof window?.contextMeterAPI?.saveSettings === 'function' || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge()))) {
+    if (typeof userActionSeq === 'number') userActionSeq++;
+    void saveSettingsPayloadBridge?.({ uiPalette: clean });
+  }
+  return clean;
+}
 
 function parseRgbLuminance(colorStr) {
   if (!colorStr || typeof colorStr !== 'string') return null;
@@ -763,6 +787,7 @@ function syncHostAccentCssVar() {
 function applyTheme() {
   const activeTheme = resolveTheme();
   host.setAttribute('data-theme', activeTheme);
+  host.setAttribute('data-ui-palette', currentUiPalette === 'cobalt' ? 'cobalt' : 'native');
   const hostBg = getHostZeroLevelBg(activeTheme === 'light');
   host.style.setProperty('--ag-host-bg', hostBg);
   syncHostAccentCssVar();
@@ -783,6 +808,7 @@ function applyTheme() {
   syncSwatchAndResetButtons();
   refreshActiveChartViews();
   syncNativeOverlayTheme();
+  if (typeof syncNativeWakeButtonMetrics === 'function') syncNativeWakeButtonMetrics();
 }
 
 let lastSyncedOverlayKey = '';

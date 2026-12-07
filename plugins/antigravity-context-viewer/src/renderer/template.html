@@ -80,10 +80,16 @@
   </svg>
 </button>
 
-<!-- hide 模式下轻量边缘唤醒按钮 -->
+<!-- hide 模式下轻量边缘唤醒按钮（与宿主原生顶栏图标按钮对齐） -->
 <button id="badge-dock-wake" class="ag-unit ag-dock-wake" type="button" hidden aria-label="唤醒插件菜单与设置"
-  data-i18n-aria="settings.dock.wakeAria" title="顶栏已隐藏 · 点击打开快捷菜单或恢复显示"
-  data-i18n-title="settings.dock.wakeTitle">◔</button>
+  data-i18n-aria="settings.dock.wakeAria" aria-expanded="false" title="顶栏已隐藏 · 点击打开看板，悬停展开快捷菜单"
+  data-i18n-title="settings.dock.wakeTitle">
+  <svg class="dock-wake-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="m12 13.2 3.3-3.3"></path>
+    <path d="M6.48 18.72a7.8 7.8 0 1 1 11.04 0"></path>
+  </svg>
+</button>
 
 <!-- 独立页面模式返回按钮 -->
 <button id="btn-dock-page-back" class="ag-unit ag-dock-page-back" type="button" hidden aria-label="返回聊天"
@@ -206,6 +212,25 @@
   </div>
 
   <div id="view-context">
+    <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见；Sidecar 嵌入式下由外层单壳接管） -->
+    <nav id="v1-nav-context" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
+      <button id="v1-nav-ctx-overview" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
+      <button id="v1-nav-ctx-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
+      <button id="v1-nav-ctx-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
+      <button id="v1-nav-ctx-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
+      <button id="v1-nav-ctx-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+    </nav>
+
+    <!-- v1.0 「上下文」视图 3 段子导航（构成解剖 / 审计轨迹 / 预算与解锁） -->
+    <div id="v1-ctx-subbar" class="ag-v1-subbar" hidden>
+      <div class="ag-v1-seg" role="tablist" aria-label="上下文子视图" data-i18n-aria="v1.ctx.subAria">
+        <button id="v1-ctx-sub-anatomy" class="ag-v1-seg-btn is-active" type="button" role="tab" aria-selected="true" data-v1-ctx-sub="anatomy" data-i18n="v1.ctx.anatomy">构成解剖</button>
+        <button id="v1-ctx-sub-audit" class="ag-v1-seg-btn" type="button" role="tab" aria-selected="false" data-v1-ctx-sub="audit" data-i18n="v1.ctx.audit">审计轨迹</button>
+        <button id="v1-ctx-sub-budget" class="ag-v1-seg-btn" type="button" role="tab" aria-selected="false" data-v1-ctx-sub="budget" data-i18n="v1.ctx.budget">预算与解锁</button>
+      </div>
+      <button id="v1-btn-toggle-bento" class="ag-v1-quiet-link" type="button" aria-pressed="false" data-i18n="v1.layout.customize">编排布局</button>
+    </div>
+
     <!-- 顶部 4 分页标签栏 -->
     <div id="ctx-tabs-bar" class="ctx-tabs-bar" role="tablist" aria-label="上下文面板分页" data-i18n-aria="tabs.aria">
       <button id="tab-ctx-session" class="ctx-tab-btn active" type="button" role="tab" aria-selected="true"
@@ -2685,6 +2710,14 @@
   </div>
 
   <div id="view-tokens">
+    <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见） -->
+    <nav id="v1-nav-tokens" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
+      <button id="v1-nav-tok-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
+      <button id="v1-nav-tok-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
+      <button id="v1-nav-tok-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
+      <button id="v1-nav-tok-usage" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
+      <button id="v1-nav-tok-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+    </nav>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
       <div class="source-switch-bar">
         <span style="font-size:10.5px;color:var(--ag-text-muted);padding:0 4px"
@@ -2697,6 +2730,7 @@
         <button id="tok-view-tokens" class="switch-pill-btn active" type="button" data-i18n="tokens.view.tokens">Token
           统计</button>
         <button id="tok-view-models" class="switch-pill-btn" type="button" data-i18n="tokens.view.models">按模型</button>
+        <button id="tok-view-speed" class="switch-pill-btn" type="button" data-v1-speed-jump="true" data-i18n="v1.usage.speedPk">速度对比</button>
         <button id="tok-view-cost" class="switch-pill-btn" type="button" data-i18n="tokens.view.cost">API 参考金额</button>
         <button id="tok-view-requests" class="switch-pill-btn" type="button"
           data-i18n="tokens.view.requests">实时请求</button>
@@ -3976,6 +4010,15 @@
         data-i18n-aria="header.close.aria">×</button>
     </div>
   </div>
+
+  <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见） -->
+  <nav id="v1-nav-quota" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
+    <button id="v1-nav-q-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
+    <button id="v1-nav-q-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
+    <button id="v1-nav-q-quota" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
+    <button id="v1-nav-q-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
+    <button id="v1-nav-q-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+  </nav>
 
   <div id="view-quota" class="quota-panel-body">
     <div id="quota-banner" class="quota-banner" hidden>

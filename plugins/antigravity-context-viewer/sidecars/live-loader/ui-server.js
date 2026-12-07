@@ -44,9 +44,9 @@ async function loadSidecarSdk() {
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.11';
+    return pkg.version || '0.9.12';
   } catch {
-    return '0.9.11';
+    return '0.9.12';
   }
 }
 
@@ -129,6 +129,7 @@ function sanitizeSettingsPayload(settings) {
     panelLanguage: settings.panelLanguage || 'zh-CN',
     panelLanguageExplicit: settings.panelLanguageExplicit === true,
     themeMode: settings.themeMode || null,
+    uiPalette: settings.uiPalette === 'cobalt' ? 'cobalt' : 'native',
     customColors: settings.customColors || null,
     heatPreset: settings.heatPreset || null,
     sidecarAutoRefresh: settings.sidecarAutoRefresh !== false,
@@ -530,6 +531,9 @@ function createUiHandlers(options = {}) {
     if (typeof data.sidecarAutoRefresh === 'boolean') patch.sidecarAutoRefresh = data.sidecarAutoRefresh;
     if (typeof data.themeMode === 'string' && ['auto', 'light', 'dark'].includes(data.themeMode)) {
       patch.themeMode = data.themeMode;
+    }
+    if (typeof data.uiPalette === 'string' && ['native', 'cobalt'].includes(data.uiPalette)) {
+      patch.uiPalette = data.uiPalette;
     }
     if (typeof data.panelLanguage === 'string' && ['zh-CN', 'zh-TW', 'en'].includes(data.panelLanguage)) {
       patch.panelLanguage = data.panelLanguage;

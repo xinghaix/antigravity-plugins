@@ -6,133 +6,186 @@
 
   const STR = {
     zh: {
-      convLabel: '会话:',
       autoPick: '自动探测当前会话…',
-      autoOn: '自动 25s',
-      autoOff: '已暂停',
-      tabContext: '上下文 & 详情',
-      tabQuota: '配额 & 账号',
-      tabTokens: 'Token & 费用',
-      tabDiag: '诊断',
+      outOfFocus: '正在查看历史会话，已严格隔离当前焦点数据',
+      followFocus: '返回跟随焦点',
+      tabOverview: '总览',
+      tabContext: '上下文',
+      tabQuota: '额度',
+      tabUsage: '用量',
+      tabSettings: '设置',
       modeAuxPill: 'Aux 原生直连 (免 CDP)',
       modeCdpPill: 'CDP 已连接',
       modeWaitPill: '等待 Antigravity',
-      compatDescNoCdp: 'Antigravity 2.33+–2.36+ 默认关闭 DevToolsActivePort；本侧边栏已内置完整引擎并直连宿主 Language Server 与 live-host，无需 CDP 即可使用全量上下文/配额/Token/热力图/模型解锁与系统增强功能。',
-      compatSummary: '可选：如何开启顶部标题栏悬浮条 (CDP)',
-      compatOptLaunch: '方案 1（免改盘推荐）：带调试端口启动 Antigravity',
-      compatOptInstall: '方案 2（写入 app.asar）：持久化安装，无需调试端口',
-      hotInjectBtn: '热注入',
+      compatDescNoCdp: 'Antigravity 2.33+ 默认关闭 DevToolsActivePort；本工作台已直连宿主 Language Server 与 live-host，无需 CDP 即可使用全量上下文、配额、用量与模型解锁能力。',
+      compatSummary: '启用桌面端顶栏悬浮条 (CDP)',
+      compatOptLaunch: '方案 1 (免改盘推荐): 带调试端口启动 Antigravity',
+      compatOptInstall: '方案 2 (写入 app.asar): 持久化安装，无需调试端口',
+      hotInjectBtn: '立即热注入',
       hotInjected: '已触发顶栏热注入',
       copied: '已复制命令到剪贴板',
-      copyFail: '复制失败，请手动选中命令复制',
-      copyBtn: '复制',
-      embedLoading: '正在加载完整仪表盘…',
-      embedLoadFail: '完整仪表盘脚本加载失败，请点击右上角刷新重试。',
-      diagTitle: '运行环境诊断',
+      copyFail: '复制失败，请手动选中复制',
+      copyBtn: '复制命令',
+      embedLoading: '正在加载完整工作台…',
+      embedLoadFail: '工作台脚本加载失败，请点击右上角刷新重试。',
+      secAppearance: '外观与工作台',
+      secBars: '常驻状态条定制',
+      secSafety: '风控与增强策略',
+      secDiag: '运行环境诊断',
+      optPalette: '界面配色风格',
+      optPaletteDesc: '默认贴合 Antigravity 原生中性灰，可切换钴蓝主题',
+      palNative: '原生中性',
+      palCobalt: '钴蓝仪盘',
+      optTheme: '深浅外观',
+      themeAuto: '跟随宿主',
+      themeDark: '深色',
+      themeLight: '浅色',
+      optLang: '界面语言',
+      optAutoSync: '每 25 秒自动同步会话与连接状态',
+      optChinese: 'CDP 热注入启用桌面端中文汉化 (v2.38.0)',
+      optTopbarBar: '显示顶栏状态条',
+      optComposerBar: '显示输入栏上下文与配额状态条',
+      optComposerBarPos: '输入栏状态条位置',
+      optComposerBarPosInline: '工具栏内',
+      optComposerBarPosBelow: '输入框下方',
+      optComposerBarFontSize: '输入栏字体大小',
+      optTurnFooter: '在每条回复尾部显示统计微信息',
+      optAutoQuotaRefresh: '自动定时刷新配额 (默认关闭，防高频风控)',
+      optAutoQuotaInterval: '自动刷新间隔',
+      optDirectGoogleApi: '允许直接请求 Google 接口 (默认关闭)',
+      optTopbarBlocks: '顶栏区块显示与排序 (实时联动)',
+      optComposerBlocks: '输入栏区块显示、粒度与排序 (实时联动)',
+      optResetBlocks: '恢复默认',
+      optAllHidden: '已隐藏全部区块',
+      optNextPrompt: '启用下一句预测建议 (默认关闭)',
       originLabel: 'Language Server Origin',
       cdpLabel: 'CDP 调试端口',
       topbarLabel: '顶栏注入状态',
-      unlockLabel: '上下文长度解锁 (Gate 3A/3B)',
+      unlockLabel: '上下文解锁 (Gate 3A/3B)',
       autostartLabel: '开机自启守护',
-      capsLabel: 'Sidecar 全功能桥接',
+      capsLabel: '全功能桥接路由',
       sidecarLabel: 'Sidecar 插件脚本',
-      settingsTitle: '面板与注入设置',
-      optChinese: 'CDP 热注入时启用桌面端中文汉化',
-      optCli: '顶栏面板显示 CLI 快捷入口',
-      optTopbarBar: '显示顶栏状态条',
-      optComposerBar: '显示输入框上下文与配额状态条',
-      optComposerBarPos: '输入栏状态条位置',
-      optComposerBarPosInline: '输入框工具栏内',
-      optComposerBarPosBelow: '输入框下方',
-      optComposerBarFontSize: '输入栏字体大小',
-      optTurnFooter: '在每条回复尾部显示统计微徽标',
-      optAutoQuotaRefresh: '自动定时刷新配额（默认关闭，防高频风控）',
-      optAutoQuotaInterval: '自动刷新间隔',
-      optDirectGoogleApi: '允许插件直接请求 Google 接口（默认关闭）',
-      optTopbarBlocks: '顶栏区块显示与排序（实时示例）',
-      optComposerBlocks: '输入栏状态条区块显示与排序（实时示例）',
-      optResetBlocks: '恢复默认',
-      optAllHidden: '已隐藏全部区块',
-      optNextPrompt: '启用下一句预测建议（默认关闭）',
+      versionLabel: '当前版本',
       saveOk: '设置已保存',
       logTitle: 'Sidecar 最近日志'
     },
     'zh-TW': {
-      convLabel: '會話:',
       autoPick: '自動偵測目前會話…',
-      autoOn: '自動 25s',
-      autoOff: '已暫停',
-      tabContext: '上下文 & 詳情',
-      tabQuota: '配額 & 帳號',
-      tabTokens: 'Token & 費用',
-      tabDiag: '診斷',
+      outOfFocus: '正在檢視歷史會話，已嚴格隔離目前焦點資料',
+      followFocus: '返回跟隨焦點',
+      tabOverview: '總覽',
+      tabContext: '上下文',
+      tabQuota: '額度',
+      tabUsage: '用量',
+      tabSettings: '設定',
       modeAuxPill: 'Aux 原生直連 (免 CDP)',
       modeCdpPill: 'CDP 已連線',
       modeWaitPill: '等待 Antigravity',
-      compatDescNoCdp: 'Antigravity 2.33+–2.36+ 預設關閉 DevToolsActivePort；本側邊欄已內建完整引擎並直連宿主 Language Server 與 live-host，無需 CDP 即可使用完整上下文/配額/Token/熱力圖/模型解鎖與系統增強功能。',
-      compatSummary: '可選：如何開啟頂部標題列懸浮條 (CDP)',
-      compatOptLaunch: '方案 1（免改寫磁碟推薦）：帶除錯連接埠啟動 Antigravity',
-      compatOptInstall: '方案 2（寫入 app.asar）：持久化安裝，無需除錯連接埠',
-      hotInjectBtn: '熱注入',
+      compatDescNoCdp: 'Antigravity 2.33+ 預設關閉 DevToolsActivePort；本工作台已直連宿主 Language Server 與 live-host，無需 CDP 即可使用完整能力。',
+      compatSummary: '啟用桌面端頂欄懸浮列 (CDP)',
+      compatOptLaunch: '方案 1 (免改寫磁碟推薦): 帶除錯連接埠啟動 Antigravity',
+      compatOptInstall: '方案 2 (寫入 app.asar): 持久化安裝，無需除錯連接埠',
+      hotInjectBtn: '立即熱注入',
       hotInjected: '已觸發頂欄熱注入',
       copied: '已複製命令到剪貼簿',
-      copyFail: '複製失敗，請手動選取命令複製',
-      copyBtn: '複製',
-      embedLoading: '正在載入完整儀表板…',
-      embedLoadFail: '完整儀表板腳本載入失敗，請點擊右上角重新整理重試。',
-      diagTitle: '執行環境診斷',
+      copyFail: '複製失敗，請手動選取複製',
+      copyBtn: '複製命令',
+      embedLoading: '正在載入完整工作台…',
+      embedLoadFail: '工作台腳本載入失敗，請點擊右上角重新整理重試。',
+      secAppearance: '外觀與工作台',
+      secBars: '常駐狀態列自訂',
+      secSafety: '風控與增強策略',
+      secDiag: '執行環境診斷',
+      optPalette: '介面配色風格',
+      optPaletteDesc: '預設貼合 Antigravity 原生中性灰，可切換鈷藍主題',
+      palNative: '原生中性',
+      palCobalt: '鈷藍儀表',
+      optTheme: '深淺外觀',
+      themeAuto: '跟隨宿主',
+      themeDark: '深色',
+      themeLight: '淺色',
+      optLang: '介面語言',
+      optAutoSync: '每 25 秒自動同步會話與連線狀態',
+      optChinese: 'CDP 熱注入啟用桌面端中文化 (v2.38.0)',
+      optTopbarBar: '顯示頂欄狀態列',
+      optComposerBar: '顯示輸入列上下文與配額狀態列',
+      optComposerBarPos: '輸入列狀態列位置',
+      optComposerBarPosInline: '工具列內',
+      optComposerBarPosBelow: '輸入框下方',
+      optComposerBarFontSize: '輸入列字體大小',
+      optTurnFooter: '在每則回覆尾部顯示統計微資訊',
+      optAutoQuotaRefresh: '自動定時重新整理配額 (預設關閉，防高頻風控)',
+      optAutoQuotaInterval: '自動重新整理間隔',
+      optDirectGoogleApi: '允許直接請求 Google 介面 (預設關閉)',
+      optTopbarBlocks: '頂欄區塊顯示與排序 (即時連動)',
+      optComposerBlocks: '輸入列區塊顯示、粒度與排序 (即時連動)',
+      optResetBlocks: '恢復預設',
+      optAllHidden: '已隱藏全部區塊',
+      optNextPrompt: '啟用下一句預測建議 (預設關閉)',
       originLabel: 'Language Server Origin',
       cdpLabel: 'CDP 除錯連接埠',
       topbarLabel: '頂欄注入狀態',
-      unlockLabel: '上下文長度解鎖 (Gate 3A/3B)',
+      unlockLabel: '上下文解鎖 (Gate 3A/3B)',
       autostartLabel: '開機自啟守護',
-      capsLabel: 'Sidecar 全功能橋接',
-      sidecarLabel: 'Sidecar 插件腳本',
-      settingsTitle: '面板與注入設定',
-      optChinese: 'CDP 熱注入時啟用桌面端簡體中文化',
-      optCli: '頂欄面板顯示 CLI 快速入口',
-      optTopbarBar: '顯示頂欄狀態列',
-      optComposerBar: '顯示輸入框上下文與配額狀態列',
-      optComposerBarPos: '輸入列狀態列位置',
-      optComposerBarPosInline: '輸入框工具列內',
-      optComposerBarPosBelow: '輸入框下方',
-      optComposerBarFontSize: '輸入列字體大小',
-      optTurnFooter: '在每則回覆尾部顯示統計微徽章',
-      optAutoQuotaRefresh: '自動定時重新整理配額（預設關閉，防高頻風控）',
-      optAutoQuotaInterval: '自動重新整理間隔',
-      optDirectGoogleApi: '允許外掛直接請求 Google 介面（預設關閉）',
-      optTopbarBlocks: '頂欄區塊顯示與排序（即時範例）',
-      optComposerBlocks: '輸入列狀態列區塊顯示與排序（即時範例）',
-      optResetBlocks: '恢復預設',
-      optAllHidden: '已隱藏全部區塊',
-      optNextPrompt: '啟用下一句預測建議（預設關閉）',
+      capsLabel: '全功能橋接路由',
+      sidecarLabel: 'Sidecar 外掛腳本',
+      versionLabel: '目前版本',
       saveOk: '設定已儲存',
       logTitle: 'Sidecar 最近日誌'
     },
     en: {
-      convLabel: 'Session:',
       autoPick: 'Auto-detect active session…',
-      autoOn: 'Auto 25s',
-      autoOff: 'Paused',
-      tabContext: 'Context & Tools',
-      tabQuota: 'Quota & Accounts',
-      tabTokens: 'Tokens & Cost',
-      tabDiag: 'Diagnostics',
+      outOfFocus: 'Viewing historical session, isolated from active focus',
+      followFocus: 'Follow focus',
+      tabOverview: 'Overview',
+      tabContext: 'Context',
+      tabQuota: 'Quota',
+      tabUsage: 'Usage',
+      tabSettings: 'Settings',
       modeAuxPill: 'Aux Native (No CDP)',
       modeCdpPill: 'CDP Connected',
       modeWaitPill: 'Waiting for Host',
-      compatDescNoCdp: 'Antigravity 2.33+–2.36+ disables DevToolsActivePort by default. This Aux Pane embeds the full Context Viewer engine wired directly to the host Language Server and live-host backend — all panels work without CDP.',
-      compatSummary: 'Optional: Restore desktop topbar overlay (CDP)',
+      compatDescNoCdp: 'Antigravity 2.33+ disables DevToolsActivePort by default. This Aux workbench connects directly to the host Language Server and live-host backend without needing CDP.',
+      compatSummary: 'Enable desktop topbar strip (CDP)',
       compatOptLaunch: 'Option 1 (No ASAR patch): Launch with CDP debug port',
       compatOptInstall: 'Option 2 (Patch app.asar): Persistent install without CDP',
-      hotInjectBtn: 'Hot-Inject',
+      hotInjectBtn: 'Hot-inject now',
       hotInjected: 'Triggered topbar hot-injection',
       copied: 'Copied command to clipboard',
       copyFail: 'Copy failed; please copy manually',
-      copyBtn: 'Copy',
-      embedLoading: 'Loading full Context Viewer dashboard…',
-      embedLoadFail: 'Failed to load dashboard bundle. Click Refresh to retry.',
-      diagTitle: 'Runtime Diagnostics',
+      copyBtn: 'Copy cmd',
+      embedLoading: 'Loading Context Viewer workbench…',
+      embedLoadFail: 'Failed to load workbench bundle. Click Refresh to retry.',
+      secAppearance: 'Appearance and shell',
+      secBars: 'Ambient status bars',
+      secSafety: 'Quota safety and enhancements',
+      secDiag: 'Runtime diagnostics',
+      optPalette: 'Color palette',
+      optPaletteDesc: 'Matches Antigravity neutral charcoal/paper by default, with Cobalt optional',
+      palNative: 'Native neutral',
+      palCobalt: 'Cobalt',
+      optTheme: 'Appearance',
+      themeAuto: 'System',
+      themeDark: 'Dark',
+      themeLight: 'Light',
+      optLang: 'Language',
+      optAutoSync: 'Auto-sync session status every 25s',
+      optChinese: 'Enable zh-CN desktop localization on CDP inject (v2.38.0)',
+      optTopbarBar: 'Show topbar status strip',
+      optComposerBar: 'Show composer context and quota strip',
+      optComposerBarPos: 'Composer bar position',
+      optComposerBarPosInline: 'Inside toolbar',
+      optComposerBarPosBelow: 'Below composer',
+      optComposerBarFontSize: 'Composer bar font size',
+      optTurnFooter: 'Show mini stats footer on assistant replies',
+      optAutoQuotaRefresh: 'Auto-refresh quota on timer (off by default)',
+      optAutoQuotaInterval: 'Auto-refresh interval',
+      optDirectGoogleApi: 'Allow direct Google API requests (off by default)',
+      optTopbarBlocks: 'Topbar items and order (live sync)',
+      optComposerBlocks: 'Composer items, density and order (live sync)',
+      optResetBlocks: 'Reset',
+      optAllHidden: 'All items hidden',
+      optNextPrompt: 'Enable next-prompt suggestions (off by default)',
       originLabel: 'Language Server Origin',
       cdpLabel: 'CDP Debug Port',
       topbarLabel: 'Topbar Injection',
@@ -140,24 +193,7 @@
       autostartLabel: 'Autostart Daemon',
       capsLabel: 'Full-Feature Live Bridge',
       sidecarLabel: 'Sidecar Script',
-      settingsTitle: 'Preferences',
-      optChinese: 'Enable Chinese UI translation on CDP hot-inject',
-      optCli: 'Show CLI quick button on topbar widget',
-      optTopbarBar: 'Show topbar status strip',
-      optComposerBar: 'Show compact context & quota strip on composer',
-      optComposerBarPos: 'Composer status strip position',
-      optComposerBarPosInline: 'Inside toolbar',
-      optComposerBarPosBelow: 'Below composer',
-      optComposerBarFontSize: 'Composer bar font size',
-      optTurnFooter: 'Show mini stats footer on each assistant reply',
-      optAutoQuotaRefresh: 'Auto-refresh quota on timer (off by default)',
-      optAutoQuotaInterval: 'Auto-refresh interval',
-      optDirectGoogleApi: 'Allow direct Google API requests (off by default)',
-      optTopbarBlocks: 'Topbar blocks & order (live preview)',
-      optComposerBlocks: 'Composer status bar blocks & order (live preview)',
-      optResetBlocks: 'Reset',
-      optAllHidden: 'All blocks hidden',
-      optNextPrompt: 'Enable next-prompt prediction suggestions (off by default)',
+      versionLabel: 'Version',
       saveOk: 'Settings saved',
       logTitle: 'Recent Sidecar Logs'
     }
@@ -166,7 +202,9 @@
   const state = {
     lang: 'zh',
     langInitialized: false,
-    tab: 'context',
+    palette: 'native',
+    paletteInitialized: false,
+    tab: 'overview', // overview | context | quota | usage | settings
     autoRefresh: true,
     autoRefreshInitialized: false,
     timerId: null,
@@ -186,9 +224,23 @@
     return (STR[state.lang] && STR[state.lang][key]) || STR.zh[key] || key;
   }
 
+  function mapLegacyTabName(raw, subTab) {
+    if (raw === 'diagnostics' || raw === 'settings') return 'settings';
+    if (raw === 'quota' || raw === 'accounts') return 'quota';
+    if (raw === 'tokens' || raw === 'usage') return 'usage';
+    if (raw === 'overview') return 'overview';
+    if (raw === 'context') {
+      if (subTab === 'speed') return 'usage';
+      if (subTab === 'accounts') return 'quota';
+      if (subTab === 'models' || subTab === 'anatomy' || subTab === 'audit' || subTab === 'budget') return 'context';
+      return 'overview';
+    }
+    return 'overview';
+  }
+
   function detectHostTheme() {
     const probe = document.createElement('span');
-    probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--background, #f6f7f9)';
+    probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--background, #f6f6f7)';
     document.documentElement.appendChild(probe);
     const c = getComputedStyle(probe).color;
     probe.remove();
@@ -200,6 +252,19 @@
     return lum < 0.5 ? 'dark' : 'light';
   }
 
+  function applyPalette(nextPalette) {
+    const clean = nextPalette === 'cobalt' ? 'cobalt' : 'native';
+    state.palette = clean;
+    if (document.documentElement?.dataset) {
+      document.documentElement.dataset.palette = clean;
+    }
+    try {
+      if (typeof window.__AGContextMeter?.setUiPalette === 'function') {
+        window.__AGContextMeter.setUiPalette(clean, { persist: false });
+      }
+    } catch { }
+  }
+
   function syncTheme(explicitThemeType = null) {
     let nextTheme = null;
     if (typeof explicitThemeType === 'string') {
@@ -209,17 +274,18 @@
     if (!nextTheme) {
       nextTheme = detectHostTheme();
     }
-    document.documentElement.dataset.theme = nextTheme;
+    const savedMode = typeof window.__AGContextMeter?.getThemeMode === 'function'
+      ? window.__AGContextMeter.getThemeMode()
+      : (state.data?.settings?.themeMode || 'auto');
+    const effTheme = (savedMode === 'light' || savedMode === 'dark') ? savedMode : nextTheme;
+    document.documentElement.dataset.theme = effTheme;
     if (state.lastTheme !== nextTheme) {
       state.lastTheme = nextTheme;
       try {
         const meter = window.__AGContextMeter;
         if (meter) {
-          const savedMode = typeof meter.getThemeMode === 'function'
-            ? meter.getThemeMode()
-            : (state.data?.settings?.themeMode || 'auto');
           if (savedMode === 'light' || savedMode === 'dark') {
-            // 用户显式固定了浅色/深色主题，宿主主题变化不得覆盖
+            // User locked explicit light/dark mode; host changes must not override
           } else if (typeof meter.syncHostTheme === 'function') {
             meter.syncHostTheme(nextTheme);
           } else if (typeof meter.setTheme === 'function') {
@@ -234,7 +300,7 @@
     const v = Number(n);
     if (!Number.isFinite(v)) return '--';
     if (v >= 1000000) return `${(v / 1000000).toFixed(2)}M`;
-    if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+    if (v >= 1000) return `${(v / 1000).toFixed(1)}K`;
     return String(Math.round(v));
   }
 
@@ -283,7 +349,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.11',
+      version: '0.9.12',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -365,6 +431,23 @@
     return null;
   }
 
+  function driveEmbeddedWorkbenchTab(nextTab, opts = {}) {
+    const meter = window.__AGContextMeter;
+    if (!meter) return;
+    if (typeof meter.showV1Tab === 'function') {
+      try { meter.showV1Tab(nextTab, opts); } catch { }
+      return;
+    }
+    // Fallback for older meter API
+    if (nextTab === 'quota') {
+      try { meter.showPanel?.('quota'); } catch { }
+    } else if (nextTab === 'usage') {
+      try { meter.showPanel?.('tokens'); } catch { }
+    } else if (nextTab === 'overview' || nextTab === 'context') {
+      try { meter.showPanel?.('context'); } catch { }
+    }
+  }
+
   async function ensureEmbeddedMeterBooted() {
     if (state.embedReady && window.__AGContextMeter) return window.__AGContextMeter;
     installSidecarEmbedGlobals();
@@ -395,11 +478,12 @@
 
     if (window.__AGContextMeter) {
       syncTheme();
+      applyPalette(state.palette);
       if (activeConv) {
-        try { window.__AGContextMeter.setSidecarRoute(activeConv); } catch { }
+        try { window.__AGContextMeter.setSidecarRoute?.(activeConv); } catch { }
       }
-      if (state.tab !== 'diagnostics') {
-        try { window.__AGContextMeter.showPanel(state.tab); } catch { }
+      if (state.tab !== 'settings') {
+        driveEmbeddedWorkbenchTab(state.tab);
       }
       syncTabSummaryPills();
     }
@@ -420,35 +504,31 @@
   }
 
   function applyStaticLabels() {
-    $('lbl-conv').textContent = t('convLabel');
-    $('lbl-tab-context').textContent = t('tabContext');
-    $('lbl-tab-quota').textContent = t('tabQuota');
-    $('lbl-tab-tokens').textContent = t('tabTokens');
-    $('lbl-tab-diagnostics').textContent = t('tabDiag');
-    $('btn-hot-inject').textContent = t('hotInjectBtn');
-    $('btn-lang').textContent = state.lang === 'en' ? '中文' : 'EN';
-    $('btn-auto').textContent = state.autoRefresh ? t('autoOn') : t('autoOff');
-    $('btn-auto').classList.toggle('active', state.autoRefresh);
+    if ($('lbl-tab-overview')) $('lbl-tab-overview').textContent = t('tabOverview');
+    if ($('lbl-tab-context')) $('lbl-tab-context').textContent = t('tabContext');
+    if ($('lbl-tab-quota')) $('lbl-tab-quota').textContent = t('tabQuota');
+    if ($('lbl-tab-usage')) $('lbl-tab-usage').textContent = t('tabUsage');
+    if ($('lbl-tab-settings')) $('lbl-tab-settings').textContent = t('tabSettings');
+    if ($('wb-scope-notice-text')) $('wb-scope-notice-text').textContent = t('outOfFocus');
+    if ($('btn-follow-focus')) $('btn-follow-focus').textContent = t('followFocus');
+    if ($('btn-lang')) $('btn-lang').textContent = state.lang === 'en' ? '中文' : 'EN';
+    if ($('btn-auto')) {
+      $('btn-auto').textContent = state.autoRefresh ? 'Auto 25s' : 'Paused';
+      $('btn-auto').classList?.toggle?.('active', state.autoRefresh);
+    }
   }
 
   function renderHeaderStatus() {
     const meta = state.data?.meta || {};
-    const modePill = $('mode-pill');
     const hotBtn = $('btn-hot-inject');
-    if (modePill) {
-      if (meta.cdpEnabled) {
-        modePill.className = 'pill pill-ok';
-        modePill.textContent = `${t('modeCdpPill')} · ${meta.cdpPort || ''}`;
-      } else if (meta.antigravityRunning) {
-        modePill.className = 'pill pill-accent';
-        modePill.textContent = t('modeAuxPill');
-      } else {
-        modePill.className = 'pill pill-warn';
-        modePill.textContent = t('modeWaitPill');
-      }
-    }
     if (hotBtn) {
       hotBtn.hidden = !meta.cdpEnabled;
+    }
+    const notice = $('wb-scope-notice');
+    if (notice) {
+      const hostRoute = meta.activeHostRoute || state.data?.conversations?.[0]?.id || null;
+      const isOutOfFocus = Boolean(state.manualConvId && hostRoute && state.manualConvId.toLowerCase() !== hostRoute.toLowerCase());
+      notice.hidden = !isOutOfFocus;
     }
   }
 
@@ -457,10 +537,13 @@
     if (!sel) return;
     const convs = state.data?.conversations || [];
     const selected = state.manualConvId || state.data?.selectedConversationId || '';
+    const hostRoute = state.data?.meta?.activeHostRoute || convs[0]?.id || '';
     const opts = [`<option value="">${esc(t('autoPick'))}</option>`];
     for (const c of convs) {
       const shortId = String(c.id || '').slice(0, 8);
-      const label = c.title ? `${c.title.slice(0, 34)} (${shortId})` : c.id;
+      const isFocus = hostRoute && c.id && c.id.toLowerCase() === hostRoute.toLowerCase();
+      const focusTag = isFocus ? (state.lang === 'en' ? ' (Focus)' : ' (焦点)') : '';
+      const label = c.title ? `${c.title.slice(0, 34)}${focusTag}` : `${shortId}${focusTag}`;
       const isSel = selected && c.id && c.id.toLowerCase() === selected.toLowerCase();
       opts.push(`<option value="${esc(c.id)}"${isSel ? ' selected' : ''}>${esc(label)}</option>`);
     }
@@ -473,18 +556,18 @@
 
   function setOuterTabHighlight(nextTab) {
     state.tab = nextTab;
-    document.querySelectorAll('.tab').forEach((b) => {
+    document.querySelectorAll('.wb-tab').forEach((b) => {
       const active = b.getAttribute('data-tab') === nextTab;
       b.classList.toggle('active', active);
       b.setAttribute('aria-selected', active ? 'true' : 'false');
     });
     const pEmbed = $('panel-embed');
-    const pDiag = $('panel-diagnostics');
-    if (nextTab === 'diagnostics') {
+    const pSettings = $('panel-settings');
+    if (nextTab === 'settings') {
       pEmbed?.classList.remove('active');
-      pDiag?.classList.add('active');
+      pSettings?.classList.add('active');
     } else {
-      pDiag?.classList.remove('active');
+      pSettings?.classList.remove('active');
       pEmbed?.classList.add('active');
     }
   }
@@ -496,8 +579,8 @@
 
     if (window.__AGContextMeter?.getSidecarSummary) {
       const s = window.__AGContextMeter.getSidecarSummary();
-      if (s.contextPct) ctxText = s.contextSubPct ? `${s.contextPct} ${s.contextSubPct}` : s.contextPct;
-      if (s.quotaVal) quotaText = s.quotaTag ? `${s.quotaVal} ${s.quotaTag}` : s.quotaVal;
+      if (s.contextPct) ctxText = s.contextSubPct ? `${s.contextSubPct}` : s.contextPct;
+      if (s.quotaVal) quotaText = s.quotaVal;
       if (s.tokenVal) tokenText = s.tokenVal;
       if (s.panelLanguage) {
         const mappedLang = s.panelLanguage === 'zh-TW' ? 'zh-TW' : (s.panelLanguage === 'en' ? 'en' : 'zh');
@@ -505,11 +588,18 @@
           state.lang = mappedLang;
           applyStaticLabels();
           renderHeaderStatus();
-          if (state.tab === 'diagnostics') renderDiagnosticsTab();
+          if (state.tab === 'settings') renderSettingsTab();
         }
       }
-      if (state.tab !== 'diagnostics' && s.activePanel && ['context', 'quota', 'tokens'].includes(s.activePanel) && s.activePanel !== state.tab) {
-        setOuterTabHighlight(s.activePanel);
+      if (s.uiPalette && s.uiPalette !== state.palette) {
+        applyPalette(s.uiPalette);
+        if (state.tab === 'settings') renderSettingsTab();
+      }
+      if (typeof window.__AGContextMeter?.theme === 'function') {
+        const eff = window.__AGContextMeter.theme();
+        if ((eff === 'dark' || eff === 'light') && document.documentElement.dataset.theme !== eff) {
+          document.documentElement.dataset.theme = eff;
+        }
       }
     } else if (state.data) {
       const pct = state.data.session?.latest?.percent;
@@ -528,14 +618,17 @@
     if ($('pill-tab-tokens')) $('pill-tab-tokens').textContent = tokenText;
   }
 
-  function renderDiagnosticsTab() {
-    const el = $('panel-diagnostics');
+  function renderSettingsTab() {
+    const el = $('panel-settings');
     if (!el) return;
     const meta = state.data?.meta || {};
     const unlock = state.data?.unlock;
     const sidecar = state.data?.sidecar;
     const autostart = state.data?.autostart;
     const settings = state.data?.settings || {};
+    const curThemeMode = settings.themeMode || 'auto';
+    const curPalette = state.palette || settings.uiPalette || 'native';
+    const curLangVal = state.lang === 'zh-TW' ? 'zh-TW' : (state.lang === 'en' ? 'en' : 'zh-CN');
 
     const unlockText = unlock
       ? `${unlock.status}${unlock.mode ? ` (${unlock.mode}${unlock.limit ? ` · ${fmtTokensCompact(unlock.limit)}` : ''})` : ''}${unlock.arch ? ` [${unlock.arch}]` : ''}`
@@ -547,7 +640,7 @@
 
     const topbarText = meta.topbarActive
       ? `Active v${meta.topbarVersion || ''}`
-      : (meta.installMarker?.meterVersion ? `ASAR v${meta.installMarker.meterVersion}` : 'Aux Pane Full Engine');
+      : (meta.installMarker?.meterVersion ? `ASAR v${meta.installMarker.meterVersion}` : 'Aux Native Engine');
 
     const autostartText = autostart
       ? (autostart.supported === false
@@ -557,119 +650,171 @@
 
     const launchCmd = 'node plugins/antigravity-context-viewer/cli.js launch --restart';
     const installCmd = 'node plugins/antigravity-context-viewer/cli.js install';
-    const noCdpCard = meta.cdpEnabled ? '' : `
-      <div class="card">
-        <div class="card-title"><span>${esc(t('compatSummary'))}</span></div>
+    const noCdpBand = meta.cdpEnabled ? '' : `
+      <div class="band">
+        <div class="band-head"><h2 class="band-title">${esc(t('compatSummary'))}</h2></div>
         <div class="empty-note">${esc(t('compatDescNoCdp'))}</div>
-        <div style="margin-top:6px">${esc(t('compatOptLaunch'))}</div>
+        <div class="setting-desc" style="margin-top:8px">${esc(t('compatOptLaunch'))}</div>
         <div class="cmd-row">
           <code title="${esc(launchCmd)}">${esc(launchCmd)}</code>
-          <button type="button" class="btn btn-secondary btn-xs copy-cmd" data-cmd="${esc(launchCmd)}">${esc(t('copyBtn'))}</button>
+          <button type="button" class="btn-subtle copy-cmd" data-cmd="${esc(launchCmd)}">${esc(t('copyBtn'))}</button>
         </div>
-        <div style="margin-top:6px">${esc(t('compatOptInstall'))}</div>
+        <div class="setting-desc" style="margin-top:8px">${esc(t('compatOptInstall'))}</div>
         <div class="cmd-row">
           <code title="${esc(installCmd)}">${esc(installCmd)}</code>
-          <button type="button" class="btn btn-secondary btn-xs copy-cmd" data-cmd="${esc(installCmd)}">${esc(t('copyBtn'))}</button>
+          <button type="button" class="btn-subtle copy-cmd" data-cmd="${esc(installCmd)}">${esc(t('copyBtn'))}</button>
         </div>
       </div>
     `;
 
     el.innerHTML = `
-      ${noCdpCard}
-      <div class="card">
-        <div class="card-title"><span>${esc(t('diagTitle'))}</span></div>
-        <div class="kv-list">
-          <div class="kv-row">
-            <span class="kv-k">${esc(t('originLabel'))}</span>
-            <span class="kv-v">${esc(meta.origin || '--')}</span>
+      <div class="band">
+        <div class="band-head"><h2 class="band-title">${esc(t('secAppearance'))}</h2></div>
+
+        <div class="setting-row">
+          <div class="setting-text">
+            <span class="setting-label">${esc(t('optPalette'))}</span>
+            <span class="setting-desc">${esc(t('optPaletteDesc'))}</span>
           </div>
-          <div class="kv-row">
-            <span class="kv-k">${esc(t('cdpLabel'))}</span>
-            <span class="kv-v">${esc(cdpText)}</span>
+          <div class="seg-control" id="seg-ui-palette" role="group">
+            <button type="button" class="seg-btn${curPalette !== 'cobalt' ? ' is-active' : ''}" data-sc-palette="native">${esc(t('palNative'))}</button>
+            <button type="button" class="seg-btn${curPalette === 'cobalt' ? ' is-active' : ''}" data-sc-palette="cobalt">${esc(t('palCobalt'))}</button>
           </div>
-          <div class="kv-row">
-            <span class="kv-k">${esc(t('topbarLabel'))}</span>
-            <span class="kv-v">${esc(topbarText)}</span>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optTheme'))}</span>
+          <div class="seg-control" id="seg-theme-mode" role="group">
+            <button type="button" class="seg-btn${curThemeMode === 'auto' ? ' is-active' : ''}" data-sc-theme="auto">${esc(t('themeAuto'))}</button>
+            <button type="button" class="seg-btn${curThemeMode === 'dark' ? ' is-active' : ''}" data-sc-theme="dark">${esc(t('themeDark'))}</button>
+            <button type="button" class="seg-btn${curThemeMode === 'light' ? ' is-active' : ''}" data-sc-theme="light">${esc(t('themeLight'))}</button>
           </div>
-          <div class="kv-row">
-            <span class="kv-k">${esc(t('unlockLabel'))}</span>
-            <span class="kv-v">${esc(unlockText)}</span>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optLang'))}</span>
+          <div class="seg-control" id="seg-panel-lang" role="group">
+            <button type="button" class="seg-btn${curLangVal === 'zh-CN' ? ' is-active' : ''}" data-sc-lang="zh-CN">简中</button>
+            <button type="button" class="seg-btn${curLangVal === 'zh-TW' ? ' is-active' : ''}" data-sc-lang="zh-TW">繁中</button>
+            <button type="button" class="seg-btn${curLangVal === 'en' ? ' is-active' : ''}" data-sc-lang="en">EN</button>
           </div>
-          <div class="kv-row">
-            <span class="kv-k">${esc(t('autostartLabel'))}</span>
-            <span class="kv-v">${esc(autostartText)}</span>
-          </div>
-          <div class="kv-row">
-            <span class="kv-k">${esc(t('capsLabel'))}</span>
-            <span class="kv-v">${meta.capabilities ? `${Object.keys(meta.capabilities).length} routes ready` : 'active'}</span>
-          </div>
-          <div class="kv-row">
-            <span class="kv-k">${esc(t('sidecarLabel'))}</span>
-            <span class="kv-v">${sidecar?.installed ? 'installed' : 'workspace/linked'} · ${sidecar?.scriptExists ? 'script ok' : 'script missing'}</span>
-          </div>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optAutoSync'))}</span>
+          <label class="switch">
+            <input id="chk-sidecar-auto" type="checkbox"${state.autoRefresh ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-title"><span>${esc(t('settingsTitle'))}</span></div>
-        <label class="toggle-row">
-          <span>${esc(t('optChinese'))}</span>
-          <input id="chk-sidecar-zh" type="checkbox"${settings.sidecarChinese !== false ? ' checked' : ''}>
-        </label>
-        <label class="toggle-row">
-          <span>${esc(t('optTopbarBar'))}</span>
-          <input id="chk-show-topbar" type="checkbox"${settings.topbarMode !== 'hidden' ? ' checked' : ''}>
-        </label>
+      <div class="band">
+        <div class="band-head"><h2 class="band-title">${esc(t('secBars'))}</h2></div>
+
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optTopbarBar'))}</span>
+          <label class="switch">
+            <input id="chk-show-topbar" type="checkbox"${settings.topbarMode !== 'hidden' ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
         <div id="sidecar-bar-editor-topbar" class="bar-ed-block"></div>
-        <label class="toggle-row">
-          <span>${esc(t('optComposerBar'))}</span>
-          <input id="chk-show-composer-bar" type="checkbox"${settings.showComposerQuotaSummary !== false ? ' checked' : ''}>
-        </label>
-        <label class="toggle-row">
-          <span>${esc(t('optComposerBarPos'))}</span>
-          <select id="sel-composer-bar-pos" class="select-input" style="max-width:160px">
-            <option value="inline"${settings.composerBarPosition !== 'below' ? ' selected' : ''}>${esc(t('optComposerBarPosInline'))}</option>
-            <option value="below"${settings.composerBarPosition === 'below' ? ' selected' : ''}>${esc(t('optComposerBarPosBelow'))}</option>
-          </select>
-        </label>
-        <div class="toggle-row">
-          <span>${esc(t('optComposerBarFontSize'))}</span>
+
+        <div class="setting-row" style="margin-top:6px">
+          <span class="setting-label">${esc(t('optComposerBar'))}</span>
+          <label class="switch">
+            <input id="chk-show-composer-bar" type="checkbox"${settings.showComposerQuotaSummary !== false ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optComposerBarPos'))}</span>
+          <div class="seg-control" id="seg-composer-pos" role="group">
+            <button type="button" class="seg-btn${settings.composerBarPosition !== 'below' ? ' is-active' : ''}" data-sc-cpos="inline">${esc(t('optComposerBarPosInline'))}</button>
+            <button type="button" class="seg-btn${settings.composerBarPosition === 'below' ? ' is-active' : ''}" data-sc-cpos="below">${esc(t('optComposerBarPosBelow'))}</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optComposerBarFontSize'))}</span>
           <div class="sc-font-stepper" id="sc-composer-font-stepper">
-            <button type="button" class="bar-ed-btn" id="btn-sc-csb-font-dec" data-sc-font-step="-0.5">−</button>
+            <button type="button" class="sc-font-step-btn" id="btn-sc-csb-font-dec" data-sc-font-step="-0.5">−</button>
             <input type="number" id="inp-sc-csb-font-size" class="sc-font-input" min="9" max="16" step="0.5" value="${esc(Number.isInteger(Number(settings.composerBarFontSize ?? 12)) ? String(Number(settings.composerBarFontSize ?? 12)) : Number(settings.composerBarFontSize ?? 12).toFixed(1))}">
             <span class="sc-font-unit">px</span>
-            <button type="button" class="bar-ed-btn" id="btn-sc-csb-font-inc" data-sc-font-step="0.5">+</button>
+            <button type="button" class="sc-font-step-btn" id="btn-sc-csb-font-inc" data-sc-font-step="0.5">+</button>
           </div>
         </div>
         <div id="sidecar-bar-editor-composer" class="bar-ed-block"></div>
-        <label class="toggle-row">
-          <span>${esc(t('optTurnFooter'))}</span>
-          <input id="chk-show-turn-footer" type="checkbox"${settings.showTurnFooterStats !== false ? ' checked' : ''}>
-        </label>
-        <label class="toggle-row">
-          <span>${esc(t('optAutoQuotaRefresh'))}</span>
-          <input id="chk-auto-quota-refresh" type="checkbox"${settings.autoQuotaRefreshEnabled === true ? ' checked' : ''}>
-        </label>
-        <label class="toggle-row">
-          <span>${esc(t('optAutoQuotaInterval'))}</span>
-          <select id="sel-auto-quota-interval" class="select-input" style="max-width:120px"${settings.autoQuotaRefreshEnabled === true ? '' : ' disabled'}>
+
+        <div class="setting-row" style="margin-top:6px">
+          <span class="setting-label">${esc(t('optTurnFooter'))}</span>
+          <label class="switch">
+            <input id="chk-show-turn-footer" type="checkbox"${settings.showTurnFooterStats !== false ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="band">
+        <div class="band-head"><h2 class="band-title">${esc(t('secSafety'))}</h2></div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optAutoQuotaRefresh'))}</span>
+          <label class="switch">
+            <input id="chk-auto-quota-refresh" type="checkbox"${settings.autoQuotaRefreshEnabled === true ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optAutoQuotaInterval'))}</span>
+          <select id="sel-auto-quota-interval" class="field-select"${settings.autoQuotaRefreshEnabled === true ? '' : ' disabled'}>
             <option value="15"${Number(settings.autoQuotaRefreshIntervalMin) === 15 ? ' selected' : ''}>15 min</option>
             <option value="30"${Number(settings.autoQuotaRefreshIntervalMin || 30) === 30 ? ' selected' : ''}>30 min</option>
             <option value="60"${Number(settings.autoQuotaRefreshIntervalMin) === 60 ? ' selected' : ''}>60 min</option>
           </select>
-        </label>
-        <label class="toggle-row">
-          <span>${esc(t('optDirectGoogleApi'))}</span>
-          <input id="chk-direct-google-api" type="checkbox"${settings.directBackupAccountQuotaQueryEnabled === true ? ' checked' : ''}>
-        </label>
-        <label class="toggle-row">
-          <span>${esc(t('optNextPrompt'))}</span>
-          <input id="chk-next-prompt" type="checkbox"${settings.nextPromptEnabled === true ? ' checked' : ''}>
-        </label>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optDirectGoogleApi'))}</span>
+          <label class="switch">
+            <input id="chk-direct-google-api" type="checkbox"${settings.directBackupAccountQuotaQueryEnabled === true ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optNextPrompt'))}</span>
+          <label class="switch">
+            <input id="chk-next-prompt" type="checkbox"${settings.nextPromptEnabled === true ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">${esc(t('optChinese'))}</span>
+          <label class="switch">
+            <input id="chk-sidecar-zh" type="checkbox"${settings.sidecarChinese !== false ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="card-title"><span>${esc(t('logTitle'))}</span></div>
+      ${noCdpBand}
+
+      <div class="band">
+        <div class="band-head">
+          <h2 class="band-title">${esc(t('secDiag'))}</h2>
+          ${meta.cdpEnabled ? `<button type="button" class="btn-subtle" id="btn-diag-hot-inject">${esc(t('hotInjectBtn'))}</button>` : ''}
+        </div>
+        <div class="kv-list">
+          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.12')}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('originLabel'))}</span><span class="kv-v">${esc(meta.origin || '--')}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('cdpLabel'))}</span><span class="kv-v">${esc(cdpText)}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('topbarLabel'))}</span><span class="kv-v">${esc(topbarText)}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('unlockLabel'))}</span><span class="kv-v">${esc(unlockText)}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('autostartLabel'))}</span><span class="kv-v">${esc(autostartText)}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('capsLabel'))}</span><span class="kv-v">${meta.capabilities ? `${Object.keys(meta.capabilities).length} routes ready` : 'active'}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('sidecarLabel'))}</span><span class="kv-v">${sidecar?.installed ? 'installed' : 'workspace/linked'} · ${sidecar?.scriptExists ? 'script ok' : 'script missing'}</span></div>
+        </div>
+        <div class="setting-desc" style="margin-top:12px">${esc(t('logTitle'))}</div>
         <pre id="sidecar-log-tail" class="log-box"></pre>
       </div>
     `;
@@ -678,18 +823,113 @@
     const tail = sidecar?.runtimeLog?.tail || [];
     if (logBox) logBox.textContent = tail.length ? tail.join('\n') : '(no logs yet)';
 
+    // Bind segmented controls
+    $('seg-ui-palette')?.addEventListener('click', (ev) => {
+      const btn = ev.target?.closest?.('[data-sc-palette]');
+      if (!btn) return;
+      const nextPal = btn.getAttribute('data-sc-palette') === 'cobalt' ? 'cobalt' : 'native';
+      const prevPal = state.palette;
+      state.paletteInitialized = true;
+      applyPalette(nextPal);
+      renderSettingsTab();
+      void saveSetting({ uiPalette: nextPal }, {
+        syncEmbedded: false,
+        revertFn: () => { applyPalette(prevPal); renderSettingsTab(); }
+      });
+    });
+
+    $('seg-theme-mode')?.addEventListener('click', (ev) => {
+      const btn = ev.target?.closest?.('[data-sc-theme]');
+      if (!btn) return;
+      const nextMode = btn.getAttribute('data-sc-theme');
+      if (!['auto', 'light', 'dark'].includes(nextMode)) return;
+      const prevMode = settings.themeMode || 'auto';
+      if (state.data?.settings) state.data.settings.themeMode = nextMode;
+      try { window.__AGContextMeter?.setTheme?.(nextMode, { persist: false }); } catch { }
+      syncTheme(nextMode === 'auto' ? null : nextMode);
+      renderSettingsTab();
+      void saveSetting({ themeMode: nextMode }, {
+        syncEmbedded: false,
+        revertFn: () => {
+          if (state.data?.settings) state.data.settings.themeMode = prevMode;
+          syncTheme(prevMode === 'auto' ? null : prevMode);
+          renderSettingsTab();
+        }
+      });
+    });
+
+    $('seg-panel-lang')?.addEventListener('click', (ev) => {
+      const btn = ev.target?.closest?.('[data-sc-lang]');
+      if (!btn) return;
+      const mapped = btn.getAttribute('data-sc-lang');
+      if (!['zh-CN', 'zh-TW', 'en'].includes(mapped)) return;
+      const prevLang = state.lang;
+      const prevMapped = prevLang === 'en' ? 'en' : (prevLang === 'zh-TW' ? 'zh-TW' : 'zh-CN');
+      state.lang = mapped === 'en' ? 'en' : (mapped === 'zh-TW' ? 'zh-TW' : 'zh');
+      state.langInitialized = true;
+      try { void window.__AGContextMeter?.setPanelLanguage?.(mapped, { persist: false }); } catch { }
+      render();
+      void saveSetting({ panelLanguage: mapped }, {
+        syncEmbedded: false,
+        revertFn: () => {
+          state.lang = prevLang;
+          try { void window.__AGContextMeter?.setPanelLanguage?.(prevMapped, { persist: false }); } catch { }
+          render();
+        }
+      });
+    });
+
+    $('chk-sidecar-auto')?.addEventListener('change', (ev) => {
+      const prevAuto = state.autoRefresh;
+      state.autoRefresh = Boolean(ev.target.checked);
+      state.autoRefreshInitialized = true;
+      resetAutoTimer();
+      void saveSetting({ sidecarAutoRefresh: state.autoRefresh }, {
+        syncEmbedded: false,
+        revertFn: () => {
+          state.autoRefresh = prevAuto;
+          resetAutoTimer();
+          renderSettingsTab();
+        }
+      });
+    });
+
+    $('seg-composer-pos')?.addEventListener('click', (ev) => {
+      const btn = ev.target?.closest?.('[data-sc-cpos]');
+      if (!btn) return;
+      const nextPos = btn.getAttribute('data-sc-cpos') === 'below' ? 'below' : 'inline';
+      const prevPos = settings.composerBarPosition === 'below' ? 'below' : 'inline';
+      if (state.data?.settings) state.data.settings.composerBarPosition = nextPos;
+      renderSettingsTab();
+      void saveSetting({ composerBarPosition: nextPos }, {
+        revertFn: () => {
+          if (state.data?.settings) state.data.settings.composerBarPosition = prevPos;
+          renderSettingsTab();
+        }
+      });
+    });
+
+    $('btn-diag-hot-inject')?.addEventListener('click', async () => {
+      try {
+        await api('/api/hot-inject', {});
+        toast(t('hotInjected'), 'ok');
+        await refresh(false);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+
     el.querySelectorAll('.copy-cmd').forEach((btn) => {
       btn.addEventListener('click', () => copyCommand(btn.getAttribute('data-cmd') || ''));
     });
+
     const bindSettingsCheckbox = (id, key) => {
       const node = $(id);
       node?.addEventListener('change', (ev) => {
         const nextVal = Boolean(ev.target.checked);
         const prevVal = !nextVal;
         void saveSetting({ [key]: nextVal }, {
-          revertFn: () => {
-            if (node) node.checked = prevVal;
-          }
+          revertFn: () => { if (node) node.checked = prevVal; }
         });
       });
     };
@@ -699,22 +939,10 @@
       const nextChecked = Boolean(ev.target.checked);
       const prevChecked = !nextChecked;
       void saveSetting({ topbarMode: nextChecked ? 'full' : 'hidden' }, {
-        revertFn: () => {
-          if (topbarChk) topbarChk.checked = prevChecked;
-        }
+        revertFn: () => { if (topbarChk) topbarChk.checked = prevChecked; }
       });
     });
     bindSettingsCheckbox('chk-show-composer-bar', 'showComposerQuotaSummary');
-    const posSelect = $('sel-composer-bar-pos');
-    posSelect?.addEventListener('change', (ev) => {
-      const nextPos = ev.target.value === 'below' ? 'below' : 'inline';
-      const prevPos = nextPos === 'below' ? 'inline' : 'below';
-      void saveSetting({ composerBarPosition: nextPos }, {
-        revertFn: () => {
-          if (posSelect) posSelect.value = prevPos;
-        }
-      });
-    });
     const scFontStepper = $('sc-composer-font-stepper');
     const scFontInput = $('inp-sc-csb-font-size');
     let scFontSizeVal = Number.isFinite(Number(settings.composerBarFontSize)) ? Math.round(Math.max(9, Math.min(16, Number(settings.composerBarFontSize))) * 2) / 2 : 12;
@@ -757,10 +985,10 @@
         defaultHidden: ['cli'],
         labels: {
           quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% · 7d 87%' },
-          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '133K · 17%' },
-          speed: { 'zh-CN': '生成速度', 'zh-TW': '生成速度', en: 'Speed', sample: '★ 178 tok/s' },
-          tokens: { 'zh-CN': '累计用量', 'zh-TW': '累計用量', en: 'Tokens', sample: '3.67B' },
-          cli: { 'zh-CN': 'CLI 入口', 'zh-TW': 'CLI 入口', en: 'CLI', sample: '>_ CLI' }
+          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '133K · 52%' },
+          speed: { 'zh-CN': '生成速度', 'zh-TW': '生成速度', en: 'Speed', sample: '173 tok/s' },
+          tokens: { 'zh-CN': '累计用量', 'zh-TW': '累計用量', en: 'Tokens', sample: '857K' },
+          cli: { 'zh-CN': 'CLI 入口', 'zh-TW': 'CLI 入口', en: 'CLI', sample: 'CLI' }
         }
       },
       composer: {
@@ -770,20 +998,20 @@
         defaultHidden: [],
         modeKeys: ['speed', 'quota'],
         labels: {
-          status: { 'zh-CN': '运行状态', 'zh-TW': '執行狀態', en: 'Status', sample: '● 生成中' },
+          status: { 'zh-CN': '运行状态', 'zh-TW': '執行狀態', en: 'Status', sample: '就绪' },
           speed: { 'zh-CN': '轮步与速度', 'zh-TW': '輪步與速度', en: 'Speed', sample: '6轮77步 · 173 tok/s', compactSample: '173 tok/s' },
           tokens: { 'zh-CN': '用量与缓存', 'zh-TW': '用量與快取', en: 'Tokens', sample: '857K · 缓存 84%' },
-          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '17%' },
-          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% 7d 87% · 偏快', compactSample: '5h 84% 7d 87%' }
+          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '52%' },
+          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% · 7d 87% · 正常', compactSample: '5h 84% · 7d 87%' }
         }
       }
     };
 
     const QUOTA_MODE_LABELS = {
-      auto: { 'zh-CN': '自动最紧缩', 'zh-TW': '自動最緊縮', en: 'Auto' },
-      '5h': { 'zh-CN': '5h 窗口', 'zh-TW': '5h 視窗', en: '5h Window' },
-      weekly: { 'zh-CN': '周额度', 'zh-TW': '週額度', en: 'Weekly' },
-      both: { 'zh-CN': '5h 与周双显', 'zh-TW': '5h 與週雙顯', en: '5h + Weekly' }
+      auto: { 'zh-CN': '自动', 'zh-TW': '自動', en: 'Auto' },
+      '5h': { 'zh-CN': '5h', 'zh-TW': '5h', en: '5h' },
+      weekly: { 'zh-CN': '7d', 'zh-TW': '7d', en: '7d' },
+      both: { 'zh-CN': '5h+7d', 'zh-TW': '5h+7d', en: '5h+7d' }
     };
     const MODE_LABELS = {
       full: { 'zh-CN': '完整', 'zh-TW': '完整', en: 'Full' },
@@ -811,6 +1039,7 @@
       };
       let cur = norm(initialCfg);
       let quotaMode = ['auto', '5h', 'weekly', 'both'].includes(settings.quotaBadgeWindowMode) ? settings.quotaBadgeWindowMode : 'auto';
+      const langKey = state.lang === 'zh' ? 'zh-CN' : state.lang;
       const sampleFor = (k) => {
         if (kind === 'topbar' && k === 'quota') {
           if (quotaMode === 'both') return '5h 84% · 7d 87%';
@@ -827,15 +1056,15 @@
         const previewHtml = visible.length
           ? visible.map((k) => `<button type="button" class="bar-ed-chip" data-sc-be="toggle" data-sc-key="${esc(k)}">${esc(sampleFor(k))}</button>`).join('')
           : `<span class="empty-note" style="padding:0">${esc(t('optAllHidden'))}</span>`;
-        const fullLbl = MODE_LABELS.full[state.lang] || MODE_LABELS.full['zh-CN'];
-        const compactLbl = MODE_LABELS.compact[state.lang] || MODE_LABELS.compact['zh-CN'];
+        const fullLbl = MODE_LABELS.full[langKey] || MODE_LABELS.full['zh-CN'];
+        const compactLbl = MODE_LABELS.compact[langKey] || MODE_LABELS.compact['zh-CN'];
         const rowsHtml = cur.order.map((k, idx) => {
           const hid = cur.hidden.includes(k);
-          const lbl = spec.labels[k][state.lang] || spec.labels[k]['zh-CN'];
+          const lbl = spec.labels[k][langKey] || spec.labels[k]['zh-CN'];
           let extraCtl = '';
           if (kind === 'topbar' && k === 'quota') {
             extraCtl = `<select class="bar-ed-select" data-sc-be="quotaMode">${
-              ['auto', '5h', 'weekly', 'both'].map((m) => `<option value="${m}"${quotaMode === m ? ' selected' : ''}>${esc(QUOTA_MODE_LABELS[m][state.lang] || QUOTA_MODE_LABELS[m]['zh-CN'])}</option>`).join('')
+              ['auto', '5h', 'weekly', 'both'].map((m) => `<option value="${m}"${quotaMode === m ? ' selected' : ''}>${esc(QUOTA_MODE_LABELS[m][langKey] || QUOTA_MODE_LABELS[m]['zh-CN'])}</option>`).join('')
             }</select>`;
           } else if (kind === 'composer' && Array.isArray(spec.modeKeys) && spec.modeKeys.includes(k)) {
             const isCompact = cur.modes?.[k] === 'compact';
@@ -851,14 +1080,14 @@
                 ${extraCtl}
                 <button type="button" class="bar-ed-btn" data-sc-be="up" data-sc-key="${esc(k)}"${idx === 0 ? ' disabled' : ''}>↑</button>
                 <button type="button" class="bar-ed-btn" data-sc-be="down" data-sc-key="${esc(k)}"${idx === cur.order.length - 1 ? ' disabled' : ''}>↓</button>
-                <input type="checkbox" data-sc-be="toggle" data-sc-key="${esc(k)}"${hid ? '' : ' checked'}>
+                <label class="switch"><input type="checkbox" data-sc-be="toggle" data-sc-key="${esc(k)}"${hid ? '' : ' checked'}><span class="switch-track"></span></label>
               </div>
             </div>`;
         }).join('');
         box.innerHTML = `
           <div class="bar-ed-hdr">
             <span>${esc(t(spec.titleKey))}</span>
-            <button type="button" class="bar-ed-reset" data-sc-be="reset">${esc(t('optResetBlocks'))}</button>
+            <button type="button" class="wb-link-btn" data-sc-be="reset">${esc(t('optResetBlocks'))}</button>
           </div>
           <div class="bar-ed-preview">${previewHtml}</div>
           <div class="bar-ed-rows">${rowsHtml}</div>
@@ -942,17 +1171,18 @@
     }
   }
 
-  function applyActiveTabUi(nextTab) {
-    setOuterTabHighlight(nextTab);
-    if (nextTab === 'diagnostics') {
-      renderDiagnosticsTab();
+  function applyActiveTabUi(nextTab, opts = {}) {
+    const normalized = ['overview', 'context', 'quota', 'usage', 'settings'].includes(nextTab)
+      ? nextTab
+      : mapLegacyTabName(nextTab, opts.subTab);
+    setOuterTabHighlight(normalized);
+    if (normalized === 'settings') {
+      renderSettingsTab();
       if (!state.data || state.data.lightweight || !state.data.sidecar) {
         void refresh(false);
       }
     } else {
-      if (window.__AGContextMeter?.showPanel) {
-        try { window.__AGContextMeter.showPanel(nextTab); } catch { }
-      }
+      driveEmbeddedWorkbenchTab(normalized, opts);
       if (window.__AGContextMeter?.relayoutForSidecar && typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(() => {
           try { window.__AGContextMeter?.relayoutForSidecar?.(); } catch { }
@@ -968,23 +1198,27 @@
         state.lang = pl === 'zh-TW' ? 'zh-TW' : (pl === 'en' ? 'en' : 'zh');
         state.langInitialized = true;
       }
+      if (!state.paletteInitialized && typeof state.data.settings.uiPalette === 'string') {
+        applyPalette(state.data.settings.uiPalette);
+        state.paletteInitialized = true;
+      }
       if (!state.autoRefreshInitialized && typeof state.data.settings.sidecarAutoRefresh === 'boolean') {
         state.autoRefresh = state.data.settings.sidecarAutoRefresh;
         state.autoRefreshInitialized = true;
         resetAutoTimer();
       }
+      if (state.data.settings.themeMode === 'dark' || state.data.settings.themeMode === 'light') {
+        document.documentElement.dataset.theme = state.data.settings.themeMode;
+      }
     }
     applyStaticLabels();
     if (!state.data) return;
-    if (state.data.meta?.pluginVersion) {
-      $('version-badge').textContent = `v${state.data.meta.pluginVersion}`;
-    }
     if (window.__AGContextMeterLive && state.data.meta?.capabilities) {
       window.__AGContextMeterLive.capabilities = state.data.meta.capabilities;
     }
     renderHeaderStatus();
     renderConversationSelect();
-    if (state.tab === 'diagnostics') renderDiagnosticsTab();
+    if (state.tab === 'settings') renderSettingsTab();
     syncTabSummaryPills();
   }
 
@@ -996,7 +1230,7 @@
     try {
       const convId = state.manualConvId || getDefaultHostConversationId();
       const endpoint = force ? '/api/refresh' : '/api/overview';
-      const lightweight = Boolean(state.embedReady && state.tab !== 'diagnostics' && !force);
+      const lightweight = Boolean(state.embedReady && state.tab !== 'settings' && !force);
       const data = await api(endpoint, { conversationId: convId, lightweight });
       if (data?.lightweight && state.data) {
         state.data = {
@@ -1042,7 +1276,7 @@
   }
 
   function bindEvents() {
-    document.querySelectorAll('.tab').forEach((btn) => {
+    document.querySelectorAll('.wb-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextTab = btn.getAttribute('data-tab');
         if (!nextTab) return;
@@ -1061,27 +1295,26 @@
     });
 
     $('btn-refresh')?.addEventListener('click', () => refresh(true));
+
+    // Legacy compatibility bindings for Sidecar persistence hooks (#btn-lang, #btn-auto)
     $('btn-lang')?.addEventListener('click', () => {
       const prevLang = state.lang;
       const prevMapped = prevLang === 'en' ? 'en' : (prevLang === 'zh-TW' ? 'zh-TW' : 'zh-CN');
       state.lang = state.lang === 'en' ? 'zh' : 'en';
       state.langInitialized = true;
       const mapped = state.lang === 'en' ? 'en' : (state.lang === 'zh-TW' ? 'zh-TW' : 'zh-CN');
-      if (window.__AGContextMeter?.setPanelLanguage) {
-        try { void window.__AGContextMeter.setPanelLanguage(mapped, { persist: false }); } catch { }
-      }
+      try { void window.__AGContextMeter?.setPanelLanguage?.(mapped, { persist: false }); } catch { }
       render();
       void saveSetting({ panelLanguage: mapped }, {
         syncEmbedded: false,
         revertFn: () => {
           state.lang = prevLang;
-          if (window.__AGContextMeter?.setPanelLanguage) {
-            try { void window.__AGContextMeter.setPanelLanguage(prevMapped, { persist: false }); } catch { }
-          }
+          try { void window.__AGContextMeter?.setPanelLanguage?.(prevMapped, { persist: false }); } catch { }
           render();
         }
       });
     });
+
     $('btn-auto')?.addEventListener('click', () => {
       const prevAuto = state.autoRefresh;
       state.autoRefresh = !state.autoRefresh;
@@ -1097,6 +1330,19 @@
         }
       });
     });
+
+    $('btn-follow-focus')?.addEventListener('click', () => {
+      state.manualConvId = null;
+      const sel = $('conv-select');
+      if (sel) sel.value = '';
+      const hostRoute = state.data?.meta?.activeHostRoute || state.data?.conversations?.[0]?.id || '';
+      if (hostRoute && window.__AGContextMeter?.setSidecarRoute) {
+        try { window.__AGContextMeter.setSidecarRoute(hostRoute); } catch { }
+      }
+      renderHeaderStatus();
+      refresh(false);
+    });
+
     $('conv-select')?.addEventListener('change', (ev) => {
       const nextId = ev.target.value || null;
       state.manualConvId = nextId;
@@ -1104,13 +1350,15 @@
       if (window.__AGContextMeter?.setSidecarRoute) {
         try { window.__AGContextMeter.setSidecarRoute(resolvedId); } catch { }
       }
+      renderHeaderStatus();
       refresh(false);
     });
 
     window.addEventListener('ag-sidecar-panel-change', (ev) => {
-      const p = ev?.detail?.panel;
-      if (p && ['context', 'quota', 'tokens'].includes(p) && state.tab !== 'diagnostics' && state.tab !== p) {
-        setOuterTabHighlight(p);
+      const detail = ev?.detail || {};
+      const mapped = detail.v1Tab || mapLegacyTabName(detail.panel, detail.contextSubTab);
+      if (mapped && ['overview', 'context', 'quota', 'usage', 'settings'].includes(mapped) && state.tab !== mapped) {
+        setOuterTabHighlight(mapped);
       }
     });
 
@@ -1119,7 +1367,7 @@
       if (resizeTimerId) clearTimeout(resizeTimerId);
       resizeTimerId = setTimeout(() => {
         resizeTimerId = null;
-        if (state.embedReady && state.tab !== 'diagnostics' && window.__AGContextMeter?.relayoutForSidecar) {
+        if (state.embedReady && state.tab !== 'settings' && window.__AGContextMeter?.relayoutForSidecar) {
           try { window.__AGContextMeter.relayoutForSidecar(); } catch { }
         }
       }, 60);
@@ -1135,6 +1383,7 @@
   }
 
   syncTheme();
+  applyPalette(state.palette);
   window.addEventListener('message', (ev) => {
     const msg = ev?.data;
     if (!msg || typeof msg !== 'object') return;
@@ -1148,19 +1397,13 @@
       if (nextCid && nextCid !== state.manualConvId) {
         state.manualConvId = nextCid;
         const sel = $('conv-select');
-        if (sel && Array.from(sel.options || []).some(o => o.value === nextCid)) {
+        if (sel && Array.from(sel.options || []).some((o) => o.value === nextCid)) {
           sel.value = nextCid;
         }
         try { window.__AGContextMeter?.setSidecarRoute?.(nextCid); } catch { }
       }
-      const nextTab = ['context', 'quota', 'tokens', 'diagnostics'].includes(msg.tab) ? msg.tab : null;
-      if (nextTab) {
-        switchTab(nextTab);
-      }
-      if (nextTab === 'context' && typeof msg.contextSubTab === 'string') {
-        const subBtn = document.getElementById('ag-context-meter')?.shadowRoot?.getElementById(`tab-ctx-${msg.contextSubTab}`);
-        try { subBtn?.click?.(); } catch { }
-      }
+      const nextTab = mapLegacyTabName(msg.tab, msg.contextSubTab);
+      applyActiveTabUi(nextTab, { subTab: msg.contextSubTab || null });
       try { window.__AGContextMeter?.relayoutForSidecar?.(); } catch { }
     }
   });

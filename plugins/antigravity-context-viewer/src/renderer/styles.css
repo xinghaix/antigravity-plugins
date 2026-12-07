@@ -153,6 +153,13 @@
       display: inline-flex !important;
     }
 
+    :host([data-topbar-hidden="true"]:not([data-dock="aux"]):not([data-dock="page"]):not([data-dock="sidecar"])),
+    :host([data-topbar-mode="hidden"]:not([data-dock="aux"]):not([data-dock="page"]):not([data-dock="sidecar"])) {
+      gap: 0 !important;
+      height: var(--ag-wake-btn-h, 28px) !important;
+      margin-right: var(--ag-wake-host-margin-right, 4px) !important;
+    }
+
     /* 辅助栏与独立页展开时自动收起顶栏入口 */
     :host([data-dock-collapsed-topbar="true"]) .ag-unit {
       display: none !important;
@@ -243,8 +250,8 @@
     }
 
 
-    /* 窗口非活动状态适度降低顶栏对比度 */
-    :host([data-window-active="false"]) .ag-unit {
+    /* 窗口非活动状态适度降低顶栏对比度（隐藏态纯图标按钮与宿主原生顶栏按钮保持同亮度，不额外变暗） */
+    :host([data-window-active="false"]) .ag-unit:not(#badge-dock-wake) {
       opacity: 0.72;
     }
 
@@ -490,8 +497,7 @@
 
     :host([data-layout="ring-only"]) #badge.ag-unit-ring::before,
     :host([data-dock="aux"]) #badge.ag-unit-ring::before,
-    #badge-overflow::before,
-    #badge-dock-wake::before {
+    #badge-overflow::before {
       inset: 3px;
       border-radius: 999px;
     }
@@ -1312,6 +1318,78 @@
       width: 16px;
       height: 16px;
       display: block;
+    }
+
+    /* 隐藏顶栏模式下的轻量唤醒图标按钮（尺寸、圆角、线宽与配色对齐宿主原生顶栏图标按钮） */
+    #badge-dock-wake {
+      width: var(--ag-wake-btn-w, 28px);
+      min-width: var(--ag-wake-btn-w, 28px);
+      height: var(--ag-wake-btn-h, 28px);
+      padding: 0;
+      border: 0;
+      border-radius: var(--ag-wake-btn-radius, 6px);
+      color: var(--ag-wake-btn-color, var(--muted-foreground, var(--ag-toolbar-fg)));
+      line-height: 0;
+    }
+
+    #badge-dock-wake::before {
+      inset: 0;
+      border: 0;
+      border-radius: var(--ag-wake-btn-radius, 6px);
+    }
+
+    #badge-dock-wake:hover,
+    #badge-dock-wake:focus-visible,
+    #badge-dock-wake[aria-expanded="true"],
+    #badge-dock-wake[data-picker-open="true"] {
+      color: var(--ag-toolbar-fg-hover);
+    }
+
+    #badge-dock-wake:hover::before {
+      background: rgba(255, 255, 255, 0.13);
+    }
+
+    #badge-dock-wake:focus-visible::before,
+    #badge-dock-wake[aria-expanded="true"]::before,
+    #badge-dock-wake[data-picker-open="true"]::before {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: transparent;
+    }
+
+    #badge-dock-wake:active::before {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    :host([data-theme="light"]) #badge-dock-wake:hover::before {
+      background: rgba(0, 0, 0, 0.07);
+    }
+
+    :host([data-theme="light"]) #badge-dock-wake:focus-visible::before,
+    :host([data-theme="light"]) #badge-dock-wake[aria-expanded="true"]::before,
+    :host([data-theme="light"]) #badge-dock-wake[data-picker-open="true"]::before {
+      background: rgba(0, 0, 0, 0.10);
+      border-color: transparent;
+    }
+
+    :host([data-theme="light"]) #badge-dock-wake:active::before {
+      background: rgba(0, 0, 0, 0.13);
+    }
+
+    #badge-dock-wake .dock-wake-icon {
+      width: var(--ag-wake-icon-size, 18px);
+      height: var(--ag-wake-icon-size, 18px);
+      display: block;
+      flex-shrink: 0;
+      stroke-width: var(--ag-wake-icon-stroke, 1.7);
+      opacity: var(--ag-wake-icon-opacity, 1);
+      transition: opacity .14s ease;
+    }
+
+    #badge-dock-wake:hover .dock-wake-icon,
+    #badge-dock-wake:focus-visible .dock-wake-icon,
+    #badge-dock-wake[aria-expanded="true"] .dock-wake-icon,
+    #badge-dock-wake[data-picker-open="true"] .dock-wake-icon {
+      opacity: 1;
     }
 
     /* 渐进式宽度收缩四阶段: wide -> compact -> minimal -> ring-only */
@@ -15850,5 +15928,342 @@
 
     :host([data-dock="sidecar"]) .ag-panel[data-panel-docked="true"][hidden] {
       display: none !important;
+    }
+
+    /* =========================================================================
+       v1.0 Native Precision Instrument Overhaul (Default Native Neutral + Optional Cobalt)
+       ========================================================================= */
+    :host {
+      --ag-v1-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --ag-v1-bg: var(--ag-host-bg, var(--background, #141415));
+      --ag-v1-surface: var(--ag-unified-bg, #181818);
+      --ag-v1-elevated: #202022;
+      --ag-v1-subtle: #252528;
+      --ag-v1-hover: rgba(255, 255, 255, 0.06);
+      --ag-v1-border: rgba(255, 255, 255, 0.09);
+      --ag-v1-border-strong: rgba(255, 255, 255, 0.16);
+      --ag-v1-accent: #e4e4e7;
+      --ag-v1-accent-fg: #141416;
+      --ag-v1-link: #38bdf8;
+      --ag-v1-chart: #38bdf8;
+      --ag-v1-speed: #a78bfa;
+      --ag-v1-ok: #34d399;
+      --ag-v1-warn: #f59e0b;
+      --ag-v1-danger: #f87171;
+      --ag-v1-switch-on: #22c55e;
+      --ag-v1-seg-system: #38bdf8;
+      --ag-v1-seg-tools: #a78bfa;
+      --ag-v1-seg-history: #f59e0b;
+      --ag-v1-seg-files: #34d399;
+    }
+
+    :host([data-theme="light"]),
+    :host([data-panel-tone="light"]) {
+      --ag-v1-bg: var(--ag-host-bg, var(--background, #f6f6f7));
+      --ag-v1-surface: var(--ag-unified-bg, #ffffff);
+      --ag-v1-elevated: #ffffff;
+      --ag-v1-subtle: #ededf0;
+      --ag-v1-hover: rgba(0, 0, 0, 0.05);
+      --ag-v1-border: rgba(0, 0, 0, 0.085);
+      --ag-v1-border-strong: rgba(0, 0, 0, 0.15);
+      --ag-v1-accent: #18181b;
+      --ag-v1-accent-fg: #ffffff;
+      --ag-v1-link: #0284c7;
+      --ag-v1-chart: #0284c7;
+      --ag-v1-speed: #7c3aed;
+      --ag-v1-ok: #15803d;
+      --ag-v1-warn: #d97706;
+      --ag-v1-danger: #dc2626;
+      --ag-v1-switch-on: #16a34a;
+      --ag-v1-seg-system: #0284c7;
+      --ag-v1-seg-tools: #7c3aed;
+      --ag-v1-seg-history: #d97706;
+      --ag-v1-seg-files: #059669;
+    }
+
+    :host([data-ui-palette="cobalt"]) {
+      --ag-bg-panel-default: #161920;
+      --ag-unified-bg: var(--ag-custom-panel-bg, #161920);
+      --ag-v1-bg: #101216;
+      --ag-v1-surface: #161920;
+      --ag-v1-elevated: #1c2029;
+      --ag-v1-subtle: #1e222b;
+      --ag-v1-border: rgba(236, 239, 244, 0.09);
+      --ag-v1-border-strong: rgba(236, 239, 244, 0.16);
+      --ag-v1-accent: #4c8bf5;
+      --ag-v1-accent-fg: #ffffff;
+      --ag-v1-link: #4c8bf5;
+      --ag-v1-chart: #4c8bf5;
+      --ag-v1-speed: #4c8bf5;
+      --ag-v1-switch-on: #4c8bf5;
+    }
+
+    :host([data-theme="light"][data-ui-palette="cobalt"]),
+    :host([data-panel-tone="light"][data-ui-palette="cobalt"]) {
+      --ag-bg-panel-default: #ffffff;
+      --ag-unified-bg: var(--ag-custom-panel-bg, #ffffff);
+      --ag-v1-bg: #f5f6f8;
+      --ag-v1-surface: #ffffff;
+      --ag-v1-elevated: #ffffff;
+      --ag-v1-subtle: #eff1f5;
+      --ag-v1-border: rgba(20, 23, 31, 0.09);
+      --ag-v1-border-strong: rgba(20, 23, 31, 0.16);
+      --ag-v1-accent: #2563eb;
+      --ag-v1-accent-fg: #ffffff;
+      --ag-v1-link: #2563eb;
+      --ag-v1-chart: #2563eb;
+      --ag-v1-speed: #2563eb;
+      --ag-v1-switch-on: #2563eb;
+    }
+
+    /* Unified Single-Shell 5-Tab Navigation Rail (Popover / Page mode) */
+    .ag-v1-nav-rail {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 2px;
+      padding: 0 10px;
+      margin: 0 0 8px;
+      border-bottom: 1px solid var(--ag-v1-border);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .ag-v1-nav-rail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ag-v1-nav-tab {
+      position: relative;
+      flex: 1 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ag-text-muted);
+      white-space: nowrap;
+      transition: color 150ms var(--ag-v1-ease);
+    }
+
+    .ag-v1-nav-tab:hover {
+      color: var(--ag-text-primary);
+    }
+
+    .ag-v1-nav-tab.is-active {
+      color: var(--ag-text-primary);
+      font-weight: 600;
+    }
+
+    .ag-v1-nav-tab.is-active::after {
+      content: "";
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: -1px;
+      height: 2px;
+      background: var(--ag-v1-accent);
+      border-radius: 2px 2px 0 0;
+    }
+
+    /* v1.0 Context Sub-Toolbar (Anatomy / Audit / Budget) */
+    .ag-v1-subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--ag-v1-border);
+    }
+
+    .ag-v1-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 7px;
+      background: var(--ag-v1-subtle);
+      border: 1px solid var(--ag-v1-border);
+      gap: 1px;
+    }
+
+    .ag-v1-seg-btn {
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ag-text-muted);
+      white-space: nowrap;
+      transition: background-color 150ms var(--ag-v1-ease), color 150ms var(--ag-v1-ease);
+    }
+
+    .ag-v1-seg-btn:hover {
+      color: var(--ag-text-primary);
+    }
+
+    .ag-v1-seg-btn.is-active {
+      background: var(--ag-v1-surface);
+      color: var(--ag-text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    }
+
+    .ag-v1-quiet-link {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ag-text-muted);
+      white-space: nowrap;
+      padding: 3px 6px;
+      border-radius: 5px;
+      transition: background-color 140ms var(--ag-v1-ease), color 140ms var(--ag-v1-ease);
+    }
+
+    .ag-v1-quiet-link:hover,
+    .ag-v1-quiet-link.is-active {
+      background: var(--ag-v1-hover);
+      color: var(--ag-v1-link);
+    }
+
+    /* Zero Double Chrome in Sidecar Aux Pane (Sidecar owns the single header + 5-tab rail) */
+    :host([data-dock="sidecar"]) .ag-panel[data-panel-docked="true"] .panel-header-bar,
+    :host([data-dock="sidecar"]) #panel-quota[data-panel-docked="true"] .panel-header-bar,
+    :host([data-dock="sidecar"]) .ag-v1-nav-rail,
+    :host([data-dock="sidecar"]) #ctx-tabs-bar {
+      display: none !important;
+    }
+
+    :host([data-dock="sidecar"]) #panel,
+    :host([data-dock="sidecar"]) #panel-tokens,
+    :host([data-dock="sidecar"]) #panel-quota,
+    :host([data-dock="sidecar"]) .ag-panel[data-panel-docked="true"] {
+      padding: 0 0 18px !important;
+    }
+
+    :host([data-dock="sidecar"]) #view-tokens {
+      padding: 12px 14px 0;
+    }
+
+    :host([data-dock="sidecar"]) #panel-quota[data-panel-docked="true"] .quota-panel-body {
+      padding: 12px 14px 18px !important;
+    }
+
+    /* In v1.0 Single-Shell Popover, replace legacy #ctx-tabs-bar with unified 5-tab rail */
+    :host([data-v1-shell="true"]) #ctx-tabs-bar {
+      display: none !important;
+    }
+
+    /* Progressive Disclosure: Calm Hairline Layout over Bento Card Cages (unless user clicks Edit Layout) */
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-cockpit-toolbar,
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-drag-handle,
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-ctrl-btn,
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-resize-handle {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-bento-grid,
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-cockpit-grid {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 0 !important;
+      min-height: 0 !important;
+      height: auto !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card {
+      position: static !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      transform: none !important;
+      border: 0 !important;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      padding: 14px 14px !important;
+      margin: 0 !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="overview-kpi"] > .ctx-widget-hdr {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-hdr {
+      border-bottom: 0 !important;
+      padding: 0 0 8px !important;
+      background: transparent !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-body {
+      padding: 0 !important;
+      background: transparent !important;
+      border: 0 !important;
+    }
+
+    /* View-Scoped Progressive Visibility (Overview vs Context/Anatomy vs Context/Audit) */
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="context-inspector"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="execution-trace"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="context-events"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="file-radar"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="command-audit"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="agent-collab"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="tech-drawer"] {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="anatomy"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card:not([data-widget-id="context-inspector"]) {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="overview-kpi"],
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="token-breakdown"],
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="timing-speed"],
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="trend-pulse"],
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="context-inspector"] {
+      display: none !important;
+    }
+
+    /* Crisp Chromatic Data Accents on Pure Neutral Surfaces */
+    :host([data-v1-shell="true"]) #key-bar-fill {
+      background: var(--ag-v1-chart);
+    }
+
+    :host([data-v1-shell="true"]) .key-seg-fresh { background: var(--ag-v1-seg-system) !important; }
+    :host([data-v1-shell="true"]) .key-seg-write { background: var(--ag-v1-warn) !important; }
+    :host([data-v1-shell="true"]) .key-seg-read { background: var(--ag-v1-ok) !important; }
+
+    /* Unified Tier 2 Shared Quick Peek Visual Grammar */
+    :host([data-v1-shell="true"]) #context-tooltip,
+    :host([data-v1-shell="true"]) #token-five-line-card,
+    :host([data-v1-shell="true"]) .csb-mini-card {
+      background: var(--ag-v1-elevated) !important;
+      border: 1px solid var(--ag-v1-border-strong) !important;
+      border-radius: 10px !important;
+      font-variant-numeric: tabular-nums;
+      transition: opacity 150ms var(--ag-v1-ease), transform 160ms var(--ag-v1-ease);
+    }
+
+    /* Clean Hairline Popover Container Framing */
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) .ag-panel {
+      background: var(--ag-v1-surface);
+      border: 1px solid var(--ag-v1-border-strong);
+      border-radius: 12px;
+    }
+
+    :host([data-v1-shell="true"]) .quota-current-card,
+    :host([data-v1-shell="true"]) .quota-subcard,
+    :host([data-v1-shell="true"]) .quota-times-grid,
+    :host([data-v1-shell="true"]) .key-stat,
+    :host([data-v1-shell="true"]) .ctx-ov-kpi {
+      border-color: var(--ag-v1-border);
+      background: transparent;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ag-v1-nav-tab,
+      .ag-v1-seg-btn,
+      .ag-v1-quiet-link {
+        transition-duration: 0.01ms !important;
+      }
     }
 

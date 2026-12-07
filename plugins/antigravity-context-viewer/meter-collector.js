@@ -4705,6 +4705,7 @@ function getPluginSettings(options = {}) {
     autoQuotaRefreshIntervalMin: [15, 30, 60].includes(Number(uiPrefs.autoQuotaRefreshIntervalMin)) ? Number(uiPrefs.autoQuotaRefreshIntervalMin) : 30,
     directBackupAccountQuotaQueryEnabled: uiPrefs.directBackupAccountQuotaQueryEnabled === true,
     themeMode: validThemeModes.has(uiPrefs.themeMode) ? uiPrefs.themeMode : null,
+    uiPalette: uiPrefs.uiPalette === 'cobalt' ? 'cobalt' : 'native',
     panelLanguage: hasExplicitPanelLanguage ? uiPrefs.panelLanguage : 'zh-CN',
     panelLanguageExplicit: hasExplicitPanelLanguage,
     showCliButton: !topbarItemsConfig.hidden.includes('cli'),
@@ -4830,11 +4831,18 @@ function savePluginSettings(payload = {}, options = {}) {
       const validTopbarModes = new Set(['full', 'compact', 'hidden']);
       const validPanelDockModes = new Set(['popover', 'aux', 'page']);
       const validThemeModes = new Set(['auto', 'light', 'dark']);
+      const validUiPalettes = new Set(['native', 'cobalt']);
       const validQuotaWindowModes = new Set(['auto', '5h', 'weekly', 'both']);
       const validQuickMenuStyles = new Set(['floating', 'topbar', 'bottombar', 'classic']);
       const validComposerBarPositions = new Set(['inline', 'below']);
       if (typeof payload.themeMode === 'string' && validThemeModes.has(payload.themeMode)) {
         topLevelUiPrefs.themeMode = payload.themeMode;
+      }
+      const rawUiPalette = payload.uiPalette !== undefined
+        ? payload.uiPalette
+        : payload.uiPreferences?.uiPalette;
+      if (typeof rawUiPalette === 'string' && validUiPalettes.has(rawUiPalette)) {
+        topLevelUiPrefs.uiPalette = rawUiPalette;
       }
       const rawCustomColors = payload.customColors !== undefined
         ? payload.customColors

@@ -5,6 +5,10 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to **`v0.9.12`**:
+  - Redesigned the Aux Pane Sidecar and floating popover chrome into a unified single-shell 5-tab workbench (`Overview`, `Context`, `Quota`, `Usage`, `Settings`) with a single `44px` session header, zero double-headers in Sidecar embed mode, a 3-segment `Context` subbar (`Anatomy`, `Audit trace`, `Budget & unlock`), progressive hairline layout over legacy Bento card cages (with opt-in layout editing), unified quick-peek card styling, and `Speed PK` access inside `Usage`.
+  - Added the persistent `uiPalette` (`native` default / `cobalt` optional) theme engine across `meter-collector.js`, Sidecar `ui-server.js`/`app.js`, Shadow DOM `colors.js`/`styles.css`, and Antigravity Native Settings (`context-settings-ui.js`): pure neutral charcoal/paper host surfaces paired with vivid chromatic telemetry charts by default, with Cobalt available as an optional palette.
+  - Upgraded the hidden-topbar wake button (`#badge-dock-wake`) to a native-matched rounded SVG icon with adjacent native-button spacing sampling and click-to-open / hover-for-menu closure, and added interactive v1.0 design specs & prototype under `docs/`.
 - Bumped `antigravity-context-viewer` to **`v0.9.11`**:
   - Sealed 3 cross-session data leakage vectors: dropped passive host WS messages lacking an explicit matching `conversationId`/`cascadeId`, scoped composer bar mounting / DOM turn detection / stop-button checks strictly to `findNativePane(state.route)` with split-pane focus migration, and added complete route-switch cleanup plus `routeId`/`cascadeId` guards on `state.liveSpeed` and `collectSessionCallsForSpeed`.
   - Added `Current Session | All Sessions` scope toggles to both the Live Requests table and Speed Comparison tab, defaulting to `Current Session` when opened from the composer status bar or quick menu while letting users manually switch to global cross-session views at any time.

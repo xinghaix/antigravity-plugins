@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.11';
-  const METER_DISPLAY_VERSION = 'v0.9.11';
+  const METER_VERSION = '0.9.12';
+  const METER_DISPLAY_VERSION = 'v0.9.12';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -667,6 +667,13 @@
       display: inline-flex !important;
     }
 
+    :host([data-topbar-hidden="true"]:not([data-dock="aux"]):not([data-dock="page"]):not([data-dock="sidecar"])),
+    :host([data-topbar-mode="hidden"]:not([data-dock="aux"]):not([data-dock="page"]):not([data-dock="sidecar"])) {
+      gap: 0 !important;
+      height: var(--ag-wake-btn-h, 28px) !important;
+      margin-right: var(--ag-wake-host-margin-right, 4px) !important;
+    }
+
     /* 辅助栏与独立页展开时自动收起顶栏入口 */
     :host([data-dock-collapsed-topbar="true"]) .ag-unit {
       display: none !important;
@@ -757,8 +764,8 @@
     }
 
 
-    /* 窗口非活动状态适度降低顶栏对比度 */
-    :host([data-window-active="false"]) .ag-unit {
+    /* 窗口非活动状态适度降低顶栏对比度（隐藏态纯图标按钮与宿主原生顶栏按钮保持同亮度，不额外变暗） */
+    :host([data-window-active="false"]) .ag-unit:not(#badge-dock-wake) {
       opacity: 0.72;
     }
 
@@ -1004,8 +1011,7 @@
 
     :host([data-layout="ring-only"]) #badge.ag-unit-ring::before,
     :host([data-dock="aux"]) #badge.ag-unit-ring::before,
-    #badge-overflow::before,
-    #badge-dock-wake::before {
+    #badge-overflow::before {
       inset: 3px;
       border-radius: 999px;
     }
@@ -1826,6 +1832,78 @@
       width: 16px;
       height: 16px;
       display: block;
+    }
+
+    /* 隐藏顶栏模式下的轻量唤醒图标按钮（尺寸、圆角、线宽与配色对齐宿主原生顶栏图标按钮） */
+    #badge-dock-wake {
+      width: var(--ag-wake-btn-w, 28px);
+      min-width: var(--ag-wake-btn-w, 28px);
+      height: var(--ag-wake-btn-h, 28px);
+      padding: 0;
+      border: 0;
+      border-radius: var(--ag-wake-btn-radius, 6px);
+      color: var(--ag-wake-btn-color, var(--muted-foreground, var(--ag-toolbar-fg)));
+      line-height: 0;
+    }
+
+    #badge-dock-wake::before {
+      inset: 0;
+      border: 0;
+      border-radius: var(--ag-wake-btn-radius, 6px);
+    }
+
+    #badge-dock-wake:hover,
+    #badge-dock-wake:focus-visible,
+    #badge-dock-wake[aria-expanded="true"],
+    #badge-dock-wake[data-picker-open="true"] {
+      color: var(--ag-toolbar-fg-hover);
+    }
+
+    #badge-dock-wake:hover::before {
+      background: rgba(255, 255, 255, 0.13);
+    }
+
+    #badge-dock-wake:focus-visible::before,
+    #badge-dock-wake[aria-expanded="true"]::before,
+    #badge-dock-wake[data-picker-open="true"]::before {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: transparent;
+    }
+
+    #badge-dock-wake:active::before {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    :host([data-theme="light"]) #badge-dock-wake:hover::before {
+      background: rgba(0, 0, 0, 0.07);
+    }
+
+    :host([data-theme="light"]) #badge-dock-wake:focus-visible::before,
+    :host([data-theme="light"]) #badge-dock-wake[aria-expanded="true"]::before,
+    :host([data-theme="light"]) #badge-dock-wake[data-picker-open="true"]::before {
+      background: rgba(0, 0, 0, 0.10);
+      border-color: transparent;
+    }
+
+    :host([data-theme="light"]) #badge-dock-wake:active::before {
+      background: rgba(0, 0, 0, 0.13);
+    }
+
+    #badge-dock-wake .dock-wake-icon {
+      width: var(--ag-wake-icon-size, 18px);
+      height: var(--ag-wake-icon-size, 18px);
+      display: block;
+      flex-shrink: 0;
+      stroke-width: var(--ag-wake-icon-stroke, 1.7);
+      opacity: var(--ag-wake-icon-opacity, 1);
+      transition: opacity .14s ease;
+    }
+
+    #badge-dock-wake:hover .dock-wake-icon,
+    #badge-dock-wake:focus-visible .dock-wake-icon,
+    #badge-dock-wake[aria-expanded="true"] .dock-wake-icon,
+    #badge-dock-wake[data-picker-open="true"] .dock-wake-icon {
+      opacity: 1;
     }
 
     /* 渐进式宽度收缩四阶段: wide -> compact -> minimal -> ring-only */
@@ -16365,6 +16443,343 @@
     :host([data-dock="sidecar"]) .ag-panel[data-panel-docked="true"][hidden] {
       display: none !important;
     }
+
+    /* =========================================================================
+       v1.0 Native Precision Instrument Overhaul (Default Native Neutral + Optional Cobalt)
+       ========================================================================= */
+    :host {
+      --ag-v1-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --ag-v1-bg: var(--ag-host-bg, var(--background, #141415));
+      --ag-v1-surface: var(--ag-unified-bg, #181818);
+      --ag-v1-elevated: #202022;
+      --ag-v1-subtle: #252528;
+      --ag-v1-hover: rgba(255, 255, 255, 0.06);
+      --ag-v1-border: rgba(255, 255, 255, 0.09);
+      --ag-v1-border-strong: rgba(255, 255, 255, 0.16);
+      --ag-v1-accent: #e4e4e7;
+      --ag-v1-accent-fg: #141416;
+      --ag-v1-link: #38bdf8;
+      --ag-v1-chart: #38bdf8;
+      --ag-v1-speed: #a78bfa;
+      --ag-v1-ok: #34d399;
+      --ag-v1-warn: #f59e0b;
+      --ag-v1-danger: #f87171;
+      --ag-v1-switch-on: #22c55e;
+      --ag-v1-seg-system: #38bdf8;
+      --ag-v1-seg-tools: #a78bfa;
+      --ag-v1-seg-history: #f59e0b;
+      --ag-v1-seg-files: #34d399;
+    }
+
+    :host([data-theme="light"]),
+    :host([data-panel-tone="light"]) {
+      --ag-v1-bg: var(--ag-host-bg, var(--background, #f6f6f7));
+      --ag-v1-surface: var(--ag-unified-bg, #ffffff);
+      --ag-v1-elevated: #ffffff;
+      --ag-v1-subtle: #ededf0;
+      --ag-v1-hover: rgba(0, 0, 0, 0.05);
+      --ag-v1-border: rgba(0, 0, 0, 0.085);
+      --ag-v1-border-strong: rgba(0, 0, 0, 0.15);
+      --ag-v1-accent: #18181b;
+      --ag-v1-accent-fg: #ffffff;
+      --ag-v1-link: #0284c7;
+      --ag-v1-chart: #0284c7;
+      --ag-v1-speed: #7c3aed;
+      --ag-v1-ok: #15803d;
+      --ag-v1-warn: #d97706;
+      --ag-v1-danger: #dc2626;
+      --ag-v1-switch-on: #16a34a;
+      --ag-v1-seg-system: #0284c7;
+      --ag-v1-seg-tools: #7c3aed;
+      --ag-v1-seg-history: #d97706;
+      --ag-v1-seg-files: #059669;
+    }
+
+    :host([data-ui-palette="cobalt"]) {
+      --ag-bg-panel-default: #161920;
+      --ag-unified-bg: var(--ag-custom-panel-bg, #161920);
+      --ag-v1-bg: #101216;
+      --ag-v1-surface: #161920;
+      --ag-v1-elevated: #1c2029;
+      --ag-v1-subtle: #1e222b;
+      --ag-v1-border: rgba(236, 239, 244, 0.09);
+      --ag-v1-border-strong: rgba(236, 239, 244, 0.16);
+      --ag-v1-accent: #4c8bf5;
+      --ag-v1-accent-fg: #ffffff;
+      --ag-v1-link: #4c8bf5;
+      --ag-v1-chart: #4c8bf5;
+      --ag-v1-speed: #4c8bf5;
+      --ag-v1-switch-on: #4c8bf5;
+    }
+
+    :host([data-theme="light"][data-ui-palette="cobalt"]),
+    :host([data-panel-tone="light"][data-ui-palette="cobalt"]) {
+      --ag-bg-panel-default: #ffffff;
+      --ag-unified-bg: var(--ag-custom-panel-bg, #ffffff);
+      --ag-v1-bg: #f5f6f8;
+      --ag-v1-surface: #ffffff;
+      --ag-v1-elevated: #ffffff;
+      --ag-v1-subtle: #eff1f5;
+      --ag-v1-border: rgba(20, 23, 31, 0.09);
+      --ag-v1-border-strong: rgba(20, 23, 31, 0.16);
+      --ag-v1-accent: #2563eb;
+      --ag-v1-accent-fg: #ffffff;
+      --ag-v1-link: #2563eb;
+      --ag-v1-chart: #2563eb;
+      --ag-v1-speed: #2563eb;
+      --ag-v1-switch-on: #2563eb;
+    }
+
+    /* Unified Single-Shell 5-Tab Navigation Rail (Popover / Page mode) */
+    .ag-v1-nav-rail {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 2px;
+      padding: 0 10px;
+      margin: 0 0 8px;
+      border-bottom: 1px solid var(--ag-v1-border);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .ag-v1-nav-rail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ag-v1-nav-tab {
+      position: relative;
+      flex: 1 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ag-text-muted);
+      white-space: nowrap;
+      transition: color 150ms var(--ag-v1-ease);
+    }
+
+    .ag-v1-nav-tab:hover {
+      color: var(--ag-text-primary);
+    }
+
+    .ag-v1-nav-tab.is-active {
+      color: var(--ag-text-primary);
+      font-weight: 600;
+    }
+
+    .ag-v1-nav-tab.is-active::after {
+      content: "";
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: -1px;
+      height: 2px;
+      background: var(--ag-v1-accent);
+      border-radius: 2px 2px 0 0;
+    }
+
+    /* v1.0 Context Sub-Toolbar (Anatomy / Audit / Budget) */
+    .ag-v1-subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--ag-v1-border);
+    }
+
+    .ag-v1-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 7px;
+      background: var(--ag-v1-subtle);
+      border: 1px solid var(--ag-v1-border);
+      gap: 1px;
+    }
+
+    .ag-v1-seg-btn {
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ag-text-muted);
+      white-space: nowrap;
+      transition: background-color 150ms var(--ag-v1-ease), color 150ms var(--ag-v1-ease);
+    }
+
+    .ag-v1-seg-btn:hover {
+      color: var(--ag-text-primary);
+    }
+
+    .ag-v1-seg-btn.is-active {
+      background: var(--ag-v1-surface);
+      color: var(--ag-text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    }
+
+    .ag-v1-quiet-link {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ag-text-muted);
+      white-space: nowrap;
+      padding: 3px 6px;
+      border-radius: 5px;
+      transition: background-color 140ms var(--ag-v1-ease), color 140ms var(--ag-v1-ease);
+    }
+
+    .ag-v1-quiet-link:hover,
+    .ag-v1-quiet-link.is-active {
+      background: var(--ag-v1-hover);
+      color: var(--ag-v1-link);
+    }
+
+    /* Zero Double Chrome in Sidecar Aux Pane (Sidecar owns the single header + 5-tab rail) */
+    :host([data-dock="sidecar"]) .ag-panel[data-panel-docked="true"] .panel-header-bar,
+    :host([data-dock="sidecar"]) #panel-quota[data-panel-docked="true"] .panel-header-bar,
+    :host([data-dock="sidecar"]) .ag-v1-nav-rail,
+    :host([data-dock="sidecar"]) #ctx-tabs-bar {
+      display: none !important;
+    }
+
+    :host([data-dock="sidecar"]) #panel,
+    :host([data-dock="sidecar"]) #panel-tokens,
+    :host([data-dock="sidecar"]) #panel-quota,
+    :host([data-dock="sidecar"]) .ag-panel[data-panel-docked="true"] {
+      padding: 0 0 18px !important;
+    }
+
+    :host([data-dock="sidecar"]) #view-tokens {
+      padding: 12px 14px 0;
+    }
+
+    :host([data-dock="sidecar"]) #panel-quota[data-panel-docked="true"] .quota-panel-body {
+      padding: 12px 14px 18px !important;
+    }
+
+    /* In v1.0 Single-Shell Popover, replace legacy #ctx-tabs-bar with unified 5-tab rail */
+    :host([data-v1-shell="true"]) #ctx-tabs-bar {
+      display: none !important;
+    }
+
+    /* Progressive Disclosure: Calm Hairline Layout over Bento Card Cages (unless user clicks Edit Layout) */
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-cockpit-toolbar,
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-drag-handle,
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-ctrl-btn,
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-resize-handle {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-bento-grid,
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-cockpit-grid {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 0 !important;
+      min-height: 0 !important;
+      height: auto !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card {
+      position: static !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      transform: none !important;
+      border: 0 !important;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      padding: 14px 14px !important;
+      margin: 0 !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="overview-kpi"] > .ctx-widget-hdr {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-hdr {
+      border-bottom: 0 !important;
+      padding: 0 0 8px !important;
+      background: transparent !important;
+    }
+
+    :host([data-v1-shell="true"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-body {
+      padding: 0 !important;
+      background: transparent !important;
+      border: 0 !important;
+    }
+
+    /* View-Scoped Progressive Visibility (Overview vs Context/Anatomy vs Context/Audit) */
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="context-inspector"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="execution-trace"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="context-events"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="file-radar"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="command-audit"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="agent-collab"],
+    :host([data-v1-shell="true"][data-v1-view="overview"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="tech-drawer"] {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="anatomy"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card:not([data-widget-id="context-inspector"]) {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="overview-kpi"],
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="token-breakdown"],
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="timing-speed"],
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="trend-pulse"],
+    :host([data-v1-shell="true"][data-v1-view="context"][data-v1-ctx-sub="audit"]:not([data-bento-edit="true"])) #pane-ctx-session .ctx-widget-card[data-widget-id="context-inspector"] {
+      display: none !important;
+    }
+
+    /* Crisp Chromatic Data Accents on Pure Neutral Surfaces */
+    :host([data-v1-shell="true"]) #key-bar-fill {
+      background: var(--ag-v1-chart);
+    }
+
+    :host([data-v1-shell="true"]) .key-seg-fresh { background: var(--ag-v1-seg-system) !important; }
+    :host([data-v1-shell="true"]) .key-seg-write { background: var(--ag-v1-warn) !important; }
+    :host([data-v1-shell="true"]) .key-seg-read { background: var(--ag-v1-ok) !important; }
+
+    /* Unified Tier 2 Shared Quick Peek Visual Grammar */
+    :host([data-v1-shell="true"]) #context-tooltip,
+    :host([data-v1-shell="true"]) #token-five-line-card,
+    :host([data-v1-shell="true"]) .csb-mini-card {
+      background: var(--ag-v1-elevated) !important;
+      border: 1px solid var(--ag-v1-border-strong) !important;
+      border-radius: 10px !important;
+      font-variant-numeric: tabular-nums;
+      transition: opacity 150ms var(--ag-v1-ease), transform 160ms var(--ag-v1-ease);
+    }
+
+    /* Clean Hairline Popover Container Framing */
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) .ag-panel {
+      background: var(--ag-v1-surface);
+      border: 1px solid var(--ag-v1-border-strong);
+      border-radius: 12px;
+    }
+
+    :host([data-v1-shell="true"]) .quota-current-card,
+    :host([data-v1-shell="true"]) .quota-subcard,
+    :host([data-v1-shell="true"]) .quota-times-grid,
+    :host([data-v1-shell="true"]) .key-stat,
+    :host([data-v1-shell="true"]) .ctx-ov-kpi {
+      border-color: var(--ag-v1-border);
+      background: transparent;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ag-v1-nav-tab,
+      .ag-v1-seg-btn,
+      .ag-v1-quiet-link {
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 
   <!-- 顶部基本单元 0: 模型额度圆环入口（工具组最左侧） -->
@@ -16449,10 +16864,16 @@
   </svg>
 </button>
 
-<!-- hide 模式下轻量边缘唤醒按钮 -->
+<!-- hide 模式下轻量边缘唤醒按钮（与宿主原生顶栏图标按钮对齐） -->
 <button id="badge-dock-wake" class="ag-unit ag-dock-wake" type="button" hidden aria-label="唤醒插件菜单与设置"
-  data-i18n-aria="settings.dock.wakeAria" title="顶栏已隐藏 · 点击打开快捷菜单或恢复显示"
-  data-i18n-title="settings.dock.wakeTitle">◔</button>
+  data-i18n-aria="settings.dock.wakeAria" aria-expanded="false" title="顶栏已隐藏 · 点击打开看板，悬停展开快捷菜单"
+  data-i18n-title="settings.dock.wakeTitle">
+  <svg class="dock-wake-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="m12 13.2 3.3-3.3"></path>
+    <path d="M6.48 18.72a7.8 7.8 0 1 1 11.04 0"></path>
+  </svg>
+</button>
 
 <!-- 独立页面模式返回按钮 -->
 <button id="btn-dock-page-back" class="ag-unit ag-dock-page-back" type="button" hidden aria-label="返回聊天"
@@ -16531,7 +16952,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">💬 当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.11</span>
+        data-i18n-title="header.versionBtn.title">v0.9.12</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -16575,6 +16996,25 @@
   </div>
 
   <div id="view-context">
+    <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见；Sidecar 嵌入式下由外层单壳接管） -->
+    <nav id="v1-nav-context" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
+      <button id="v1-nav-ctx-overview" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
+      <button id="v1-nav-ctx-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
+      <button id="v1-nav-ctx-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
+      <button id="v1-nav-ctx-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
+      <button id="v1-nav-ctx-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+    </nav>
+
+    <!-- v1.0 「上下文」视图 3 段子导航（构成解剖 / 审计轨迹 / 预算与解锁） -->
+    <div id="v1-ctx-subbar" class="ag-v1-subbar" hidden>
+      <div class="ag-v1-seg" role="tablist" aria-label="上下文子视图" data-i18n-aria="v1.ctx.subAria">
+        <button id="v1-ctx-sub-anatomy" class="ag-v1-seg-btn is-active" type="button" role="tab" aria-selected="true" data-v1-ctx-sub="anatomy" data-i18n="v1.ctx.anatomy">构成解剖</button>
+        <button id="v1-ctx-sub-audit" class="ag-v1-seg-btn" type="button" role="tab" aria-selected="false" data-v1-ctx-sub="audit" data-i18n="v1.ctx.audit">审计轨迹</button>
+        <button id="v1-ctx-sub-budget" class="ag-v1-seg-btn" type="button" role="tab" aria-selected="false" data-v1-ctx-sub="budget" data-i18n="v1.ctx.budget">预算与解锁</button>
+      </div>
+      <button id="v1-btn-toggle-bento" class="ag-v1-quiet-link" type="button" aria-pressed="false" data-i18n="v1.layout.customize">编排布局</button>
+    </div>
+
     <!-- 顶部 4 分页标签栏 -->
     <div id="ctx-tabs-bar" class="ctx-tabs-bar" role="tablist" aria-label="上下文面板分页" data-i18n-aria="tabs.aria">
       <button id="tab-ctx-session" class="ctx-tab-btn active" type="button" role="tab" aria-selected="true"
@@ -19042,7 +19482,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.11</span>
+        data-i18n-title="header.versionBtn.title">v0.9.12</span>
     </div>
     <div class="panel-header-actions">
       <button id="theme-toggle-tokens" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
@@ -19054,6 +19494,14 @@
   </div>
 
   <div id="view-tokens">
+    <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见） -->
+    <nav id="v1-nav-tokens" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
+      <button id="v1-nav-tok-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
+      <button id="v1-nav-tok-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
+      <button id="v1-nav-tok-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
+      <button id="v1-nav-tok-usage" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
+      <button id="v1-nav-tok-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+    </nav>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
       <div class="source-switch-bar">
         <span style="font-size:10.5px;color:var(--ag-text-muted);padding:0 4px"
@@ -19066,6 +19514,7 @@
         <button id="tok-view-tokens" class="switch-pill-btn active" type="button" data-i18n="tokens.view.tokens">Token
           统计</button>
         <button id="tok-view-models" class="switch-pill-btn" type="button" data-i18n="tokens.view.models">按模型</button>
+        <button id="tok-view-speed" class="switch-pill-btn" type="button" data-v1-speed-jump="true" data-i18n="v1.usage.speedPk">速度对比</button>
         <button id="tok-view-cost" class="switch-pill-btn" type="button" data-i18n="tokens.view.cost">API 参考金额</button>
         <button id="tok-view-requests" class="switch-pill-btn" type="button"
           data-i18n="tokens.view.requests">实时请求</button>
@@ -20298,7 +20747,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">🚀 检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.11</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.12</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -20345,6 +20794,15 @@
         data-i18n-aria="header.close.aria">×</button>
     </div>
   </div>
+
+  <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见） -->
+  <nav id="v1-nav-quota" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
+    <button id="v1-nav-q-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
+    <button id="v1-nav-q-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
+    <button id="v1-nav-q-quota" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
+    <button id="v1-nav-q-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
+    <button id="v1-nav-q-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+  </nav>
 
   <div id="view-quota" class="quota-panel-body">
     <div id="quota-banner" class="quota-banner" hidden>
@@ -20645,6 +21103,9 @@
       const themeAttr = host.getAttribute?.('data-theme');
       if (themeAttr) target.setAttribute?.('data-theme', themeAttr);
       else target.removeAttribute?.('data-theme');
+      const palAttr = host.getAttribute?.('data-ui-palette');
+      if (palAttr) target.setAttribute?.('data-ui-palette', palAttr);
+      else target.removeAttribute?.('data-ui-palette');
       const toneAttr = host.getAttribute?.('data-panel-tone');
       if (toneAttr) target.setAttribute?.('data-panel-tone', toneAttr);
       else target.removeAttribute?.('data-panel-tone');
@@ -21672,7 +22133,7 @@ const PANEL_I18N = {
   'settings.dock.openStandaloneSessionOk': { 'zh-CN': '已在外部浏览器打开当前会话 · {id}', 'zh-TW': '已在外部瀏覽器開啟目前工作階段 · {id}', en: 'Opened current session in external browser · {id}' },
   'settings.dock.openStandaloneListOk': { 'zh-CN': '未识别到当前会话，已在外部浏览器打开看板列表.', 'zh-TW': '未識別到目前工作階段，已在外部瀏覽器開啟看板清單.', en: 'Session ID unavailable; opened dashboard list in external browser.' },
   'settings.dock.wakeAria': { 'zh-CN': '唤醒插件菜单与设置', 'zh-TW': '喚醒外掛選單與設定', en: 'Open extension menu and settings' },
-  'settings.dock.wakeTitle': { 'zh-CN': '顶栏已隐藏 · 点击打开快捷菜单或恢复显示', 'zh-TW': '頂欄已隱藏 · 點擊開啟捷徑選單或恢復顯示', en: 'Topbar hidden · Click to open menu or restore' },
+  'settings.dock.wakeTitle': { 'zh-CN': '顶栏已隐藏 · 点击打开看板，悬停展开快捷菜单', 'zh-TW': '頂欄已隱藏 · 點擊開啟看板，懸停展開捷徑選單', en: 'Topbar hidden · Click to open dashboard, hover for quick menu' },
   'settings.quickSettings': { 'zh-CN': '⚙️ 配置', 'zh-TW': '⚙️ 設定', en: '⚙️ Settings' },
   'settings.backToSession': { 'zh-CN': '‹ 返回会话', 'zh-TW': '‹ 返回會話', en: '‹ Back to Session' },
   'settings.nav.appearance': { 'zh-CN': '🎨 外观与停靠', 'zh-TW': '🎨 外觀與停靠', en: '🎨 Appearance & Dock' },
@@ -23325,6 +23786,23 @@ const PANEL_I18N = {
   'ns.themeMode.auto': { 'zh-CN': '跟随宿主', 'zh-TW': '跟隨宿主', en: 'Follow Host' },
   'ns.themeMode.light': { 'zh-CN': '浅色', 'zh-TW': '淺色', en: 'Light' },
   'ns.themeMode.dark': { 'zh-CN': '深色', 'zh-TW': '深色', en: 'Dark' },
+  'ns.uiPalette.title': { 'zh-CN': '界面配色风格', 'zh-TW': '介面配色風格', en: 'Color palette' },
+  'ns.uiPalette.desc': { 'zh-CN': '默认采用贴合宿主的原生中性背景配高区分度图表色，可选钴蓝主题', 'zh-TW': '預設採用貼合宿主的原生中性背景配高區分度圖表色，可選鈷藍主題', en: 'Native neutral host surfaces with chromatic telemetry charts by default; Cobalt optional' },
+  'ns.uiPalette.native': { 'zh-CN': '原生中性', 'zh-TW': '原生中性', en: 'Native neutral' },
+  'ns.uiPalette.cobalt': { 'zh-CN': '钴蓝仪盘', 'zh-TW': '鈷藍儀表', en: 'Cobalt' },
+  'v1.nav.aria': { 'zh-CN': '工作台视图切换', 'zh-TW': '工作台檢視切換', en: 'Workbench views' },
+  'v1.nav.overview': { 'zh-CN': '总览', 'zh-TW': '總覽', en: 'Overview' },
+  'v1.nav.context': { 'zh-CN': '上下文', 'zh-TW': '上下文', en: 'Context' },
+  'v1.nav.quota': { 'zh-CN': '额度', 'zh-TW': '額度', en: 'Quota' },
+  'v1.nav.usage': { 'zh-CN': '用量', 'zh-TW': '用量', en: 'Usage' },
+  'v1.nav.settings': { 'zh-CN': '设置', 'zh-TW': '設定', en: 'Settings' },
+  'v1.ctx.subAria': { 'zh-CN': '上下文子视图', 'zh-TW': '上下文子檢視', en: 'Context subviews' },
+  'v1.ctx.anatomy': { 'zh-CN': '构成解剖', 'zh-TW': '構成解剖', en: 'Anatomy' },
+  'v1.ctx.audit': { 'zh-CN': '审计轨迹', 'zh-TW': '稽核軌跡', en: 'Audit trace' },
+  'v1.ctx.budget': { 'zh-CN': '预算与解锁', 'zh-TW': '預算與解鎖', en: 'Budget & unlock' },
+  'v1.usage.speedPk': { 'zh-CN': '速度对比', 'zh-TW': '速度對比', en: 'Speed PK' },
+  'v1.layout.customize': { 'zh-CN': '编排布局', 'zh-TW': '編排佈局', en: 'Edit layout' },
+  'v1.layout.done': { 'zh-CN': '完成编排', 'zh-TW': '完成編排', en: 'Done' },
   'ns.panelLang.title': { 'zh-CN': '插件面板语言', 'zh-TW': '外掛面板語言', en: 'Plugin Panel Language' },
   'ns.panelLang.desc': { 'zh-CN': '仅控制 Context Meter 面板与设置语言，不随宿主界面切换', 'zh-TW': '僅控制 Context Meter 面板與設定語言，不隨宿主介面切換', en: 'Controls Context Meter panel and settings language independently' },
   'ns.topbarMode.desc': { 'zh-CN': '在会话顶栏显示状态入口，可在下方逐项调整显示与顺序', 'zh-TW': '在會話頂欄顯示狀態入口，可在下方逐項調整顯示與順序', en: 'Show status entries in the top bar; customize items and order below' },
@@ -26671,12 +27149,12 @@ function formatPeriodCalendarLabel(currentPeriod) {
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.11';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.12';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.11';
+      : 'v0.9.12';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -27048,6 +27526,9 @@ function restoreAppearancePreferences(prefs) {
       applyTheme();
     }
   }
+  if (prefs.uiPalette === 'native' || prefs.uiPalette === 'cobalt') {
+    setUiPalette(prefs.uiPalette, { persist: false });
+  }
 }
 
 // 色彩空间转换与格式化工具（HEX <-> RGB <-> HSV <-> HSL）
@@ -27243,9 +27724,30 @@ function interpolateHex(hexA, hexB, t) {
 }
 
 let currentThemeMode = 'auto';
+let currentUiPalette = 'native';
 try {
   currentThemeMode = (typeof localStorage !== 'undefined' && localStorage.getItem('ag_theme_mode')) || 'auto';
+  const savedPal = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_ui_palette') : null;
+  if (savedPal === 'cobalt' || savedPal === 'native') currentUiPalette = savedPal;
 } catch { }
+
+function setUiPalette(palette, opts = {}) {
+  const clean = palette === 'cobalt' ? 'cobalt' : 'native';
+  currentUiPalette = clean;
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_ui_palette', clean); } catch { }
+  try { host?.setAttribute?.('data-ui-palette', clean); } catch { }
+  try {
+    if (typeof IS_SIDECAR_EMBED !== 'undefined' && IS_SIDECAR_EMBED && document?.documentElement?.dataset) {
+      document.documentElement.dataset.palette = clean;
+    }
+  } catch { }
+  if (typeof syncHostSettingsThemeAttrs === 'function') syncHostSettingsThemeAttrs();
+  if (opts?.persist === true && (typeof window?.contextMeterAPI?.saveSettings === 'function' || (typeof hasLiveHttpBridge === 'function' && hasLiveHttpBridge()))) {
+    if (typeof userActionSeq === 'number') userActionSeq++;
+    void saveSettingsPayloadBridge?.({ uiPalette: clean });
+  }
+  return clean;
+}
 
 function parseRgbLuminance(colorStr) {
   if (!colorStr || typeof colorStr !== 'string') return null;
@@ -27653,6 +28155,7 @@ function syncHostAccentCssVar() {
 function applyTheme() {
   const activeTheme = resolveTheme();
   host.setAttribute('data-theme', activeTheme);
+  host.setAttribute('data-ui-palette', currentUiPalette === 'cobalt' ? 'cobalt' : 'native');
   const hostBg = getHostZeroLevelBg(activeTheme === 'light');
   host.style.setProperty('--ag-host-bg', hostBg);
   syncHostAccentCssVar();
@@ -27673,6 +28176,7 @@ function applyTheme() {
   syncSwatchAndResetButtons();
   refreshActiveChartViews();
   syncNativeOverlayTheme();
+  if (typeof syncNativeWakeButtonMetrics === 'function') syncNativeWakeButtonMetrics();
 }
 
 let lastSyncedOverlayKey = '';
@@ -30288,6 +30792,167 @@ try {
     }
   }
 
+  let lastNativeWakeMetricsSig = '';
+  let lastNativeWakeColorVal = '';
+  let lastNativeWakeOpacityVal = '';
+  function syncNativeWakeButtonMetrics(actualParent, anchorBtn, titlebar) {
+    if (IS_SIDECAR_EMBED || !host?.style || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') return;
+    try {
+      const parentScope = actualParent || host.parentElement || null;
+      const barScope = titlebar || findHostTitlebar() || parentScope;
+      const topRightScope = typeof findTopRightCluster === 'function' ? findTopRightCluster() : null;
+      const candidates = [];
+      const pushCand = (node) => {
+        if (!node || node === host || host.contains?.(node) || candidates.includes(node)) return;
+        const tag = String(node.tagName || '').toUpperCase();
+        const role = typeof node.getAttribute === 'function' ? node.getAttribute('role') : '';
+        if (tag === 'BUTTON' || role === 'button') candidates.push(node);
+      };
+      // 优先采样紧邻的原生按钮（如标题栏右侧的 ⋮ 更多按钮），并收集同行原生纯图标按钮用于精确测量间距
+      pushCand(anchorBtn);
+      pushCand(host.nextElementSibling);
+      pushCand(host.previousElementSibling);
+      for (const scope of [parentScope, barScope, topRightScope]) {
+        if (!scope || typeof scope.querySelectorAll !== 'function') continue;
+        for (const b of Array.from(scope.querySelectorAll('button, [role="button"]') || [])) pushCand(b);
+      }
+
+      const iconBtnEntries = [];
+      for (const cand of candidates) {
+        if (typeof cand.querySelector !== 'function') continue;
+        const svg = cand.querySelector('svg');
+        if (!svg) continue;
+        // 跳过带文字的胶囊按钮（如 "Open IDE" / "打开 IDE"），仅匹配纯图标按钮
+        const text = String(cand.textContent || '').trim();
+        if (text.length > 0) continue;
+        const r = typeof cand.getBoundingClientRect === 'function' ? cand.getBoundingClientRect() : null;
+        if (!r || !(r.width >= 18 && r.width <= 36 && r.height >= 18 && r.height <= 36)) continue;
+        if (Math.abs(r.width - r.height) > 4) continue;
+        iconBtnEntries.push({ btn: cand, rect: r, svg });
+      }
+      const primaryEntry = iconBtnEntries[0] || null;
+      const nativeBtn = primaryEntry?.btn || null;
+      const btnRect = primaryEntry?.rect || null;
+      const nativeSvg = primaryEntry?.svg || null;
+
+      if (currentThemeMode !== 'auto') {
+        if (lastNativeWakeColorVal || lastNativeWakeOpacityVal) lastNativeWakeMetricsSig = '';
+        lastNativeWakeColorVal = '';
+        lastNativeWakeOpacityVal = '';
+        host.style.removeProperty?.('--ag-wake-btn-color');
+        host.style.removeProperty?.('--ag-wake-icon-opacity');
+      }
+
+      if (!nativeBtn || !btnRect) return;
+      const cs = window.getComputedStyle(nativeBtn);
+      if (!cs) return;
+
+      const svgRect = typeof nativeSvg?.getBoundingClientRect === 'function' ? nativeSvg.getBoundingClientRect() : null;
+      const svgCs = nativeSvg ? window.getComputedStyle(nativeSvg) : null;
+
+      let iconSize = 0;
+      if (svgRect && svgRect.width >= 12 && svgRect.width <= 20 && svgRect.height >= 12 && svgRect.height <= 20) {
+        iconSize = Math.round(Math.max(svgRect.width, svgRect.height) * 2) / 2;
+      } else if (svgCs) {
+        const sw = parseFloat(svgCs.width);
+        const sh = parseFloat(svgCs.height);
+        if (Number.isFinite(sw) && Number.isFinite(sh) && sw >= 12 && sw <= 20 && sh >= 12 && sh <= 20) {
+          iconSize = Math.round(Math.max(sw, sh) * 2) / 2;
+        }
+      }
+
+      const rawW = Math.round(btnRect.width);
+      const rawH = Math.round(btnRect.height);
+      const minBox = iconSize > 0 ? Math.max(20, Math.ceil(iconSize + 6)) : 20;
+      const btnW = Math.min(32, Math.max(minBox, rawW));
+      const btnH = Math.min(32, Math.max(minBox, rawH));
+
+      const rawRadius = String(cs.borderRadius || '').trim();
+      const radiusVal = (rawRadius && rawRadius !== '0px') ? rawRadius : '6px';
+
+      let isHoveredOrOpen = false;
+      try {
+        isHoveredOrOpen = Boolean(
+          nativeBtn.matches?.(':hover')
+          || nativeBtn.getAttribute?.('aria-expanded') === 'true'
+          || nativeBtn.getAttribute?.('data-state') === 'open'
+        );
+      } catch { }
+      if (currentThemeMode === 'auto' && !isHoveredOrOpen) {
+        const sampledColor = String((svgCs?.color && svgCs.color !== 'inherit' ? svgCs.color : '') || cs.color || '').trim();
+        if (sampledColor) lastNativeWakeColorVal = sampledColor;
+        const btnOp = parseFloat(cs.opacity);
+        const svgOp = parseFloat(svgCs?.opacity);
+        const effOp = (Number.isFinite(btnOp) ? btnOp : 1) * (Number.isFinite(svgOp) ? svgOp : 1);
+        lastNativeWakeOpacityVal = (Number.isFinite(effOp) && effOp >= 0.35 && effOp < 0.99)
+          ? String(Math.round(effOp * 100) / 100)
+          : '';
+      }
+
+      const isStrokedSvg = nativeSvg?.getAttribute?.('fill') === 'none'
+        || (svgCs && svgCs.fill === 'none' && svgCs.stroke && svgCs.stroke !== 'none');
+      const attrStroke = isStrokedSvg
+        ? parseFloat(nativeSvg?.getAttribute?.('stroke-width') || svgCs?.strokeWidth || '')
+        : NaN;
+      const strokeVal = (Number.isFinite(attrStroke) && attrStroke >= 1.5 && attrStroke <= 1.9)
+        ? String(Math.round(attrStroke * 100) / 100)
+        : '';
+
+      // 测量同行相邻原生纯图标按钮之间的真实边缘间距（如 ⋮ -> 文档 -> 侧栏均为 4px）
+      const sameRowEntries = iconBtnEntries
+        .filter(e => Math.abs((e.rect.top || 0) - (btnRect.top || 0)) <= 8)
+        .sort((a, b) => a.rect.left - b.rect.left);
+      let nativeGap = 4;
+      for (let i = 0; i + 1 < sameRowEntries.length; i++) {
+        const g = sameRowEntries[i + 1].rect.left - sameRowEntries[i].rect.right;
+        if (Number.isFinite(g) && g >= 1 && g <= 12) {
+          nativeGap = Math.round(g);
+          break;
+        }
+      }
+
+      // 基于真实渲染坐标自收敛对齐 host 右边距，确保唤醒图标与紧邻原生图标中心距与原生按钮一致
+      let hostMarginRight = `${nativeGap}px`;
+      const hostRect = typeof host.getBoundingClientRect === 'function' ? host.getBoundingClientRect() : null;
+      const rightAdj = (hostRect && hostRect.width > 0)
+        ? sameRowEntries.find(e => e.rect.left >= hostRect.right - 2 && (e.rect.left - hostRect.right) <= 24)
+        : null;
+      if (hostRect && hostRect.width > 0 && rightAdj) {
+        const hostCs = window.getComputedStyle(host);
+        const curMarginRight = parseFloat(hostCs?.marginRight || '0') || 0;
+        const intrinsicGap = Math.max(-8, Math.min(12, (rightAdj.rect.left - hostRect.right) - curMarginRight));
+        hostMarginRight = `${Math.max(0, Math.min(12, Math.round(nativeGap - intrinsicGap)))}px`;
+      } else if (parentScope) {
+        const parentCs = window.getComputedStyle(parentScope);
+        const parentDisp = String(parentCs?.display || '').trim();
+        const isGapLayout = !parentDisp || parentDisp.includes('flex') || parentDisp.includes('grid');
+        const colGap = parseFloat(parentCs?.columnGap || parentCs?.gap || '0');
+        if (isGapLayout && Number.isFinite(colGap) && colGap >= 1 && host.nextElementSibling === nativeBtn) {
+          hostMarginRight = `${Math.max(0, Math.min(12, Math.round(nativeGap - colGap)))}px`;
+        }
+      }
+
+      const colorToApply = currentThemeMode === 'auto' ? lastNativeWakeColorVal : '';
+      const opacityToApply = currentThemeMode === 'auto' ? lastNativeWakeOpacityVal : '';
+      const sig = [btnW, btnH, radiusVal, iconSize || '', strokeVal, colorToApply, opacityToApply, hostMarginRight].join('|');
+      if (sig === lastNativeWakeMetricsSig) return;
+      lastNativeWakeMetricsSig = sig;
+
+      host.style.setProperty?.('--ag-wake-btn-w', `${btnW}px`);
+      host.style.setProperty?.('--ag-wake-btn-h', `${btnH}px`);
+      host.style.setProperty?.('--ag-wake-btn-radius', radiusVal);
+      if (iconSize > 0) host.style.setProperty?.('--ag-wake-icon-size', `${iconSize}px`);
+      else host.style.removeProperty?.('--ag-wake-icon-size');
+      if (strokeVal) host.style.setProperty?.('--ag-wake-icon-stroke', strokeVal);
+      else host.style.removeProperty?.('--ag-wake-icon-stroke');
+      if (colorToApply) host.style.setProperty?.('--ag-wake-btn-color', colorToApply);
+      else host.style.removeProperty?.('--ag-wake-btn-color');
+      if (opacityToApply) host.style.setProperty?.('--ag-wake-icon-opacity', opacityToApply);
+      else host.style.removeProperty?.('--ag-wake-icon-opacity');
+      host.style.setProperty?.('--ag-wake-host-margin-right', hostMarginRight);
+    } catch { }
+  }
+
   function ensureHostDocked() {
     if (state.disposed) return;
     if (globalThis.__AGContextMeterActiveHost && globalThis.__AGContextMeterActiveHost !== host) {
@@ -30470,6 +31135,7 @@ try {
       host.style.top = '';
       host.style.bottom = '';
       host.style.position = '';
+      syncNativeWakeButtonMetrics(actualParent, anchorBtn, titlebar);
 
       const topRightForObserve = findTopRightCluster();
       lastToolbarPluginChildSig = computeToolbarPluginChildSig(topRightForObserve);
@@ -30498,6 +31164,7 @@ try {
         host.style.top = '';
         host.style.bottom = '';
         host.style.position = '';
+        syncNativeWakeButtonMetrics(nativeAnchor, null, nativeAnchor);
       } else {
         const fallbackParent = document.body || document.documentElement;
         if (fallbackParent && host.parentElement !== fallbackParent) {
@@ -30721,6 +31388,8 @@ try {
         const om = el('overflow-menu');
         if (om) om.hidden = true;
         el('badge-overflow')?.setAttribute('aria-expanded', 'false');
+        el('badge-dock-wake')?.setAttribute('aria-expanded', 'false');
+        el('badge-dock-wake')?.removeAttribute?.('data-picker-open');
       }
       syncSpeedBadgeText();
     }
@@ -31505,10 +32174,12 @@ try {
     const bTokens = el('badge-tokens');
     const bQuota = el('badge-quota');
     const bOverflow = el('badge-overflow');
+    const bDockWake = el('badge-dock-wake');
 
     hideUpdatePopover();
     if (pOverflow) pOverflow.hidden = true;
     bOverflow?.setAttribute('aria-expanded', 'false');
+    bDockWake?.removeAttribute?.('data-picker-open');
     if (target !== 'quota' && typeof clearQuotaBarChargeAnimations === 'function') {
       clearQuotaBarChargeAnimations();
     }
@@ -31522,6 +32193,7 @@ try {
       bSpeed?.setAttribute('aria-expanded', 'false');
       bQuota?.setAttribute('aria-expanded', 'false');
       bTokens.setAttribute('aria-expanded', 'true');
+      bDockWake?.setAttribute('aria-expanded', String(activeTokensAnchorId === 'badge-dock-wake'));
       syncHostStackingElevation(true);
       positionFloatingPanels();
       pTokens.hidden = false;
@@ -31548,6 +32220,7 @@ try {
       bSpeed?.setAttribute('aria-expanded', 'false');
       bTokens.setAttribute('aria-expanded', 'false');
       bQuota?.setAttribute('aria-expanded', 'true');
+      bDockWake?.setAttribute('aria-expanded', String(activeQuotaAnchorId === 'badge-dock-wake'));
       syncHostStackingElevation(true);
       positionFloatingPanels();
       if (pQuota) pQuota.hidden = false;
@@ -31565,6 +32238,7 @@ try {
       bSpeed?.setAttribute('aria-expanded', String(activeContextAnchorId === 'badge-speed'));
       bTokens.setAttribute('aria-expanded', 'false');
       bQuota?.setAttribute('aria-expanded', 'false');
+      bDockWake?.setAttribute('aria-expanded', String(activeContextAnchorId === 'badge-dock-wake'));
       syncHostStackingElevation(true);
       positionFloatingPanels();
       pContext.hidden = false;
@@ -31616,6 +32290,7 @@ try {
       bSpeed?.setAttribute('aria-expanded', 'false');
       bTokens.setAttribute('aria-expanded', 'false');
       bQuota?.setAttribute('aria-expanded', 'false');
+      bDockWake?.setAttribute('aria-expanded', 'false');
       closeColorPicker();
       hidePopover();
       syncHostStackingElevation(false);
@@ -31623,13 +32298,169 @@ try {
     syncDockedPanelsAttribute();
     syncPanelPickerActiveState();
     syncDockCollapsedTopbar();
+    if (target === 'quota') {
+      v1ActiveTab = 'quota';
+    } else if (target === 'tokens') {
+      v1ActiveTab = 'usage';
+    } else if (target === 'context') {
+      if (isContextSettingsView) v1ActiveTab = 'settings';
+      else if (activeContextTab === 'speed') v1ActiveTab = 'usage-speed';
+      else if (activeContextTab === 'models') { v1ActiveTab = 'context'; v1CtxSubTab = 'budget'; }
+      else if (v1ActiveTab !== 'context') v1ActiveTab = 'overview';
+    }
     if (IS_SIDECAR_EMBED && (target === 'context' || target === 'quota' || target === 'tokens')) {
       try {
         if (typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-          window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', { detail: { panel: target } }));
+          window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', {
+            detail: { panel: target, v1Tab: typeof v1ActiveTab === 'string' ? v1ActiveTab : null, contextSubTab: activeContextTab }
+          }));
         }
       } catch { }
     }
+    if (typeof syncV1ShellUi === 'function') syncV1ShellUi();
+  }
+
+  // =========================================================================
+  // v1.0 统一单壳 5 视图导航与渐进披露控制器
+  // =========================================================================
+  let v1ActiveTab = 'overview';
+  let v1CtxSubTab = 'anatomy';
+  let v1BentoEditMode = false;
+
+  function syncV1ShellUi() {
+    try {
+      host.setAttribute?.('data-v1-shell', 'true');
+      host.setAttribute?.('data-v1-view', v1ActiveTab);
+      host.setAttribute?.('data-v1-ctx-sub', v1CtxSubTab);
+      host.setAttribute?.('data-bento-edit', v1BentoEditMode ? 'true' : 'false');
+    } catch { }
+
+    const subBar = el('v1-ctx-subbar');
+    if (subBar) {
+      subBar.hidden = !(v1ActiveTab === 'context' && !isContextSettingsView);
+    }
+
+    const navIds = ['v1-nav-context', 'v1-nav-tokens', 'v1-nav-quota'];
+    const highlightTab = v1ActiveTab === 'usage-speed' ? 'usage' : v1ActiveTab;
+    for (const nid of navIds) {
+      const nav = el(nid);
+      if (!nav) continue;
+      for (const btn of Array.from(nav.children || [])) {
+        const key = btn?.getAttribute?.('data-v1-nav');
+        const active = key === highlightTab;
+        btn?.classList?.toggle?.('is-active', active);
+        btn?.setAttribute?.('aria-selected', active ? 'true' : 'false');
+      }
+    }
+
+    const subKeys = ['anatomy', 'audit', 'budget'];
+    for (const sk of subKeys) {
+      const btn = el(`v1-ctx-sub-${sk}`);
+      if (!btn) continue;
+      const active = sk === v1CtxSubTab;
+      btn.classList?.toggle?.('is-active', active);
+      btn.setAttribute?.('aria-selected', active ? 'true' : 'false');
+    }
+
+    const bentoBtn = el('v1-btn-toggle-bento');
+    if (bentoBtn) {
+      bentoBtn.classList?.toggle?.('is-active', v1BentoEditMode);
+      bentoBtn.setAttribute?.('aria-pressed', v1BentoEditMode ? 'true' : 'false');
+      bentoBtn.textContent = t(v1BentoEditMode ? 'v1.layout.done' : 'v1.layout.customize');
+    }
+  }
+
+  function showV1Tab(nextTab, opts = {}) {
+    const sub = opts?.subTab || null;
+    if (nextTab === 'overview') {
+      v1ActiveTab = 'overview';
+      if (activeContextTab !== 'session' || isContextSettingsView) {
+        switchContextTab('session', { persist: false });
+      }
+      showPanel('context');
+      syncV1ShellUi();
+      return;
+    }
+    if (nextTab === 'context') {
+      v1ActiveTab = 'context';
+      if (sub === 'models' || sub === 'budget') v1CtxSubTab = 'budget';
+      else if (sub === 'audit') v1CtxSubTab = 'audit';
+      else if (sub === 'anatomy') v1CtxSubTab = 'anatomy';
+      const targetCtx = v1CtxSubTab === 'budget' ? 'models' : 'session';
+      if (activeContextTab !== targetCtx || isContextSettingsView) {
+        switchContextTab(targetCtx, { persist: false });
+      }
+      showPanel('context');
+      syncV1ShellUi();
+      return;
+    }
+    if (nextTab === 'quota' || nextTab === 'accounts') {
+      v1ActiveTab = 'quota';
+      showPanel('quota');
+      syncV1ShellUi();
+      return;
+    }
+    if (nextTab === 'usage' || nextTab === 'tokens') {
+      if (sub === 'speed') {
+        v1ActiveTab = 'usage-speed';
+        switchContextTab('speed', { persist: false });
+        showPanel('context');
+      } else {
+        v1ActiveTab = 'usage';
+        if (opts?.tokenView && typeof switchTokenView === 'function') {
+          switchTokenView(opts.tokenView);
+        }
+        showPanel('tokens');
+      }
+      syncV1ShellUi();
+      return;
+    }
+    if (nextTab === 'settings') {
+      v1ActiveTab = 'settings';
+      if (IS_SIDECAR_EMBED) {
+        try {
+          if (typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', { detail: { panel: 'settings', v1Tab: 'settings' } }));
+          }
+        } catch { }
+      } else if (typeof openQuickSettings === 'function') {
+        openQuickSettings();
+      } else {
+        switchContextTab('settings', { persist: false });
+        showPanel('context');
+      }
+      syncV1ShellUi();
+    }
+  }
+
+  function bindV1ShellEvents() {
+    for (const nid of ['v1-nav-context', 'v1-nav-tokens', 'v1-nav-quota']) {
+      el(nid)?.addEventListener?.('click', (ev) => {
+        const btn = ev?.target?.closest?.('[data-v1-nav]');
+        if (!btn) return;
+        const target = btn.getAttribute('data-v1-nav');
+        if (target) showV1Tab(target);
+      });
+    }
+    el('v1-ctx-subbar')?.addEventListener?.('click', (ev) => {
+      const subBtn = ev?.target?.closest?.('[data-v1-ctx-sub]');
+      if (subBtn) {
+        const sub = subBtn.getAttribute('data-v1-ctx-sub');
+        if (sub) showV1Tab('context', { subTab: sub });
+        return;
+      }
+      if (ev?.target?.closest?.('#v1-btn-toggle-bento')) {
+        v1BentoEditMode = !v1BentoEditMode;
+        syncV1ShellUi();
+        if (typeof applyCockpitLayoutToDom === 'function') {
+          try { applyCockpitLayoutToDom({ renderManager: false }); } catch { }
+        }
+      }
+    });
+    el('tok-view-speed')?.addEventListener?.('click', () => {
+      showV1Tab('usage', { subTab: 'speed' });
+    });
+    syncV1ShellUi();
   }
 
   let activeTokenView = 'tokens';
@@ -31697,6 +32528,12 @@ try {
     const pOverflow = el('overflow-menu');
     if (pOverflow) pOverflow.hidden = true;
     el('badge-overflow')?.setAttribute('aria-expanded', 'false');
+    const wakeHasOpenPanel = Boolean(
+      (el('panel') && !el('panel').hidden && activeContextAnchorId === 'badge-dock-wake')
+      || (el('panel-quota') && !el('panel-quota').hidden && activeQuotaAnchorId === 'badge-dock-wake')
+      || (el('panel-tokens') && !el('panel-tokens').hidden && activeTokensAnchorId === 'badge-dock-wake')
+    );
+    el('badge-dock-wake')?.setAttribute('aria-expanded', wakeHasOpenPanel ? 'true' : 'false');
     for (const tid of ['badge-quota', 'badge', 'badge-overflow', 'badge-dock-wake']) {
       el(tid)?.removeAttribute?.('data-picker-open');
     }
@@ -31731,6 +32568,7 @@ try {
     positionFloatingPanels();
     pOverflow.hidden = false;
     el('badge-overflow')?.setAttribute('aria-expanded', activePickerAnchorId === 'badge-overflow' ? 'true' : 'false');
+    el('badge-dock-wake')?.setAttribute('aria-expanded', activePickerAnchorId === 'badge-dock-wake' ? 'true' : 'false');
     for (const tid of ['badge-quota', 'badge', 'badge-overflow', 'badge-dock-wake']) {
       const btn = el(tid);
       if (btn) {
@@ -31742,6 +32580,9 @@ try {
   }
 
   function resolvePickerTargetAnchor(defaultId) {
+    if ((isTopbarHidden || topbarMode === 'hidden') && el('badge-dock-wake')) {
+      return 'badge-dock-wake';
+    }
     if (state.layoutMode === 'minimal' || state.layoutMode === 'ring-only') {
       if (defaultId !== 'badge' && el('badge-overflow')) return 'badge-overflow';
     }
@@ -31894,16 +32735,17 @@ try {
     }
   }
 
-  function toggleOverflowMenu() {
+  function toggleOverflowMenu(anchorId = 'badge-overflow') {
     if (enforceMarketplaceAvoidance()) return;
     const pOverflow = el('overflow-menu');
     if (!pOverflow) return;
+    const targetAnchor = anchorId || 'badge-overflow';
     if (pOverflow.hidden) {
-      openPanelPicker('badge-overflow');
+      openPanelPicker(targetAnchor);
       return;
     }
     // 鼠标移入触发 mouseenter 刚打开选择器后紧接着 click 时保持展开，避免同一次点击动作立刻反关
-    if (lastPickerHoverOpen.anchorId === 'badge-overflow' && (Date.now() - lastPickerHoverOpen.ts) < 600) {
+    if (lastPickerHoverOpen.anchorId === targetAnchor && (Date.now() - lastPickerHoverOpen.ts) < 600) {
       lastPickerHoverOpen = { anchorId: '', ts: 0 };
       cancelClosePanelPicker();
       return;
@@ -32009,7 +32851,14 @@ try {
     openPluginAccountsTab();
   });
   el('badge-dock-wake')?.addEventListener('click', () => {
-    toggleOverflowMenu();
+    if (enforceMarketplaceAvoidance()) return;
+    closePanelPicker();
+    const isFloatingMode = panelDockMode !== 'aux' && panelDockMode !== 'page';
+    if (isFloatingMode && isAnyPanelOpen()) {
+      showPanel('none');
+      return;
+    }
+    openContextSessionPanel('badge-dock-wake', { toggleWhenSameAnchor: true });
   });
   el('btn-dock-open-right')?.addEventListener('click', () => {
     void openDashboardInRightPanel();
@@ -40293,6 +41142,15 @@ let activeCnyTimerId = null;
     }
     positionFloatingPanels();
     syncPanelPickerActiveState();
+    if (normTab === 'models' && v1ActiveTab === 'overview') {
+      v1ActiveTab = 'context';
+      v1CtxSubTab = 'budget';
+    } else if (normTab === 'speed') {
+      v1ActiveTab = 'usage-speed';
+    } else if (normTab === 'session' && v1ActiveTab === 'usage-speed') {
+      v1ActiveTab = 'overview';
+    }
+    if (typeof syncV1ShellUi === 'function') syncV1ShellUi();
   }
 
   function focusSettingsCardSection(targetId) {
@@ -48869,7 +49727,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           ...(settingsRes.uiPreferences || {}),
           ...(settingsRes.customColors ? { customColors: settingsRes.customColors } : {}),
           ...(settingsRes.heatPreset ? { heatPreset: settingsRes.heatPreset } : {}),
-          ...(settingsRes.themeMode ? { themeMode: settingsRes.themeMode } : {})
+          ...(settingsRes.themeMode ? { themeMode: settingsRes.themeMode } : {}),
+          ...(settingsRes.uiPalette ? { uiPalette: settingsRes.uiPalette } : {})
         };
         restoreAppearancePreferences(mergedAppearancePrefs);
         if (!compactPrefsEditInFlight) {
@@ -49507,7 +50366,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.11';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.12';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -55615,6 +56474,16 @@ const {
   border-color: transparent;
 }
 
+:host([data-ui-palette="cobalt"]) .ag-ns-switch.is-on,
+:host([data-ui-palette="cobalt"]) .ag-ns-switch[aria-checked="true"] {
+  background: #4c8bf5;
+}
+
+:host([data-theme="light"][data-ui-palette="cobalt"]) .ag-ns-switch.is-on,
+:host([data-theme="light"][data-ui-palette="cobalt"]) .ag-ns-switch[aria-checked="true"] {
+  background: #2563eb;
+}
+
 .ag-ns-switch.is-on::after,
 .ag-ns-switch[aria-checked="true"]::after {
   transform: translateX(16px);
@@ -56383,6 +57252,19 @@ const {
             <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="auto" data-i18n="ns.themeMode.auto">跟随宿主</button>
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="light" data-i18n="ns.themeMode.light">浅色</button>
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="dark" data-i18n="ns.themeMode.dark">深色</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.uiPalette.title">界面配色风格</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.uiPalette.desc">默认采用贴合宿主的原生中性背景配高区分度图表色，可选钴蓝主题</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="uiPalette">
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="native" data-i18n="ns.uiPalette.native">原生中性</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="cobalt" data-i18n="ns.uiPalette.cobalt">钴蓝仪盘</button>
           </div>
         </div>
       </div>
@@ -59571,6 +60453,7 @@ function createHostSettingsController(deps = {}) {
           t,
           settings: {
             themeMode: typeof currentThemeMode !== 'undefined' ? currentThemeMode : 'auto',
+            uiPalette: typeof currentUiPalette !== 'undefined' ? currentUiPalette : 'native',
             topbarMode,
             showTopbar: topbarMode !== 'hidden',
             topbarItemsConfig,
@@ -59668,6 +60551,13 @@ function createHostSettingsController(deps = {}) {
             try { if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', value); } catch { }
             if (typeof applyTheme === 'function') applyTheme();
             void saveSettingsPayloadBridge?.({ themeMode: value });
+            syncHostSettingsUi();
+          }
+          return;
+        }
+        if (key === 'uiPalette') {
+          if (['native', 'cobalt'].includes(value) && typeof setUiPalette === 'function') {
+            setUiPalette(value, { persist: true });
             syncHostSettingsUi();
           }
           return;
@@ -72870,7 +73760,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'af3e070f3281d23a',
+    buildId: '4cef40be1a4a65ad',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -72881,6 +73771,10 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     },
     theme: () => resolveTheme(),
     getThemeMode: () => currentThemeMode,
+    getUiPalette: () => currentUiPalette,
+    setUiPalette: (palette, opts = {}) => setUiPalette(palette, opts),
+    showV1Tab: (tab, opts = {}) => showV1Tab(tab, opts),
+    getV1State: () => ({ tab: v1ActiveTab, ctxSubTab: v1CtxSubTab, bentoEdit: v1BentoEditMode }),
     syncHostTheme: () => { if (currentThemeMode === 'auto') applyTheme(); },
     setTheme: (mode, opts = {}) => {
       if (!['auto', 'light', 'dark'].includes(mode)) return;
@@ -73774,7 +74668,9 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
           : ((el('panel-tokens') && !el('panel-tokens').hidden) ? 'tokens' : 'none')),
       activeContextTab,
       activeTokenView,
-      panelLanguage: currentPanelLanguage
+      panelLanguage: currentPanelLanguage,
+      uiPalette: currentUiPalette,
+      v1Tab: v1ActiveTab
     }),
     setAuxViewTabForTest: (tab, opts = {}) => setAuxViewTab(tab, opts),
     setAuxCollapsedForTest: (col, opts = {}) => setAuxCollapsed(col, opts),
@@ -73944,6 +74840,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   if (typeof initAgentCollabHubControls === 'function') initAgentCollabHubControls();
   if (typeof initAuditWidgetsControls === 'function') initAuditWidgetsControls();
   if (typeof initCrossSessionInsightsControls === 'function') initCrossSessionInsightsControls();
+  bindV1ShellEvents();
   hostSettingsCtrl?.start?.();
   if (inheritedHotReloadState) {
     applyInheritedHotReloadState(inheritedHotReloadState);

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-palette="native">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity Context Viewer v1.0 Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="proto-root" id="proto-root" data-dock="aux">
+    <!-- Top Prototype Control Strip (non-intrusive review controls) -->
+    <header class="proto-bar" aria-label="Prototype controls">
+      <div class="proto-bar-left">
+        <span class="proto-wordmark">Context Viewer v1.0</span>
+        <div class="seg-control" id="ctrl-scenario" role="group" aria-label="Runtime scenario">
+          <button type="button" class="seg-btn is-active" data-scenario="idle" data-i18n="sc.idle">正常对话</button>
+          <button type="button" class="seg-btn" data-scenario="streaming" data-i18n="sc.streaming">流式生成</button>
+          <button type="button" class="seg-btn" data-scenario="high_ctx" data-i18n="sc.highCtx">上下文预警</button>
+          <button type="button" class="seg-btn" data-scenario="low_quota" data-i18n="sc.lowQuota">额度偏快</button>
+        </div>
+      </div>
+      <div class="proto-bar-right">
+        <div class="seg-control" id="ctrl-dock" role="group" aria-label="Workbench mode">
+          <button type="button" class="seg-btn is-active" data-dock-mode="aux" data-i18n="dock.aux">右侧辅助栏</button>
+          <button type="button" class="seg-btn" data-dock-mode="popover" data-i18n="dock.popover">顶栏浮层</button>
+          <button type="button" class="seg-btn" data-dock-mode="full" data-i18n="dock.full">全宽视图</button>
+        </div>
+        <div class="seg-control" id="ctrl-palette" role="group" aria-label="Color palette">
+          <button type="button" class="seg-btn is-active" data-palette-val="native" data-i18n="pal.native">原生</button>
+          <button type="button" class="seg-btn" data-palette-val="cobalt" data-i18n="pal.cobalt">钴蓝</button>
+        </div>
+        <div class="seg-control" id="ctrl-theme" role="group" aria-label="Host theme">
+          <button type="button" class="seg-btn is-active" data-theme-val="dark" data-i18n="theme.dark">深色</button>
+          <button type="button" class="seg-btn" data-theme-val="light" data-i18n="theme.light">浅色</button>
+        </div>
+        <div class="seg-control" id="ctrl-lang" role="group" aria-label="Language">
+          <button type="button" class="seg-btn is-active" data-lang-val="zh">中文</button>
+          <button type="button" class="seg-btn" data-lang-val="en">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Mobile View Switcher (visible only on <= 820px narrow viewports) -->
+    <div class="mobile-stage-switch" id="mobile-stage-switch" role="tablist" aria-label="Stage view">
+      <button type="button" class="mobile-stage-btn is-active" data-mobile-stage="workbench" role="tab" aria-selected="true" data-i18n="mob.workbench">插件工作台</button>
+      <button type="button" class="mobile-stage-btn" data-mobile-stage="host" role="tab" aria-selected="false" data-i18n="mob.host">宿主对话与常驻条</button>
+    </div>
+
+    <!-- Simulated Antigravity Desktop Window -->
+    <div class="ide-window" id="ide-window" data-mobile-stage="workbench">
+      <!-- Antigravity Native Titlebar + Tier 1 Topbar Micro-Units -->
+      <div class="ide-titlebar">
+        <div class="ide-titlebar-left">
+          <span class="traffic-lights" aria-hidden="true">
+            <i class="tl-dot"></i><i class="tl-dot"></i><i class="tl-dot"></i>
+          </span>
+          <span class="ide-workspace-name">antigravity-plugins</span>
+          <span class="ide-title-sep" aria-hidden="true">/</span>
+          <span class="ide-active-conv" id="ide-titlebar-conv">重构 Context 插件交互架构</span>
+        </div>
+
+        <!-- Tier 1A: Topbar Micro-Units -->
+        <div class="ide-titlebar-right">
+          <div class="ag-topbar-strip" id="ag-topbar-strip" role="toolbar" aria-label="Context telemetry bar">
+            <!-- Rendered dynamically from topbarItemsConfig -->
+          </div>
+          <button type="button" class="ide-native-icon-btn" id="btn-toggle-aux-host" aria-label="Toggle Aux Pane" title="切换右侧辅助栏">
+            <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.25" y="3" width="13.5" height="12" rx="2"/>
+              <line x1="11.25" y1="3" x2="11.25" y2="15"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- IDE Main Workspace Split -->
+      <div class="ide-body" id="ide-body">
+        <!-- Simulated Chat Surface -->
+        <main class="ide-chat-pane" id="ide-chat-pane" aria-label="Host conversation workspace">
+          <div class="chat-scroll" id="chat-scroll">
+            <article class="chat-turn chat-turn-user">
+              <div class="chat-turn-role" data-i18n="chat.user">你</div>
+              <div class="chat-turn-text" id="chat-user-prompt">使用 /gemini-frontend-design 重新完整设计下整个 context 插件交互逻辑，合并三套独立弹窗并消除 Aux 侧边栏的双层头栏。</div>
+            </article>
+
+            <article class="chat-turn chat-turn-assistant">
+              <div class="chat-turn-role">
+                <span>Antigravity</span>
+                <span class="chat-turn-model" id="chat-model-1">Claude Sonnet 4.5</span>
+              </div>
+              <div class="chat-turn-text" id="chat-assistant-body-1">
+                已完成 <code class="inline-code">src/renderer/</code> 与 <code class="inline-code">sidecars/live-loader/</code> 的全链路审计。新架构将顶栏微单元、输入栏状态条、统一速览浮卡与单壳 5 视图工作台收束为三层递进交互，所有设置统一收口至「设置与诊断」。
+              </div>
+              <div class="chat-tool-trace">
+                <span class="tool-trace-item">read_file · sidecars/live-loader/app.js</span>
+                <span class="tool-trace-item">read_file · src/renderer/template.html</span>
+                <span class="tool-trace-item">write_file · docs/v1.0-interaction-redesign.md</span>
+              </div>
+              <!-- Tier 1C: Turn Footer Micro-Stats -->
+              <div class="turn-footer-bar" data-turn-index="1">
+                <div class="turn-footer-actions" aria-hidden="true">
+                  <span class="tf-ghost-icon">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                  </span>
+                  <span class="tf-ghost-icon">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.5"/><path d="M13 2.5v3h-3"/></svg>
+                  </span>
+                </div>
+                <button type="button" class="ag-turn-footer" data-turn-step="74" id="turn-footer-1">
+                  <!-- Populated dynamically -->
+                </button>
+              </div>
+            </article>
+
+            <article class="chat-turn chat-turn-assistant" id="chat-turn-latest">
+              <div class="chat-turn-role">
+                <span>Antigravity</span>
+                <span class="chat-turn-model" id="chat-model-2">Claude Sonnet 4.5</span>
+                <span class="chat-stream-indicator" id="chat-stream-indicator" hidden>
+                  <i class="stream-dot"></i>
+                  <span data-i18n="chat.streaming">正在生成响应</span>
+                </span>
+              </div>
+              <div class="chat-turn-text" id="chat-assistant-body-2">
+                现在可以直接悬停顶栏或输入框状态条体验统一速览浮卡，点击任意指标将无缝路由至工作台对应视图。进入「设置与诊断」调整顶栏/输入栏区块顺序、精简模式或 0.5px 字号，此处常驻条会即时联动生效。
+              </div>
+              <!-- Tier 1C: Turn Footer Micro-Stats -->
+              <div class="turn-footer-bar" data-turn-index="2">
+                <div class="turn-footer-actions" aria-hidden="true">
+                  <span class="tf-ghost-icon">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+                  </span>
+                </div>
+                <button type="button" class="ag-turn-footer" data-turn-step="77" id="turn-footer-2">
+                  <!-- Populated dynamically -->
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <!-- Composer Container with Tier 1B Composer Status Bar (Inline or Below) -->
+          <div class="composer-region">
+            <div class="composer-box">
+              <div class="composer-input-mock" data-i18n="chat.placeholder">输入指令、粘贴路径，或点击下方状态条直接检视上下文与配额</div>
+              <div class="composer-toolbar">
+                <div class="composer-toolbar-left">
+                  <span class="composer-model-btn" id="composer-model-label">Claude Sonnet 4.5</span>
+                  <!-- Inline slot for Composer Status Bar -->
+                  <div class="ag-composer-bar-slot" id="composer-bar-slot-inline"></div>
+                </div>
+                <div class="composer-toolbar-right">
+                  <button type="button" class="composer-send-btn" id="btn-sim-send" aria-label="Simulate reply" title="模拟触发一次流式生成">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M8 13V3"/>
+                      <path d="M3.5 7.5 8 3l4.5 4.5"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <!-- Below slot for Composer Status Bar -->
+            <div class="ag-composer-bar-below-slot" id="composer-bar-slot-below" hidden></div>
+          </div>
+        </main>
+
+        <!-- Tier 3: Unified Single-Shell Workbench (Same shell for Aux, Popover, and Full) -->
+        <aside class="workbench-shell" id="workbench-shell" aria-label="Context Viewer Workbench">
+          <!-- Single 42px Unified Header (ZERO double chrome) -->
+          <header class="wb-header">
+            <div class="wb-header-left">
+              <span class="wb-mark" aria-hidden="true">
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 11.5l3.2-3.2"/>
+                  <path d="M3.4 15.8a8 8 0 1 1 13.2 0"/>
+                </svg>
+              </span>
+              <div class="wb-session-wrap">
+                <select id="wb-session-select" class="wb-session-select" aria-label="Select conversation"></select>
+              </div>
+            </div>
+            <div class="wb-header-actions">
+              <button type="button" class="wb-icon-btn" id="wb-btn-dock-toggle" aria-label="Toggle Popover or Aux Pane" title="切换浮层 / 右侧辅助栏">
+                <svg viewBox="0 0 18 18" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2.25" y="3" width="13.5" height="12" rx="2"/>
+                  <line x1="11.25" y1="3" x2="11.25" y2="15"/>
+                </svg>
+              </button>
+              <button type="button" class="wb-icon-btn" id="wb-btn-refresh" aria-label="Refresh telemetry" title="强制刷新数据">
+                <svg class="icon-refresh-svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/>
+                  <path d="M13.5 2.5v3.3h-3.3"/>
+                </svg>
+              </button>
+              <button type="button" class="wb-icon-btn wb-close-btn" id="wb-btn-close" aria-label="Close popover" title="关闭浮层">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8"/>
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          <!-- Out-of-Focus Session Notice (visible only when viewing non-active session) -->
+          <div class="wb-scope-notice" id="wb-scope-notice" hidden>
+            <span class="wb-scope-notice-text" id="wb-scope-notice-text">正在查看历史会话，已严格隔离当前焦点数据</span>
+            <button type="button" class="wb-link-btn" id="wb-btn-follow-focus" data-i18n="wb.followFocus">返回跟随焦点</button>
+          </div>
+
+          <!-- Single 38px Primary Tab Rail (5 Unified Views) -->
+          <nav class="wb-tabs" id="wb-tabs" role="tablist" aria-label="Workbench views">
+            <button type="button" class="wb-tab is-active" role="tab" aria-selected="true" data-wb-tab="overview">
+              <span data-i18n="tab.overview">总览</span>
+              <span class="wb-tab-metric" id="tab-metric-overview">52%</span>
+            </button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-wb-tab="context">
+              <span data-i18n="tab.context">上下文</span>
+            </button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-wb-tab="quota">
+              <span data-i18n="tab.quota">额度</span>
+              <span class="wb-tab-metric" id="tab-metric-quota">84%</span>
+            </button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-wb-tab="usage">
+              <span data-i18n="tab.usage">用量</span>
+            </button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-wb-tab="settings">
+              <span data-i18n="tab.settings">设置</span>
+            </button>
+          </nav>
+
+          <!-- Scrollable Single-Shell Content Area -->
+          <div class="wb-body" id="wb-body">
+            <!-- VIEW 1: OVERVIEW -->
+            <section class="wb-view is-active" id="view-overview" role="tabpanel"></section>
+
+            <!-- VIEW 2: CONTEXT (Anatomy / Audit / Budget) -->
+            <section class="wb-view" id="view-context" role="tabpanel" hidden></section>
+
+            <!-- VIEW 3: QUOTA & ACCOUNTS -->
+            <section class="wb-view" id="view-quota" role="tabpanel" hidden></section>
+
+            <!-- VIEW 4: USAGE & COST (Heatmap / Speed PK / Requests / Cost) -->
+            <section class="wb-view" id="view-usage" role="tabpanel" hidden></section>
+
+            <!-- VIEW 5: SETTINGS & DIAGNOSTICS -->
+            <section class="wb-view" id="view-settings" role="tabpanel" hidden></section>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Tier 2: Single Shared Quick Peek Popover (slides cleanly across Topbar & Composer units) -->
+    <div class="peek-card" id="shared-peek-card" role="tooltip" aria-hidden="true" data-visible="false"></div>
+
+    <!-- Overflow Menu for narrow Topbar / Quick Actions -->
+    <div class="overflow-popover" id="topbar-overflow-popover" role="menu" hidden></div>
+
+    <!-- Subtle Live Toast -->
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

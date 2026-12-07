@@ -1796,3 +1796,101 @@ test('跨会话数据隔离与默认当前会话视图：WS 无 ID 拦截、底�
     h.sandbox.__AGContextMeter.dispose();
   }
 });
+
+test('v1.0 统一单壳 5 视图导航、原生中性/钴蓝配色持久化与 Sidecar 零双层头栏回归', async () => {
+  const { createUiHandlers } = require('./sidecars/live-loader/ui-server');
+  const tmpAg = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v10-palette-'));
+  fs.mkdirSync(path.join(tmpAg, 'conversations'), { recursive: true });
+  try {
+    // 1. meter-collector 默认 uiPalette 为 native，支持 cobalt 持久化与非法值清洗
+    const defSettings = collector.getPluginSettings({ agDir: tmpAg });
+    assert.equal(defSettings.uiPalette, 'native', '默认配色必须为 Antigravity 原生中性 native');
+
+    const saveCobalt = collector.savePluginSettings({ uiPalette: 'cobalt' }, { agDir: tmpAg });
+    assert.equal(saveCobalt.ok, true);
+    assert.equal(collector.getPluginSettings({ agDir: tmpAg }).uiPalette, 'cobalt');
+
+    const saveInvalid = collector.savePluginSettings({ uiPalette: 'neon-pink' }, { agDir: tmpAg });
+    assert.equal(saveInvalid.ok, true);
+    assert.equal(collector.getPluginSettings({ agDir: tmpAg }).uiPalette, 'cobalt', '非法配色不得覆盖既有合法值');
+
+    // 2. Sidecar ui-server 透传并持久化 uiPalette
+    const handlers = createUiHandlers({
+      agDir: tmpAg,
+      deps: {
+        localApi: { normalizeLoopbackOrigin: v => v, connect: async () => null },
+        collector: {
+          collect: async () => null,
+          fetchQuotaSnapshotFromHost: async () => ({ ok: true, snapshot: { pools: [] } }),
+          collectTokenHistoryAsync: async () => ({ summary: {} }),
+          getContextUnlockStatus: async () => ({ status: 'unpatched' }),
+          getPluginSettings: (opts) => collector.getPluginSettings(opts),
+          savePluginSettings: (patch, opts) => collector.savePluginSettings(patch, opts)
+        },
+        cli: { queryLiveWindow: async () => ({ running: true, cdpEnabled: false }) },
+        sidecarLive: { getSidecarPluginStatus: () => ({ installed: true, scriptExists: true, runtimeLog: { tail: [] } }) },
+        asarEngine: { getStateDir: () => tmpAg },
+        liveHost: { LIVE_CAPABILITIES: {}, createLiveRequestHandler: () => () => {} }
+      }
+    });
+    const savedNative = handlers.handleSaveSettings({ uiPalette: 'native' });
+    assert.equal(savedNative.ok, true);
+    assert.equal(savedNative.settings.uiPalette, 'native');
+
+    // 3. Renderer v1.0 单壳 5 视图切换、上下文 3 段子视图与 uiPalette 同步
+    const h = createRendererHarness({
+      settingsSnapshot: { ok: true, uiPalette: 'native', themeMode: 'dark' }
+    });
+    try {
+      const api = h.sandbox.__AGContextMeter;
+      assert.equal(api.getUiPalette(), 'native');
+      assert.equal(h.host.getAttribute('data-v1-shell'), 'true');
+      assert.equal(h.host.getAttribute('data-ui-palette'), 'native');
+
+      api.setUiPalette('cobalt', { persist: true });
+      assert.equal(api.getUiPalette(), 'cobalt');
+      assert.equal(h.host.getAttribute('data-ui-palette'), 'cobalt');
+      assert.ok(h.savedPayloads.some(p => p.uiPalette === 'cobalt'), 'setUiPalette(persist:true) 必须持久化至宿主');
+
+      api.showV1Tab('overview');
+      assert.equal(api.getV1State().tab, 'overview');
+      assert.equal(h.elements.get('panel').hidden, false);
+      assert.equal(h.elements.get('v1-ctx-subbar').hidden, true);
+
+      api.showV1Tab('context', { subTab: 'anatomy' });
+      assert.equal(api.getV1State().tab, 'context');
+      assert.equal(api.getV1State().ctxSubTab, 'anatomy');
+      assert.equal(h.elements.get('v1-ctx-subbar').hidden, false);
+
+      api.showV1Tab('context', { subTab: 'budget' });
+      assert.equal(api.getV1State().ctxSubTab, 'budget');
+      assert.equal(api.getContextPreferencesState().activeContextTab, 'models');
+
+      api.showV1Tab('quota');
+      assert.equal(api.getV1State().tab, 'quota');
+      assert.equal(h.elements.get('panel-quota').hidden, false);
+
+      api.showV1Tab('usage');
+      assert.equal(api.getV1State().tab, 'usage');
+      assert.equal(h.elements.get('panel-tokens').hidden, false);
+
+      api.showV1Tab('usage', { subTab: 'speed' });
+      assert.equal(api.getV1State().tab, 'usage-speed');
+      assert.equal(api.getContextPreferencesState().activeContextTab, 'speed');
+    } finally {
+      h.sandbox.__AGContextMeter.dispose();
+    }
+
+    // 4. Sidecar 单壳结构与零双层头栏 CSS 契约校验
+    const scHtml = fs.readFileSync(path.join(__dirname, 'sidecars', 'live-loader', 'index.html'), 'utf8');
+    const scCss = fs.readFileSync(path.join(__dirname, 'sidecars', 'live-loader', 'styles.css'), 'utf8');
+    const rCss = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'styles.css'), 'utf8');
+    for (const tab of ['overview', 'context', 'quota', 'usage', 'settings']) {
+      assert.ok(scHtml.includes(`data-tab="${tab}"`), `Sidecar index.html 必须包含单壳标签 data-tab="${tab}"`);
+    }
+    assert.ok(scCss.includes(':root[data-palette="cobalt"]'), 'Sidecar CSS 必须提供可选钴蓝主题');
+    assert.ok(rCss.includes(':host([data-dock="sidecar"]) .ag-panel[data-panel-docked="true"] .panel-header-bar'), 'Sidecar 嵌入态必须隐藏内层重复标题栏');
+  } finally {
+    fs.rmSync(tmpAg, { recursive: true, force: true });
+  }
+});

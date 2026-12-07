@@ -5778,7 +5778,7 @@ test('当前权威版本展示与预发布更新比较隔离', async () => {
   const curDisplayVer = pkg.displayVersion || `v${curVer}`;
   const escapedVer = curVer.replace(/\./g, '\\.');
   const escapedDisplayVer = curDisplayVer.replace(/\./g, '\\.');
-  assert.equal(curVer, '0.9.11');
+  assert.equal(curVer, '0.9.12');
   assert.equal(curDisplayVer, `v${curVer}`);
 
   // 1. 默认构建模板中 #v 与 #up-pop-ver 均为权威展示版本，beta 通道开关默认未勾选
@@ -11279,6 +11279,245 @@ test('01 批回归：对调标签顺序、唯一 speed-line-empty ID 与真实�
     assert.equal(hCold.el('speed-range-7d').classList.contains('active'), false);
   } finally {
     hCold.api.dispose();
+  }
+});
+
+test('隐藏顶栏模式唤醒图标 (#badge-dock-wake)：原生等尺寸圆角 SVG 样式、相邻原生按钮间距采样及按停靠设置点击打开闭环', async () => {
+  const templateHtml = fs.readFileSync(path.resolve(__dirname, 'src/renderer/template.html'), 'utf8');
+  const stylesCss = fs.readFileSync(path.resolve(__dirname, 'src/renderer/styles.css'), 'utf8');
+
+  // 1. 静态模板：移除旧 Unicode ◔，改用光学缩放至原生视觉尺寸的 18x18 Lucide Gauge SVG 图标并声明 aria-expanded
+  const wakeBtnMatch = templateHtml.match(/<button id="badge-dock-wake"[\s\S]*?<\/button>/);
+  assert.ok(wakeBtnMatch, 'template.html 必须包含 #badge-dock-wake 按钮');
+  assert.doesNotMatch(wakeBtnMatch[0], /◔/, '#badge-dock-wake 不得再使用模糊的 Unicode ◔ 字符');
+  assert.match(wakeBtnMatch[0], /<svg[^>]*class="dock-wake-icon"[^>]*viewBox="0 0 24 24"[^>]*width="18"[^>]*height="18"/, '#badge-dock-wake 必须内嵌 18x18 矢量 SVG 图标以匹配原生 13px 视觉墨迹框');
+  assert.match(wakeBtnMatch[0], /aria-expanded="false"/, '#badge-dock-wake 必须声明初始 aria-expanded="false"');
+
+  // 2. 样式门禁：方形原生图标按钮 + inset: 0 底块 + 非活动窗口不额外变暗
+  assert.doesNotMatch(stylesCss, /#badge-dock-wake::before\s*\{[^}]*border-radius:\s*999px/, '#badge-dock-wake::before 不得写死 999px 胶囊/圆形');
+  assert.match(stylesCss, /#badge-dock-wake\s*\{[\s\S]*width:\s*var\(--ag-wake-btn-w,\s*28px\);[\s\S]*height:\s*var\(--ag-wake-btn-h,\s*28px\);[\s\S]*padding:\s*0;/);
+  assert.match(stylesCss, /#badge-dock-wake::before\s*\{[\s\S]*inset:\s*0;[\s\S]*border-radius:\s*var\(--ag-wake-btn-radius,\s*6px\);/);
+  assert.match(stylesCss, /#badge-dock-wake\s+\.dock-wake-icon\s*\{[\s\S]*width:\s*var\(--ag-wake-icon-size,\s*18px\);[\s\S]*height:\s*var\(--ag-wake-icon-size,\s*18px\);/);
+  assert.match(stylesCss, /margin-right:\s*var\(--ag-wake-host-margin-right,\s*4px\)\s*!important;/, '隐藏顶栏态 :host margin-right 必须带 !important，防止被宿主外层 Tailwind * { margin: 0 } 归零导致与原生图标贴死');
+  assert.match(stylesCss, /:host\(\[data-window-active="false"\]\)\s+\.ag-unit:not\(#badge-dock-wake\)/, '非活动窗口不得额外拉暗 #badge-dock-wake 静息亮度');
+
+  // 3. 运行时采样紧邻宿主原生纯图标按钮（跳过文字按钮 Open IDE），并基于同行原生按钮真实坐标自收敛对齐间距
+  let nativeBtnHovered = false;
+  let hostRightPos = 460;
+  let hostCurMarginRight = '0px';
+  const nativeSvg = {
+    tagName: 'SVG',
+    getAttribute(attr) {
+      if (attr === 'fill') return 'none';
+      if (attr === 'stroke-width') return '1.75';
+      return null;
+    },
+    getBoundingClientRect: () => ({ left: 465, top: 11, width: 18, height: 18, right: 483, bottom: 29 })
+  };
+  const nativeMoreBtn = {
+    tagName: 'BUTTON',
+    textContent: '',
+    getAttribute: () => null,
+    matches: sel => (sel === ':hover' ? nativeBtnHovered : false),
+    querySelector: sel => (sel === 'svg' ? nativeSvg : null),
+    getBoundingClientRect: () => ({ left: 460, top: 6, width: 28, height: 28, right: 488, bottom: 34 })
+  };
+  const nativeDocSvg = {
+    tagName: 'SVG',
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ left: 497, top: 11, width: 18, height: 18, right: 515, bottom: 29 })
+  };
+  const nativeDocBtn = {
+    tagName: 'BUTTON',
+    textContent: '',
+    getAttribute: () => null,
+    matches: () => false,
+    querySelector: sel => (sel === 'svg' ? nativeDocSvg : null),
+    getBoundingClientRect: () => ({ left: 492, top: 6, width: 28, height: 28, right: 520, bottom: 34 })
+  };
+  const openIdeBtn = {
+    tagName: 'BUTTON',
+    textContent: 'Open IDE',
+    getAttribute: () => null,
+    matches: () => false,
+    querySelector: () => ({ tagName: 'SVG', getBoundingClientRect: () => ({ width: 14, height: 14 }) }),
+    getBoundingClientRect: () => ({ left: 524, top: 6, width: 88, height: 28, right: 612, bottom: 34 })
+  };
+  openIdeBtn.previousElementSibling = nativeMoreBtn;
+
+  const rightGroup = {
+    className: 'flex items-center shrink-0',
+    children: [nativeMoreBtn, nativeDocBtn, openIdeBtn],
+    get firstElementChild() { return this.children[0] || null; },
+    get firstChild() { return this.children[0] || null; },
+    querySelectorAll: () => [nativeMoreBtn, nativeDocBtn, openIdeBtn],
+    insertBefore(node, ref) {
+      const idx = this.children.indexOf(node);
+      if (idx >= 0) this.children.splice(idx, 1);
+      const refIdx = ref ? this.children.indexOf(ref) : -1;
+      if (refIdx >= 0) this.children.splice(refIdx, 0, node);
+      else this.children.push(node);
+      node.parentElement = this;
+      node.parentNode = this;
+      node.nextElementSibling = ref || null;
+      node.nextSibling = ref || null;
+    },
+    appendChild(node) {
+      const idx = this.children.indexOf(node);
+      if (idx >= 0) this.children.splice(idx, 1);
+      this.children.push(node);
+      node.parentElement = this;
+      node.parentNode = this;
+      node.nextElementSibling = null;
+      node.nextSibling = null;
+    },
+    getBoundingClientRect: () => ({ left: 420, top: 0, width: 200, height: 40, right: 620, bottom: 40 })
+  };
+  nativeMoreBtn.parentElement = rightGroup;
+  nativeDocBtn.parentElement = rightGroup;
+  openIdeBtn.parentElement = rightGroup;
+
+  let auxToggleClicks = 0;
+  const auxToggleBtn = {
+    tagName: 'BUTTON',
+    getAttribute: attr => (attr === 'data-testid' ? 'toggle-aux-sidebar' : null),
+    click() { auxToggleClicks += 1; }
+  };
+
+  const titleEl = { tagName: 'DIV', textContent: 'Session Title' };
+  const titlebar = {
+    className: 'flex items-center justify-between @container/titlebar',
+    firstElementChild: titleEl,
+    lastElementChild: rightGroup,
+    children: [titleEl, rightGroup],
+    querySelector: sel => (sel === ':scope > div.shrink-0' ? rightGroup : null),
+    querySelectorAll: () => [nativeMoreBtn, nativeDocBtn, openIdeBtn],
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 620, height: 40, right: 620, bottom: 40 })
+  };
+
+  const h = harness(session());
+  h.host.getBoundingClientRect = () => ({ left: hostRightPos - 28, top: 6, width: 28, height: 28, right: hostRightPos, bottom: 34 });
+  h.sandbox.document.querySelector = sel => {
+    if (!sel) return null;
+    if (sel.includes('@container/titlebar')) return titlebar;
+    if (sel.includes('toggle-aux-sidebar')) return auxToggleBtn;
+    return null;
+  };
+  h.sandbox.document.querySelectorAll = sel => (sel && sel.includes('@container/titlebar') ? [titlebar] : []);
+  h.sandbox.window.getComputedStyle = node => {
+    if (node === h.host) {
+      return { marginRight: hostCurMarginRight };
+    }
+    if (node === nativeMoreBtn) {
+      return {
+        width: '28px',
+        height: '28px',
+        borderRadius: '9999px',
+        color: nativeBtnHovered ? 'rgb(204, 204, 204)' : 'rgb(157, 157, 157)',
+        opacity: '1'
+      };
+    }
+    if (node === nativeSvg) {
+      return {
+        width: '18px',
+        height: '18px',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: '1.75px',
+        color: nativeBtnHovered ? 'rgb(204, 204, 204)' : 'rgb(157, 157, 157)',
+        opacity: '1'
+      };
+    }
+    if (node === rightGroup) {
+      return { display: 'flex', columnGap: '4px', gap: '4px', paddingRight: '8px' };
+    }
+    return { getPropertyValue: () => '', backgroundColor: 'rgb(10, 10, 10)', color: 'rgb(236, 236, 239)' };
+  };
+
+  try {
+    const api = h.sandbox.__AGContextMeter;
+    // 场景 A：原生按钮间为 4px (492 - 488)，但 host 与 ⋮ 实际边缘紧贴 0px (460 - 460) -> 自动补偿 margin-right: 4px
+    api.setTopbarMode('hidden', { persist: false });
+
+    assert.equal(h.host.getAttribute('data-topbar-hidden'), 'true');
+    assert.equal(h.elements.get('badge-dock-wake').hidden, false);
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-btn-w'), '28px');
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-btn-h'), '28px');
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-btn-radius'), '9999px');
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-icon-size'), '18px');
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-icon-stroke'), '1.75');
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-btn-color'), 'rgb(157, 157, 157)');
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-host-margin-right'), '4px');
+
+    // 场景 B：若父 flex 容器本身已提供 4px 内建 gap（hostRight=452, curMarginRight=4 -> actualGap=8, intrinsicGap=4）-> 收敛为 0px
+    hostRightPos = 452;
+    hostCurMarginRight = '4px';
+    api.setTopbarMode('hidden', { persist: false });
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-host-margin-right'), '0px');
+
+    // 原生按钮处于 hover 态时，重采样不得用 hover 高亮色覆盖静息态配色
+    nativeBtnHovered = true;
+    api.setTopbarMode('hidden', { persist: false });
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-btn-color'), 'rgb(157, 157, 157)');
+
+    // 手动切换浅色主题时清除自动采样配色，切回 auto 后重新对齐原生按钮
+    nativeBtnHovered = false;
+    h.elements.get('theme-toggle').click();
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-btn-color'), '');
+    h.elements.get('theme-toggle').click(); // dark
+    h.elements.get('theme-toggle').click(); // auto
+    assert.equal(h.host.style.getPropertyValue('--ag-wake-btn-color'), 'rgb(157, 157, 157)');
+
+    // 4. 交互闭环：悬停展开快捷菜单，点击根据面板停靠位置设置打开对应形态
+    const wakeBtn = h.elements.get('badge-dock-wake');
+    const om = h.elements.get('overflow-menu');
+    const pCtx = h.elements.get('panel');
+    const pQuota = h.elements.get('panel-quota');
+
+    // 4a. 默认 popover（顶栏浮层）：悬停展开菜单 -> 点击关闭菜单并直接打开主浮层面板 -> 再次点击关闭面板
+    api.setPanelDockMode('popover', { persist: false });
+    wakeBtn.trigger('mouseenter');
+    assert.equal(om.hidden, false);
+    assert.equal(om.getAttribute('data-anchor'), 'badge-dock-wake');
+    assert.equal(wakeBtn.getAttribute('aria-expanded'), 'true');
+    assert.equal(wakeBtn.getAttribute('data-picker-open'), 'true');
+
+    wakeBtn.click();
+    assert.equal(om.hidden, true, '点击唤醒图标后应收起悬停快捷菜单');
+    assert.equal(pCtx.hidden, false, '顶栏浮层模式下点击唤醒图标必须打开主看板浮层');
+    assert.equal(wakeBtn.getAttribute('aria-expanded'), 'true');
+
+    wakeBtn.click();
+    assert.equal(pCtx.hidden, true, '浮层已打开时再次点击唤醒图标应关闭浮层');
+    assert.equal(wakeBtn.getAttribute('aria-expanded'), 'false');
+
+    // 4b. 从悬停菜单点选「模型额度」后保持 aria-expanded=true，再次点击唤醒图标可收起
+    wakeBtn.trigger('mouseenter');
+    h.elements.get('overflow-quota-btn').click();
+    assert.equal(pQuota.hidden, false);
+    assert.equal(om.hidden, true);
+    assert.equal(wakeBtn.getAttribute('aria-expanded'), 'true');
+    wakeBtn.click();
+    assert.equal(pQuota.hidden, true);
+    assert.equal(wakeBtn.getAttribute('aria-expanded'), 'false');
+
+    // 4c. 右侧辅助栏模式 (aux)：点击唤醒图标改为触发打开原生右侧辅助栏标签而非弹出浮层
+    api.setPanelDockMode('aux', { persist: false });
+    auxToggleClicks = 0;
+    wakeBtn.click();
+    assert.equal(pCtx.hidden, true, '右侧辅助栏模式下点击唤醒图标不得弹出浮层');
+    assert.equal(auxToggleClicks, 1, '右侧辅助栏模式下点击唤醒图标必须尝试唤起原生右侧辅助栏');
+
+    // 4d. 独立页面模式 (page)：点击唤醒图标以独立页面停靠形态打开主面板
+    const pageBox = { children: [], appendChild(n) { n.parentElement = this; this.children.push(n); } };
+    const prevQs = h.sandbox.document.querySelector;
+    h.sandbox.document.querySelector = sel => (sel && sel.includes('workbench.parts.editor') ? pageBox : prevQs(sel));
+    api.setPanelDockMode('page', { persist: false });
+    wakeBtn.click();
+    assert.equal(pCtx.hidden, false, '独立页面模式下点击唤醒图标必须打开面板');
+    assert.equal(pCtx.getAttribute('data-panel-docked'), 'true');
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
   }
 });
 

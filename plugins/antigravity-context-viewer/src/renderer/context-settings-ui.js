@@ -1373,6 +1373,16 @@ const {
   border-color: transparent;
 }
 
+:host([data-ui-palette="cobalt"]) .ag-ns-switch.is-on,
+:host([data-ui-palette="cobalt"]) .ag-ns-switch[aria-checked="true"] {
+  background: #4c8bf5;
+}
+
+:host([data-theme="light"][data-ui-palette="cobalt"]) .ag-ns-switch.is-on,
+:host([data-theme="light"][data-ui-palette="cobalt"]) .ag-ns-switch[aria-checked="true"] {
+  background: #2563eb;
+}
+
 .ag-ns-switch.is-on::after,
 .ag-ns-switch[aria-checked="true"]::after {
   transform: translateX(16px);
@@ -2141,6 +2151,19 @@ const {
             <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="auto" data-i18n="ns.themeMode.auto">跟随宿主</button>
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="light" data-i18n="ns.themeMode.light">浅色</button>
             <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="dark" data-i18n="ns.themeMode.dark">深色</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.uiPalette.title">界面配色风格</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.uiPalette.desc">默认采用贴合宿主的原生中性背景配高区分度图表色，可选钴蓝主题</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="uiPalette">
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="native" data-i18n="ns.uiPalette.native">原生中性</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="cobalt" data-i18n="ns.uiPalette.cobalt">钴蓝仪盘</button>
           </div>
         </div>
       </div>

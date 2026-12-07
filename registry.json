@@ -8,8 +8,8 @@
       "dirName": "antigravity-context-viewer",
       "path": "plugins/antigravity-context-viewer",
       "displayName": "Context Viewer",
-      "version": "0.9.11",
-      "description": "Modified edition of antigravity-context-viewer (v0.9.11, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): Antigravity 2.36+–2.38+ compatibility, strict cross-session data isolation with default current-session views (manual global switch), anti-risk-control quota defaults (direct Google API OFF & 15/30/60m timer opt-in), dynamic client version UA, short-burst tok/s spike guard, default-on inline/below switchable composer status bar with 0.5px font-size control (12px native default), compact/full modes & auto-fit hover cards, uniform topbar/composer spacing, fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full cross-restart settings persistence & write locking, Aux Pane Sidecar UI, and cost analytics.",
+      "version": "0.9.12",
+      "description": "Modified edition of antigravity-context-viewer (v0.9.12, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): redesigned unified single-shell 5-tab workbench (zero double-header Aux Sidecar + Popover parity, progressive hairline layout & unified quick-peek cards), native neutral default palette with chromatic charts & optional Cobalt theme (uiPalette persistence), native-matched hidden-mode wake icon, strict cross-session data isolation with default current-session views, anti-risk-control quota defaults, dynamic client UA, short-burst tok/s spike guard, default-on inline/below composer status bar with 0.5px font-size control, fast non-blocking CDP hot-injection & write-locked settings persistence.",
       "logo": "assets/logo.svg",
       "components": {
         "skills": 1,
