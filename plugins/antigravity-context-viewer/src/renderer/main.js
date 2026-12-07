@@ -1186,12 +1186,12 @@
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.12';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.13';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.12';
+      : 'v0.9.13';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -4441,7 +4441,7 @@
           : null;
         const isCompact = panelEl.classList?.contains?.('cost-compact-view') || panelEl.getAttribute?.('class')?.includes?.('cost-compact-view');
         const isWideRequests = panelEl.classList?.contains?.('requests-wide-view') || panelEl.getAttribute?.('class')?.includes?.('requests-wide-view');
-        const effW = isCompact ? 400 : (isWideRequests ? 1040 : targetW);
+        const effW = isCompact ? 420 : (isWideRequests ? 1100 : targetW);
 
         const maxAvailW = Math.max(260, vw - minLeft - 12);
         const finalW = Math.min(effW, maxAvailW);
@@ -5027,6 +5027,23 @@
   let v1CtxSubTab = 'anatomy';
   let v1BentoEditMode = false;
 
+  function syncV1NavMetrics() {
+    try {
+      const ctxPct = (el('badge-ctx-pct') && !el('badge-ctx-pct').hidden && el('badge-ctx-pct').textContent)
+        ? el('badge-ctx-pct').textContent.trim()
+        : (el('badge-ctx-len')?.textContent || '').trim();
+      const quotaVal = (el('quota-badge-val')?.textContent || '').trim();
+      const ctxDisplay = ctxPct && ctxPct !== '--' && ctxPct !== '--%' ? ctxPct : '';
+      const quotaDisplay = quotaVal && quotaVal !== '--' && quotaVal !== '未知' && quotaVal !== 'Unknown' ? quotaVal : '';
+      shadow?.querySelectorAll?.('[data-v1-metric="overview"]')?.forEach?.((n) => {
+        if (n.textContent !== ctxDisplay) n.textContent = ctxDisplay;
+      });
+      shadow?.querySelectorAll?.('[data-v1-metric="quota"]')?.forEach?.((n) => {
+        if (n.textContent !== quotaDisplay) n.textContent = quotaDisplay;
+      });
+    } catch { }
+  }
+
   function syncV1ShellUi() {
     try {
       host.setAttribute?.('data-v1-shell', 'true');
@@ -5068,6 +5085,16 @@
       bentoBtn.setAttribute?.('aria-pressed', v1BentoEditMode ? 'true' : 'false');
       bentoBtn.textContent = t(v1BentoEditMode ? 'v1.layout.done' : 'v1.layout.customize');
     }
+
+    for (const pid of ['btn-palette-toggle-ctx', 'btn-palette-toggle-tokens', 'btn-palette-toggle-quota']) {
+      const pBtn = el(pid);
+      if (pBtn) {
+        const isCobalt = currentUiPalette === 'cobalt';
+        pBtn.classList?.toggle?.('is-active', isCobalt);
+        pBtn.setAttribute?.('aria-pressed', isCobalt ? 'true' : 'false');
+      }
+    }
+    syncV1NavMetrics();
   }
 
   function showV1Tab(nextTab, opts = {}) {
@@ -5160,6 +5187,31 @@
     el('tok-view-speed')?.addEventListener?.('click', () => {
       showV1Tab('usage', { subTab: 'speed' });
     });
+    el('v1-speed-subbar')?.addEventListener?.('click', (ev) => {
+      const btn = ev?.target?.closest?.('[data-v1-usage-view]');
+      if (!btn) return;
+      const view = btn.getAttribute('data-v1-usage-view');
+      if (!view || view === 'speed') return;
+      showV1Tab('usage', { tokenView: view });
+    });
+    for (const pid of ['btn-palette-toggle-ctx', 'btn-palette-toggle-tokens', 'btn-palette-toggle-quota']) {
+      el(pid)?.addEventListener?.('click', () => {
+        if (typeof setUiPalette === 'function') {
+          setUiPalette(currentUiPalette === 'cobalt' ? 'native' : 'cobalt', { persist: true });
+          syncV1ShellUi();
+          if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
+        }
+      });
+    }
+    el('theme-toggle-quota')?.addEventListener?.('click', () => {
+      if (typeof cycleTheme === 'function') cycleTheme();
+    });
+    for (const [bid, targetTab] of [['btn-open-right-tokens', 'usage'], ['btn-open-right-quota', 'quota']]) {
+      el(bid)?.addEventListener?.('click', () => {
+        showPanel('none');
+        void openNativeAuxSidecarTab({ tab: targetTab });
+      });
+    }
     syncV1ShellUi();
   }
 
@@ -7899,6 +7951,7 @@
   }
 
   function renderComposerStatusBar() {
+    if (typeof syncV1NavMetrics === 'function') syncV1NavMetrics();
     const csbBar = el('composer-status-bar');
     if (!csbBar) return;
     ensureComposerStatusBarMounted();
@@ -21054,7 +21107,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.12';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.13';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));

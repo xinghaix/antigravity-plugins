@@ -1,8 +1,8 @@
 {
   "name": "antigravity-context-viewer",
   "displayName": "Context Viewer",
-  "description": "Modified edition of antigravity-context-viewer (v0.9.12, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): redesigned unified single-shell 5-tab workbench (zero double-header Aux Sidecar + Popover parity, progressive hairline layout & unified quick-peek cards), native neutral default palette with chromatic charts & optional Cobalt theme (uiPalette persistence), native-matched hidden-mode wake icon, strict cross-session data isolation with default current-session views, anti-risk-control quota defaults, dynamic client UA, short-burst tok/s spike guard, default-on inline/below composer status bar with 0.5px font-size control, fast non-blocking CDP hot-injection & write-locked settings persistence.",
-  "version": "0.9.12",
+  "description": "Modified edition of antigravity-context-viewer (v0.9.13, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): fully unified single-shell 5-tab workbench across Popover and Aux Sidecar (identical 44px SVG headers, zero emojis, hairline inner pages, unclipped 13-column Live Requests table, Speed PK <-> Usage subbar & unified quick-peek cards), Antigravity native neutral default palette with chromatic charts & optional Cobalt theme (uiPalette persistence), native-matched hidden-mode wake icon, strict cross-session data isolation, anti-risk-control quota defaults, dynamic client UA, default-on composer status bar with 0.5px font-size control, fast non-blocking CDP hot-injection & write-locked settings persistence.",
+  "version": "0.9.13",
   "logo": "assets/logo.svg",
   "author": {
     "name": "xinghaix (upstream: elviscjn-cjn)",

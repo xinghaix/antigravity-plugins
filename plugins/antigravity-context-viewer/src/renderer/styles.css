@@ -16248,21 +16248,403 @@
       background: var(--ag-v1-surface);
       border: 1px solid var(--ag-v1-border-strong);
       border-radius: 12px;
+      padding: 0 0 14px;
+      overflow-x: clip;
     }
 
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #panel:not([data-panel-docked="true"]),
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #panel-quota:not([data-panel-docked="true"]) {
+      width: 484px;
+      max-width: calc(100vw - 24px);
+    }
+
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #panel-tokens.requests-wide-view {
+      width: 1100px;
+      max-width: calc(100vw - 24px);
+    }
+
+    /* Unified 44px Single-Shell Popover Header (identical height & spacing across all 3 panels) */
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) .panel-header-bar {
+      position: sticky;
+      top: 0;
+      margin: 0 !important;
+      padding: 0 14px !important;
+      height: 44px;
+      min-height: 44px;
+      background: var(--ag-v1-surface);
+      border-bottom: 1px solid var(--ag-v1-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 22;
+    }
+
+    /* Declutter legacy header buttons in v1.0 single-shell (Settings & Language are unified in Settings tab) */
+    :host([data-v1-shell="true"]) #panel-lang-top-segmented,
+    :host([data-v1-shell="true"]) #btn-github-repo,
+    :host([data-v1-shell="true"]) #btn-check-update,
+    :host([data-v1-shell="true"]) #btn-quick-settings {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"]) #panel-tokens-title {
+      color: var(--ag-text-primary) !important;
+      font-weight: 600;
+    }
+
+    :host([data-v1-shell="true"]) .panel-title-tokens > svg,
+    :host([data-v1-shell="true"]) .v1-panel-mark {
+      color: var(--ag-text-secondary) !important;
+      flex-shrink: 0;
+    }
+
+    :host([data-v1-shell="true"]) .version-pill-btn {
+      background: transparent !important;
+      border: 0 !important;
+      padding: 2px 4px !important;
+      color: var(--ag-text-muted) !important;
+      font-size: 11.5px !important;
+      font-variant-numeric: tabular-nums;
+    }
+
+    :host([data-v1-shell="true"]) .version-pill-btn:hover {
+      color: var(--ag-text-primary) !important;
+      background: var(--ag-v1-hover) !important;
+    }
+
+    :host([data-v1-shell="true"]) .panel-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 0 !important;
+      background: transparent !important;
+      color: var(--ag-text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 150ms var(--ag-v1-ease), color 150ms var(--ag-v1-ease);
+    }
+
+    :host([data-v1-shell="true"]) .panel-icon-btn:hover {
+      background: var(--ag-v1-hover) !important;
+      color: var(--ag-text-primary);
+    }
+
+    :host([data-v1-shell="true"]) .panel-icon-btn.is-active {
+      color: var(--ag-v1-link);
+      background: var(--ag-v1-hover) !important;
+    }
+
+    :host([data-v1-shell="true"]) .quota-refresh-btn {
+      width: auto !important;
+      padding: 0 8px !important;
+      gap: 4px;
+      font-size: 12px;
+    }
+
+    /* Unified 5-Tab Rail Metric Suffixes (Popover <-> Sidecar parity) */
+    .ag-v1-nav-tab {
+      gap: 5px;
+    }
+
+    .ag-v1-nav-metric {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ag-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ag-v1-nav-metric:empty {
+      display: none;
+    }
+
+    .ag-v1-nav-tab.is-active .ag-v1-nav-metric {
+      color: var(--ag-text-secondary);
+    }
+
+    /* Unified Connected Segmented Controls across ALL views (Usage / Requests / Speed / Overview) */
+    :host([data-v1-shell="true"]) .source-switch-bar,
+    :host([data-v1-shell="true"]) .view-switch-bar,
+    :host([data-v1-shell="true"]) .ctx-segmented {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px !important;
+      border-radius: 7px !important;
+      background: var(--ag-v1-subtle) !important;
+      border: 1px solid var(--ag-v1-border) !important;
+      gap: 1px !important;
+    }
+
+    :host([data-v1-shell="true"]) .switch-pill-btn,
+    :host([data-v1-shell="true"]) .ctx-seg-btn {
+      border: 0 !important;
+      border-radius: 5px !important;
+      padding: 3px 8px !important;
+      background: transparent !important;
+      color: var(--ag-text-muted) !important;
+      font-size: 12px !important;
+      font-weight: 500;
+      transition: background-color 150ms var(--ag-v1-ease), color 150ms var(--ag-v1-ease);
+    }
+
+    :host([data-v1-shell="true"]) .switch-pill-btn:hover,
+    :host([data-v1-shell="true"]) .ctx-seg-btn:hover {
+      color: var(--ag-text-primary) !important;
+    }
+
+    :host([data-v1-shell="true"]) .switch-pill-btn.active,
+    :host([data-v1-shell="true"]) .ctx-seg-btn.active {
+      background: var(--ag-v1-surface) !important;
+      color: var(--ag-text-primary) !important;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+    }
+
+    :host([data-v1-shell="true"]) .save-default-btn,
+    :host([data-v1-shell="true"]) .req-sync-pricing-btn,
+    :host([data-v1-shell="true"]) .heat-nav-btn {
+      border: 1px solid var(--ag-v1-border-strong) !important;
+      border-radius: 6px !important;
+      background: transparent !important;
+      color: var(--ag-text-secondary) !important;
+      font-size: 12px !important;
+      transition: background-color 140ms var(--ag-v1-ease), color 140ms var(--ag-v1-ease);
+    }
+
+    :host([data-v1-shell="true"]) .save-default-btn:hover,
+    :host([data-v1-shell="true"]) .req-sync-pricing-btn:hover,
+    :host([data-v1-shell="true"]) .heat-nav-btn:hover {
+      background: var(--ag-v1-hover) !important;
+      color: var(--ag-text-primary) !important;
+    }
+
+    /* =========================================================================
+       Inner Page Overhaul: Usage / Live Requests (Zero Card Cages, Zero Right-Edge Clipping)
+       ========================================================================= */
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #view-tokens > div:not(.ag-v1-nav-rail):not(#requests-live-view):not(#tokens-main-view):not(#model-usage-view):not(#cost-estimate-card):not(#plan-detail-card) {
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #tokens-main-view,
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #model-usage-view,
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #cost-estimate-card,
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #plan-detail-card,
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #requests-live-view {
+      padding: 0 14px;
+    }
+
+    :host([data-v1-shell="true"]) .token-account-bar {
+      background: transparent !important;
+      border: 0 !important;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 6px 14px 9px !important;
+      margin: 0 0 8px !important;
+    }
+
+    :host([data-v1-shell="true"][data-dock="sidecar"]) .token-account-bar {
+      padding: 6px 0 9px !important;
+    }
+
+    :host([data-v1-shell="true"]) .req-live-toolbar {
+      padding: 4px 0 10px;
+      gap: 8px;
+    }
+
+    :host([data-v1-shell="true"]) .req-table-wrap {
+      border: 0 !important;
+      border-top: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      scrollbar-gutter: stable;
+      padding-right: 2px;
+      max-height: min(490px, calc(100vh - 230px));
+    }
+
+    :host([data-v1-shell="true"]) .req-table {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    :host([data-v1-shell="true"]) .req-table thead th {
+      background: var(--ag-v1-surface) !important;
+      color: var(--ag-text-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 8px 7px;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+    }
+
+    :host([data-v1-shell="true"]) .req-table tbody td {
+      padding: 8px 7px;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+    }
+
+    :host([data-v1-shell="true"]) .req-table thead th:last-child,
+    :host([data-v1-shell="true"]) .req-table tbody td:last-child {
+      padding-right: 16px;
+      text-align: right;
+    }
+
+    :host([data-v1-shell="true"]) .req-table tbody tr:hover td {
+      background: var(--ag-v1-hover) !important;
+    }
+
+    /* Hairline Token Stat Cards & Plan Summary */
+    :host([data-v1-shell="true"]) .token-stat-cards {
+      gap: 0 !important;
+      border-top: 1px solid var(--ag-v1-border);
+      border-bottom: 1px solid var(--ag-v1-border);
+      margin-bottom: 12px;
+    }
+
+    :host([data-v1-shell="true"]) .token-stat-cards .t-card {
+      background: transparent !important;
+      border: 0 !important;
+      border-right: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 10px 10px !important;
+      box-shadow: none !important;
+    }
+
+    :host([data-v1-shell="true"]) .token-stat-cards .t-card:last-child {
+      border-right: 0 !important;
+    }
+
+    :host([data-v1-shell="true"]) .plan-summary-bar {
+      background: transparent !important;
+      border: 0 !important;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 7px 14px !important;
+    }
+
+    :host([data-v1-shell="true"][data-dock="sidecar"]) .plan-summary-bar {
+      padding: 7px 0 !important;
+    }
+
+    /* =========================================================================
+       Inner Page Overhaul: Overview, Context & Quota (Hairline Precision Bands)
+       ========================================================================= */
+    :host([data-v1-shell="true"]) .ctx-ov-section,
+    :host([data-v1-shell="true"]) .ctx-dual-section,
+    :host([data-v1-shell="true"]) .ctx-trend-card,
+    :host([data-v1-shell="true"]) .latest-call-card,
     :host([data-v1-shell="true"]) .quota-current-card,
     :host([data-v1-shell="true"]) .quota-subcard,
     :host([data-v1-shell="true"]) .quota-times-grid,
-    :host([data-v1-shell="true"]) .key-stat,
-    :host([data-v1-shell="true"]) .ctx-ov-kpi {
-      border-color: var(--ag-v1-border);
-      background: transparent;
+    :host([data-v1-shell="true"]) .ctx-speed-filterbar,
+    :host([data-v1-shell="true"]) .ctx-model-card {
+      background: transparent !important;
+      border-left: 0 !important;
+      border-right: 0 !important;
+      border-top: 0 !important;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-kpi-row {
+      gap: 0 !important;
+      border-top: 1px solid var(--ag-v1-border);
+      margin-top: 10px;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-kpi-row .key-stat,
+    :host([data-v1-shell="true"]) .key-stats .key-stat {
+      background: transparent !important;
+      border: 0 !important;
+      border-right: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 10px 10px !important;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-kpi-row .key-stat:last-child,
+    :host([data-v1-shell="true"]) .key-stats .key-stat:last-child {
+      border-right: 0 !important;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-model-badge,
+    :host([data-v1-shell="true"]) .ctx-ov-meta-pill,
+    :host([data-v1-shell="true"]) .ctx-trend-basis-badge {
+      background: transparent !important;
+      border: 0 !important;
+      padding: 0 2px !important;
+      color: var(--ag-text-muted) !important;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-hero-used {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.025em;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-compact-pill-btn {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    :host([data-v1-shell="true"]) .quota-times-grid {
+      gap: 0 !important;
+      padding: 0 !important;
+      margin-bottom: 10px !important;
+    }
+
+    :host([data-v1-shell="true"]) .quota-times-grid .quota-time-cell {
+      background: transparent !important;
+      border: 0 !important;
+      border-right: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 8px 10px !important;
+    }
+
+    :host([data-v1-shell="true"]) .quota-times-grid .quota-time-cell:last-child {
+      border-right: 0 !important;
+    }
+
+    :host([data-v1-shell="true"]) #pane-ctx-models,
+    :host([data-v1-shell="true"]) #pane-ctx-speed,
+    :host([data-v1-shell="true"]) #pane-ctx-accounts,
+    :host([data-v1-shell="true"]) #pane-ctx-settings {
+      padding: 0 14px;
+    }
+
+    :host([data-v1-shell="true"]) #v1-speed-subbar {
+      margin: 0 -14px 10px;
+      padding: 10px 14px;
+    }
+
+    /* Clean Overflow Menu & SVG Icon Alignment */
+    :host([data-v1-shell="true"]) #overflow-menu {
+      background: var(--ag-v1-elevated) !important;
+      border: 1px solid var(--ag-v1-border-strong) !important;
+      border-radius: 10px !important;
+      padding: 6px !important;
+    }
+
+    :host([data-v1-shell="true"]) .om-svg-icon {
+      color: var(--ag-text-muted);
+      flex-shrink: 0;
+    }
+
+    :host([data-v1-shell="true"]) .overflow-item:hover .om-svg-icon {
+      color: var(--ag-text-primary);
+    }
+
+    :host([data-v1-shell="true"]) .speed-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     @media (prefers-reduced-motion: reduce) {
       .ag-v1-nav-tab,
       .ag-v1-seg-btn,
-      .ag-v1-quiet-link {
+      .ag-v1-quiet-link,
+      .panel-icon-btn {
         transition-duration: 0.01ms !important;
       }
     }

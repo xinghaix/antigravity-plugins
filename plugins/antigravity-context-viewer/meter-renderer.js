@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.12';
-  const METER_DISPLAY_VERSION = 'v0.9.12';
+  const METER_VERSION = '0.9.13';
+  const METER_DISPLAY_VERSION = 'v0.9.13';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -16762,21 +16762,403 @@
       background: var(--ag-v1-surface);
       border: 1px solid var(--ag-v1-border-strong);
       border-radius: 12px;
+      padding: 0 0 14px;
+      overflow-x: clip;
     }
 
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #panel:not([data-panel-docked="true"]),
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #panel-quota:not([data-panel-docked="true"]) {
+      width: 484px;
+      max-width: calc(100vw - 24px);
+    }
+
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #panel-tokens.requests-wide-view {
+      width: 1100px;
+      max-width: calc(100vw - 24px);
+    }
+
+    /* Unified 44px Single-Shell Popover Header (identical height & spacing across all 3 panels) */
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) .panel-header-bar {
+      position: sticky;
+      top: 0;
+      margin: 0 !important;
+      padding: 0 14px !important;
+      height: 44px;
+      min-height: 44px;
+      background: var(--ag-v1-surface);
+      border-bottom: 1px solid var(--ag-v1-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 22;
+    }
+
+    /* Declutter legacy header buttons in v1.0 single-shell (Settings & Language are unified in Settings tab) */
+    :host([data-v1-shell="true"]) #panel-lang-top-segmented,
+    :host([data-v1-shell="true"]) #btn-github-repo,
+    :host([data-v1-shell="true"]) #btn-check-update,
+    :host([data-v1-shell="true"]) #btn-quick-settings {
+      display: none !important;
+    }
+
+    :host([data-v1-shell="true"]) #panel-tokens-title {
+      color: var(--ag-text-primary) !important;
+      font-weight: 600;
+    }
+
+    :host([data-v1-shell="true"]) .panel-title-tokens > svg,
+    :host([data-v1-shell="true"]) .v1-panel-mark {
+      color: var(--ag-text-secondary) !important;
+      flex-shrink: 0;
+    }
+
+    :host([data-v1-shell="true"]) .version-pill-btn {
+      background: transparent !important;
+      border: 0 !important;
+      padding: 2px 4px !important;
+      color: var(--ag-text-muted) !important;
+      font-size: 11.5px !important;
+      font-variant-numeric: tabular-nums;
+    }
+
+    :host([data-v1-shell="true"]) .version-pill-btn:hover {
+      color: var(--ag-text-primary) !important;
+      background: var(--ag-v1-hover) !important;
+    }
+
+    :host([data-v1-shell="true"]) .panel-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 0 !important;
+      background: transparent !important;
+      color: var(--ag-text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 150ms var(--ag-v1-ease), color 150ms var(--ag-v1-ease);
+    }
+
+    :host([data-v1-shell="true"]) .panel-icon-btn:hover {
+      background: var(--ag-v1-hover) !important;
+      color: var(--ag-text-primary);
+    }
+
+    :host([data-v1-shell="true"]) .panel-icon-btn.is-active {
+      color: var(--ag-v1-link);
+      background: var(--ag-v1-hover) !important;
+    }
+
+    :host([data-v1-shell="true"]) .quota-refresh-btn {
+      width: auto !important;
+      padding: 0 8px !important;
+      gap: 4px;
+      font-size: 12px;
+    }
+
+    /* Unified 5-Tab Rail Metric Suffixes (Popover <-> Sidecar parity) */
+    .ag-v1-nav-tab {
+      gap: 5px;
+    }
+
+    .ag-v1-nav-metric {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ag-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ag-v1-nav-metric:empty {
+      display: none;
+    }
+
+    .ag-v1-nav-tab.is-active .ag-v1-nav-metric {
+      color: var(--ag-text-secondary);
+    }
+
+    /* Unified Connected Segmented Controls across ALL views (Usage / Requests / Speed / Overview) */
+    :host([data-v1-shell="true"]) .source-switch-bar,
+    :host([data-v1-shell="true"]) .view-switch-bar,
+    :host([data-v1-shell="true"]) .ctx-segmented {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px !important;
+      border-radius: 7px !important;
+      background: var(--ag-v1-subtle) !important;
+      border: 1px solid var(--ag-v1-border) !important;
+      gap: 1px !important;
+    }
+
+    :host([data-v1-shell="true"]) .switch-pill-btn,
+    :host([data-v1-shell="true"]) .ctx-seg-btn {
+      border: 0 !important;
+      border-radius: 5px !important;
+      padding: 3px 8px !important;
+      background: transparent !important;
+      color: var(--ag-text-muted) !important;
+      font-size: 12px !important;
+      font-weight: 500;
+      transition: background-color 150ms var(--ag-v1-ease), color 150ms var(--ag-v1-ease);
+    }
+
+    :host([data-v1-shell="true"]) .switch-pill-btn:hover,
+    :host([data-v1-shell="true"]) .ctx-seg-btn:hover {
+      color: var(--ag-text-primary) !important;
+    }
+
+    :host([data-v1-shell="true"]) .switch-pill-btn.active,
+    :host([data-v1-shell="true"]) .ctx-seg-btn.active {
+      background: var(--ag-v1-surface) !important;
+      color: var(--ag-text-primary) !important;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+    }
+
+    :host([data-v1-shell="true"]) .save-default-btn,
+    :host([data-v1-shell="true"]) .req-sync-pricing-btn,
+    :host([data-v1-shell="true"]) .heat-nav-btn {
+      border: 1px solid var(--ag-v1-border-strong) !important;
+      border-radius: 6px !important;
+      background: transparent !important;
+      color: var(--ag-text-secondary) !important;
+      font-size: 12px !important;
+      transition: background-color 140ms var(--ag-v1-ease), color 140ms var(--ag-v1-ease);
+    }
+
+    :host([data-v1-shell="true"]) .save-default-btn:hover,
+    :host([data-v1-shell="true"]) .req-sync-pricing-btn:hover,
+    :host([data-v1-shell="true"]) .heat-nav-btn:hover {
+      background: var(--ag-v1-hover) !important;
+      color: var(--ag-text-primary) !important;
+    }
+
+    /* =========================================================================
+       Inner Page Overhaul: Usage / Live Requests (Zero Card Cages, Zero Right-Edge Clipping)
+       ========================================================================= */
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #view-tokens > div:not(.ag-v1-nav-rail):not(#requests-live-view):not(#tokens-main-view):not(#model-usage-view):not(#cost-estimate-card):not(#plan-detail-card) {
+      padding-left: 14px;
+      padding-right: 14px;
+    }
+
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #tokens-main-view,
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #model-usage-view,
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #cost-estimate-card,
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #plan-detail-card,
+    :host([data-v1-shell="true"]:not([data-dock="sidecar"])) #requests-live-view {
+      padding: 0 14px;
+    }
+
+    :host([data-v1-shell="true"]) .token-account-bar {
+      background: transparent !important;
+      border: 0 !important;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 6px 14px 9px !important;
+      margin: 0 0 8px !important;
+    }
+
+    :host([data-v1-shell="true"][data-dock="sidecar"]) .token-account-bar {
+      padding: 6px 0 9px !important;
+    }
+
+    :host([data-v1-shell="true"]) .req-live-toolbar {
+      padding: 4px 0 10px;
+      gap: 8px;
+    }
+
+    :host([data-v1-shell="true"]) .req-table-wrap {
+      border: 0 !important;
+      border-top: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      scrollbar-gutter: stable;
+      padding-right: 2px;
+      max-height: min(490px, calc(100vh - 230px));
+    }
+
+    :host([data-v1-shell="true"]) .req-table {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    :host([data-v1-shell="true"]) .req-table thead th {
+      background: var(--ag-v1-surface) !important;
+      color: var(--ag-text-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 8px 7px;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+    }
+
+    :host([data-v1-shell="true"]) .req-table tbody td {
+      padding: 8px 7px;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+    }
+
+    :host([data-v1-shell="true"]) .req-table thead th:last-child,
+    :host([data-v1-shell="true"]) .req-table tbody td:last-child {
+      padding-right: 16px;
+      text-align: right;
+    }
+
+    :host([data-v1-shell="true"]) .req-table tbody tr:hover td {
+      background: var(--ag-v1-hover) !important;
+    }
+
+    /* Hairline Token Stat Cards & Plan Summary */
+    :host([data-v1-shell="true"]) .token-stat-cards {
+      gap: 0 !important;
+      border-top: 1px solid var(--ag-v1-border);
+      border-bottom: 1px solid var(--ag-v1-border);
+      margin-bottom: 12px;
+    }
+
+    :host([data-v1-shell="true"]) .token-stat-cards .t-card {
+      background: transparent !important;
+      border: 0 !important;
+      border-right: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 10px 10px !important;
+      box-shadow: none !important;
+    }
+
+    :host([data-v1-shell="true"]) .token-stat-cards .t-card:last-child {
+      border-right: 0 !important;
+    }
+
+    :host([data-v1-shell="true"]) .plan-summary-bar {
+      background: transparent !important;
+      border: 0 !important;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 7px 14px !important;
+    }
+
+    :host([data-v1-shell="true"][data-dock="sidecar"]) .plan-summary-bar {
+      padding: 7px 0 !important;
+    }
+
+    /* =========================================================================
+       Inner Page Overhaul: Overview, Context & Quota (Hairline Precision Bands)
+       ========================================================================= */
+    :host([data-v1-shell="true"]) .ctx-ov-section,
+    :host([data-v1-shell="true"]) .ctx-dual-section,
+    :host([data-v1-shell="true"]) .ctx-trend-card,
+    :host([data-v1-shell="true"]) .latest-call-card,
     :host([data-v1-shell="true"]) .quota-current-card,
     :host([data-v1-shell="true"]) .quota-subcard,
     :host([data-v1-shell="true"]) .quota-times-grid,
-    :host([data-v1-shell="true"]) .key-stat,
-    :host([data-v1-shell="true"]) .ctx-ov-kpi {
-      border-color: var(--ag-v1-border);
-      background: transparent;
+    :host([data-v1-shell="true"]) .ctx-speed-filterbar,
+    :host([data-v1-shell="true"]) .ctx-model-card {
+      background: transparent !important;
+      border-left: 0 !important;
+      border-right: 0 !important;
+      border-top: 0 !important;
+      border-bottom: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-kpi-row {
+      gap: 0 !important;
+      border-top: 1px solid var(--ag-v1-border);
+      margin-top: 10px;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-kpi-row .key-stat,
+    :host([data-v1-shell="true"]) .key-stats .key-stat {
+      background: transparent !important;
+      border: 0 !important;
+      border-right: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 10px 10px !important;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-kpi-row .key-stat:last-child,
+    :host([data-v1-shell="true"]) .key-stats .key-stat:last-child {
+      border-right: 0 !important;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-model-badge,
+    :host([data-v1-shell="true"]) .ctx-ov-meta-pill,
+    :host([data-v1-shell="true"]) .ctx-trend-basis-badge {
+      background: transparent !important;
+      border: 0 !important;
+      padding: 0 2px !important;
+      color: var(--ag-text-muted) !important;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-ov-hero-used {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.025em;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-compact-pill-btn {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    :host([data-v1-shell="true"]) .quota-times-grid {
+      gap: 0 !important;
+      padding: 0 !important;
+      margin-bottom: 10px !important;
+    }
+
+    :host([data-v1-shell="true"]) .quota-times-grid .quota-time-cell {
+      background: transparent !important;
+      border: 0 !important;
+      border-right: 1px solid var(--ag-v1-border) !important;
+      border-radius: 0 !important;
+      padding: 8px 10px !important;
+    }
+
+    :host([data-v1-shell="true"]) .quota-times-grid .quota-time-cell:last-child {
+      border-right: 0 !important;
+    }
+
+    :host([data-v1-shell="true"]) #pane-ctx-models,
+    :host([data-v1-shell="true"]) #pane-ctx-speed,
+    :host([data-v1-shell="true"]) #pane-ctx-accounts,
+    :host([data-v1-shell="true"]) #pane-ctx-settings {
+      padding: 0 14px;
+    }
+
+    :host([data-v1-shell="true"]) #v1-speed-subbar {
+      margin: 0 -14px 10px;
+      padding: 10px 14px;
+    }
+
+    /* Clean Overflow Menu & SVG Icon Alignment */
+    :host([data-v1-shell="true"]) #overflow-menu {
+      background: var(--ag-v1-elevated) !important;
+      border: 1px solid var(--ag-v1-border-strong) !important;
+      border-radius: 10px !important;
+      padding: 6px !important;
+    }
+
+    :host([data-v1-shell="true"]) .om-svg-icon {
+      color: var(--ag-text-muted);
+      flex-shrink: 0;
+    }
+
+    :host([data-v1-shell="true"]) .overflow-item:hover .om-svg-icon {
+      color: var(--ag-text-primary);
+    }
+
+    :host([data-v1-shell="true"]) .speed-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     @media (prefers-reduced-motion: reduce) {
       .ag-v1-nav-tab,
       .ag-v1-seg-btn,
-      .ag-v1-quiet-link {
+      .ag-v1-quiet-link,
+      .panel-icon-btn {
         transition-duration: 0.01ms !important;
       }
     }
@@ -16821,7 +17203,7 @@
 <!-- 顶部基本单元 2: 输出速度 (tok/s) / 等待纯动效沙漏 -->
 <button id="badge-speed" class="ag-unit" type="button" aria-label="模型输出速度与耗时统计" data-i18n-aria="badge.speed.aria"
   aria-expanded="false">
-  <span id="badge-speed-icon" class="speed-icon" aria-hidden="true">⚡</span>
+  <span id="badge-speed-icon" class="speed-icon" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 1.8 3.8 9h4.2l-1.2 5.2L12.2 7H8l1.2-5.2Z"/></svg></span>
   <span id="badge-speed-wait-svg" class="speed-wait-svg" hidden aria-hidden="true">
     <svg class="ag-hourglass-svg" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor"
       stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
@@ -16902,38 +17284,37 @@
     <div id="om-ctx-detail" class="ctx-tip-detail" data-i18n="tip.detail.loading">正在读取当前会话上下文用量…</div>
   </div>
   <button id="overflow-quota-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="quota">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>◔</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 8V4.2"/><path d="M8 8l2.8 1.6"/></svg><span
         data-i18n="overflow.quota">模型额度</span></span>
     <span id="overflow-quota-val" class="overflow-item-val">--</span>
   </button>
   <button id="overflow-context-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="context">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>💬</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9.2l2.6-2.6"/><path d="M2.8 12.6a6.4 6.4 0 1 1 10.4 0"/></svg><span
         data-i18n="overflow.context">当前上下文</span></span>
     <span id="overflow-context-val" class="overflow-item-val">--%</span>
   </button>
   <button id="overflow-context-detail-btn" class="overflow-item" type="button" role="menuitem"
     data-picker-target="context_detail">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>📈</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5 6 8l2.5 2.2 5-5.7"/><path d="M10.5 4.5h3v3"/></svg><span
         data-i18n="overflow.contextDetail">上下文详情与历史</span></span>
     <span id="overflow-context-detail-val" class="overflow-item-val">--</span>
   </button>
   <button id="overflow-speed-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="speed">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>⚡</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 1.8 3.8 9h4.2l-1.2 5.2L12.2 7H8l1.2-5.2Z"/></svg><span
         data-i18n="overflow.speed">输出速度对比</span></span>
     <span id="overflow-speed-val" class="overflow-item-val">-- tok/s</span>
   </button>
   <button id="overflow-tokens-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="tokens">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span
-        class="token-fire-dot">📊</span><span data-i18n="overflow.tokens">Token 累计用量</span></span>
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13V9M8 13V4.5M12.5 13V7"/></svg><span data-i18n="overflow.tokens">Token 累计用量</span></span>
     <span id="overflow-tokens-val" class="overflow-item-val">--</span>
   </button>
   <button id="overflow-cache-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="cache">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>💾</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg><span
         data-i18n="overflow.cacheHit">缓存命中率</span></span>
     <span id="overflow-cache-val" class="overflow-item-val">--</span>
   </button>
   <button id="overflow-requests-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="requests">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>🧾</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h6.5"/></svg><span
         data-i18n="overflow.requests">实时请求明细</span></span>
     <span id="overflow-requests-val" class="overflow-item-val">--</span>
   </button>
@@ -16948,11 +17329,12 @@
 <section id="panel" class="ag-panel" hidden aria-label="会话与上下文详情" data-i18n-aria="panel.ctx.aria">
   <div class="panel-header-bar">
     <div class="panel-title">
+      <svg class="v1-panel-mark" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11.5l3.2-3.2"/><path d="M3.4 15.8a8 8 0 1 1 13.2 0"/></svg>
       <span class="panel-title-text" style="font-size:13px;font-weight:600;color:var(--ag-text-primary)"
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
-        aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">💬 当前会话上下文</span>
+        aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.12</span>
+        data-i18n-title="header.versionBtn.title">v0.9.13</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -16982,27 +17364,30 @@
         </svg>
         <span id="update-badge-dot" class="update-badge-dot" style="display:none"></span>
       </button>
+      <button id="btn-palette-toggle-ctx" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="6.2" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="9.8" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="9.9" r="1" fill="currentColor" stroke="none"/></svg>
+      </button>
       <button id="theme-toggle" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
         data-i18n-aria="header.theme.aria" title="当前：跟随IDE（点击切换：浅色 / 深色 / 自动）"
-        data-i18n-title="header.theme.title">🌓</button>
+        data-i18n-title="header.theme.title"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg></button>
       <button id="btn-open-right-panel" class="panel-icon-btn" type="button" aria-label="在右侧原生辅助栏打开 Context Viewer"
         data-i18n-aria="settings.dock.openRightAria" title="在右侧原生辅助栏标签打开 Context Viewer"
-        data-i18n-title="settings.dock.openRightTitle">◫</button>
+        data-i18n-title="settings.dock.openRightTitle"><svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="3" width="13.5" height="12" rx="2"/><line x1="11.25" y1="3" x2="11.25" y2="15"/></svg></button>
       <button id="btn-quick-settings" class="panel-icon-btn" type="button" aria-label="配置"
-        data-i18n-aria="settings.quickSettings" title="配置与首选项" data-i18n-title="settings.quickSettings">⚙️</button>
+        data-i18n-aria="settings.quickSettings" title="配置与首选项" data-i18n-title="settings.quickSettings"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.2v1.3M8 12.5v1.3M2.2 8h1.3M12.5 8h1.3M3.9 3.9l.9.9M11.2 11.2l.9.9M12.1 3.9l-.9.9M4.8 11.2l-.9.9"/></svg></button>
       <button id="close" class="panel-icon-btn" type="button" aria-label="收起详情"
-        data-i18n-aria="header.close.aria">×</button>
+        data-i18n-aria="header.close.aria"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
   </div>
 
   <div id="view-context">
     <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见；Sidecar 嵌入式下由外层单壳接管） -->
     <nav id="v1-nav-context" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
-      <button id="v1-nav-ctx-overview" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
-      <button id="v1-nav-ctx-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
-      <button id="v1-nav-ctx-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
-      <button id="v1-nav-ctx-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
-      <button id="v1-nav-ctx-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+      <button id="v1-nav-ctx-overview" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="overview"><span data-i18n="v1.nav.overview">总览</span><span class="ag-v1-nav-metric" data-v1-metric="overview"></span></button>
+      <button id="v1-nav-ctx-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context"><span data-i18n="v1.nav.context">上下文</span></button>
+      <button id="v1-nav-ctx-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota"><span data-i18n="v1.nav.quota">额度</span><span class="ag-v1-nav-metric" data-v1-metric="quota"></span></button>
+      <button id="v1-nav-ctx-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage"><span data-i18n="v1.nav.usage">用量</span></button>
+      <button id="v1-nav-ctx-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings"><span data-i18n="v1.nav.settings">设置</span></button>
     </nav>
 
     <!-- v1.0 「上下文」视图 3 段子导航（构成解剖 / 审计轨迹 / 预算与解锁） -->
@@ -18259,6 +18644,16 @@
 
     <!-- 分页 3: 速度对比 -->
     <div id="pane-ctx-speed" class="ctx-tab-pane" role="tabpanel" aria-labelledby="tab-ctx-speed" hidden>
+      <!-- v1.0 用量域子视图无缝切换条 -->
+      <div id="v1-speed-subbar" class="ag-v1-subbar">
+        <div class="ag-v1-seg" role="tablist" aria-label="用量视图切换" data-i18n-aria="v1.nav.aria">
+          <button id="v1-spd-to-tokens" class="ag-v1-seg-btn" type="button" data-v1-usage-view="tokens" data-i18n="tokens.view.tokens">Token 统计</button>
+          <button id="v1-spd-to-models" class="ag-v1-seg-btn" type="button" data-v1-usage-view="models" data-i18n="tokens.view.models">按模型</button>
+          <button id="v1-spd-to-speed" class="ag-v1-seg-btn is-active" type="button" data-v1-usage-view="speed" data-i18n="v1.usage.speedPk">速度对比</button>
+          <button id="v1-spd-to-cost" class="ag-v1-seg-btn" type="button" data-v1-usage-view="cost" data-i18n="tokens.view.cost">API 参考金额</button>
+          <button id="v1-spd-to-requests" class="ag-v1-seg-btn" type="button" data-v1-usage-view="requests" data-i18n="tokens.view.requests">实时请求</button>
+        </div>
+      </div>
       <!-- 44px 筛选工具栏：原型假顶栏已移除，页面直接从工具栏开始 -->
       <div id="speed-filter-bar" class="ctx-speed-filterbar">
         <div id="speed-scope-filter-wrap" class="ctx-segmented ctx-speed-seg" role="group" aria-label="统计范围"
@@ -18825,7 +19220,7 @@
         <div class="ctx-settings-card" id="settings-accounts-card">
           <div id="quota-accounts-section" class="quota-accounts-section settings-accounts-embedded">
             <div class="quota-subsec-header">
-              <span class="quota-subsec-title" data-i18n="accounts.panelTitle">👤 多账号切换与阈值自动切号</span>
+              <span class="quota-subsec-title" data-i18n="accounts.panelTitle">多账号切换与阈值自动切号</span>
               <div class="quota-subsec-actions">
                 <button id="btn-acct-import-current" class="switch-pill-btn" type="button"
                   data-i18n="accounts.importCurrent">导入当前</button>
@@ -19482,25 +19877,31 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.12</span>
+        data-i18n-title="header.versionBtn.title">v0.9.13</span>
     </div>
     <div class="panel-header-actions">
+      <button id="btn-palette-toggle-tokens" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="6.2" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="9.8" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="9.9" r="1" fill="currentColor" stroke="none"/></svg>
+      </button>
       <button id="theme-toggle-tokens" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
         data-i18n-aria="header.theme.aria" title="当前：跟随IDE（点击切换：浅色 / 深色 / 自动）"
-        data-i18n-title="header.theme.title">🌓</button>
+        data-i18n-title="header.theme.title"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg></button>
+      <button id="btn-open-right-tokens" class="panel-icon-btn" type="button" data-v1-open-aux="usage" aria-label="在右侧原生辅助栏打开 Context Viewer"
+        data-i18n-aria="settings.dock.openRightAria" title="在右侧原生辅助栏标签打开 Context Viewer"
+        data-i18n-title="settings.dock.openRightTitle"><svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="3" width="13.5" height="12" rx="2"/><line x1="11.25" y1="3" x2="11.25" y2="15"/></svg></button>
       <button id="close-tokens" class="panel-icon-btn" type="button" aria-label="收起详情"
-        data-i18n-aria="header.close.aria">×</button>
+        data-i18n-aria="header.close.aria"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
   </div>
 
   <div id="view-tokens">
     <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见） -->
     <nav id="v1-nav-tokens" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
-      <button id="v1-nav-tok-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
-      <button id="v1-nav-tok-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
-      <button id="v1-nav-tok-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
-      <button id="v1-nav-tok-usage" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
-      <button id="v1-nav-tok-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+      <button id="v1-nav-tok-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview"><span data-i18n="v1.nav.overview">总览</span><span class="ag-v1-nav-metric" data-v1-metric="overview"></span></button>
+      <button id="v1-nav-tok-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context"><span data-i18n="v1.nav.context">上下文</span></button>
+      <button id="v1-nav-tok-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota"><span data-i18n="v1.nav.quota">额度</span><span class="ag-v1-nav-metric" data-v1-metric="quota"></span></button>
+      <button id="v1-nav-tok-usage" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="usage"><span data-i18n="v1.nav.usage">用量</span></button>
+      <button id="v1-nav-tok-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings"><span data-i18n="v1.nav.settings">设置</span></button>
     </nav>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
       <div class="source-switch-bar">
@@ -20251,7 +20652,7 @@
             title="从 models.dev 与 LiteLLM 同步最新模型定价" data-i18n-title="reqLog.syncPricingTitle"
             data-i18n="reqLog.syncPricing">同步价格</button>
           <button id="btn-req-live-refresh" class="heat-nav-btn req-refresh-btn" type="button" title="立即刷新请求记录"
-            data-i18n-title="reqLog.refreshTitle" aria-label="刷新" data-i18n-aria="reqLog.refresh">↻</button>
+            data-i18n-title="reqLog.refreshTitle" aria-label="刷新" data-i18n-aria="reqLog.refresh"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3.3h-3.3"/></svg></button>
         </div>
       </div>
       <div id="req-table-wrap" class="req-table-wrap">
@@ -20746,8 +21147,8 @@
   <div class="update-pop-hdr">
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
-        data-i18n="update.title">🚀 检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.12</span>
+        data-i18n="update.title">检查更新</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.13</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -20778,8 +21179,9 @@
 <section id="panel-quota" class="ag-panel ag-panel-flex" hidden aria-label="模型额度看板" data-i18n-aria="quota.panel.aria">
   <div class="panel-header-bar">
     <div class="panel-title">
+      <svg class="v1-panel-mark" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11.5l3.2-3.2"/><path d="M3.4 15.8a8 8 0 1 1 13.2 0"/></svg>
       <span class="panel-title-text" style="font-size:13px;font-weight:600;color:var(--ag-text-primary)"
-        data-i18n="quota.panel.title">◔ 模型额度看板</span>
+        data-i18n="quota.panel.title">模型额度看板</span>
       <span id="quota-plan-tier-pill" class="key-pill pill-muted" hidden></span>
     </div>
     <div class="panel-header-actions">
@@ -20787,21 +21189,30 @@
         data-i18n="quota.refresh.upToDate">已更新</span>
       <button id="btn-quota-refresh" class="panel-icon-btn quota-refresh-btn" type="button" aria-label="手动刷新模型额度"
         data-i18n-aria="quota.refresh.aria" title="手动刷新模型额度" data-i18n-title="quota.refresh.aria">
-        <span class="quota-refresh-icon" aria-hidden="true">↻</span>
+        <span class="quota-refresh-icon" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3.3h-3.3"/></svg></span>
         <span id="quota-refresh-text" data-i18n="quota.refresh.btn">刷新</span>
       </button>
+      <button id="btn-palette-toggle-quota" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="6.2" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="9.8" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="9.9" r="1" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button id="theme-toggle-quota" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
+        data-i18n-aria="header.theme.aria" title="当前：跟随IDE（点击切换：浅色 / 深色 / 自动）"
+        data-i18n-title="header.theme.title"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg></button>
+      <button id="btn-open-right-quota" class="panel-icon-btn" type="button" data-v1-open-aux="quota" aria-label="在右侧原生辅助栏打开 Context Viewer"
+        data-i18n-aria="settings.dock.openRightAria" title="在右侧原生辅助栏标签打开 Context Viewer"
+        data-i18n-title="settings.dock.openRightTitle"><svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="3" width="13.5" height="12" rx="2"/><line x1="11.25" y1="3" x2="11.25" y2="15"/></svg></button>
       <button id="close-quota" class="panel-icon-btn" type="button" aria-label="收起详情"
-        data-i18n-aria="header.close.aria">×</button>
+        data-i18n-aria="header.close.aria"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
   </div>
 
   <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见） -->
   <nav id="v1-nav-quota" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
-    <button id="v1-nav-q-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
-    <button id="v1-nav-q-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
-    <button id="v1-nav-q-quota" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
-    <button id="v1-nav-q-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
-    <button id="v1-nav-q-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+    <button id="v1-nav-q-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview"><span data-i18n="v1.nav.overview">总览</span><span class="ag-v1-nav-metric" data-v1-metric="overview"></span></button>
+    <button id="v1-nav-q-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context"><span data-i18n="v1.nav.context">上下文</span></button>
+    <button id="v1-nav-q-quota" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="quota"><span data-i18n="v1.nav.quota">额度</span><span class="ag-v1-nav-metric" data-v1-metric="quota"></span></button>
+    <button id="v1-nav-q-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage"><span data-i18n="v1.nav.usage">用量</span></button>
+    <button id="v1-nav-q-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings"><span data-i18n="v1.nav.settings">设置</span></button>
   </nav>
 
   <div id="view-quota" class="quota-panel-body">
@@ -20861,7 +21272,7 @@
     <!-- 多账号与自动切号摘要直达入口（共用设置页账号状态与未保存草稿） -->
     <div id="quota-accounts-entry-card" class="quota-subcard quota-accounts-entry-card">
       <div class="quota-subcard-row">
-        <span class="quota-subsec-title" data-i18n="accounts.panelTitle">👤 多账号切换与阈值自动切号</span>
+        <span class="quota-subsec-title" data-i18n="accounts.panelTitle">多账号切换与阈值自动切号</span>
         <span id="quota-entry-autoswitch-pill" class="key-pill pill-muted"
           data-i18n="accounts.status.disabled">已关闭</span>
       </div>
@@ -20878,7 +21289,7 @@
     <!-- 模型 Prompt Cache 保活协议与保障（保留在额度面板内作为诊断信息） -->
     <div id="quota-keepalive-section" class="quota-accounts-section">
       <div class="quota-subsec-header">
-        <span class="quota-subsec-title" data-i18n="keepalive.title">🧊 模型缓存保活状态与协议核查</span>
+        <span class="quota-subsec-title" data-i18n="keepalive.title">模型缓存保活状态与协议核查</span>
         <span id="keepalive-status-pill" class="key-pill pill-muted" data-i18n="accounts.keepaliveOff">默认关闭</span>
       </div>
       <div class="quota-subcard">
@@ -21290,7 +21701,7 @@ const PANEL_I18N = {
 
   // 上下文面板头部与分页
   'panel.ctx.aria': { 'zh-CN': '会话与上下文详情', 'zh-TW': '對話與 Context 詳細資訊', en: 'Session & Context Details' },
-  'panel.ctx.title': { 'zh-CN': '💬 当前会话上下文', 'zh-TW': '💬 目前對話 Context', en: 'ACM' },
+  'panel.ctx.title': { 'zh-CN': '当前会话上下文', 'zh-TW': '目前對話 Context', en: 'ACM' },
   'panel.ctx.fullName': { 'zh-CN': 'Antigravity Context Meter', 'zh-TW': 'Antigravity Context Meter', en: 'Antigravity Context Meter' },
   'panel.ctx.viewModel': { 'zh-CN': '查看模型', 'zh-TW': '檢視模型', en: 'Model' },
   'panel.ctx.viewModelTitle': { 'zh-CN': '按厂商查看不同模型的上下文设置', 'zh-TW': '依廠商檢視不同模型的上下文設定', en: 'Inspect context settings by vendor and model' },
@@ -22357,7 +22768,7 @@ const PANEL_I18N = {
   'badge.status.compacting': { 'zh-CN': '正在压缩会话上下文，完成后圆环与剩余空间将自动同步更新…', 'zh-TW': '正在壓縮工作階段上下文，完成後圓環與剩餘空間將自動同步更新…', en: 'Compacting conversation context; ring and headroom will update automatically…' },
   'badge.status.compacted': { 'zh-CN': '上下文已完成压缩；当前按压缩后窗口预估显示，发送下一条消息后切换为服务端精确统计。', 'zh-TW': '上下文已完成壓縮；目前按壓縮後視窗預估顯示，傳送下一則訊息後切換為伺服器端精確統計。', en: 'Context compacted; showing post-compaction estimate until the next message returns exact server stats.' },
   'badge.status.normal': { 'zh-CN': '请求用量与会话累计分别统计；会话 token 数始终为本地估算。', 'zh-TW': '請求用量與工作階段累計分別統計；工作階段 token 數始終為本機估算。', en: 'Request usage and cumulative session totals are tracked separately; session totals are local estimates.' },
-  'update.title': { 'zh-CN': '🚀 检查更新', 'zh-TW': '🚀 檢查更新', en: '🚀 Check for Updates' },
+  'update.title': { 'zh-CN': '检查更新', 'zh-TW': '檢查更新', en: 'Check for Updates' },
   'update.checking': { 'zh-CN': '正在检测最新版本…', 'zh-TW': '正在偵測最新版本…', en: 'Checking for the latest version…' },
   'update.viewRelease': { 'zh-CN': '查看发布页', 'zh-TW': '查看版本發布頁', en: 'Release Notes' },
   'update.later': { 'zh-CN': '稍后', 'zh-TW': '稍後', en: 'Later' },
@@ -23224,7 +23635,7 @@ const PANEL_I18N = {
   'badge.quota.aria': { 'zh-CN': '模型剩余额度与重置状态', 'zh-TW': '模型剩餘額度與重設狀態', en: 'Model remaining quota and reset status' },
   'overflow.quota': { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Model Quota' },
   'quota.panel.aria': { 'zh-CN': '模型额度看板', 'zh-TW': '模型額度看板', en: 'Model Quota Board' },
-  'quota.panel.title': { 'zh-CN': '◔ 模型额度看板', 'zh-TW': '◔ 模型額度看板', en: '◔ Model Quota' },
+  'quota.panel.title': { 'zh-CN': '模型额度看板', 'zh-TW': '模型額度看板', en: 'Model Quota' },
   'quota.refresh.aria': { 'zh-CN': '手动刷新模型额度', 'zh-TW': '手動重新整理模型額度', en: 'Refresh model quota' },
   'quota.refresh.btn': { 'zh-CN': '刷新', 'zh-TW': '重新整理', en: 'Refresh' },
   'quota.refresh.busy': { 'zh-CN': '刷新中', 'zh-TW': '更新中', en: 'Syncing' },
@@ -23261,7 +23672,7 @@ const PANEL_I18N = {
   'accounts.filterAria': { 'zh-CN': '按账号筛选统计账本', 'zh-TW': '依帳號篩選統計帳本', en: 'Filter ledger by account' },
   'accounts.filterAll': { 'zh-CN': '全部已记用量（含未归属）', 'zh-TW': '全部已記用量（含未歸屬）', en: 'All Recorded (incl. Unattributed)' },
   'accounts.filterUnattributed': { 'zh-CN': '历史未归属（无可靠账号依据）', 'zh-TW': '歷史未歸屬（無可靠帳號依據）', en: 'Unattributed History (No Verified Account)' },
-  'accounts.panelTitle': { 'zh-CN': '👤 多账号切换与阈值自动切号', 'zh-TW': '👤 多帳號切換與閾值自動切號', en: '👤 Accounts & Threshold Auto-Switch' },
+  'accounts.panelTitle': { 'zh-CN': '多账号切换与阈值自动切号', 'zh-TW': '多帳號切換與閾值自動切號', en: 'Accounts & Threshold Auto-Switch' },
   'accounts.importCurrent': { 'zh-CN': '导入当前', 'zh-TW': '匯入目前帳號', en: 'Import Current' },
   'accounts.importTools': { 'zh-CN': '导入 Tools', 'zh-TW': '匯入 Tools', en: 'Import Tools' },
   'accounts.oauthAdd': { 'zh-CN': '+ 登录添加', 'zh-TW': '+ 登入新增', en: '+ Google Sign-In' },
@@ -23300,7 +23711,7 @@ const PANEL_I18N = {
   'quota.compareTitle': { 'zh-CN': '📊 本机消耗与共享账号额度对照', 'zh-TW': '📊 本機消耗與共享帳號額度對照', en: '📊 Local Usage vs. Shared Quota Deltas' },
   'quota.compareDisclaimer': { 'zh-CN': '按同一账号与共享池统计。账面百分点下降受多设备使用、取整、重置与滚动恢复影响，不等同于本机单独消耗占比。', 'zh-TW': '依同一帳號與共享池統計。帳面百分點下降受多裝置使用、取整、重置與滾動恢復影響，不等同於本機單獨消耗佔比。', en: 'Scoped per account & pool. Quota percentage-point changes reflect shared multi-device usage, rounding, resets, and rolling recovery — not solely local consumption.' },
   'quota.compareEmpty': { 'zh-CN': '暂未累积同一账号前后两次配额采样对照区间（刷新配额后自动对比）。', 'zh-TW': '暫未累積同一帳號前後兩次配額採樣對照區間（重新整理配額後自動對比）。', en: 'No completed quota comparison intervals yet. Refresh quota to capture baseline & delta.' },
-  'keepalive.title': { 'zh-CN': '🧊 模型缓存保活状态与协议核查', 'zh-TW': '🧊 模型快取保活狀態與協定核查', en: '🧊 Prompt Cache Keepalive & Protocol Check' },
+  'keepalive.title': { 'zh-CN': '模型缓存保活状态与协议核查', 'zh-TW': '模型快取保活狀態與協定核查', en: 'Prompt Cache Keepalive & Protocol Check' },
   'keepalive.stopBtn': { 'zh-CN': '立即停止保活', 'zh-TW': '立即停止保活', en: 'Stop Keepalive Now' },
   'quota.est.mixedModels': { 'zh-CN': '同池混用模型', 'zh-TW': '同池混用模型', en: 'mixed pool models' },
   'quota.est.cycleUsed': { 'zh-CN': '本周期已记 {used}', 'zh-TW': '本週期已記 {used}', en: 'Cycle used {used}' },
@@ -23803,6 +24214,7 @@ const PANEL_I18N = {
   'v1.usage.speedPk': { 'zh-CN': '速度对比', 'zh-TW': '速度對比', en: 'Speed PK' },
   'v1.layout.customize': { 'zh-CN': '编排布局', 'zh-TW': '編排佈局', en: 'Edit layout' },
   'v1.layout.done': { 'zh-CN': '完成编排', 'zh-TW': '完成編排', en: 'Done' },
+  'v1.palette.toggleAria': { 'zh-CN': '切换原生中性与钴蓝配色', 'zh-TW': '切換原生中性與鈷藍配色', en: 'Toggle Native neutral and Cobalt palette' },
   'ns.panelLang.title': { 'zh-CN': '插件面板语言', 'zh-TW': '外掛面板語言', en: 'Plugin Panel Language' },
   'ns.panelLang.desc': { 'zh-CN': '仅控制 Context Meter 面板与设置语言，不随宿主界面切换', 'zh-TW': '僅控制 Context Meter 面板與設定語言，不隨宿主介面切換', en: 'Controls Context Meter panel and settings language independently' },
   'ns.topbarMode.desc': { 'zh-CN': '在会话顶栏显示状态入口，可在下方逐项调整显示与顺序', 'zh-TW': '在會話頂欄顯示狀態入口，可在下方逐項調整顯示與順序', en: 'Show status entries in the top bar; customize items and order below' },
@@ -27149,12 +27561,12 @@ function formatPeriodCalendarLabel(currentPeriod) {
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.12';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.13';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.12';
+      : 'v0.9.13';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -28159,16 +28571,24 @@ function applyTheme() {
   const hostBg = getHostZeroLevelBg(activeTheme === 'light');
   host.style.setProperty('--ag-host-bg', hostBg);
   syncHostAccentCssVar();
-  const btns = [el('theme-toggle'), el('theme-toggle-tokens')].filter(Boolean);
+  const THEME_ICON_SVGS = {
+    auto: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg>',
+    light: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1"/></svg>',
+    dark: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 9.7A5.2 5.2 0 0 1 6.3 3a5.5 5.5 0 1 0 6.7 6.7Z"/></svg>'
+  };
+  const btns = [el('theme-toggle'), el('theme-toggle-tokens'), el('theme-toggle-quota')].filter(Boolean);
   btns.forEach(btn => {
     if (currentThemeMode === 'auto') {
-      btn.textContent = activeTheme === 'light' ? '🌗' : '🌓';
+      btn.innerHTML = THEME_ICON_SVGS.auto;
+      btn.setAttribute?.('data-theme-icon', 'auto');
       btn.title = t('theme.autoTitle', { mode: activeTheme === 'light' ? t('theme.light') : t('theme.dark') });
     } else if (currentThemeMode === 'light') {
-      btn.textContent = '☀️';
+      btn.innerHTML = THEME_ICON_SVGS.light;
+      btn.setAttribute?.('data-theme-icon', 'light');
       btn.title = t('theme.lightTitle');
     } else {
-      btn.textContent = '🌙';
+      btn.innerHTML = THEME_ICON_SVGS.dark;
+      btn.setAttribute?.('data-theme-icon', 'dark');
       btn.title = t('theme.darkTitle');
     }
   });
@@ -31741,7 +32161,7 @@ try {
           : null;
         const isCompact = panelEl.classList?.contains?.('cost-compact-view') || panelEl.getAttribute?.('class')?.includes?.('cost-compact-view');
         const isWideRequests = panelEl.classList?.contains?.('requests-wide-view') || panelEl.getAttribute?.('class')?.includes?.('requests-wide-view');
-        const effW = isCompact ? 400 : (isWideRequests ? 1040 : targetW);
+        const effW = isCompact ? 420 : (isWideRequests ? 1100 : targetW);
 
         const maxAvailW = Math.max(260, vw - minLeft - 12);
         const finalW = Math.min(effW, maxAvailW);
@@ -32327,6 +32747,23 @@ try {
   let v1CtxSubTab = 'anatomy';
   let v1BentoEditMode = false;
 
+  function syncV1NavMetrics() {
+    try {
+      const ctxPct = (el('badge-ctx-pct') && !el('badge-ctx-pct').hidden && el('badge-ctx-pct').textContent)
+        ? el('badge-ctx-pct').textContent.trim()
+        : (el('badge-ctx-len')?.textContent || '').trim();
+      const quotaVal = (el('quota-badge-val')?.textContent || '').trim();
+      const ctxDisplay = ctxPct && ctxPct !== '--' && ctxPct !== '--%' ? ctxPct : '';
+      const quotaDisplay = quotaVal && quotaVal !== '--' && quotaVal !== '未知' && quotaVal !== 'Unknown' ? quotaVal : '';
+      shadow?.querySelectorAll?.('[data-v1-metric="overview"]')?.forEach?.((n) => {
+        if (n.textContent !== ctxDisplay) n.textContent = ctxDisplay;
+      });
+      shadow?.querySelectorAll?.('[data-v1-metric="quota"]')?.forEach?.((n) => {
+        if (n.textContent !== quotaDisplay) n.textContent = quotaDisplay;
+      });
+    } catch { }
+  }
+
   function syncV1ShellUi() {
     try {
       host.setAttribute?.('data-v1-shell', 'true');
@@ -32368,6 +32805,16 @@ try {
       bentoBtn.setAttribute?.('aria-pressed', v1BentoEditMode ? 'true' : 'false');
       bentoBtn.textContent = t(v1BentoEditMode ? 'v1.layout.done' : 'v1.layout.customize');
     }
+
+    for (const pid of ['btn-palette-toggle-ctx', 'btn-palette-toggle-tokens', 'btn-palette-toggle-quota']) {
+      const pBtn = el(pid);
+      if (pBtn) {
+        const isCobalt = currentUiPalette === 'cobalt';
+        pBtn.classList?.toggle?.('is-active', isCobalt);
+        pBtn.setAttribute?.('aria-pressed', isCobalt ? 'true' : 'false');
+      }
+    }
+    syncV1NavMetrics();
   }
 
   function showV1Tab(nextTab, opts = {}) {
@@ -32460,6 +32907,31 @@ try {
     el('tok-view-speed')?.addEventListener?.('click', () => {
       showV1Tab('usage', { subTab: 'speed' });
     });
+    el('v1-speed-subbar')?.addEventListener?.('click', (ev) => {
+      const btn = ev?.target?.closest?.('[data-v1-usage-view]');
+      if (!btn) return;
+      const view = btn.getAttribute('data-v1-usage-view');
+      if (!view || view === 'speed') return;
+      showV1Tab('usage', { tokenView: view });
+    });
+    for (const pid of ['btn-palette-toggle-ctx', 'btn-palette-toggle-tokens', 'btn-palette-toggle-quota']) {
+      el(pid)?.addEventListener?.('click', () => {
+        if (typeof setUiPalette === 'function') {
+          setUiPalette(currentUiPalette === 'cobalt' ? 'native' : 'cobalt', { persist: true });
+          syncV1ShellUi();
+          if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
+        }
+      });
+    }
+    el('theme-toggle-quota')?.addEventListener?.('click', () => {
+      if (typeof cycleTheme === 'function') cycleTheme();
+    });
+    for (const [bid, targetTab] of [['btn-open-right-tokens', 'usage'], ['btn-open-right-quota', 'quota']]) {
+      el(bid)?.addEventListener?.('click', () => {
+        showPanel('none');
+        void openNativeAuxSidecarTab({ tab: targetTab });
+      });
+    }
     syncV1ShellUi();
   }
 
@@ -37211,6 +37683,7 @@ let activeCnyTimerId = null;
   }
 
   function renderComposerStatusBar() {
+    if (typeof syncV1NavMetrics === 'function') syncV1NavMetrics();
     const csbBar = el('composer-status-bar');
     if (!csbBar) return;
     ensureComposerStatusBarMounted();
@@ -50366,7 +50839,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.12';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.13';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -73760,7 +74233,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '4cef40be1a4a65ad',
+    buildId: 'd8ba8ef0e495f33e',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {

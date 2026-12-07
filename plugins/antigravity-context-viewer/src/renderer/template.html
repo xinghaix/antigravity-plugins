@@ -37,7 +37,7 @@
 <!-- 顶部基本单元 2: 输出速度 (tok/s) / 等待纯动效沙漏 -->
 <button id="badge-speed" class="ag-unit" type="button" aria-label="模型输出速度与耗时统计" data-i18n-aria="badge.speed.aria"
   aria-expanded="false">
-  <span id="badge-speed-icon" class="speed-icon" aria-hidden="true">⚡</span>
+  <span id="badge-speed-icon" class="speed-icon" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 1.8 3.8 9h4.2l-1.2 5.2L12.2 7H8l1.2-5.2Z"/></svg></span>
   <span id="badge-speed-wait-svg" class="speed-wait-svg" hidden aria-hidden="true">
     <svg class="ag-hourglass-svg" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor"
       stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
@@ -118,38 +118,37 @@
     <div id="om-ctx-detail" class="ctx-tip-detail" data-i18n="tip.detail.loading">正在读取当前会话上下文用量…</div>
   </div>
   <button id="overflow-quota-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="quota">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>◔</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 8V4.2"/><path d="M8 8l2.8 1.6"/></svg><span
         data-i18n="overflow.quota">模型额度</span></span>
     <span id="overflow-quota-val" class="overflow-item-val">--</span>
   </button>
   <button id="overflow-context-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="context">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>💬</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9.2l2.6-2.6"/><path d="M2.8 12.6a6.4 6.4 0 1 1 10.4 0"/></svg><span
         data-i18n="overflow.context">当前上下文</span></span>
     <span id="overflow-context-val" class="overflow-item-val">--%</span>
   </button>
   <button id="overflow-context-detail-btn" class="overflow-item" type="button" role="menuitem"
     data-picker-target="context_detail">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>📈</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5 6 8l2.5 2.2 5-5.7"/><path d="M10.5 4.5h3v3"/></svg><span
         data-i18n="overflow.contextDetail">上下文详情与历史</span></span>
     <span id="overflow-context-detail-val" class="overflow-item-val">--</span>
   </button>
   <button id="overflow-speed-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="speed">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>⚡</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 1.8 3.8 9h4.2l-1.2 5.2L12.2 7H8l1.2-5.2Z"/></svg><span
         data-i18n="overflow.speed">输出速度对比</span></span>
     <span id="overflow-speed-val" class="overflow-item-val">-- tok/s</span>
   </button>
   <button id="overflow-tokens-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="tokens">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span
-        class="token-fire-dot">📊</span><span data-i18n="overflow.tokens">Token 累计用量</span></span>
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13V9M8 13V4.5M12.5 13V7"/></svg><span data-i18n="overflow.tokens">Token 累计用量</span></span>
     <span id="overflow-tokens-val" class="overflow-item-val">--</span>
   </button>
   <button id="overflow-cache-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="cache">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>💾</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg><span
         data-i18n="overflow.cacheHit">缓存命中率</span></span>
     <span id="overflow-cache-val" class="overflow-item-val">--</span>
   </button>
   <button id="overflow-requests-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="requests">
-    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><span>🧾</span><span
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h6.5"/></svg><span
         data-i18n="overflow.requests">实时请求明细</span></span>
     <span id="overflow-requests-val" class="overflow-item-val">--</span>
   </button>
@@ -164,9 +163,10 @@
 <section id="panel" class="ag-panel" hidden aria-label="会话与上下文详情" data-i18n-aria="panel.ctx.aria">
   <div class="panel-header-bar">
     <div class="panel-title">
+      <svg class="v1-panel-mark" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11.5l3.2-3.2"/><path d="M3.4 15.8a8 8 0 1 1 13.2 0"/></svg>
       <span class="panel-title-text" style="font-size:13px;font-weight:600;color:var(--ag-text-primary)"
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
-        aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">💬 当前会话上下文</span>
+        aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
         data-i18n-title="header.versionBtn.title">0.9.0</span>
     </div>
@@ -198,27 +198,30 @@
         </svg>
         <span id="update-badge-dot" class="update-badge-dot" style="display:none"></span>
       </button>
+      <button id="btn-palette-toggle-ctx" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="6.2" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="9.8" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="9.9" r="1" fill="currentColor" stroke="none"/></svg>
+      </button>
       <button id="theme-toggle" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
         data-i18n-aria="header.theme.aria" title="当前：跟随IDE（点击切换：浅色 / 深色 / 自动）"
-        data-i18n-title="header.theme.title">🌓</button>
+        data-i18n-title="header.theme.title"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg></button>
       <button id="btn-open-right-panel" class="panel-icon-btn" type="button" aria-label="在右侧原生辅助栏打开 Context Viewer"
         data-i18n-aria="settings.dock.openRightAria" title="在右侧原生辅助栏标签打开 Context Viewer"
-        data-i18n-title="settings.dock.openRightTitle">◫</button>
+        data-i18n-title="settings.dock.openRightTitle"><svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="3" width="13.5" height="12" rx="2"/><line x1="11.25" y1="3" x2="11.25" y2="15"/></svg></button>
       <button id="btn-quick-settings" class="panel-icon-btn" type="button" aria-label="配置"
-        data-i18n-aria="settings.quickSettings" title="配置与首选项" data-i18n-title="settings.quickSettings">⚙️</button>
+        data-i18n-aria="settings.quickSettings" title="配置与首选项" data-i18n-title="settings.quickSettings"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.2v1.3M8 12.5v1.3M2.2 8h1.3M12.5 8h1.3M3.9 3.9l.9.9M11.2 11.2l.9.9M12.1 3.9l-.9.9M4.8 11.2l-.9.9"/></svg></button>
       <button id="close" class="panel-icon-btn" type="button" aria-label="收起详情"
-        data-i18n-aria="header.close.aria">×</button>
+        data-i18n-aria="header.close.aria"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
   </div>
 
   <div id="view-context">
     <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见；Sidecar 嵌入式下由外层单壳接管） -->
     <nav id="v1-nav-context" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
-      <button id="v1-nav-ctx-overview" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
-      <button id="v1-nav-ctx-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
-      <button id="v1-nav-ctx-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
-      <button id="v1-nav-ctx-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
-      <button id="v1-nav-ctx-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+      <button id="v1-nav-ctx-overview" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="overview"><span data-i18n="v1.nav.overview">总览</span><span class="ag-v1-nav-metric" data-v1-metric="overview"></span></button>
+      <button id="v1-nav-ctx-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context"><span data-i18n="v1.nav.context">上下文</span></button>
+      <button id="v1-nav-ctx-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota"><span data-i18n="v1.nav.quota">额度</span><span class="ag-v1-nav-metric" data-v1-metric="quota"></span></button>
+      <button id="v1-nav-ctx-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage"><span data-i18n="v1.nav.usage">用量</span></button>
+      <button id="v1-nav-ctx-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings"><span data-i18n="v1.nav.settings">设置</span></button>
     </nav>
 
     <!-- v1.0 「上下文」视图 3 段子导航（构成解剖 / 审计轨迹 / 预算与解锁） -->
@@ -1475,6 +1478,16 @@
 
     <!-- 分页 3: 速度对比 -->
     <div id="pane-ctx-speed" class="ctx-tab-pane" role="tabpanel" aria-labelledby="tab-ctx-speed" hidden>
+      <!-- v1.0 用量域子视图无缝切换条 -->
+      <div id="v1-speed-subbar" class="ag-v1-subbar">
+        <div class="ag-v1-seg" role="tablist" aria-label="用量视图切换" data-i18n-aria="v1.nav.aria">
+          <button id="v1-spd-to-tokens" class="ag-v1-seg-btn" type="button" data-v1-usage-view="tokens" data-i18n="tokens.view.tokens">Token 统计</button>
+          <button id="v1-spd-to-models" class="ag-v1-seg-btn" type="button" data-v1-usage-view="models" data-i18n="tokens.view.models">按模型</button>
+          <button id="v1-spd-to-speed" class="ag-v1-seg-btn is-active" type="button" data-v1-usage-view="speed" data-i18n="v1.usage.speedPk">速度对比</button>
+          <button id="v1-spd-to-cost" class="ag-v1-seg-btn" type="button" data-v1-usage-view="cost" data-i18n="tokens.view.cost">API 参考金额</button>
+          <button id="v1-spd-to-requests" class="ag-v1-seg-btn" type="button" data-v1-usage-view="requests" data-i18n="tokens.view.requests">实时请求</button>
+        </div>
+      </div>
       <!-- 44px 筛选工具栏：原型假顶栏已移除，页面直接从工具栏开始 -->
       <div id="speed-filter-bar" class="ctx-speed-filterbar">
         <div id="speed-scope-filter-wrap" class="ctx-segmented ctx-speed-seg" role="group" aria-label="统计范围"
@@ -2041,7 +2054,7 @@
         <div class="ctx-settings-card" id="settings-accounts-card">
           <div id="quota-accounts-section" class="quota-accounts-section settings-accounts-embedded">
             <div class="quota-subsec-header">
-              <span class="quota-subsec-title" data-i18n="accounts.panelTitle">👤 多账号切换与阈值自动切号</span>
+              <span class="quota-subsec-title" data-i18n="accounts.panelTitle">多账号切换与阈值自动切号</span>
               <div class="quota-subsec-actions">
                 <button id="btn-acct-import-current" class="switch-pill-btn" type="button"
                   data-i18n="accounts.importCurrent">导入当前</button>
@@ -2701,22 +2714,28 @@
         data-i18n-title="header.versionBtn.title">0.9.0</span>
     </div>
     <div class="panel-header-actions">
+      <button id="btn-palette-toggle-tokens" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="6.2" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="9.8" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="9.9" r="1" fill="currentColor" stroke="none"/></svg>
+      </button>
       <button id="theme-toggle-tokens" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
         data-i18n-aria="header.theme.aria" title="当前：跟随IDE（点击切换：浅色 / 深色 / 自动）"
-        data-i18n-title="header.theme.title">🌓</button>
+        data-i18n-title="header.theme.title"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg></button>
+      <button id="btn-open-right-tokens" class="panel-icon-btn" type="button" data-v1-open-aux="usage" aria-label="在右侧原生辅助栏打开 Context Viewer"
+        data-i18n-aria="settings.dock.openRightAria" title="在右侧原生辅助栏标签打开 Context Viewer"
+        data-i18n-title="settings.dock.openRightTitle"><svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="3" width="13.5" height="12" rx="2"/><line x1="11.25" y1="3" x2="11.25" y2="15"/></svg></button>
       <button id="close-tokens" class="panel-icon-btn" type="button" aria-label="收起详情"
-        data-i18n-aria="header.close.aria">×</button>
+        data-i18n-aria="header.close.aria"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
   </div>
 
   <div id="view-tokens">
     <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见） -->
     <nav id="v1-nav-tokens" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
-      <button id="v1-nav-tok-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
-      <button id="v1-nav-tok-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
-      <button id="v1-nav-tok-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
-      <button id="v1-nav-tok-usage" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
-      <button id="v1-nav-tok-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+      <button id="v1-nav-tok-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview"><span data-i18n="v1.nav.overview">总览</span><span class="ag-v1-nav-metric" data-v1-metric="overview"></span></button>
+      <button id="v1-nav-tok-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context"><span data-i18n="v1.nav.context">上下文</span></button>
+      <button id="v1-nav-tok-quota" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="quota"><span data-i18n="v1.nav.quota">额度</span><span class="ag-v1-nav-metric" data-v1-metric="quota"></span></button>
+      <button id="v1-nav-tok-usage" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="usage"><span data-i18n="v1.nav.usage">用量</span></button>
+      <button id="v1-nav-tok-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings"><span data-i18n="v1.nav.settings">设置</span></button>
     </nav>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
       <div class="source-switch-bar">
@@ -3467,7 +3486,7 @@
             title="从 models.dev 与 LiteLLM 同步最新模型定价" data-i18n-title="reqLog.syncPricingTitle"
             data-i18n="reqLog.syncPricing">同步价格</button>
           <button id="btn-req-live-refresh" class="heat-nav-btn req-refresh-btn" type="button" title="立即刷新请求记录"
-            data-i18n-title="reqLog.refreshTitle" aria-label="刷新" data-i18n-aria="reqLog.refresh">↻</button>
+            data-i18n-title="reqLog.refreshTitle" aria-label="刷新" data-i18n-aria="reqLog.refresh"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3.3h-3.3"/></svg></button>
         </div>
       </div>
       <div id="req-table-wrap" class="req-table-wrap">
@@ -3962,7 +3981,7 @@
   <div class="update-pop-hdr">
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
-        data-i18n="update.title">🚀 检查更新</span>
+        data-i18n="update.title">检查更新</span>
       <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">0.9.0</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
@@ -3994,8 +4013,9 @@
 <section id="panel-quota" class="ag-panel ag-panel-flex" hidden aria-label="模型额度看板" data-i18n-aria="quota.panel.aria">
   <div class="panel-header-bar">
     <div class="panel-title">
+      <svg class="v1-panel-mark" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11.5l3.2-3.2"/><path d="M3.4 15.8a8 8 0 1 1 13.2 0"/></svg>
       <span class="panel-title-text" style="font-size:13px;font-weight:600;color:var(--ag-text-primary)"
-        data-i18n="quota.panel.title">◔ 模型额度看板</span>
+        data-i18n="quota.panel.title">模型额度看板</span>
       <span id="quota-plan-tier-pill" class="key-pill pill-muted" hidden></span>
     </div>
     <div class="panel-header-actions">
@@ -4003,21 +4023,30 @@
         data-i18n="quota.refresh.upToDate">已更新</span>
       <button id="btn-quota-refresh" class="panel-icon-btn quota-refresh-btn" type="button" aria-label="手动刷新模型额度"
         data-i18n-aria="quota.refresh.aria" title="手动刷新模型额度" data-i18n-title="quota.refresh.aria">
-        <span class="quota-refresh-icon" aria-hidden="true">↻</span>
+        <span class="quota-refresh-icon" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3.3h-3.3"/></svg></span>
         <span id="quota-refresh-text" data-i18n="quota.refresh.btn">刷新</span>
       </button>
+      <button id="btn-palette-toggle-quota" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="6.2" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="9.8" cy="6.6" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="9.9" r="1" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button id="theme-toggle-quota" class="panel-icon-btn" type="button" aria-label="切换浅色/深色主题"
+        data-i18n-aria="header.theme.aria" title="当前：跟随IDE（点击切换：浅色 / 深色 / 自动）"
+        data-i18n-title="header.theme.title"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg></button>
+      <button id="btn-open-right-quota" class="panel-icon-btn" type="button" data-v1-open-aux="quota" aria-label="在右侧原生辅助栏打开 Context Viewer"
+        data-i18n-aria="settings.dock.openRightAria" title="在右侧原生辅助栏标签打开 Context Viewer"
+        data-i18n-title="settings.dock.openRightTitle"><svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="3" width="13.5" height="12" rx="2"/><line x1="11.25" y1="3" x2="11.25" y2="15"/></svg></button>
       <button id="close-quota" class="panel-icon-btn" type="button" aria-label="收起详情"
-        data-i18n-aria="header.close.aria">×</button>
+        data-i18n-aria="header.close.aria"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
   </div>
 
   <!-- v1.0 统一单壳 5 视图主导航（浮层/独立页可见） -->
   <nav id="v1-nav-quota" class="ag-v1-nav-rail" role="tablist" aria-label="工作台视图切换" data-i18n-aria="v1.nav.aria">
-    <button id="v1-nav-q-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview" data-i18n="v1.nav.overview">总览</button>
-    <button id="v1-nav-q-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context" data-i18n="v1.nav.context">上下文</button>
-    <button id="v1-nav-q-quota" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="quota" data-i18n="v1.nav.quota">额度</button>
-    <button id="v1-nav-q-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage" data-i18n="v1.nav.usage">用量</button>
-    <button id="v1-nav-q-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings" data-i18n="v1.nav.settings">设置</button>
+    <button id="v1-nav-q-overview" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="overview"><span data-i18n="v1.nav.overview">总览</span><span class="ag-v1-nav-metric" data-v1-metric="overview"></span></button>
+    <button id="v1-nav-q-context" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="context"><span data-i18n="v1.nav.context">上下文</span></button>
+    <button id="v1-nav-q-quota" class="ag-v1-nav-tab is-active" type="button" role="tab" aria-selected="true" data-v1-nav="quota"><span data-i18n="v1.nav.quota">额度</span><span class="ag-v1-nav-metric" data-v1-metric="quota"></span></button>
+    <button id="v1-nav-q-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage"><span data-i18n="v1.nav.usage">用量</span></button>
+    <button id="v1-nav-q-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings"><span data-i18n="v1.nav.settings">设置</span></button>
   </nav>
 
   <div id="view-quota" class="quota-panel-body">
@@ -4077,7 +4106,7 @@
     <!-- 多账号与自动切号摘要直达入口（共用设置页账号状态与未保存草稿） -->
     <div id="quota-accounts-entry-card" class="quota-subcard quota-accounts-entry-card">
       <div class="quota-subcard-row">
-        <span class="quota-subsec-title" data-i18n="accounts.panelTitle">👤 多账号切换与阈值自动切号</span>
+        <span class="quota-subsec-title" data-i18n="accounts.panelTitle">多账号切换与阈值自动切号</span>
         <span id="quota-entry-autoswitch-pill" class="key-pill pill-muted"
           data-i18n="accounts.status.disabled">已关闭</span>
       </div>
@@ -4094,7 +4123,7 @@
     <!-- 模型 Prompt Cache 保活协议与保障（保留在额度面板内作为诊断信息） -->
     <div id="quota-keepalive-section" class="quota-accounts-section">
       <div class="quota-subsec-header">
-        <span class="quota-subsec-title" data-i18n="keepalive.title">🧊 模型缓存保活状态与协议核查</span>
+        <span class="quota-subsec-title" data-i18n="keepalive.title">模型缓存保活状态与协议核查</span>
         <span id="keepalive-status-pill" class="key-pill pill-muted" data-i18n="accounts.keepaliveOff">默认关闭</span>
       </div>
       <div class="quota-subcard">

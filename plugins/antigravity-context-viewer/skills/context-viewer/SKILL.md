@@ -1,11 +1,11 @@
 ---
 name: context-viewer
-description: "Inspect and manage the modified Antigravity Context Viewer & Token Dashboard plugin (v0.9.12: redesigned unified single-shell 5-tab workbench with zero double-header Aux Sidecar and Popover parity, progressive hairline layout & unified quick-peek cards, Antigravity native neutral default palette with chromatic charts & optional Cobalt theme persisted via uiPalette, native-matched hidden-mode wake icon, Antigravity 2.36+–2.38+ compatibility, strict cross-session data isolation with default current-session views and manual global toggle, v2.38.0 zh-CN dictionary, dynamic client UA, anti-risk-control quota defaults, short-burst tok/s spike guard, default-on inline/below switchable composer status bar with 0.5px font-size control, compact/full display modes and auto-fit hover mini-cards, fast non-blocking CDP hot-injection & stale live-host auto-reclaim, full cross-restart settings persistence & write locking)."
+description: "Inspect and manage the modified Antigravity Context Viewer & Token Dashboard plugin (v0.9.13: fully unified single-shell 5-tab workbench across Popover and Aux Sidecar with identical 44px SVG headers, zero emojis, hairline inner pages, unclipped 13-column Live Requests table, Speed PK <-> Usage subbar & unified quick-peek cards, Antigravity native neutral default palette with chromatic charts & optional Cobalt theme persisted via uiPalette, native-matched hidden-mode wake icon, Antigravity 2.36+–2.38+ compatibility, strict cross-session data isolation, v2.38.0 zh-CN dictionary, dynamic client UA, anti-risk-control quota defaults, short-burst tok/s spike guard, default-on composer status bar with 0.5px font-size control, fast non-blocking CDP hot-injection & write-locked settings persistence)."
 ---
 
 # Antigravity Context Viewer (`antigravity-context-viewer`)
 
-This plugin is a modified edition (`v0.9.12`, based on upstream `v0.9.3` with `v0.9.4` anti-risk-control / dynamic UA / speed-spike backports and `Antigravity-Chinese-Localization` `v2.38.0`) of upstream [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer), packaged as a native Antigravity plugin with the `live-loader` background Sidecar.
+This plugin is a modified edition (`v0.9.13`, based on upstream `v0.9.3` with `v0.9.4` anti-risk-control / dynamic UA / speed-spike backports and `Antigravity-Chinese-Localization` `v2.38.0`) of upstream [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer), packaged as a native Antigravity plugin with the `live-loader` background Sidecar.
 
 ## How It Works
 

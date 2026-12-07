@@ -251,6 +251,11 @@ input:focus-visible {
   color: var(--fg);
 }
 
+.wb-icon-btn.is-active {
+  background: var(--hover);
+  color: var(--accent-link);
+}
+
 .wb-icon-btn.spin svg {
   animation: spin 0.75s linear infinite;
 }

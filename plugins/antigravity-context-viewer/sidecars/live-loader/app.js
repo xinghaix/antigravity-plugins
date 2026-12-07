@@ -258,6 +258,11 @@
     if (document.documentElement?.dataset) {
       document.documentElement.dataset.palette = clean;
     }
+    const palBtn = $('btn-palette-toggle');
+    if (palBtn) {
+      palBtn.classList?.toggle?.('is-active', clean === 'cobalt');
+      palBtn.setAttribute?.('aria-pressed', clean === 'cobalt' ? 'true' : 'false');
+    }
     try {
       if (typeof window.__AGContextMeter?.setUiPalette === 'function') {
         window.__AGContextMeter.setUiPalette(clean, { persist: false });
@@ -349,7 +354,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.12',
+      version: '0.9.13',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -805,7 +810,7 @@
           ${meta.cdpEnabled ? `<button type="button" class="btn-subtle" id="btn-diag-hot-inject">${esc(t('hotInjectBtn'))}</button>` : ''}
         </div>
         <div class="kv-list">
-          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.12')}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.13')}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('originLabel'))}</span><span class="kv-v">${esc(meta.origin || '--')}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('cdpLabel'))}</span><span class="kv-v">${esc(cdpText)}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('topbarLabel'))}</span><span class="kv-v">${esc(topbarText)}</span></div>
@@ -1281,6 +1286,21 @@
         const nextTab = btn.getAttribute('data-tab');
         if (!nextTab) return;
         applyActiveTabUi(nextTab);
+      });
+    });
+
+    $('btn-palette-toggle')?.addEventListener('click', () => {
+      const nextPal = state.palette === 'cobalt' ? 'native' : 'cobalt';
+      const prevPal = state.palette;
+      state.paletteInitialized = true;
+      applyPalette(nextPal);
+      if (state.tab === 'settings') renderSettingsTab();
+      void saveSetting({ uiPalette: nextPal }, {
+        syncEmbedded: false,
+        revertFn: () => {
+          applyPalette(prevPal);
+          if (state.tab === 'settings') renderSettingsTab();
+        }
       });
     });
 
