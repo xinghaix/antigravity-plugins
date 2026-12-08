@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.14';
-  const METER_DISPLAY_VERSION = 'v0.9.14';
+  const METER_VERSION = '0.9.15';
+  const METER_DISPLAY_VERSION = 'v0.9.15';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -2326,8 +2326,25 @@
       transition: background-color .12s, color .12s;
     }
 
-    .switch-pill-btn:hover {
+    .switch-pill-btn:hover:not(:disabled) {
       color: var(--ag-text-primary)
+    }
+
+    .switch-pill-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed
+    }
+
+    .switch-pill-btn.is-needs-auth {
+      opacity: 0.62;
+      border: 1px dashed var(--ag-border-strong, rgba(148, 163, 184, 0.35)) !important;
+      color: var(--ag-text-muted) !important;
+      background: transparent !important;
+    }
+
+    .switch-pill-btn.is-needs-auth:hover {
+      opacity: 0.88;
+      color: var(--ag-text-primary) !important;
     }
 
     .switch-pill-btn.active {
@@ -16903,9 +16920,15 @@
       transition: background-color 150ms var(--ag-v1-ease), color 150ms var(--ag-v1-ease);
     }
 
-    :host([data-v1-shell="true"]) .switch-pill-btn:hover,
-    :host([data-v1-shell="true"]) .ctx-seg-btn:hover {
+    :host([data-v1-shell="true"]) .switch-pill-btn:hover:not(:disabled),
+    :host([data-v1-shell="true"]) .ctx-seg-btn:hover:not(:disabled) {
       color: var(--ag-text-primary) !important;
+    }
+
+    :host([data-v1-shell="true"]) .switch-pill-btn:disabled,
+    :host([data-v1-shell="true"]) .ctx-seg-btn:disabled {
+      opacity: 0.42 !important;
+      cursor: not-allowed !important;
     }
 
     :host([data-v1-shell="true"]) .switch-pill-btn.active,
@@ -17100,6 +17123,17 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      border: 1px solid var(--ag-v1-border-strong) !important;
+      border-radius: 6px !important;
+      padding: 2px 8px !important;
+      background: var(--ag-v1-subtle) !important;
+      color: var(--ag-text-secondary) !important;
+      cursor: pointer;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-compact-pill-btn:hover {
+      color: var(--ag-text-primary) !important;
+      background: var(--ag-v1-hover) !important;
     }
 
     :host([data-v1-shell="true"]) .quota-times-grid {
@@ -17130,6 +17164,19 @@
     :host([data-v1-shell="true"]) #v1-speed-subbar {
       margin: 0 -14px 10px;
       padding: 10px 14px;
+    }
+
+    :host([data-v1-shell="true"]) #v1-quota-subbar-accounts {
+      margin: 0 -14px 10px;
+      padding: 10px 14px;
+    }
+
+    :host([data-v1-shell="true"]) #v1-quota-subbar-panel {
+      padding: 10px 14px;
+    }
+
+    :host(:not([data-v1-shell="true"])) .ag-v1-quota-subbar {
+      display: none !important;
     }
 
     /* Clean Overflow Menu & SVG Icon Alignment */
@@ -17300,6 +17347,11 @@
         data-i18n="overflow.contextDetail">上下文详情与历史</span></span>
     <span id="overflow-context-detail-val" class="overflow-item-val">--</span>
   </button>
+  <button id="overflow-models-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="models">
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="7.2" width="9.6" height="6.3" rx="1.4"/><path d="M5.5 7.2V5.3a2.5 2.5 0 0 1 4.7-1.1"/></svg><span
+        data-i18n="overflow.models">模型预算与解锁</span></span>
+    <span id="overflow-models-val" class="overflow-item-val">--</span>
+  </button>
   <button id="overflow-speed-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="speed">
     <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 1.8 3.8 9h4.2l-1.2 5.2L12.2 7H8l1.2-5.2Z"/></svg><span
         data-i18n="overflow.speed">输出速度对比</span></span>
@@ -17335,7 +17387,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.14</span>
+        data-i18n-title="header.versionBtn.title">v0.9.15</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -18823,6 +18875,13 @@
 
     <!-- 分页 4: 账号与共享池 -->
     <div id="pane-ctx-accounts" class="ctx-tab-pane" role="tabpanel" aria-labelledby="tab-ctx-accounts" hidden>
+      <!-- v1.0 「额度」视图 2 段子导航（额度池 / 账号切换） -->
+      <div id="v1-quota-subbar-accounts" class="ag-v1-subbar ag-v1-quota-subbar">
+        <div class="ag-v1-seg" role="tablist" aria-label="额度与账号子视图" data-i18n-aria="v1.quota.subAria">
+          <button id="v1-qa-sub-pools" class="ag-v1-seg-btn" type="button" role="tab" aria-selected="false" data-v1-quota-sub="pools" data-i18n="v1.quota.pools">额度池</button>
+          <button id="v1-qa-sub-accounts" class="ag-v1-seg-btn is-active" type="button" role="tab" aria-selected="true" data-v1-quota-sub="accounts" data-i18n="v1.quota.accounts">账号切换</button>
+        </div>
+      </div>
       <!-- 块 1: 账号切换 -->
       <div class="ctx-settings-card ctx-accounts-block" id="ctx-accounts-switch-section">
         <div class="quota-subsec-header">
@@ -18936,6 +18995,8 @@
               data-i18n="settings.nav.appearance">🎨 外观与停靠</button>
             <button class="ctx-seg-btn" type="button" data-nav-target="settings-accounts-card"
               data-i18n="settings.nav.accounts">👤 账号切号</button>
+            <button id="btn-settings-open-unlock" class="ctx-seg-btn" type="button"
+              data-i18n="settings.nav.unlock">预算与解锁</button>
             <button class="ctx-seg-btn" type="button" data-nav-target="enhance-preset-card"
               data-i18n="settings.nav.preset">✨ 推荐配置</button>
             <button class="ctx-seg-btn" type="button" data-nav-target="rehydrate-hook-card"
@@ -19365,6 +19426,8 @@
           <div class="ctx-settings-card-actions">
             <button id="btn-enhance-preset-apply" class="unlock-btn unlock-btn-primary" type="button"
               data-i18n="enhance.preset.applyBtn">应用所选推荐配置</button>
+            <button id="btn-enhance-open-unlock" class="unlock-btn unlock-btn-secondary" type="button"
+              data-i18n="ns.unlock.openBtn">打开预算与解锁</button>
             <button id="btn-enhance-restore-all" class="unlock-btn unlock-btn-danger" type="button"
               data-i18n="enhance.restoreAll.btn">全部恢复官方默认</button>
           </div>
@@ -19878,7 +19941,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.14</span>
+        data-i18n-title="header.versionBtn.title">v0.9.15</span>
     </div>
     <div class="panel-header-actions">
       <button id="btn-palette-toggle-tokens" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
@@ -21149,7 +21212,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.14</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.15</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -21215,6 +21278,14 @@
     <button id="v1-nav-q-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage"><span data-i18n="v1.nav.usage">用量</span></button>
     <button id="v1-nav-q-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings"><span data-i18n="v1.nav.settings">设置</span></button>
   </nav>
+
+  <!-- v1.0 「额度」视图 2 段子导航（额度池 / 账号切换） -->
+  <div id="v1-quota-subbar-panel" class="ag-v1-subbar ag-v1-quota-subbar">
+    <div class="ag-v1-seg" role="tablist" aria-label="额度与账号子视图" data-i18n-aria="v1.quota.subAria">
+      <button id="v1-qp-sub-pools" class="ag-v1-seg-btn is-active" type="button" role="tab" aria-selected="true" data-v1-quota-sub="pools" data-i18n="v1.quota.pools">额度池</button>
+      <button id="v1-qp-sub-accounts" class="ag-v1-seg-btn" type="button" role="tab" aria-selected="false" data-v1-quota-sub="accounts" data-i18n="v1.quota.accounts">账号切换</button>
+    </div>
+  </div>
 
   <div id="view-quota" class="quota-panel-body">
     <div id="quota-banner" class="quota-banner" hidden>
@@ -21676,6 +21747,7 @@ const PANEL_I18N = {
   'overflow.panelSwitcherAria': { 'zh-CN': '切换统计面板', 'zh-TW': '切換統計面板', en: 'Switch statistics panel' },
   'overflow.context': { 'zh-CN': '当前上下文', 'zh-TW': '目前 Context', en: 'Current context' },
   'overflow.contextDetail': { 'zh-CN': '上下文详情与历史', 'zh-TW': 'Context 詳情與歷史', en: 'Context & history' },
+  'overflow.models': { 'zh-CN': '模型预算与解锁', 'zh-TW': '模型預算與解鎖', en: 'Context budget & unlock' },
   'overflow.speed': { 'zh-CN': '输出速度对比', 'zh-TW': '輸出速度對比', en: 'Output speed' },
   'overflow.tokens': { 'zh-CN': 'Token 累计用量', 'zh-TW': 'Token 累計用量', en: 'Token usage' },
   'overflow.cacheHit': { 'zh-CN': '缓存命中率', 'zh-TW': '快取命中率', en: 'Cache hit rate' },
@@ -23745,6 +23817,10 @@ const PANEL_I18N = {
   'accounts.poolPending': { 'zh-CN': '额度暂不可用', 'zh-TW': '額度暫不可用', en: 'Quota unavailable' },
   'accounts.retryQuota': { 'zh-CN': '刷新/重试额度', 'zh-TW': '重試額度', en: 'Retry quota' },
   'accounts.reauthRequired': { 'zh-CN': '需重登授权', 'zh-TW': '需重新登入授權', en: 'Re-auth required' },
+  'accounts.noCredentialTag': { 'zh-CN': '未导入凭据', 'zh-TW': '未匯入憑證', en: 'No saved token' },
+  'accounts.noCredentialTitle': { 'zh-CN': '该账号仅为自动检测到的历史邮箱，尚未保存登录凭据。请先在客户端登录该账号后点「导入当前」，或使用「+ 登录添加」。', 'zh-TW': '此帳號僅為自動偵測到的歷史信箱，尚未儲存登入憑證。請先在用戶端登入此帳號後點「匯入目前帳號」，或使用「+ 登入新增」。', en: 'Auto-detected account without saved credentials. Sign in with this account in Antigravity and click Import Current, or use + Sign In.' },
+  'accounts.noCredentialClickHint': { 'zh-CN': '{email} 尚未保存登录凭据（仅自动检测到历史邮箱），无法直接切号。请先在 Antigravity 客户端登录该账号后点击「导入当前」，或在设置开启「允许插件直接请求 Google 接口」后点击「+ 登录添加」。', 'zh-TW': '{email} 尚未儲存登入憑證（僅自動偵測到歷史信箱），無法直接切號。請先在 Antigravity 用戶端登入此帳號後點擊「匯入目前帳號」，或在設定開啟「允許外掛直接請求 Google 介面」後點擊「+ 登入新增」。', en: '{email} has no saved credentials yet (auto-detected history only). Sign in to this account in Antigravity and click Import Current, or enable direct Google API in Settings and click + Sign In.' },
+  'accounts.reauthClickHint': { 'zh-CN': '{email} 授权已失效，无法直接切号。请重新登录后点击「导入当前」或「+ 登录添加」刷新凭据。', 'zh-TW': '{email} 授權已失效，無法直接切號。請重新登入後點擊「匯入目前帳號」或「+ 登入新增」更新憑證。', en: '{email} authorization expired. Re-authenticate and click Import Current or + Sign In to refresh credentials.' },
   'accounts.removeBtn': { 'zh-CN': '移除账号', 'zh-TW': '移除帳號', en: 'Remove' },
   'accounts.removeModal.title': { 'zh-CN': '移除账号', 'zh-TW': '移除帳號', en: 'Remove account' },
   'accounts.removeModal.body': {
@@ -24144,6 +24220,7 @@ const PANEL_I18N = {
   'tokens.insights.empty': { 'zh-CN': '当前筛选条件下暂无归档洞察记录', 'zh-TW': '目前篩選條件下暫無歸檔洞察紀錄', en: 'No matching session archives found' },
 
   'hostSettings.subtitle': { 'zh-CN': '与插件共享状态 · 在此查看前后台版本、在线更新与常用开关', 'zh-TW': '與外掛共用狀態 · 在此檢視前後台版本、線上更新與常用開關', en: 'Shared plugin state · inspect frontend/backend versions, updates and preferences' },
+  'hostSettings.btn.unlock': { 'zh-CN': '上下文解锁', 'zh-TW': '上下文解鎖', en: 'Context Unlock' },
   'hostSettings.btn.accounts': { 'zh-CN': '账号与自动切号', 'zh-TW': '帳號與自動切號', en: 'Accounts & Switch' },
   'hostSettings.btn.quota': { 'zh-CN': '模型额度看板', 'zh-TW': '模型額度看板', en: 'Model Quota' },
   'hostSettings.btn.tokens': { 'zh-CN': '已记录用量', 'zh-TW': '已記錄用量', en: 'Recorded Usage' },
@@ -24212,6 +24289,13 @@ const PANEL_I18N = {
   'v1.ctx.anatomy': { 'zh-CN': '构成解剖', 'zh-TW': '構成解剖', en: 'Anatomy' },
   'v1.ctx.audit': { 'zh-CN': '审计轨迹', 'zh-TW': '稽核軌跡', en: 'Audit trace' },
   'v1.ctx.budget': { 'zh-CN': '预算与解锁', 'zh-TW': '預算與解鎖', en: 'Budget & unlock' },
+  'v1.quota.subAria': { 'zh-CN': '额度与账号子视图', 'zh-TW': '額度與帳號子檢視', en: 'Quota and account subviews' },
+  'v1.quota.pools': { 'zh-CN': '额度池', 'zh-TW': '額度池', en: 'Quota pools' },
+  'v1.quota.accounts': { 'zh-CN': '账号切换', 'zh-TW': '帳號切換', en: 'Accounts' },
+  'ns.unlock.title': { 'zh-CN': '上下文窗口解锁 (Gate 3A/3B)', 'zh-TW': '上下文視窗解鎖 (Gate 3A/3B)', en: 'Context Window Unlock (Gate 3A/3B)' },
+  'ns.unlock.desc': { 'zh-CN': '解除客户端默认 256K 钳位，按统一模式或单模型配置上下文长度预算', 'zh-TW': '解除用戶端預設 256K 鉗位，依統一模式或單模型設定上下文長度預算', en: 'Unlock the default 256K client clamp and configure unified or per-model context budgets' },
+  'ns.unlock.openBtn': { 'zh-CN': '打开预算与解锁', 'zh-TW': '開啟預算與解鎖', en: 'Open Budget & Unlock' },
+  'settings.nav.unlock': { 'zh-CN': '预算与解锁', 'zh-TW': '預算與解鎖', en: 'Budget & Unlock' },
   'v1.usage.speedPk': { 'zh-CN': '速度对比', 'zh-TW': '速度對比', en: 'Speed PK' },
   'v1.layout.customize': { 'zh-CN': '编排布局', 'zh-TW': '編排佈局', en: 'Edit layout' },
   'v1.layout.done': { 'zh-CN': '完成编排', 'zh-TW': '完成編排', en: 'Done' },
@@ -27562,12 +27646,12 @@ function formatPeriodCalendarLabel(currentPeriod) {
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.14';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.15';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.14';
+      : 'v0.9.15';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -32818,10 +32902,12 @@ try {
     syncDockCollapsedTopbar();
     if (target === 'quota') {
       v1ActiveTab = 'quota';
+      v1QuotaSubTab = 'pools';
     } else if (target === 'tokens') {
       v1ActiveTab = 'usage';
     } else if (target === 'context') {
       if (isContextSettingsView) v1ActiveTab = 'settings';
+      else if (activeContextTab === 'accounts') { v1ActiveTab = 'quota'; v1QuotaSubTab = 'accounts'; }
       else if (activeContextTab === 'speed') v1ActiveTab = 'usage-speed';
       else if (activeContextTab === 'models') { v1ActiveTab = 'context'; v1CtxSubTab = 'budget'; }
       else if (v1ActiveTab !== 'context') v1ActiveTab = 'overview';
@@ -32830,7 +32916,12 @@ try {
       try {
         if (typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
           window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', {
-            detail: { panel: target, v1Tab: typeof v1ActiveTab === 'string' ? v1ActiveTab : null, contextSubTab: activeContextTab }
+            detail: {
+              panel: target,
+              v1Tab: typeof v1ActiveTab === 'string' ? v1ActiveTab : null,
+              contextSubTab: activeContextTab,
+              keepEmbed: Boolean(isContextSettingsView && target === 'context' && sidecarKeepEmbedSettings)
+            }
           }));
         }
       } catch { }
@@ -32843,7 +32934,9 @@ try {
   // =========================================================================
   let v1ActiveTab = 'overview';
   let v1CtxSubTab = 'anatomy';
+  let v1QuotaSubTab = 'pools';
   let v1BentoEditMode = false;
+  let sidecarKeepEmbedSettings = false;
 
   function syncV1NavMetrics() {
     try {
@@ -32872,7 +32965,7 @@ try {
 
     const subBar = el('v1-ctx-subbar');
     if (subBar) {
-      subBar.hidden = !(v1ActiveTab === 'context' && !isContextSettingsView);
+      subBar.hidden = !(v1ActiveTab === 'context' && !isContextSettingsView && activeContextTab !== 'accounts');
     }
 
     const navIds = ['v1-nav-context', 'v1-nav-tokens', 'v1-nav-quota'];
@@ -32893,6 +32986,19 @@ try {
       const btn = el(`v1-ctx-sub-${sk}`);
       if (!btn) continue;
       const active = sk === v1CtxSubTab;
+      btn.classList?.toggle?.('is-active', active);
+      btn.setAttribute?.('aria-selected', active ? 'true' : 'false');
+    }
+
+    for (const [bid, key] of [
+      ['v1-qp-sub-pools', 'pools'],
+      ['v1-qp-sub-accounts', 'accounts'],
+      ['v1-qa-sub-pools', 'pools'],
+      ['v1-qa-sub-accounts', 'accounts']
+    ]) {
+      const btn = el(bid);
+      if (!btn) continue;
+      const active = key === v1QuotaSubTab;
       btn.classList?.toggle?.('is-active', active);
       btn.setAttribute?.('aria-selected', active ? 'true' : 'false');
     }
@@ -32941,7 +33047,14 @@ try {
     }
     if (nextTab === 'quota' || nextTab === 'accounts') {
       v1ActiveTab = 'quota';
-      showPanel('quota');
+      if (nextTab === 'accounts' || sub === 'accounts') {
+        v1QuotaSubTab = 'accounts';
+        switchContextTab('accounts', { persist: false });
+        showPanel('context');
+      } else {
+        v1QuotaSubTab = 'pools';
+        showPanel('quota');
+      }
       syncV1ShellUi();
       return;
     }
@@ -32962,15 +33075,15 @@ try {
     }
     if (nextTab === 'settings') {
       v1ActiveTab = 'settings';
+      sidecarKeepEmbedSettings = false;
       if (IS_SIDECAR_EMBED) {
         try {
           if (typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-            window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', { detail: { panel: 'settings', v1Tab: 'settings' } }));
+            window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', { detail: { panel: 'settings', v1Tab: 'settings', keepEmbed: false } }));
           }
         } catch { }
-      } else if (typeof openQuickSettings === 'function') {
-        openQuickSettings();
       } else {
+        renderSettingsFallbackBanner?.(false);
         switchContextTab('settings', { persist: false });
         showPanel('context');
       }
@@ -33002,6 +33115,19 @@ try {
         }
       }
     });
+    for (const [bid, sub] of [
+      ['v1-qp-sub-pools', 'pools'],
+      ['v1-qp-sub-accounts', 'accounts'],
+      ['v1-qa-sub-pools', 'pools'],
+      ['v1-qa-sub-accounts', 'accounts']
+    ]) {
+      el(bid)?.addEventListener?.('click', () => {
+        showV1Tab('quota', { subTab: sub });
+      });
+    }
+    for (const uBtnId of ['btn-settings-open-unlock', 'btn-enhance-open-unlock']) {
+      el(uBtnId)?.addEventListener?.('click', () => openContextUnlockTab());
+    }
     el('tok-view-speed')?.addEventListener?.('click', () => {
       showV1Tab('usage', { subTab: 'speed' });
     });
@@ -33192,6 +33318,9 @@ try {
       if (state.route && !state.timelineLoading && typeof fetchSessionTimeline === 'function') {
         void fetchSessionTimeline(state.route, { force: !state.sessionTimeline });
       }
+    } else if (target === 'models') {
+      activeContextAnchorId = resolvePickerTargetAnchor('badge');
+      openContextUnlockTab();
     } else if (target === 'speed') {
       activeContextAnchorId = resolvePickerTargetAnchor('badge-speed');
       speedSessionScope = state.route ? 'session' : 'all';
@@ -38204,6 +38333,12 @@ let activeCnyTimerId = null;
         const callN = Array.isArray(state.sessionCalls) ? state.sessionCalls.length : 0;
         oDetail.textContent = turnN > 0 ? `${turnN}轮` : (callN > 0 ? `${callN}次` : '--');
       }
+      const oModels = el('overflow-models-val');
+      if (oModels) {
+        const uBadge = el('unlock-badge');
+        const uTxt = (uBadge?.textContent || '').trim();
+        oModels.textContent = uTxt && !/读取中|Reading/i.test(uTxt) ? uTxt : '--';
+      }
       const oCache = el('overflow-cache-val');
       if (oCache) {
         oCache.textContent = resolveSessionCacheHitDisplay();
@@ -38980,6 +39115,7 @@ let activeCnyTimerId = null;
   el('overflow-quota-btn')?.addEventListener('click', () => switchPanelFromPicker('quota'));
   el('overflow-context-btn')?.addEventListener('click', () => switchPanelFromPicker('context'));
   el('overflow-context-detail-btn')?.addEventListener('click', () => switchPanelFromPicker('context_detail'));
+  el('overflow-models-btn')?.addEventListener('click', () => switchPanelFromPicker('models'));
   el('overflow-speed-btn')?.addEventListener('click', () => switchPanelFromPicker('speed'));
   el('overflow-tokens-btn')?.addEventListener('click', () => switchPanelFromPicker('tokens'));
   el('overflow-requests-btn')?.addEventListener('click', () => switchPanelFromPicker('requests'));
@@ -41660,9 +41796,48 @@ let activeCnyTimerId = null;
     updatedAtMs: 0
   };
 
+  function closeHostSettingsModalIfOpen() {
+    if (IS_SIDECAR_EMBED) return false;
+    try {
+      const hostSelected = Boolean(hostSettingsCtrl?.isHostPageSelected?.());
+      let modalRoot = null;
+      if (typeof document?.querySelector === 'function') {
+        modalRoot = document.querySelector('.settings-modal-container, [role="dialog"]');
+        if (!modalRoot) {
+          const settingsAnchor = document.querySelector('#settings-nav-item-Browser, [data-testid="settings-nav-item-Browser"], [data-testid="settings-sidebar"]');
+          modalRoot = settingsAnchor?.closest?.('.settings-modal-container, [role="dialog"], .relative.w-full.h-full') || null;
+        }
+      }
+      if (modalRoot && !modalRoot.closest?.('#ag-context-meter')) {
+        const closeBtn = modalRoot.querySelector?.(
+          'button[aria-label*="close" i], button[aria-label*="关闭" i], button[aria-label*="關閉" i], button[data-testid*="close" i]'
+        );
+        if (closeBtn && !closeBtn.closest?.('#ag-cm-host-settings-page') && typeof closeBtn.click === 'function') {
+          if (hostSelected) hostSettingsCtrl?.deactivateHostPage?.();
+          closeBtn.click();
+          return true;
+        }
+      }
+    } catch { }
+    return false;
+  }
+
+  function openContextUnlockTab() {
+    if (activeSessionProductKey) {
+      selectedProductKey = activeSessionProductKey;
+      selectedEditModelKey = activeSessionModelKey || activeSessionProductKey;
+      manualModelSelection = false;
+      ctxDraftDirty = false;
+    }
+    showV1Tab('context', { subTab: 'budget' });
+    void refreshUnlockStatus();
+  }
+
   function openPluginAccountsTab() {
+    v1ActiveTab = 'quota';
+    v1QuotaSubTab = 'accounts';
+    switchContextTab('accounts', { persist: false });
     showPanel('context');
-    switchContextTab('accounts');
     if (typeof refreshAccountsOverview === 'function') void refreshAccountsOverview({ silent: true });
     if (typeof renderQuotaBoard === 'function') renderQuotaBoard(Date.now(), { animate: false });
   }
@@ -41728,13 +41903,23 @@ let activeCnyTimerId = null;
     }
     positionFloatingPanels();
     syncPanelPickerActiveState();
-    if (normTab === 'models' && v1ActiveTab === 'overview') {
+    if (normTab === 'models') {
       v1ActiveTab = 'context';
       v1CtxSubTab = 'budget';
+    } else if (normTab === 'accounts') {
+      v1ActiveTab = 'quota';
+      v1QuotaSubTab = 'accounts';
     } else if (normTab === 'speed') {
       v1ActiveTab = 'usage-speed';
-    } else if (normTab === 'session' && v1ActiveTab === 'usage-speed') {
+    } else if (normTab === 'session' && (v1ActiveTab === 'usage-speed' || v1ActiveTab === 'quota' || v1ActiveTab === 'settings')) {
       v1ActiveTab = 'overview';
+    }
+    if (IS_SIDECAR_EMBED && normTab !== 'settings' && typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', {
+          detail: { panel: 'context', v1Tab: v1ActiveTab, contextSubTab: normTab }
+        }));
+      } catch { }
     }
     if (typeof syncV1ShellUi === 'function') syncV1ShellUi();
   }
@@ -41850,6 +42035,7 @@ let activeCnyTimerId = null;
         } catch { }
       }
       renderSettingsFallbackBanner(!IS_SIDECAR_EMBED, settingsRouteState.reason);
+      sidecarKeepEmbedSettings = Boolean(IS_SIDECAR_EMBED);
 
       if (el('panel')?.hidden) {
         if (activeContextTab !== 'settings') {
@@ -41942,13 +42128,7 @@ let activeCnyTimerId = null;
   });
 
   btnGotoModelSettings?.addEventListener('click', () => {
-    if (activeSessionProductKey) {
-      selectedProductKey = activeSessionProductKey;
-      selectedEditModelKey = activeSessionModelKey || activeSessionProductKey;
-      manualModelSelection = false;
-      ctxDraftDirty = false;
-    }
-    switchContextTab('models');
+    openContextUnlockTab();
   });
 
   btnCardGotoSpeed?.addEventListener('click', () => {
@@ -44395,6 +44575,7 @@ let activeCnyTimerId = null;
       if (typeof syncEnhanceInteractiveDisabledState === 'function') {
         syncEnhanceInteractiveDisabledState();
       }
+      if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
     } catch {
       if (thisSeq !== unlockReqSeq) return;
       unlockStatusFetchError = true;
@@ -50953,7 +51134,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.14';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.15';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -57819,6 +58000,7 @@ const {
       <p id="ag-ns-subtitle" class="ag-ns-subtitle" data-i18n="hostSettings.subtitle">上下文统计、界面偏好、免 TUN 代理与本地数据配置</p>
     </div>
     <div class="ag-ns-header-links">
+      <button id="ag-hs-btn-open-unlock" class="ag-ns-btn" type="button" data-ag-ns-action="openContextUnlock" data-i18n="hostSettings.btn.unlock">上下文解锁</button>
       <button id="ag-hs-btn-open-accounts" class="ag-ns-btn" type="button" data-ag-ns-action="openAccountsTab" data-i18n="tab.accounts">账号与共享池</button>
       <button id="ag-hs-btn-open-quota" class="ag-ns-btn" type="button" data-ag-ns-action="openQuotaBoard" data-i18n="hostSettings.btn.quota">模型额度</button>
       <button id="ag-hs-btn-open-tokens" class="ag-ns-btn" type="button" data-ag-ns-action="openTokensBoard" data-i18n="hostSettings.btn.tokens">Token 用量</button>
@@ -58243,6 +58425,17 @@ const {
   <div id="ag-ns-sec-enhance" class="ag-ns-group" data-section-id="rehydrate-hook-card">
     <h2 class="ag-ns-group-title" data-i18n="ns.group.enhance">压缩恢复与回答规则</h2>
     <div class="ag-ns-card">
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.unlock.title">上下文窗口解锁 (Gate 3A/3B)</div>
+          <div id="ag-ns-unlock-desc" class="ag-ns-row-desc" data-i18n="ns.unlock.desc">解除客户端默认 256K 钳位，按统一模式或单模型配置上下文长度预算</div>
+        </div>
+        <div class="ag-ns-control">
+          <span id="ag-ns-unlock-badge" class="ag-ns-pill" data-i18n="settings.common.reading">读取中…</span>
+          <button type="button" id="ag-ns-btn-open-unlock" class="ag-ns-btn is-primary" data-ag-ns-action="openContextUnlock" data-i18n="ns.unlock.openBtn">打开预算与解锁</button>
+        </div>
+      </div>
+
       <div class="ag-ns-row ag-ns-row-stack">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
           <div class="ag-ns-row-text">
@@ -59296,6 +59489,16 @@ const {
       } else {
         clientLangFb.hidden = true;
       }
+    }
+
+    var unlockBadge = byId(root, 'ag-ns-unlock-badge');
+    if (unlockBadge && status.unlockBadgeText) {
+      unlockBadge.textContent = status.unlockBadgeText;
+      unlockBadge.className = 'ag-ns-pill ' + (status.unlockBadgeClass || '');
+    }
+    var unlockDesc = byId(root, 'ag-ns-unlock-desc');
+    if (unlockDesc && status.unlockDescText) {
+      unlockDesc.textContent = status.unlockDescText;
     }
 
     var rehydrateBadge = byId(root, 'ag-ns-rehydrate-badge');
@@ -60419,6 +60622,7 @@ function createHostSettingsController(deps = {}) {
           else if (actionName === 'restartHost') void onRestartHost();
           else if (actionName === 'verifyRuntime') void onVerifyRuntime();
           else if (actionName === 'openReleasePage') void onOpenReleasePage();
+          else if (actionName === 'openContextUnlock') void onOpenPluginPanel('models');
           else if (actionName === 'openAccountsTab') void onOpenPluginPanel('accounts');
           else if (actionName === 'openQuotaBoard') void onOpenPluginPanel('quota');
           else if (actionName === 'openTokensBoard') void onOpenPluginPanel('tokens');
@@ -60457,6 +60661,7 @@ function createHostSettingsController(deps = {}) {
     }
 
     setText('ag-ns-subtitle', t('hostSettings.subtitle'));
+    setText('ag-hs-btn-open-unlock', t('hostSettings.btn.unlock'));
     setText('ag-hs-btn-open-accounts', t('tab.accounts'));
     setText('ag-hs-btn-open-quota', t('hostSettings.btn.quota'));
     setText('ag-hs-btn-open-tokens', t('hostSettings.btn.tokens'));
@@ -61109,6 +61314,9 @@ function createHostSettingsController(deps = {}) {
             clientLangBtnText: isClientLangBusy ? t('mod.zh.submitting') : t('settings.clientLang.applyRestart'),
             clientLangFeedback: clientLangFeedbackState.text || '',
             clientLangFeedbackOk: clientLangFeedbackState.ok,
+            unlockBadgeText: unlockBadge?.textContent || (currentUnlockStatus?.status === 'patched_loaded' ? t('status.badge.loaded') : (currentUnlockStatus?.status === 'patched_pending_restart' ? t('status.badge.pendingRestart') : t('status.badge.notPatched'))),
+            unlockBadgeClass: currentUnlockStatus?.status === 'patched_loaded' ? 'is-accent' : (currentUnlockStatus?.status === 'patched_pending_restart' || currentUnlockStatus?.status === 'partial_match' ? 'is-warn' : ''),
+            unlockDescText: unlockStatusDesc?.textContent && !/正在检测|Detecting/i.test(unlockStatusDesc.textContent) ? unlockStatusDesc.textContent : t('ns.unlock.desc'),
             rehydrateBadgeText: rhBadgeText,
             rehydrateBadgeClass: rhBadgeClass,
             rehydrateHookText: rhHookText,
@@ -61358,9 +61566,10 @@ function createHostSettingsController(deps = {}) {
         else if (actionName === 'restartHost') openClientRestartConfirmFlow();
         else if (actionName === 'verifyRuntime') void verifyHotReloadAndRefreshQuota();
         else if (actionName === 'openReleasePage') openGithubRepo(cachedLatestRelease?.tagName ? `/releases/tag/${cachedLatestRelease.tagName}` : '/releases');
-        else if (actionName === 'openAccountsTab') openPluginAccountsTab();
-        else if (actionName === 'openQuotaBoard') showPanel('quota');
-        else if (actionName === 'openTokensBoard') showPanel('tokens');
+        else if (actionName === 'openContextUnlock') { closeHostSettingsModalIfOpen(); openContextUnlockTab(); }
+        else if (actionName === 'openAccountsTab') { closeHostSettingsModalIfOpen(); openPluginAccountsTab(); }
+        else if (actionName === 'openQuotaBoard') { closeHostSettingsModalIfOpen(); showPanel('quota'); }
+        else if (actionName === 'openTokensBoard') { closeHostSettingsModalIfOpen(); showPanel('tokens'); }
         else if (actionName === 'openRight') void openDashboardInRightPanel();
         else if (actionName === 'openPage') { setPanelDockMode('page', { persist: true }); syncHostSettingsUi(); }
         else if (actionName === 'copyUrl') {
@@ -61550,13 +61759,19 @@ function createHostSettingsController(deps = {}) {
       onRestartHost: () => openClientRestartConfirmFlow(),
       onVerifyRuntime: () => verifyHotReloadAndRefreshQuota(),
       onOpenPluginPanel: (target) => {
-        if (target === 'accounts') {
+        if (target === 'models' || target === 'unlock') {
+          closeHostSettingsModalIfOpen();
+          openContextUnlockTab();
+        } else if (target === 'accounts') {
+          closeHostSettingsModalIfOpen();
           openPluginAccountsTab();
         } else if (target === 'settings') {
           openContextSettings();
         } else if (target === 'quota') {
+          closeHostSettingsModalIfOpen();
           showPanel('quota');
         } else if (target === 'tokens') {
+          closeHostSettingsModalIfOpen();
           showPanel('tokens');
         }
       },
@@ -73126,12 +73341,32 @@ function initCrossSessionInsightsControls() {
             pill.textContent = t('accounts.activeTag');
             right.appendChild(pill);
           } else {
+            const missingCred = !acc.hasRefreshToken;
+            const authBroken = Boolean(acc.authInvalid);
             const swBtn = document.createElement('button');
-            swBtn.className = 'switch-pill-btn';
+            swBtn.className = `switch-pill-btn${(missingCred || authBroken) ? ' is-needs-auth' : ''}`;
             swBtn.type = 'button';
-            swBtn.disabled = accountsUiState.busy || Boolean(accountsUiState.removeModal?.busy) || !acc.hasRefreshToken || Boolean(acc.authInvalid);
+            swBtn.disabled = accountsUiState.busy || Boolean(accountsUiState.removeModal?.busy);
+            if (missingCred || authBroken) {
+              swBtn.setAttribute('aria-disabled', 'true');
+              swBtn.title = authBroken ? t('accounts.reauthRequired') : t('accounts.noCredentialTitle');
+            }
             swBtn.textContent = t('accounts.switchBtn');
-            swBtn.addEventListener('click', () => void performAccountAction('switch', { email: acc.email }));
+            swBtn.addEventListener('click', () => {
+              if (authBroken) {
+                accountsUiState.feedback = t('accounts.reauthClickHint', { email: dispLabelEmail });
+                accountsUiState.feedbackTone = 'error';
+                renderAccountsOverviewSection();
+                return;
+              }
+              if (missingCred) {
+                accountsUiState.feedback = t('accounts.noCredentialClickHint', { email: dispLabelEmail });
+                accountsUiState.feedbackTone = 'error';
+                renderAccountsOverviewSection();
+                return;
+              }
+              void performAccountAction('switch', { email: acc.email });
+            });
             right.appendChild(swBtn);
           }
           const rmBtn = document.createElement('button');
@@ -73205,7 +73440,9 @@ function initCrossSessionInsightsControls() {
           const upd = (acc.quotaSnapshot && acc.lastQuotaError && acc.lastQuotaUpdatedAtMs)
             ? t('accounts.lastSnapshotTime', { time: updRaw })
             : updRaw;
-          const authNote = acc.authInvalid ? ` · ${t('accounts.reauthRequired')}` : '';
+          const authNote = acc.authInvalid
+            ? ` · ${t('accounts.reauthRequired')}`
+            : (!acc.hasRefreshToken ? ` · ${t('accounts.noCredentialTag')}` : '');
           const emptyPoolText = acc.lastQuotaError ? t('accounts.poolPending') : t('accounts.poolUnknown');
           metaRow.textContent = `${poolSummaries.length ? poolSummaries.join(' | ') : emptyPoolText} · ${upd}${authNote}`;
           card.appendChild(metaRow);
@@ -74347,7 +74584,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'eaf53bab9b853e9b',
+    buildId: '398d5637f63f3b3e',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -74361,7 +74598,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     getUiPalette: () => currentUiPalette,
     setUiPalette: (palette, opts = {}) => setUiPalette(palette, opts),
     showV1Tab: (tab, opts = {}) => showV1Tab(tab, opts),
-    getV1State: () => ({ tab: v1ActiveTab, ctxSubTab: v1CtxSubTab, bentoEdit: v1BentoEditMode }),
+    getV1State: () => ({ tab: v1ActiveTab, ctxSubTab: v1CtxSubTab, quotaSubTab: v1QuotaSubTab, bentoEdit: v1BentoEditMode }),
     syncHostTheme: () => { if (currentThemeMode === 'auto') applyTheme(); },
     setTheme: (mode, opts = {}) => {
       if (!['auto', 'light', 'dark'].includes(mode)) return;

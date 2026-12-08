@@ -1187,12 +1187,12 @@
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.14';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.15';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.14';
+      : 'v0.9.15';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -5098,10 +5098,12 @@
     syncDockCollapsedTopbar();
     if (target === 'quota') {
       v1ActiveTab = 'quota';
+      v1QuotaSubTab = 'pools';
     } else if (target === 'tokens') {
       v1ActiveTab = 'usage';
     } else if (target === 'context') {
       if (isContextSettingsView) v1ActiveTab = 'settings';
+      else if (activeContextTab === 'accounts') { v1ActiveTab = 'quota'; v1QuotaSubTab = 'accounts'; }
       else if (activeContextTab === 'speed') v1ActiveTab = 'usage-speed';
       else if (activeContextTab === 'models') { v1ActiveTab = 'context'; v1CtxSubTab = 'budget'; }
       else if (v1ActiveTab !== 'context') v1ActiveTab = 'overview';
@@ -5110,7 +5112,12 @@
       try {
         if (typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
           window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', {
-            detail: { panel: target, v1Tab: typeof v1ActiveTab === 'string' ? v1ActiveTab : null, contextSubTab: activeContextTab }
+            detail: {
+              panel: target,
+              v1Tab: typeof v1ActiveTab === 'string' ? v1ActiveTab : null,
+              contextSubTab: activeContextTab,
+              keepEmbed: Boolean(isContextSettingsView && target === 'context' && sidecarKeepEmbedSettings)
+            }
           }));
         }
       } catch { }
@@ -5123,7 +5130,9 @@
   // =========================================================================
   let v1ActiveTab = 'overview';
   let v1CtxSubTab = 'anatomy';
+  let v1QuotaSubTab = 'pools';
   let v1BentoEditMode = false;
+  let sidecarKeepEmbedSettings = false;
 
   function syncV1NavMetrics() {
     try {
@@ -5152,7 +5161,7 @@
 
     const subBar = el('v1-ctx-subbar');
     if (subBar) {
-      subBar.hidden = !(v1ActiveTab === 'context' && !isContextSettingsView);
+      subBar.hidden = !(v1ActiveTab === 'context' && !isContextSettingsView && activeContextTab !== 'accounts');
     }
 
     const navIds = ['v1-nav-context', 'v1-nav-tokens', 'v1-nav-quota'];
@@ -5173,6 +5182,19 @@
       const btn = el(`v1-ctx-sub-${sk}`);
       if (!btn) continue;
       const active = sk === v1CtxSubTab;
+      btn.classList?.toggle?.('is-active', active);
+      btn.setAttribute?.('aria-selected', active ? 'true' : 'false');
+    }
+
+    for (const [bid, key] of [
+      ['v1-qp-sub-pools', 'pools'],
+      ['v1-qp-sub-accounts', 'accounts'],
+      ['v1-qa-sub-pools', 'pools'],
+      ['v1-qa-sub-accounts', 'accounts']
+    ]) {
+      const btn = el(bid);
+      if (!btn) continue;
+      const active = key === v1QuotaSubTab;
       btn.classList?.toggle?.('is-active', active);
       btn.setAttribute?.('aria-selected', active ? 'true' : 'false');
     }
@@ -5221,7 +5243,14 @@
     }
     if (nextTab === 'quota' || nextTab === 'accounts') {
       v1ActiveTab = 'quota';
-      showPanel('quota');
+      if (nextTab === 'accounts' || sub === 'accounts') {
+        v1QuotaSubTab = 'accounts';
+        switchContextTab('accounts', { persist: false });
+        showPanel('context');
+      } else {
+        v1QuotaSubTab = 'pools';
+        showPanel('quota');
+      }
       syncV1ShellUi();
       return;
     }
@@ -5242,15 +5271,15 @@
     }
     if (nextTab === 'settings') {
       v1ActiveTab = 'settings';
+      sidecarKeepEmbedSettings = false;
       if (IS_SIDECAR_EMBED) {
         try {
           if (typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-            window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', { detail: { panel: 'settings', v1Tab: 'settings' } }));
+            window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', { detail: { panel: 'settings', v1Tab: 'settings', keepEmbed: false } }));
           }
         } catch { }
-      } else if (typeof openQuickSettings === 'function') {
-        openQuickSettings();
       } else {
+        renderSettingsFallbackBanner?.(false);
         switchContextTab('settings', { persist: false });
         showPanel('context');
       }
@@ -5282,6 +5311,19 @@
         }
       }
     });
+    for (const [bid, sub] of [
+      ['v1-qp-sub-pools', 'pools'],
+      ['v1-qp-sub-accounts', 'accounts'],
+      ['v1-qa-sub-pools', 'pools'],
+      ['v1-qa-sub-accounts', 'accounts']
+    ]) {
+      el(bid)?.addEventListener?.('click', () => {
+        showV1Tab('quota', { subTab: sub });
+      });
+    }
+    for (const uBtnId of ['btn-settings-open-unlock', 'btn-enhance-open-unlock']) {
+      el(uBtnId)?.addEventListener?.('click', () => openContextUnlockTab());
+    }
     el('tok-view-speed')?.addEventListener?.('click', () => {
       showV1Tab('usage', { subTab: 'speed' });
     });
@@ -5472,6 +5514,9 @@
       if (state.route && !state.timelineLoading && typeof fetchSessionTimeline === 'function') {
         void fetchSessionTimeline(state.route, { force: !state.sessionTimeline });
       }
+    } else if (target === 'models') {
+      activeContextAnchorId = resolvePickerTargetAnchor('badge');
+      openContextUnlockTab();
     } else if (target === 'speed') {
       activeContextAnchorId = resolvePickerTargetAnchor('badge-speed');
       speedSessionScope = state.route ? 'session' : 'all';
@@ -8472,6 +8517,12 @@
         const callN = Array.isArray(state.sessionCalls) ? state.sessionCalls.length : 0;
         oDetail.textContent = turnN > 0 ? `${turnN}轮` : (callN > 0 ? `${callN}次` : '--');
       }
+      const oModels = el('overflow-models-val');
+      if (oModels) {
+        const uBadge = el('unlock-badge');
+        const uTxt = (uBadge?.textContent || '').trim();
+        oModels.textContent = uTxt && !/读取中|Reading/i.test(uTxt) ? uTxt : '--';
+      }
       const oCache = el('overflow-cache-val');
       if (oCache) {
         oCache.textContent = resolveSessionCacheHitDisplay();
@@ -9248,6 +9299,7 @@
   el('overflow-quota-btn')?.addEventListener('click', () => switchPanelFromPicker('quota'));
   el('overflow-context-btn')?.addEventListener('click', () => switchPanelFromPicker('context'));
   el('overflow-context-detail-btn')?.addEventListener('click', () => switchPanelFromPicker('context_detail'));
+  el('overflow-models-btn')?.addEventListener('click', () => switchPanelFromPicker('models'));
   el('overflow-speed-btn')?.addEventListener('click', () => switchPanelFromPicker('speed'));
   el('overflow-tokens-btn')?.addEventListener('click', () => switchPanelFromPicker('tokens'));
   el('overflow-requests-btn')?.addEventListener('click', () => switchPanelFromPicker('requests'));
@@ -11928,9 +11980,48 @@
     updatedAtMs: 0
   };
 
+  function closeHostSettingsModalIfOpen() {
+    if (IS_SIDECAR_EMBED) return false;
+    try {
+      const hostSelected = Boolean(hostSettingsCtrl?.isHostPageSelected?.());
+      let modalRoot = null;
+      if (typeof document?.querySelector === 'function') {
+        modalRoot = document.querySelector('.settings-modal-container, [role="dialog"]');
+        if (!modalRoot) {
+          const settingsAnchor = document.querySelector('#settings-nav-item-Browser, [data-testid="settings-nav-item-Browser"], [data-testid="settings-sidebar"]');
+          modalRoot = settingsAnchor?.closest?.('.settings-modal-container, [role="dialog"], .relative.w-full.h-full') || null;
+        }
+      }
+      if (modalRoot && !modalRoot.closest?.('#ag-context-meter')) {
+        const closeBtn = modalRoot.querySelector?.(
+          'button[aria-label*="close" i], button[aria-label*="关闭" i], button[aria-label*="關閉" i], button[data-testid*="close" i]'
+        );
+        if (closeBtn && !closeBtn.closest?.('#ag-cm-host-settings-page') && typeof closeBtn.click === 'function') {
+          if (hostSelected) hostSettingsCtrl?.deactivateHostPage?.();
+          closeBtn.click();
+          return true;
+        }
+      }
+    } catch { }
+    return false;
+  }
+
+  function openContextUnlockTab() {
+    if (activeSessionProductKey) {
+      selectedProductKey = activeSessionProductKey;
+      selectedEditModelKey = activeSessionModelKey || activeSessionProductKey;
+      manualModelSelection = false;
+      ctxDraftDirty = false;
+    }
+    showV1Tab('context', { subTab: 'budget' });
+    void refreshUnlockStatus();
+  }
+
   function openPluginAccountsTab() {
+    v1ActiveTab = 'quota';
+    v1QuotaSubTab = 'accounts';
+    switchContextTab('accounts', { persist: false });
     showPanel('context');
-    switchContextTab('accounts');
     if (typeof refreshAccountsOverview === 'function') void refreshAccountsOverview({ silent: true });
     if (typeof renderQuotaBoard === 'function') renderQuotaBoard(Date.now(), { animate: false });
   }
@@ -11996,13 +12087,23 @@
     }
     positionFloatingPanels();
     syncPanelPickerActiveState();
-    if (normTab === 'models' && v1ActiveTab === 'overview') {
+    if (normTab === 'models') {
       v1ActiveTab = 'context';
       v1CtxSubTab = 'budget';
+    } else if (normTab === 'accounts') {
+      v1ActiveTab = 'quota';
+      v1QuotaSubTab = 'accounts';
     } else if (normTab === 'speed') {
       v1ActiveTab = 'usage-speed';
-    } else if (normTab === 'session' && v1ActiveTab === 'usage-speed') {
+    } else if (normTab === 'session' && (v1ActiveTab === 'usage-speed' || v1ActiveTab === 'quota' || v1ActiveTab === 'settings')) {
       v1ActiveTab = 'overview';
+    }
+    if (IS_SIDECAR_EMBED && normTab !== 'settings' && typeof window?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try {
+        window.dispatchEvent(new CustomEvent('ag-sidecar-panel-change', {
+          detail: { panel: 'context', v1Tab: v1ActiveTab, contextSubTab: normTab }
+        }));
+      } catch { }
     }
     if (typeof syncV1ShellUi === 'function') syncV1ShellUi();
   }
@@ -12118,6 +12219,7 @@
         } catch { }
       }
       renderSettingsFallbackBanner(!IS_SIDECAR_EMBED, settingsRouteState.reason);
+      sidecarKeepEmbedSettings = Boolean(IS_SIDECAR_EMBED);
 
       if (el('panel')?.hidden) {
         if (activeContextTab !== 'settings') {
@@ -12210,13 +12312,7 @@
   });
 
   btnGotoModelSettings?.addEventListener('click', () => {
-    if (activeSessionProductKey) {
-      selectedProductKey = activeSessionProductKey;
-      selectedEditModelKey = activeSessionModelKey || activeSessionProductKey;
-      manualModelSelection = false;
-      ctxDraftDirty = false;
-    }
-    switchContextTab('models');
+    openContextUnlockTab();
   });
 
   btnCardGotoSpeed?.addEventListener('click', () => {
@@ -14663,6 +14759,7 @@
       if (typeof syncEnhanceInteractiveDisabledState === 'function') {
         syncEnhanceInteractiveDisabledState();
       }
+      if (typeof syncHostSettingsUi === 'function') syncHostSettingsUi();
     } catch {
       if (thisSeq !== unlockReqSeq) return;
       unlockStatusFetchError = true;
@@ -21221,7 +21318,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.14';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.15';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));
@@ -21768,6 +21865,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             clientLangBtnText: isClientLangBusy ? t('mod.zh.submitting') : t('settings.clientLang.applyRestart'),
             clientLangFeedback: clientLangFeedbackState.text || '',
             clientLangFeedbackOk: clientLangFeedbackState.ok,
+            unlockBadgeText: unlockBadge?.textContent || (currentUnlockStatus?.status === 'patched_loaded' ? t('status.badge.loaded') : (currentUnlockStatus?.status === 'patched_pending_restart' ? t('status.badge.pendingRestart') : t('status.badge.notPatched'))),
+            unlockBadgeClass: currentUnlockStatus?.status === 'patched_loaded' ? 'is-accent' : (currentUnlockStatus?.status === 'patched_pending_restart' || currentUnlockStatus?.status === 'partial_match' ? 'is-warn' : ''),
+            unlockDescText: unlockStatusDesc?.textContent && !/正在检测|Detecting/i.test(unlockStatusDesc.textContent) ? unlockStatusDesc.textContent : t('ns.unlock.desc'),
             rehydrateBadgeText: rhBadgeText,
             rehydrateBadgeClass: rhBadgeClass,
             rehydrateHookText: rhHookText,
@@ -22017,9 +22117,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         else if (actionName === 'restartHost') openClientRestartConfirmFlow();
         else if (actionName === 'verifyRuntime') void verifyHotReloadAndRefreshQuota();
         else if (actionName === 'openReleasePage') openGithubRepo(cachedLatestRelease?.tagName ? `/releases/tag/${cachedLatestRelease.tagName}` : '/releases');
-        else if (actionName === 'openAccountsTab') openPluginAccountsTab();
-        else if (actionName === 'openQuotaBoard') showPanel('quota');
-        else if (actionName === 'openTokensBoard') showPanel('tokens');
+        else if (actionName === 'openContextUnlock') { closeHostSettingsModalIfOpen(); openContextUnlockTab(); }
+        else if (actionName === 'openAccountsTab') { closeHostSettingsModalIfOpen(); openPluginAccountsTab(); }
+        else if (actionName === 'openQuotaBoard') { closeHostSettingsModalIfOpen(); showPanel('quota'); }
+        else if (actionName === 'openTokensBoard') { closeHostSettingsModalIfOpen(); showPanel('tokens'); }
         else if (actionName === 'openRight') void openDashboardInRightPanel();
         else if (actionName === 'openPage') { setPanelDockMode('page', { persist: true }); syncHostSettingsUi(); }
         else if (actionName === 'copyUrl') {
@@ -22209,13 +22310,19 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       onRestartHost: () => openClientRestartConfirmFlow(),
       onVerifyRuntime: () => verifyHotReloadAndRefreshQuota(),
       onOpenPluginPanel: (target) => {
-        if (target === 'accounts') {
+        if (target === 'models' || target === 'unlock') {
+          closeHostSettingsModalIfOpen();
+          openContextUnlockTab();
+        } else if (target === 'accounts') {
+          closeHostSettingsModalIfOpen();
           openPluginAccountsTab();
         } else if (target === 'settings') {
           openContextSettings();
         } else if (target === 'quota') {
+          closeHostSettingsModalIfOpen();
           showPanel('quota');
         } else if (target === 'tokens') {
+          closeHostSettingsModalIfOpen();
           showPanel('tokens');
         }
       },
@@ -31312,12 +31419,32 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             pill.textContent = t('accounts.activeTag');
             right.appendChild(pill);
           } else {
+            const missingCred = !acc.hasRefreshToken;
+            const authBroken = Boolean(acc.authInvalid);
             const swBtn = document.createElement('button');
-            swBtn.className = 'switch-pill-btn';
+            swBtn.className = `switch-pill-btn${(missingCred || authBroken) ? ' is-needs-auth' : ''}`;
             swBtn.type = 'button';
-            swBtn.disabled = accountsUiState.busy || Boolean(accountsUiState.removeModal?.busy) || !acc.hasRefreshToken || Boolean(acc.authInvalid);
+            swBtn.disabled = accountsUiState.busy || Boolean(accountsUiState.removeModal?.busy);
+            if (missingCred || authBroken) {
+              swBtn.setAttribute('aria-disabled', 'true');
+              swBtn.title = authBroken ? t('accounts.reauthRequired') : t('accounts.noCredentialTitle');
+            }
             swBtn.textContent = t('accounts.switchBtn');
-            swBtn.addEventListener('click', () => void performAccountAction('switch', { email: acc.email }));
+            swBtn.addEventListener('click', () => {
+              if (authBroken) {
+                accountsUiState.feedback = t('accounts.reauthClickHint', { email: dispLabelEmail });
+                accountsUiState.feedbackTone = 'error';
+                renderAccountsOverviewSection();
+                return;
+              }
+              if (missingCred) {
+                accountsUiState.feedback = t('accounts.noCredentialClickHint', { email: dispLabelEmail });
+                accountsUiState.feedbackTone = 'error';
+                renderAccountsOverviewSection();
+                return;
+              }
+              void performAccountAction('switch', { email: acc.email });
+            });
             right.appendChild(swBtn);
           }
           const rmBtn = document.createElement('button');
@@ -31391,7 +31518,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           const upd = (acc.quotaSnapshot && acc.lastQuotaError && acc.lastQuotaUpdatedAtMs)
             ? t('accounts.lastSnapshotTime', { time: updRaw })
             : updRaw;
-          const authNote = acc.authInvalid ? ` · ${t('accounts.reauthRequired')}` : '';
+          const authNote = acc.authInvalid
+            ? ` · ${t('accounts.reauthRequired')}`
+            : (!acc.hasRefreshToken ? ` · ${t('accounts.noCredentialTag')}` : '');
           const emptyPoolText = acc.lastQuotaError ? t('accounts.poolPending') : t('accounts.poolUnknown');
           metaRow.textContent = `${poolSummaries.length ? poolSummaries.join(' | ') : emptyPoolText} · ${upd}${authNote}`;
           card.appendChild(metaRow);
@@ -32547,7 +32676,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     getUiPalette: () => currentUiPalette,
     setUiPalette: (palette, opts = {}) => setUiPalette(palette, opts),
     showV1Tab: (tab, opts = {}) => showV1Tab(tab, opts),
-    getV1State: () => ({ tab: v1ActiveTab, ctxSubTab: v1CtxSubTab, bentoEdit: v1BentoEditMode }),
+    getV1State: () => ({ tab: v1ActiveTab, ctxSubTab: v1CtxSubTab, quotaSubTab: v1QuotaSubTab, bentoEdit: v1BentoEditMode }),
     syncHostTheme: () => { if (currentThemeMode === 'auto') applyTheme(); },
     setTheme: (mode, opts = {}) => {
       if (!['auto', 'light', 'dark'].includes(mode)) return;

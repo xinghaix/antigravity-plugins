@@ -13,7 +13,7 @@ const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 const { URL } = require('url');
-const { execFileSync, spawnSync } = require('child_process');
+const { execFileSync, spawn, spawnSync } = require('child_process');
 
 const { getStateDir, getAppDataDir, findAsarPath, builtinAsar } = require('./asar-engine');
 const { safeWriteJsonSync, withFileLockSync } = require('./meter-storage');
@@ -2368,20 +2368,30 @@ function createAccountsManager(options = {}) {
       const dbTok = parseUnifiedOAuthTokenTopicBase64(dbItems['antigravityUnifiedStateSync.oauthToken']);
       const dbUser = parseUnifiedUserStatusTopicBase64(dbItems['antigravityUnifiedStateSync.userStatus']);
       const cliCreds = readJsonSafe(paths.oauthCredsPath, null);
+      const cliTokFile = paths.cliTokenPath ? readJsonSafe(paths.cliTokenPath, null) : null;
+      const jetskiTokFile = paths.jetskiTokenPath ? readJsonSafe(paths.jetskiTokenPath, null) : null;
+      const fileOsCred = cliTokFile || jetskiTokFile || null;
       const ga = readJsonSafe(paths.googleAccountsPath, null);
 
-      let accessToken = osCred?.token?.access_token || dbTok?.accessToken || cliCreds?.access_token || '';
-      const refreshToken = osCred?.token?.refresh_token || dbTok?.refreshToken || cliCreds?.refresh_token || '';
-      const idToken = osCred?.id_token || dbTok?.idToken || cliCreds?.id_token || '';
+      let accessToken = osCred?.token?.access_token || osCred?.access_token || dbTok?.accessToken || cliCreds?.access_token || fileOsCred?.token?.access_token || fileOsCred?.access_token || '';
+      const refreshToken = osCred?.token?.refresh_token || osCred?.refresh_token || dbTok?.refreshToken || cliCreds?.refresh_token || fileOsCred?.token?.refresh_token || fileOsCred?.refresh_token || '';
+      const idToken = osCred?.id_token || dbTok?.idToken || cliCreds?.id_token || fileOsCred?.id_token || '';
       const expiresAt = osCred?.token?.expiry
+        || osCred?.expiry
         || (dbTok?.expirySeconds ? new Date(dbTok.expirySeconds * 1000).toISOString() : null)
-        || (cliCreds?.expiry_date ? new Date(cliCreds.expiry_date).toISOString() : null);
+        || (cliCreds?.expiry_date ? new Date(cliCreds.expiry_date).toISOString() : null)
+        || fileOsCred?.token?.expiry
+        || fileOsCred?.expiry
+        || null;
 
       if (!refreshToken && !accessToken) {
         return { ok: false, error: '当前本机未检测到可用 Antigravity 登录凭据' };
       }
 
-      let email = dbUser?.email || decodeJwtEmail(idToken) || normalizeEmail(ga?.active || '');
+      let email = dbUser?.email
+        || normalizeEmail(osCred?.id_token_email || fileOsCred?.id_token_email || '')
+        || decodeJwtEmail(idToken)
+        || normalizeEmail(ga?.active || '');
       let name = dbUser?.name || '';
       if (!email && typeof getHostUserStatusFn === 'function') {
         try {
@@ -2420,7 +2430,14 @@ function createAccountsManager(options = {}) {
         evidence: 'client_import'
       });
       saveStore(store);
-      return { ok: true, account: sanitizeAccountForView(store.accounts[email], store.activeAccountEmail) };
+      const acctView = sanitizeAccountForView(store.accounts[email], store.activeAccountEmail);
+      return {
+        ok: true,
+        account: acctView,
+        message: refreshToken
+          ? `已导入当前账号 ${email} 的登录凭据，现可直接用于切号。`
+          : `已导入当前账号 ${email}（未检测到 refresh_token，暂不支持自动刷新或切号）。`
+      };
     }
 
     /**
@@ -2643,10 +2660,25 @@ function createAccountsManager(options = {}) {
               if (typeof openExternal === 'function') {
                 Promise.resolve(openExternal(authUrl)).catch(() => { });
               } else {
+                let openedByElectron = false;
                 try {
                   const { shell } = require('electron');
-                  shell?.openExternal?.(authUrl);
+                  if (shell && typeof shell.openExternal === 'function') {
+                    Promise.resolve(shell.openExternal(authUrl)).catch(() => { });
+                    openedByElectron = true;
+                  }
                 } catch { }
+                if (!openedByElectron && process.env.AG_METER_TEST_MODE !== '1' && /^https:\/\//i.test(authUrl)) {
+                  try {
+                    if (process.platform === 'darwin') {
+                      spawn('open', [authUrl], { detached: true, stdio: 'ignore' }).unref();
+                    } else if (process.platform === 'win32') {
+                      spawn('cmd.exe', ['/c', 'start', '', authUrl], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+                    } else {
+                      spawn('xdg-open', [authUrl], { detached: true, stdio: 'ignore' }).unref();
+                    }
+                  } catch { }
+                }
               }
             });
           };

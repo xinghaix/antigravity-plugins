@@ -19,8 +19,8 @@ const { safeWriteJsonSync, withFileLockSync } = require('./meter-storage');
 const { parseAndValidateProxyUrl } = require('./meter-proxy');
 
 const SCHEMA_VERSION = '0.9.0';
-const FALLBACK_PROJECT_VERSION = '0.9.14';
-const FALLBACK_DISPLAY_VERSION = 'v0.9.14';
+const FALLBACK_PROJECT_VERSION = '0.9.15';
+const FALLBACK_DISPLAY_VERSION = 'v0.9.15';
 
 function resolveProjectVersion() {
   for (const pkgPath of [

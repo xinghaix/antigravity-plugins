@@ -58,6 +58,12 @@
       optResetBlocks: '恢复默认',
       optAllHidden: '已隐藏全部区块',
       optNextPrompt: '启用下一句预测建议 (默认关闭)',
+      optContextUnlock: '上下文窗口解锁 (Gate 3A/3B)',
+      optContextUnlockDesc: '解除默认 256K 钳位，按统一或单模型配置上下文长度预算',
+      openContextUnlockBtn: '配置预算与解锁',
+      optAccountsSwitch: '多账号切换与自动切号',
+      optAccountsSwitchDesc: '导入客户端凭据、切换账号或编辑阈值自动切号规则',
+      openAccountsSwitchBtn: '打开账号切换',
       originLabel: 'Language Server Origin',
       cdpLabel: 'CDP 调试端口',
       topbarLabel: '顶栏注入状态',
@@ -122,6 +128,12 @@
       optResetBlocks: '恢復預設',
       optAllHidden: '已隱藏全部區塊',
       optNextPrompt: '啟用下一句預測建議 (預設關閉)',
+      optContextUnlock: '上下文視窗解鎖 (Gate 3A/3B)',
+      optContextUnlockDesc: '解除預設 256K 鉗位，依統一或單模型設定上下文長度預算',
+      openContextUnlockBtn: '設定預算與解鎖',
+      optAccountsSwitch: '多帳號切換與自動切號',
+      optAccountsSwitchDesc: '匯入用戶端憑證、切換帳號或編輯閾值自動切號規則',
+      openAccountsSwitchBtn: '開啟帳號切換',
       originLabel: 'Language Server Origin',
       cdpLabel: 'CDP 除錯連接埠',
       topbarLabel: '頂欄注入狀態',
@@ -186,6 +198,12 @@
       optResetBlocks: 'Reset',
       optAllHidden: 'All items hidden',
       optNextPrompt: 'Enable next-prompt suggestions (off by default)',
+      optContextUnlock: 'Context Window Unlock (Gate 3A/3B)',
+      optContextUnlockDesc: 'Unlock the default 256K client clamp and set unified or per-model context budgets',
+      openContextUnlockBtn: 'Budget & Unlock',
+      optAccountsSwitch: 'Multi-Account Switch & Rules',
+      optAccountsSwitchDesc: 'Import credentials, switch accounts, or edit auto-switch threshold rules',
+      openAccountsSwitchBtn: 'Manage Accounts',
       originLabel: 'Language Server Origin',
       cdpLabel: 'CDP Debug Port',
       topbarLabel: 'Topbar Injection',
@@ -330,7 +348,7 @@
     if (opts?.signal) fetchOpts.signal = opts.signal;
     const res = await fetcher(url, fetchOpts);
     const json = await res.json();
-    if (!res.ok || json?.ok === false) {
+    if (!res.ok || (opts?.allowBusinessFalse !== true && json?.ok === false)) {
       throw new Error(json?.error || `HTTP ${res.status}`);
     }
     return json;
@@ -345,7 +363,7 @@
           route: routePath,
           body,
           origin: state.data?.meta?.origin || null
-        }, opts);
+        }, { ...(opts || {}), allowBusinessFalse: true });
     }
     window.__APP_CONFIG__ = {
       ...(window.__APP_CONFIG__ || {}),
@@ -354,7 +372,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.14',
+      version: '0.9.15',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -559,7 +577,7 @@
     }
   }
 
-  function setOuterTabHighlight(nextTab) {
+  function setOuterTabHighlight(nextTab, opts = {}) {
     state.tab = nextTab;
     document.querySelectorAll('.wb-tab').forEach((b) => {
       const active = b.getAttribute('data-tab') === nextTab;
@@ -568,7 +586,7 @@
     });
     const pEmbed = $('panel-embed');
     const pSettings = $('panel-settings');
-    if (nextTab === 'settings') {
+    if (nextTab === 'settings' && !opts.keepEmbed) {
       pEmbed?.classList.remove('active');
       pSettings?.classList.add('active');
     } else {
@@ -765,6 +783,20 @@
       <div class="band">
         <div class="band-head"><h2 class="band-title">${esc(t('secSafety'))}</h2></div>
         <div class="setting-row">
+          <div class="setting-text">
+            <span class="setting-label">${esc(t('optContextUnlock'))}</span>
+            <span class="setting-desc">${esc(unlockText && unlockText !== '--' ? `${unlockText} · ${t('optContextUnlockDesc')}` : t('optContextUnlockDesc'))}</span>
+          </div>
+          <button type="button" class="btn-subtle" id="btn-sc-open-unlock">${esc(t('openContextUnlockBtn'))} ›</button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-text">
+            <span class="setting-label">${esc(t('optAccountsSwitch'))}</span>
+            <span class="setting-desc">${esc(t('optAccountsSwitchDesc'))}</span>
+          </div>
+          <button type="button" class="btn-subtle" id="btn-sc-open-accounts">${esc(t('openAccountsSwitchBtn'))} ›</button>
+        </div>
+        <div class="setting-row">
           <span class="setting-label">${esc(t('optAutoQuotaRefresh'))}</span>
           <label class="switch">
             <input id="chk-auto-quota-refresh" type="checkbox"${settings.autoQuotaRefreshEnabled === true ? ' checked' : ''}>
@@ -810,7 +842,7 @@
           ${meta.cdpEnabled ? `<button type="button" class="btn-subtle" id="btn-diag-hot-inject">${esc(t('hotInjectBtn'))}</button>` : ''}
         </div>
         <div class="kv-list">
-          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.14')}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.15')}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('originLabel'))}</span><span class="kv-v">${esc(meta.origin || '--')}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('cdpLabel'))}</span><span class="kv-v">${esc(cdpText)}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('topbarLabel'))}</span><span class="kv-v">${esc(topbarText)}</span></div>
@@ -912,6 +944,14 @@
           renderSettingsTab();
         }
       });
+    });
+
+    $('btn-sc-open-unlock')?.addEventListener('click', () => {
+      applyActiveTabUi('context', { subTab: 'budget' });
+    });
+
+    $('btn-sc-open-accounts')?.addEventListener('click', () => {
+      applyActiveTabUi('quota', { subTab: 'accounts' });
     });
 
     $('btn-diag-hot-inject')?.addEventListener('click', async () => {
@@ -1377,8 +1417,12 @@
     window.addEventListener('ag-sidecar-panel-change', (ev) => {
       const detail = ev?.detail || {};
       const mapped = detail.v1Tab || mapLegacyTabName(detail.panel, detail.contextSubTab);
-      if (mapped && ['overview', 'context', 'quota', 'usage', 'settings'].includes(mapped) && state.tab !== mapped) {
-        setOuterTabHighlight(mapped);
+      const keepEmbed = Boolean(detail.keepEmbed);
+      if (mapped && ['overview', 'context', 'quota', 'usage', 'settings'].includes(mapped)) {
+        if (state.tab !== mapped || keepEmbed) {
+          setOuterTabHighlight(mapped, { keepEmbed });
+          if (mapped === 'settings' && !keepEmbed) renderSettingsTab();
+        }
       }
     });
 

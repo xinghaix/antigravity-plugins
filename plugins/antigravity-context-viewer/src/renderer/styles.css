@@ -1811,8 +1811,25 @@
       transition: background-color .12s, color .12s;
     }
 
-    .switch-pill-btn:hover {
+    .switch-pill-btn:hover:not(:disabled) {
       color: var(--ag-text-primary)
+    }
+
+    .switch-pill-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed
+    }
+
+    .switch-pill-btn.is-needs-auth {
+      opacity: 0.62;
+      border: 1px dashed var(--ag-border-strong, rgba(148, 163, 184, 0.35)) !important;
+      color: var(--ag-text-muted) !important;
+      background: transparent !important;
+    }
+
+    .switch-pill-btn.is-needs-auth:hover {
+      opacity: 0.88;
+      color: var(--ag-text-primary) !important;
     }
 
     .switch-pill-btn.active {
@@ -16388,9 +16405,15 @@
       transition: background-color 150ms var(--ag-v1-ease), color 150ms var(--ag-v1-ease);
     }
 
-    :host([data-v1-shell="true"]) .switch-pill-btn:hover,
-    :host([data-v1-shell="true"]) .ctx-seg-btn:hover {
+    :host([data-v1-shell="true"]) .switch-pill-btn:hover:not(:disabled),
+    :host([data-v1-shell="true"]) .ctx-seg-btn:hover:not(:disabled) {
       color: var(--ag-text-primary) !important;
+    }
+
+    :host([data-v1-shell="true"]) .switch-pill-btn:disabled,
+    :host([data-v1-shell="true"]) .ctx-seg-btn:disabled {
+      opacity: 0.42 !important;
+      cursor: not-allowed !important;
     }
 
     :host([data-v1-shell="true"]) .switch-pill-btn.active,
@@ -16585,6 +16608,17 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      border: 1px solid var(--ag-v1-border-strong) !important;
+      border-radius: 6px !important;
+      padding: 2px 8px !important;
+      background: var(--ag-v1-subtle) !important;
+      color: var(--ag-text-secondary) !important;
+      cursor: pointer;
+    }
+
+    :host([data-v1-shell="true"]) .ctx-compact-pill-btn:hover {
+      color: var(--ag-text-primary) !important;
+      background: var(--ag-v1-hover) !important;
     }
 
     :host([data-v1-shell="true"]) .quota-times-grid {
@@ -16615,6 +16649,19 @@
     :host([data-v1-shell="true"]) #v1-speed-subbar {
       margin: 0 -14px 10px;
       padding: 10px 14px;
+    }
+
+    :host([data-v1-shell="true"]) #v1-quota-subbar-accounts {
+      margin: 0 -14px 10px;
+      padding: 10px 14px;
+    }
+
+    :host([data-v1-shell="true"]) #v1-quota-subbar-panel {
+      padding: 10px 14px;
+    }
+
+    :host(:not([data-v1-shell="true"])) .ag-v1-quota-subbar {
+      display: none !important;
     }
 
     /* Clean Overflow Menu & SVG Icon Alignment */

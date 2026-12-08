@@ -133,6 +133,11 @@
         data-i18n="overflow.contextDetail">上下文详情与历史</span></span>
     <span id="overflow-context-detail-val" class="overflow-item-val">--</span>
   </button>
+  <button id="overflow-models-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="models">
+    <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="7.2" width="9.6" height="6.3" rx="1.4"/><path d="M5.5 7.2V5.3a2.5 2.5 0 0 1 4.7-1.1"/></svg><span
+        data-i18n="overflow.models">模型预算与解锁</span></span>
+    <span id="overflow-models-val" class="overflow-item-val">--</span>
+  </button>
   <button id="overflow-speed-btn" class="overflow-item" type="button" role="menuitem" data-picker-target="speed">
     <span class="overflow-item-label"><span class="overflow-item-dot" aria-hidden="true"></span><svg class="om-svg-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 1.8 3.8 9h4.2l-1.2 5.2L12.2 7H8l1.2-5.2Z"/></svg><span
         data-i18n="overflow.speed">输出速度对比</span></span>
@@ -1656,6 +1661,13 @@
 
     <!-- 分页 4: 账号与共享池 -->
     <div id="pane-ctx-accounts" class="ctx-tab-pane" role="tabpanel" aria-labelledby="tab-ctx-accounts" hidden>
+      <!-- v1.0 「额度」视图 2 段子导航（额度池 / 账号切换） -->
+      <div id="v1-quota-subbar-accounts" class="ag-v1-subbar ag-v1-quota-subbar">
+        <div class="ag-v1-seg" role="tablist" aria-label="额度与账号子视图" data-i18n-aria="v1.quota.subAria">
+          <button id="v1-qa-sub-pools" class="ag-v1-seg-btn" type="button" role="tab" aria-selected="false" data-v1-quota-sub="pools" data-i18n="v1.quota.pools">额度池</button>
+          <button id="v1-qa-sub-accounts" class="ag-v1-seg-btn is-active" type="button" role="tab" aria-selected="true" data-v1-quota-sub="accounts" data-i18n="v1.quota.accounts">账号切换</button>
+        </div>
+      </div>
       <!-- 块 1: 账号切换 -->
       <div class="ctx-settings-card ctx-accounts-block" id="ctx-accounts-switch-section">
         <div class="quota-subsec-header">
@@ -1769,6 +1781,8 @@
               data-i18n="settings.nav.appearance">🎨 外观与停靠</button>
             <button class="ctx-seg-btn" type="button" data-nav-target="settings-accounts-card"
               data-i18n="settings.nav.accounts">👤 账号切号</button>
+            <button id="btn-settings-open-unlock" class="ctx-seg-btn" type="button"
+              data-i18n="settings.nav.unlock">预算与解锁</button>
             <button class="ctx-seg-btn" type="button" data-nav-target="enhance-preset-card"
               data-i18n="settings.nav.preset">✨ 推荐配置</button>
             <button class="ctx-seg-btn" type="button" data-nav-target="rehydrate-hook-card"
@@ -2198,6 +2212,8 @@
           <div class="ctx-settings-card-actions">
             <button id="btn-enhance-preset-apply" class="unlock-btn unlock-btn-primary" type="button"
               data-i18n="enhance.preset.applyBtn">应用所选推荐配置</button>
+            <button id="btn-enhance-open-unlock" class="unlock-btn unlock-btn-secondary" type="button"
+              data-i18n="ns.unlock.openBtn">打开预算与解锁</button>
             <button id="btn-enhance-restore-all" class="unlock-btn unlock-btn-danger" type="button"
               data-i18n="enhance.restoreAll.btn">全部恢复官方默认</button>
           </div>
@@ -4048,6 +4064,14 @@
     <button id="v1-nav-q-usage" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="usage"><span data-i18n="v1.nav.usage">用量</span></button>
     <button id="v1-nav-q-settings" class="ag-v1-nav-tab" type="button" role="tab" aria-selected="false" data-v1-nav="settings"><span data-i18n="v1.nav.settings">设置</span></button>
   </nav>
+
+  <!-- v1.0 「额度」视图 2 段子导航（额度池 / 账号切换） -->
+  <div id="v1-quota-subbar-panel" class="ag-v1-subbar ag-v1-quota-subbar">
+    <div class="ag-v1-seg" role="tablist" aria-label="额度与账号子视图" data-i18n-aria="v1.quota.subAria">
+      <button id="v1-qp-sub-pools" class="ag-v1-seg-btn is-active" type="button" role="tab" aria-selected="true" data-v1-quota-sub="pools" data-i18n="v1.quota.pools">额度池</button>
+      <button id="v1-qp-sub-accounts" class="ag-v1-seg-btn" type="button" role="tab" aria-selected="false" data-v1-quota-sub="accounts" data-i18n="v1.quota.accounts">账号切换</button>
+    </div>
+  </div>
 
   <div id="view-quota" class="quota-panel-body">
     <div id="quota-banner" class="quota-banner" hidden>

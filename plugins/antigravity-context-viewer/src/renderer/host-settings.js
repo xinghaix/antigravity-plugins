@@ -1025,6 +1025,7 @@ function createHostSettingsController(deps = {}) {
           else if (actionName === 'restartHost') void onRestartHost();
           else if (actionName === 'verifyRuntime') void onVerifyRuntime();
           else if (actionName === 'openReleasePage') void onOpenReleasePage();
+          else if (actionName === 'openContextUnlock') void onOpenPluginPanel('models');
           else if (actionName === 'openAccountsTab') void onOpenPluginPanel('accounts');
           else if (actionName === 'openQuotaBoard') void onOpenPluginPanel('quota');
           else if (actionName === 'openTokensBoard') void onOpenPluginPanel('tokens');
@@ -1063,6 +1064,7 @@ function createHostSettingsController(deps = {}) {
     }
 
     setText('ag-ns-subtitle', t('hostSettings.subtitle'));
+    setText('ag-hs-btn-open-unlock', t('hostSettings.btn.unlock'));
     setText('ag-hs-btn-open-accounts', t('tab.accounts'));
     setText('ag-hs-btn-open-quota', t('hostSettings.btn.quota'));
     setText('ag-hs-btn-open-tokens', t('hostSettings.btn.tokens'));

@@ -2131,6 +2131,7 @@ const {
       <p id="ag-ns-subtitle" class="ag-ns-subtitle" data-i18n="hostSettings.subtitle">上下文统计、界面偏好、免 TUN 代理与本地数据配置</p>
     </div>
     <div class="ag-ns-header-links">
+      <button id="ag-hs-btn-open-unlock" class="ag-ns-btn" type="button" data-ag-ns-action="openContextUnlock" data-i18n="hostSettings.btn.unlock">上下文解锁</button>
       <button id="ag-hs-btn-open-accounts" class="ag-ns-btn" type="button" data-ag-ns-action="openAccountsTab" data-i18n="tab.accounts">账号与共享池</button>
       <button id="ag-hs-btn-open-quota" class="ag-ns-btn" type="button" data-ag-ns-action="openQuotaBoard" data-i18n="hostSettings.btn.quota">模型额度</button>
       <button id="ag-hs-btn-open-tokens" class="ag-ns-btn" type="button" data-ag-ns-action="openTokensBoard" data-i18n="hostSettings.btn.tokens">Token 用量</button>
@@ -2555,6 +2556,17 @@ const {
   <div id="ag-ns-sec-enhance" class="ag-ns-group" data-section-id="rehydrate-hook-card">
     <h2 class="ag-ns-group-title" data-i18n="ns.group.enhance">压缩恢复与回答规则</h2>
     <div class="ag-ns-card">
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.unlock.title">上下文窗口解锁 (Gate 3A/3B)</div>
+          <div id="ag-ns-unlock-desc" class="ag-ns-row-desc" data-i18n="ns.unlock.desc">解除客户端默认 256K 钳位，按统一模式或单模型配置上下文长度预算</div>
+        </div>
+        <div class="ag-ns-control">
+          <span id="ag-ns-unlock-badge" class="ag-ns-pill" data-i18n="settings.common.reading">读取中…</span>
+          <button type="button" id="ag-ns-btn-open-unlock" class="ag-ns-btn is-primary" data-ag-ns-action="openContextUnlock" data-i18n="ns.unlock.openBtn">打开预算与解锁</button>
+        </div>
+      </div>
+
       <div class="ag-ns-row ag-ns-row-stack">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
           <div class="ag-ns-row-text">
@@ -3608,6 +3620,16 @@ const {
       } else {
         clientLangFb.hidden = true;
       }
+    }
+
+    var unlockBadge = byId(root, 'ag-ns-unlock-badge');
+    if (unlockBadge && status.unlockBadgeText) {
+      unlockBadge.textContent = status.unlockBadgeText;
+      unlockBadge.className = 'ag-ns-pill ' + (status.unlockBadgeClass || '');
+    }
+    var unlockDesc = byId(root, 'ag-ns-unlock-desc');
+    if (unlockDesc && status.unlockDescText) {
+      unlockDesc.textContent = status.unlockDescText;
     }
 
     var rehydrateBadge = byId(root, 'ag-ns-rehydrate-badge');

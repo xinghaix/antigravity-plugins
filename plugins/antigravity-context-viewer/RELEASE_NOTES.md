@@ -1,3 +1,21 @@
+## v0.9.15
+
+补齐上下文解锁设置全入口直达，并全面修复多账号切号无凭据静默无响应、弹窗遮挡与 Sidecar / `live-host` 切号及 OAuth 链路问题：
+
+- **上下文解锁 (`Gate 3A/3B`) 全入口补齐与路由统一**（`src/renderer/{template.html,main.js,styles.css,i18n.js,context-settings-ui.js,host-settings.js}`、`sidecars/live-loader/app.js`）：
+  - 在 **Sidecar 设置页** 新增「上下文窗口解锁 (Gate 3A/3B)」状态与 `配置预算与解锁 ›` 按钮（`#btn-sc-open-unlock`）；
+  - 在 **宿主原生设置 (`Context Meter`)** 顶栏与增强分组新增 `上下文解锁` / `打开预算与解锁`（`#ag-hs-btn-open-unlock`、`#ag-ns-btn-open-unlock`）与实时解锁状态徽标；
+  - 在 **浮层设置页** 补齐 `预算与解锁` 导航与卡片入口，修复 `showV1Tab('settings')` 误调用不存在的 `openQuickSettings()` 缺陷；
+  - 在 **顶栏快捷菜单** 新增 `模型预算与解锁`（`#overflow-models-btn`），并将总览 `#btn-goto-model-settings` 统一接入 `showV1Tab('context', { subTab: 'budget' })` 与 Sidecar 外层标签同步。
+- **多账号切换点击反馈、子导航与后端链路修复**（`src/renderer/{main.js,styles.css,template.html,i18n.js}`、`sidecars/live-loader/app.js`、`meter-accounts.js`）：
+  - 账号卡片显式标出自动检测但未保存 `refresh_token` 的 `未导入凭据` 状态；补全 `.switch-pill-btn:disabled` 样式，并对无凭据/失效账号改用弱化态 `aria-disabled="true"`，点击「切号」立即给出可操作的补录/重授提示，彻底告别静默无响应；
+  - 在 `额度` 视图新增 `额度池 | 账号切换` 2 段子导航（`#v1-quota-subbar-panel` / `#v1-quota-subbar-accounts`），修复从预算页跳入账号页残留上下文 3 段子栏与标签错位问题，并支持从 Sidecar 设置页一键直达账号切换（`#btn-sc-open-accounts`）；
+  - 从宿主原生设置页点击 `账号与共享池` / `上下文解锁` / `模型额度` / `Token 用量` 时自动收起前置宿主设置弹窗，避免打开的面板被遮挡；
+  - 修复 Sidecar `__AGContextMeterSidecarLiveFetch` 将 HTTP 200 业务级 `{ ok: false }` 误抛异常的问题，并保留 Sidecar 嵌入态下跳转自动切号规则页的视图；
+  - 修复非 Electron 环境（`live-host` / Sidecar）调用 `startOAuthLogin()` 无法拉起系统浏览器的问题（自动回落 `open` / `cmd.exe` / `xdg-open`），并在 `importFromCurrentClient()` 兼容读取 `antigravity-cli` / `jetski` 本地凭据文件。
+
+---
+
 ## v0.9.14
 
 统一全链路缓存命中率防进位与高命中精度规则（消除存在未缓存输入时的“假 `100%`”），并纳入输入栏内联宽度测算防弹窗干扰修复：

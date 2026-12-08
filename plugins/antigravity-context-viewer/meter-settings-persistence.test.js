@@ -1946,3 +1946,173 @@ test('v1.0 统一单壳 5 视图导航、原生中性/钴蓝配色持久化与 S
     fs.rmSync(tmpAg, { recursive: true, force: true });
   }
 });
+
+test('上下文解锁全入口直达与多账号切号无凭据提示/子导航/Sidecar 透传回归', async () => {
+  const h = createRendererHarness({
+    settingsSnapshot: { ok: true, uiPalette: 'native', themeMode: 'dark' }
+  });
+  const actionCalls = [];
+  h.sandbox.window.contextMeterAPI.accountsAction = async (payload) => {
+    actionCalls.push(payload);
+    return {
+      ok: true,
+      restartPending: true,
+      manualRestartRequired: true,
+      message: '已写入目标账号凭据，请手动完全退出并重启 Antigravity 客户端后生效'
+    };
+  };
+  try {
+    const api = h.sandbox.__AGContextMeter;
+
+    // 1. 从总览 #btn-goto-model-settings、设置页 #btn-settings-open-unlock / #btn-enhance-open-unlock 及溢出菜单 #overflow-models-btn 均直达 预算与解锁
+    api.showV1Tab('overview');
+    h.elements.get('btn-goto-model-settings').click();
+    assert.equal(api.getV1State().tab, 'context');
+    assert.equal(api.getV1State().ctxSubTab, 'budget');
+    assert.equal(h.elements.get('pane-ctx-models').hidden, false);
+    assert.equal(h.elements.get('v1-ctx-subbar').hidden, false);
+
+    api.showV1Tab('settings');
+    assert.equal(api.getV1State().tab, 'settings');
+    assert.equal(h.elements.get('pane-ctx-settings').hidden, false);
+    assert.equal(h.elements.get('settings-fallback-banner').hidden, true, '点击单壳设置标签不应误弹降级报错横幅');
+
+    h.elements.get('btn-settings-open-unlock').click();
+    assert.equal(api.getV1State().tab, 'context');
+    assert.equal(api.getV1State().ctxSubTab, 'budget');
+    assert.equal(h.elements.get('pane-ctx-models').hidden, false);
+
+    api.showV1Tab('settings');
+    h.elements.get('btn-enhance-open-unlock').click();
+    assert.equal(api.getV1State().tab, 'context');
+    assert.equal(api.getV1State().ctxSubTab, 'budget');
+    assert.equal(h.elements.get('pane-ctx-models').hidden, false);
+
+    api.showV1Tab('overview');
+    h.elements.get('overflow-models-btn').click();
+    assert.equal(api.getV1State().tab, 'context');
+    assert.equal(api.getV1State().ctxSubTab, 'budget');
+    assert.equal(h.elements.get('pane-ctx-models').hidden, false);
+
+    // 2. 从预算与解锁跳入账号切换时，严禁残留 #v1-ctx-subbar，且 额度<->账号 2 段子导航联动
+    h.elements.get('btn-quota-open-accounts-settings').click();
+    assert.equal(api.getV1State().tab, 'quota');
+    assert.equal(api.getV1State().quotaSubTab, 'accounts');
+    assert.equal(h.elements.get('pane-ctx-accounts').hidden, false);
+    assert.equal(h.elements.get('v1-ctx-subbar').hidden, true, '切入账号页时不得残留上下文 3 段子导航');
+
+    h.elements.get('v1-qa-sub-pools').click();
+    assert.equal(api.getV1State().tab, 'quota');
+    assert.equal(api.getV1State().quotaSubTab, 'pools');
+    assert.equal(h.elements.get('panel-quota').hidden, false);
+
+    h.elements.get('v1-qp-sub-accounts').click();
+    assert.equal(api.getV1State().tab, 'quota');
+    assert.equal(api.getV1State().quotaSubTab, 'accounts');
+    assert.equal(h.elements.get('pane-ctx-accounts').hidden, false);
+
+    // 3. 自动检测到的无凭据账号与授权失效账号：点击「切号」必须立刻给出可操作引导，不得静默无响应；有效凭据账号正常触发切号
+    api.setAccountsOverviewForTest({
+      activeAccountEmail: 'active@example.com',
+      accounts: [
+        { email: 'active@example.com', maskedEmail: 'ac***@example.com', isActive: true, hasRefreshToken: false, authInvalid: false, quotaSnapshot: { pools: [] } },
+        { email: 'nocred@example.com', maskedEmail: 'no***@example.com', isActive: false, hasRefreshToken: false, authInvalid: false, quotaSnapshot: { pools: [] } },
+        { email: 'expired@example.com', maskedEmail: 'ex***@example.com', isActive: false, hasRefreshToken: true, authInvalid: true, quotaSnapshot: { pools: [] } },
+        { email: 'ready@example.com', maskedEmail: 're***@example.com', isActive: false, hasRefreshToken: true, authInvalid: false, quotaSnapshot: { pools: [] } }
+      ],
+      autoSwitch: { enabled: false },
+      autoSwitchStatus: { state: 'disabled' }
+    });
+
+    const cards = h.elements.get('ctx-accounts-list').children || [];
+    assert.equal(cards.length, 4);
+    const walkNodes = (root, out = []) => {
+      if (!root) return out;
+      out.push(root);
+      for (const ch of (root.children || [])) walkNodes(ch, out);
+      return out;
+    };
+    const collectCardText = (card) => walkNodes(card).map(n => n.textContent || '').join(' ');
+    const findSwitchBtn = (card) => walkNodes(card).find(b => String(b.className || '').includes('switch-pill-btn') && String(b.textContent || '').includes('切'));
+
+    // 无凭据账号
+    const noCredBtn = findSwitchBtn(cards[1]);
+    assert.ok(noCredBtn, '无凭据账号必须渲染切号按钮');
+    assert.equal(noCredBtn.disabled, false, '无凭据账号切号按钮不得静默 disabled 吞掉点击');
+    assert.equal(noCredBtn.getAttribute('aria-disabled'), 'true');
+    assert.match(collectCardText(cards[1]), /未导入凭据/);
+    noCredBtn.click();
+    assert.equal(actionCalls.length, 0, '无凭据账号点击切号仅展示本地引导，不发起无效后端请求');
+    assert.equal(h.elements.get('ctx-acct-feedback').hidden, false);
+    assert.match(h.elements.get('ctx-acct-feedback').textContent, /尚未保存登录凭据|导入当前/);
+
+    // 授权失效账号
+    const expiredBtn = findSwitchBtn(cards[2]);
+    assert.ok(expiredBtn);
+    assert.equal(expiredBtn.getAttribute('aria-disabled'), 'true');
+    expiredBtn.click();
+    assert.equal(actionCalls.length, 0);
+    assert.match(h.elements.get('ctx-acct-feedback').textContent, /授权已失效/);
+
+    // 已有凭据账号正常切号
+    const readyBtn = findSwitchBtn(cards[3]);
+    assert.ok(readyBtn);
+    assert.equal(readyBtn.getAttribute('aria-disabled'), null);
+    readyBtn.click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(actionCalls.length, 1);
+    assert.equal(actionCalls[0].action, 'switch');
+    assert.equal(actionCalls[0].email, 'ready@example.com');
+    assert.match(h.elements.get('ctx-acct-feedback').textContent, /已写入目标账号凭据/);
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
+  }
+
+  // 4. 校验宿主原生设置与 Sidecar 设置页均提供上下文解锁与账号切换入口，且 Sidecar /api/live 透传业务级 ok:false
+  const nsSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'context-settings-ui.js'), 'utf8');
+  assert.ok(nsSrc.includes('id="ag-hs-btn-open-unlock"'), '宿主设置顶栏必须提供上下文解锁直达按钮');
+  assert.ok(nsSrc.includes('id="ag-ns-btn-open-unlock"'), '宿主设置增强分组必须提供上下文窗口解锁入口');
+  const scApp = fs.readFileSync(path.join(__dirname, 'sidecars', 'live-loader', 'app.js'), 'utf8');
+  assert.ok(scApp.includes('id="btn-sc-open-unlock"'), 'Sidecar 设置页必须提供上下文解锁快捷入口');
+  assert.ok(scApp.includes('id="btn-sc-open-accounts"'), 'Sidecar 设置页必须提供多账号切换快捷入口');
+  assert.ok(scApp.includes('allowBusinessFalse: true'), 'Sidecar /api/live 桥接必须透传 HTTP 200 业务级 ok:false 响应');
+
+  // 5. 校验 importFromCurrentClient 支持从 cliTokenPath 回退读取并输出成功提示
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-acct-import-cli-'));
+  const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-acct-state-cli-'));
+  try {
+    const cliTokDir = path.join(tmpHome, '.gemini', 'antigravity-cli');
+    fs.mkdirSync(cliTokDir, { recursive: true });
+    fs.writeFileSync(path.join(cliTokDir, 'antigravity-oauth-token'), JSON.stringify({
+      token: {
+        access_token: 'mock-access-cli',
+        refresh_token: 'mock-refresh-cli',
+        expiry: new Date(Date.now() + 3600000).toISOString()
+      },
+      id_token_email: 'cliuser@example.com'
+    }), 'utf8');
+    const { createAccountsManager, createDefaultSystemCredentialStore } = require('./meter-accounts');
+    const baseStore = createDefaultSystemCredentialStore({
+      homeDir: tmpHome,
+      desktopDbPath: path.join(tmpHome, 'missing-desktop.vscdb'),
+      ideDbPath: path.join(tmpHome, 'missing-ide.vscdb')
+    });
+    const mgr = createAccountsManager({
+      stateDir: tmpState,
+      homeDir: tmpHome,
+      credentialStore: {
+        ...baseStore,
+        readWindowsSystemCredential: () => null,
+        readMacKeychainCredential: () => null
+      }
+    });
+    const imp = await mgr.importFromCurrentClient();
+    assert.equal(imp.ok, true);
+    assert.equal(imp.account.email, 'cliuser@example.com');
+    assert.equal(imp.account.hasRefreshToken, true);
+    assert.match(imp.message || '', /已导入当前账号/);
+  } finally {
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+    fs.rmSync(tmpState, { recursive: true, force: true });
+  }
+});
