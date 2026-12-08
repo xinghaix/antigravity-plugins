@@ -167,6 +167,7 @@
     computeMedian,
     summarizeSpeedByModel,
     parseSpeedDateRange,
+    computeSafeCacheHitPct,
     computeCacheReadStats,
     summarizeCacheReadStats,
     computeCacheHitSummary,
@@ -1186,12 +1187,12 @@
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.13';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.14';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.13';
+      : 'v0.9.14';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -7332,20 +7333,34 @@
     return String(Math.round(n));
   }
 
+  function computeSafeCacheHitPctSafe(cacheRead, totalInput, options = {}) {
+    const fn = typeof computeSafeCacheHitPct === 'function' ? computeSafeCacheHitPct : core?.computeSafeCacheHitPct;
+    if (fn) return fn(cacheRead, totalInput, options);
+    const tot = Number(totalInput);
+    const cap = Number(cacheRead);
+    if (!Number.isFinite(tot) || tot <= 0 || !Number.isFinite(cap)) return null;
+    const clampedCap = Math.max(0, cap);
+    if (clampedCap <= 0) return 0;
+    if (clampedCap >= tot) return 100;
+    const rawPct = (clampedCap / tot) * 100;
+    const rounded1 = Math.min(99.9, Number(rawPct.toFixed(1)));
+    if (options && options.mode === 'compact') {
+      if (rawPct >= 99) {
+        return Math.abs(rounded1 - Math.round(rounded1)) < 0.05 ? Math.round(rounded1) : rounded1;
+      }
+      return Math.min(99, Math.round(rawPct));
+    }
+    return rounded1;
+  }
+
   function formatReqCacheHit(rec) {
-    const inp = Math.max(0, Number(rec?.inputTokens || 0));
-    const cache = Math.max(0, Number(rec?.cacheReadTokens || 0));
-    const totalIn = inp + cache;
+    const cacheWrite = Math.max(0, Number(rec?.cacheCreationInputTokens ?? rec?.cacheWriteTokens ?? 0));
+    const inp = Math.max(0, Number(rec?.inputTokens || 0)) + cacheWrite;
+    const cache = Math.max(0, Number(rec?.cacheReadTokens ?? rec?.cacheTokens ?? 0));
+    const totalIn = rec?.inputIncludesCache === true ? Math.max(inp, cache) : (inp + cache);
     if (totalIn <= 0) return '—';
-    const rawPct = rec?.cacheReadPct != null && Number.isFinite(Number(rec.cacheReadPct))
-      ? Number(rec.cacheReadPct)
-      : ((cache / totalIn) * 100);
-    if (rawPct <= 0) return '0%';
-    const rounded1 = Math.round(rawPct * 10) / 10;
-    if (rounded1 >= 100) return '100%';
-    if (Math.abs(rounded1 - Math.round(rounded1)) < 0.05) return `${Math.round(rounded1)}%`;
-    if (rounded1 >= 99) return `${rounded1.toFixed(1)}%`;
-    return `${Math.round(rounded1)}%`;
+    const pct = computeSafeCacheHitPctSafe(cache, totalIn, { mode: 'compact' });
+    return pct !== null ? `${pct}%` : '—';
   }
 
   function formatReqCost(rec) {
@@ -7550,7 +7565,7 @@
       ? resolveRequestedModelDisplay(rawCall.requestedModel || rawCall.requestedModelRaw || null, configsList, availMap)
       : { text: rawCall.requestedModel ? String(rawCall.requestedModel) : null, rawId: rawCall.requestedModelRaw || null };
     const totalIn = inp + cache;
-    const cacheReadPct = totalIn > 0 ? Number(((cache / totalIn) * 100).toFixed(1)) : null;
+    const cacheReadPct = computeSafeCacheHitPctSafe(cache, totalIn);
     let isPriced = Boolean(rawCall.isPriced);
     let costUSD = isPriced && Number.isFinite(Number(rawCall.costUSD)) ? Number(rawCall.costUSD) : null;
     let modelKey = rawCall.modelKey || null;
@@ -8021,7 +8036,7 @@
     }
     const ti = u + cr;
     const hitRatio = hasDenom && ti > 0 ? Math.max(0, Math.min(1, cr / ti)) : null;
-    const hitPct = hitRatio !== null ? Math.round(hitRatio * 100) : null;
+    const hitPct = hitRatio !== null ? computeSafeCacheHitPctSafe(cr, ti, { mode: 'compact' }) : null;
     return {
       hasRealUsageData: hasData,
       uncachedInput: u,
@@ -8041,10 +8056,11 @@
     if (summary?.hitRatio === null || summary?.hitRatio === undefined || !Number.isFinite(Number(summary.hitRatio))) {
       return '--';
     }
-    const pctVal = Math.max(0, Math.min(100, Number(summary.hitRatio) * 100));
-    if (pctVal <= 0) return '0%';
-    if (pctVal >= 99.95) return '100%';
-    return `${pctVal.toFixed(1)}%`;
+    const safePct = computeSafeCacheHitPctSafe(summary.cacheRead, summary.totalInput);
+    if (safePct === null) return '--';
+    if (safePct <= 0) return '0%';
+    if (safePct >= 100) return '100%';
+    return `${safePct.toFixed(1)}%`;
   }
 
   function renderComposerStatusBar() {
@@ -8602,7 +8618,7 @@
               cacheRead: cr,
               totalInput: ti,
               output: outp,
-              cacheHitPct: ti > 0 ? Math.round((cr / ti) * 100) : null
+              cacheHitPct: ti > 0 ? computeSafeCacheHitPctSafe(cr, ti, { mode: 'compact' }) : null
             };
           })();
 
@@ -20258,9 +20274,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       totalCacheRead: Number(sum.totalCacheTokens) || 0,
       totalInput: (Number(sum.totalInputTokens) || 0) + (Number(sum.totalCacheTokens) || 0),
       totalOutput: Number(sum.totalOutputTokens) || 0,
-      cacheReadPct: ((Number(sum.totalInputTokens) || 0) + (Number(sum.totalCacheTokens) || 0)) > 0
-        ? Number(((Number(sum.totalCacheTokens || 0) / ((Number(sum.totalInputTokens) || 0) + (Number(sum.totalCacheTokens) || 0))) * 100).toFixed(1))
-        : null,
+      cacheReadPct: computeSafeCacheHitPctSafe(
+        Number(sum.totalCacheTokens || 0),
+        (Number(sum.totalInputTokens) || 0) + (Number(sum.totalCacheTokens) || 0)
+      ),
       missingCount: 0
     };
     const tcbInp = el('tcb-input-val');
@@ -21204,7 +21221,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.13';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.14';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));

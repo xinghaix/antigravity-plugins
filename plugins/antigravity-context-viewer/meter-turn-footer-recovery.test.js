@@ -312,3 +312,71 @@ test('回复底部单次请求遥测微标：默认开启、多步汇总自动�
     h.sandbox.__AGContextMeter.dispose();
   }
 });
+
+test('高缓存命中防假 100% 回归：回复尾注、输入框状态条与溢出菜单统一封顶 99.9%（仅零新增输入显示 100%）', () => {
+  const h = harness();
+  try {
+    const api = h.sandbox.__AGContextMeter;
+
+    // 1. 复现 666.9K 长会话单步（2,159 新增输入 + 664,694 缓存读取 = 99.676%）：
+    //    回复尾注与状态条必须展示 99.7%，绝不四舍五入进位成假 100%
+    api.setComposerStateForTest({
+      sessionCalls: [{
+        callId: 'call-neon-high-hit',
+        attributedModelLabel: 'Gemini 4 Neon',
+        inputTokens: 2159,
+        cacheReadTokens: 664694,
+        outputTokens: 826,
+        streamingTps: 165,
+        date: '2026-12-08 16:37:48'
+      }],
+      sessionStats: { usedTokens: 667679, limitTokens: 1000000, turnCount: 1, stepCount: 1 }
+    });
+    const badge = h.tbMain.row.children[0];
+    assert.ok(badge);
+    assert.match(badge.textContent, /In 666\.9K/, '总输入展示 666.9K');
+    assert.match(badge.textContent, /缓存 99\.7%/, '99.68% 必须保留 1 位小数展示 99.7%，不得进位为 100%');
+    assert.doesNotMatch(badge.textContent, /缓存 100%/);
+    const sb1 = api.getComposerStatusBarStateForTest();
+    assert.match(sb1.tokensText, /缓存 99\.7%/);
+    assert.equal(sb1.cardHit, '99.7%');
+
+    // 2. 极高命中但仍存在未缓存输入（200 新增输入 + 670,000 缓存读取 = 99.970%）：
+    //    所有展示位上限严格封顶 99.9%，绝不伪造 100%
+    api.setComposerStateForTest({
+      sessionCalls: [{
+        callId: 'call-neon-ultra-hit',
+        attributedModelLabel: 'Gemini 4 Neon',
+        inputTokens: 200,
+        cacheReadTokens: 670000,
+        outputTokens: 120,
+        streamingTps: 150,
+        date: '2026-12-08 16:39:00'
+      }],
+      sessionStats: { usedTokens: 670320, limitTokens: 1000000, turnCount: 1, stepCount: 1 }
+    });
+    assert.match(h.tbMain.row.children[0].textContent, /缓存 99\.9%/, '存在未缓存输入时最高显示 99.9%');
+    assert.doesNotMatch(h.tbMain.row.children[0].textContent, /100%/);
+    const sb2 = api.getComposerStatusBarStateForTest();
+    assert.equal(sb2.cardHit, '99.9%');
+
+    // 3. 真正零未缓存输入（inputTokens === 0, cacheReadTokens > 0）才允许显示 100%
+    api.setComposerStateForTest({
+      sessionCalls: [{
+        callId: 'call-neon-exact-100',
+        attributedModelLabel: 'Gemini 4 Neon',
+        inputTokens: 0,
+        cacheReadTokens: 670000,
+        outputTokens: 120,
+        streamingTps: 150,
+        date: '2026-12-08 16:40:00'
+      }],
+      sessionStats: { usedTokens: 670120, limitTokens: 1000000, turnCount: 1, stepCount: 1 }
+    });
+    assert.match(h.tbMain.row.children[0].textContent, /缓存 100%/, '仅当 uncachedInput === 0 且 cacheRead > 0 时显示 100%');
+    const sb3 = api.getComposerStatusBarStateForTest();
+    assert.equal(sb3.cardHit, '100%');
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
+  }
+});

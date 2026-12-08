@@ -1,3 +1,16 @@
+## v0.9.14
+
+统一全链路缓存命中率防进位与高命中精度规则（消除存在未缓存输入时的“假 `100%`”），并纳入输入栏内联宽度测算防弹窗干扰修复：
+
+- **全链路统一缓存命中率计算与防假 `100%` 封顶**（`meter-core.js`、`meter-collector.js`、`meter-cli-monitor.js`、`meter-cli-ui.js`、`src/renderer/{main.js,audit-widgets.js,cross-session-insights.js}`）：
+  - 在 `meter-core.js` 新增并导出 `computeSafeCacheHitPct(cacheRead, totalInput, options)`：只要存在未缓存新增输入（`0 < cacheRead < totalInput`），命中率严格封顶 `99.9%`，绝不四舍五入进位成 `100%`；仅当真正 `uncachedInput === 0 && cacheRead > 0` 时显示 `100%`；
+  - 回复尾部统计（Turn Footer）、输入栏状态条与 5 行卡片统一采用 `compact` 口径：`>= 99%` 保留 1 位小数（如 `99.7%` / `99.6%` / `99.9%`），与「实时请求」表格完全对齐，消除同一请求尾注写 `100%` 而表里写 `99.7%` 的割裂；
+  - 实时请求表 `formatReqCacheHit` 直接基于原始 token 字段计算（兼容 `cacheCreationInputTokens` / `inputIncludesCache`），即使历史账本缓存残留 `cacheReadPct: 100` 也能正确防假 `100%`；同步覆盖溢出菜单、审计组件、跨会话洞察与 CLI 监控/看板。
+- **输入栏内联宽度测算忽略脱离文档流弹窗**（`src/renderer/main.js`）：
+  - 在测量 `.agy-composer-footer` 可用间隙时跳过 `position: fixed / absolute` 弹窗与悬浮层，避免打开下拉菜单或弹框时误判窄屏导致状态条跳动下沉。
+
+---
+
 ## v0.9.13
 
 全面统一全部桌面浮层、Aux 侧边栏、溢出菜单与内页视觉交互，消除全部标题栏与内页 Emoji、嵌套卡片边框和实时请求表右缘裁切：

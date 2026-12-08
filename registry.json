@@ -8,8 +8,8 @@
       "dirName": "antigravity-context-viewer",
       "path": "plugins/antigravity-context-viewer",
       "displayName": "Context Viewer",
-      "version": "0.9.13",
-      "description": "Modified edition of antigravity-context-viewer (v0.9.13, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): fully unified single-shell 5-tab workbench across Popover and Aux Sidecar (identical 44px SVG headers, zero emojis, hairline inner pages, unclipped 13-column Live Requests table, Speed PK <-> Usage subbar & unified quick-peek cards), Antigravity native neutral default palette with chromatic charts & optional Cobalt theme (uiPalette persistence), native-matched hidden-mode wake icon, strict cross-session data isolation, anti-risk-control quota defaults, dynamic client UA, default-on composer status bar with 0.5px font-size control, fast non-blocking CDP hot-injection & write-locked settings persistence.",
+      "version": "0.9.14",
+      "description": "Modified edition of antigravity-context-viewer (v0.9.14, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): fully unified single-shell 5-tab workbench across Popover and Aux Sidecar (identical 44px SVG headers, zero emojis, hairline inner pages, unclipped 13-column Live Requests table, Speed PK <-> Usage subbar & unified quick-peek cards), Antigravity native neutral default palette with chromatic charts & optional Cobalt theme (uiPalette persistence), unified anti-fake-100% cache hit rate formatting (99.9% cap on partial hits), native-matched hidden-mode wake icon, strict cross-session data isolation, anti-risk-control quota defaults, dynamic client UA, default-on composer status bar with 0.5px font-size control, fast non-blocking CDP hot-injection & write-locked settings persistence.",
       "logo": "assets/logo.svg",
       "components": {
         "skills": 1,

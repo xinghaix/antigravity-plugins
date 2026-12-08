@@ -94,6 +94,7 @@ const {
   UNATTRIBUTED_MODEL_KEY,
   lookupModelDisplayLabel,
   resolveModelUsageBucket,
+  computeSafeCacheHitPct,
   computeCacheReadStats,
   summarizeCacheReadStats,
   summarizeDailyMapCacheStats,
@@ -8797,7 +8798,7 @@ async function collectTokenHistoryCoreAsync(options = {}, extraContext = {}) {
           ? Number(Number(c.streamingTps).toFixed(1))
           : ((outp > 0 && streamingSec !== null && streamingSec > 0) ? Number((outp / streamingSec).toFixed(1)) : null));
       const totalInput = inp + cache;
-      const cacheReadPct = totalInput > 0 ? Number(((cache / totalInput) * 100).toFixed(1)) : null;
+      const cacheReadPct = computeSafeCacheHitPct(cache, totalInput);
       const exactId = c.modelExactId || resolveStableModelId(c, modelConfigs) || null;
       const modelKey = c.modelKey || normalizeModelId(exactId || c.model || '') || null;
       let isPriced = Boolean(c.isPriced);
@@ -9069,7 +9070,7 @@ async function collectTokenHistoryCoreAsync(options = {}, extraContext = {}) {
       costUSD: ext ? Number(ext.costUSD.toFixed(4)) : 0,
       calls: ext ? ext.calls : (Number(dRec.steps) || 0),
       sessions: ext ? ext.sessions.size : 0,
-      cacheReadPct: inPlusCache > 0 ? Number((((Number(dRec.cache) || 0) / inPlusCache) * 100).toFixed(1)) : 0
+      cacheReadPct: computeSafeCacheHitPct(Number(dRec.cache) || 0, inPlusCache) ?? 0
     };
   }
   const totalToolUses = Array.from(crossToolAgg.values()).reduce((s, x) => s + x.count, 0);
@@ -9104,7 +9105,7 @@ async function collectTokenHistoryCoreAsync(options = {}, extraContext = {}) {
       return {
         ...s,
         costUSD: Number(s.costUSD.toFixed(4)),
-        cacheReadPct: inpTot > 0 ? Number(((s.cacheReadTokens / inpTot) * 100).toFixed(1)) : 0,
+        cacheReadPct: computeSafeCacheHitPct(s.cacheReadTokens, inpTot) ?? 0,
         compositionRatios: {
           inputPct: Math.round((s.inputTokens / tot) * 1000) / 10,
           cachePct: Math.round((s.cacheReadTokens / tot) * 1000) / 10,

@@ -994,7 +994,7 @@ function scanCliSessions(options = {}) {
           s.sessionCacheTokens = tail.lastUsage.cacheTokens;
           s.sessionOutputTokens = tail.lastUsage.outputTokens;
           const denom = tail.lastUsage.inputTokens + tail.lastUsage.cacheTokens;
-          s.cacheHitRate = denom > 0 ? Number(((tail.lastUsage.cacheTokens / denom) * 100).toFixed(1)) : 0;
+          s.cacheHitRate = core.computeSafeCacheHitPct(tail.lastUsage.cacheTokens, denom) ?? 0;
         }
       }
     } catch {}
@@ -1056,9 +1056,7 @@ function scanCliSessions(options = {}) {
     s.sessionInputTokens = sumInput;
     s.sessionCacheTokens = sumCache;
     s.sessionOutputTokens = sumOutput;
-    s.cacheHitRate = (sumInput + sumCache) > 0
-      ? Number(((sumCache / (sumInput + sumCache)) * 100).toFixed(1))
-      : 0;
+    s.cacheHitRate = core.computeSafeCacheHitPct(sumCache, sumInput + sumCache) ?? 0;
     s.turnCount = s.turnCount || userTurnIndices.size || Math.max(1, Math.round(list.length / 2));
     s.stepCount = Math.max(s.stepCount || 0, list.length);
     if (latest) {
@@ -1342,7 +1340,7 @@ function getSessionDetail({ sessionId, source = null, agCliDir = null, agDir = n
       : null;
 
     const cacheHitRate = (sumInput + sumCache) > 0
-      ? Number(((sumCache / (sumInput + sumCache)) * 100).toFixed(1))
+      ? core.computeSafeCacheHitPct(sumCache, sumInput + sumCache)
       : (flatCalls.length > 0 ? 0 : null);
 
     let status = 'unknown';

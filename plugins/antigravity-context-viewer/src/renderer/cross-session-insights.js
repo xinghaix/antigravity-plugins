@@ -38,7 +38,7 @@ function buildEffectiveCrossSessionInsights() {
         costUSD: 0,
         calls: Number(rec.steps || 0),
         sessions: 0,
-        cacheReadPct: inp > 0 ? Math.round((Number(rec.cache || 0) / inp) * 1000) / 10 : 0
+        cacheReadPct: computeSafeCacheHitPctSafe(Number(rec.cache || 0), inp) ?? 0
       };
     }
   }

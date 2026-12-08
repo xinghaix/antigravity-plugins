@@ -1021,7 +1021,10 @@ function renderDashboardHtml(initialData = {}) {
         document.getElementById('kpi-month-tokens').innerText = '本月/全量: ' + formatTokens(usageRes.totals.totalTokens);
         const inp = Number(usageRes.totals.inputTokens || 0);
         const cap = Number(usageRes.totals.cacheTokens || 0);
-        const rate = (inp + cap) > 0 ? ((cap / (inp + cap)) * 100).toFixed(1) : 0;
+        const totIn = inp + cap;
+        const rate = totIn > 0
+          ? (cap >= totIn ? '100' : (cap <= 0 ? '0' : Math.min(99.9, Number(((cap / totIn) * 100).toFixed(1))).toFixed(1)))
+          : '0';
         document.getElementById('kpi-cache-rate').innerText = rate + '%';
         document.getElementById('kpi-cache-tokens').innerText = '缓存读取: ' + formatTokens(cap);
         if (usageRes.sourceBreakdown) {

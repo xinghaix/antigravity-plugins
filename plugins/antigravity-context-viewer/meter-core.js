@@ -7213,7 +7213,7 @@
    * - 正式版用户默认（allowBetaUpdates !== true）不推送预发布版本
    * - 预发布用户（如 0.8.9-beta.1）可识别并升级到后续 beta 或正式版（如 0.8.9）
    */
-  function filterReleases(releasesList, currentVersion = '0.9.13', options = {}) {
+  function filterReleases(releasesList, currentVersion = '0.9.14', options = {}) {
     if (!Array.isArray(releasesList)) return [];
     const allowBetaUpdates = options?.allowBetaUpdates === true;
     const currentParsed = parseSemver(currentVersion);
@@ -9652,6 +9652,34 @@
   }
 
   /**
+   * 安全计算缓存命中率百分比（防止存在未缓存输入时被四舍五入进位成假 100%）：
+   * - 分母 totalInput <= 0 返回 null；
+   * - cacheRead <= 0 返回 0；
+   * - 仅当 cacheRead >= totalInput（即 uncachedInput === 0）时返回 100；
+   * - 存在未缓存输入（0 < cacheRead < totalInput）时上限封顶 99.9，绝不进位为 100。
+   * - mode === 'compact'（回复尾注 / 输入框状态条 / 实时请求表）：
+   *     >= 99% 保留 1 位小数（99.0 化简为 99，封顶 99.9）；< 99% 取整数（封顶 99）。
+   * - mode === 'oneDecimal'（默认，明细/汇总统计 cacheReadPct）：保留 1 位小数（封顶 99.9）。
+   */
+  function computeSafeCacheHitPct(cacheRead, totalInput, options = {}) {
+    const tot = Number(totalInput);
+    const cap = Number(cacheRead);
+    if (!Number.isFinite(tot) || tot <= 0 || !Number.isFinite(cap)) return null;
+    const clampedCap = Math.max(0, cap);
+    if (clampedCap <= 0) return 0;
+    if (clampedCap >= tot) return 100;
+    const rawPct = (clampedCap / tot) * 100;
+    const rounded1 = Math.min(99.9, Number(rawPct.toFixed(1)));
+    if (options && options.mode === 'compact') {
+      if (rawPct >= 99) {
+        return Math.abs(rounded1 - Math.round(rounded1)) < 0.05 ? Math.round(rounded1) : rounded1;
+      }
+      return Math.min(99, Math.round(rawPct));
+    }
+    return rounded1;
+  }
+
+  /**
    * 计算单条调用或桶记录的缓存读取占比。
    * 缺失字段与分母为 0 时 cacheReadRatio / cacheReadPct 均返回 null，不伪造 0%。
    */
@@ -9674,7 +9702,7 @@
       };
     }
     const ratio = Math.max(0, Math.min(1, norm.cacheRead / norm.totalInput));
-    const pct = Number((ratio * 100).toFixed(1));
+    const pct = computeSafeCacheHitPct(norm.cacheRead, norm.totalInput);
     return {
       ...norm,
       cacheReadRatio: ratio,
@@ -9720,7 +9748,7 @@
     }
 
     const cacheReadRatio = totalInput > 0 ? Math.max(0, Math.min(1, totalCacheRead / totalInput)) : null;
-    const cacheReadPct = cacheReadRatio !== null ? Number((cacheReadRatio * 100).toFixed(1)) : null;
+    const cacheReadPct = cacheReadRatio !== null ? computeSafeCacheHitPct(totalCacheRead, totalInput) : null;
     const requestHitRatio = evaluatedRequestCount > 0 ? cacheHitRequestCount / evaluatedRequestCount : null;
     const requestHitPct = requestHitRatio !== null ? Number((requestHitRatio * 100).toFixed(1)) : null;
     const cacheStatus = totalInput > 0
@@ -9806,7 +9834,7 @@
 
     const hasConfirmedUsage = validCount > 0 && totalInput > 0;
     const hitRatio = hasConfirmedUsage ? Math.max(0, Math.min(1, cacheRead / totalInput)) : null;
-    const hitPct = hitRatio !== null ? Math.round(hitRatio * 100) : null;
+    const hitPct = hitRatio !== null ? computeSafeCacheHitPct(cacheRead, totalInput, { mode: 'compact' }) : null;
     const hitText = hitPct !== null ? `${hitPct}%` : '—';
     const grandTotal = totalInput + output;
 
@@ -12648,6 +12676,7 @@
     getModelChartColor,
     summarizeModelUsageWindow,
     normalizeCallInputCacheTokens,
+    computeSafeCacheHitPct,
     computeCacheReadStats,
     summarizeCacheReadStats,
     summarizeDailyMapCacheStats,

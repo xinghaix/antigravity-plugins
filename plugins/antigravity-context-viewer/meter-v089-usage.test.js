@@ -2111,3 +2111,73 @@ test('Phase 3 (图 5): requestedModel 占位符映射、回退路由保留、短
     fs.rmSync(rootDir, { recursive: true, force: true });
   }
 });
+
+test('缓存命中率防假 100% 统一口径：computeSafeCacheHitPct、汇总统计、溢出菜单与实时请求表', () => {
+  // 1. 核心纯函数边界校验（oneDecimal 与 compact 两种模式）
+  assert.equal(core.computeSafeCacheHitPct(0, 0), null);
+  assert.equal(core.computeSafeCacheHitPct(0, 10000), 0);
+  assert.equal(core.computeSafeCacheHitPct(10000, 10000), 100);
+  assert.equal(core.computeSafeCacheHitPct(664694, 666853), 99.7);
+  assert.equal(core.computeSafeCacheHitPct(664694, 666853, { mode: 'compact' }), 99.7);
+  assert.equal(core.computeSafeCacheHitPct(670000, 670200), 99.9);
+  assert.equal(core.computeSafeCacheHitPct(670000, 670200, { mode: 'compact' }), 99.9);
+  assert.equal(core.computeSafeCacheHitPct(999999, 1000000), 99.9);
+  assert.equal(core.computeSafeCacheHitPct(999999, 1000000, { mode: 'compact' }), 99.9);
+  // 校验 <99% 不产生二次四舍五入误差且保持单调
+  assert.equal(core.computeSafeCacheHitPct(9846, 10000, { mode: 'compact' }), 98);
+  assert.equal(core.computeSafeCacheHitPct(9884, 10000, { mode: 'compact' }), 99);
+  assert.equal(core.computeSafeCacheHitPct(9904, 10000, { mode: 'compact' }), 99);
+  assert.equal(core.computeSafeCacheHitPct(9905, 10000, { mode: 'compact' }), 99.1);
+
+  // 2. computeCacheReadStats / summarizeCacheReadStats / computeCacheHitSummary 一致封顶 99.9%
+  const ultraCall = { inputTokens: 200, cacheReadTokens: 670000, outputTokens: 100 };
+  assert.equal(core.computeCacheReadStats(ultraCall).cacheReadPct, 99.9);
+  assert.equal(core.summarizeCacheReadStats([ultraCall]).cacheReadPct, 99.9);
+  const sumUltra = core.computeCacheHitSummary([ultraCall]);
+  assert.equal(sumUltra.hitPct, 99.9);
+  assert.equal(sumUltra.hitText, '99.9%');
+
+  const highCall = { inputTokens: 2159, cacheReadTokens: 664694, outputTokens: 826 };
+  const sumHigh = core.computeCacheHitSummary([highCall]);
+  assert.equal(sumHigh.hitPct, 99.7);
+  assert.equal(sumHigh.hitText, '99.7%');
+
+  const exactFullCall = { inputTokens: 0, cacheReadTokens: 670000, outputTokens: 100 };
+  assert.equal(core.computeCacheReadStats(exactFullCall).cacheReadPct, 100);
+  assert.equal(core.computeCacheHitSummary([exactFullCall]).hitPct, 100);
+
+  // 3. 实时请求表与溢出菜单渲染校验（即使历史缓存行携带脏 cacheReadPct: 100 也按原始 token 正确防假 100%）
+  const h = createV089DomSandbox();
+  try {
+    const dm = { '2026-12-08': { total: 2008000, input: 2359, cache: 2004694, output: 1026, steps: 3 } };
+    h.api.applyTokenHistoryPayload({
+      schemaVersion: '0.9.14',
+      firstUseDate: '2026-12-08',
+      dailyMap: dm,
+      dailyMapBySource: { all: dm, desktop: dm, cli: dm },
+      summary: { grandTotalTokens: 2008000, todayTokens: 2008000 },
+      recentRequestLogs: [
+        { callId: 'r-exact-100', timestamp: 3000, date: '2026-12-08', source: 'desktop', modelKey: 'gemini-4-neon', inputTokens: 0, cacheReadTokens: 670000, outputTokens: 100, cacheReadPct: 100, status: 'final' },
+        { callId: 'r-ultra-partial', timestamp: 2000, date: '2026-12-08', source: 'desktop', modelKey: 'gemini-4-neon', inputTokens: 200, cacheReadTokens: 670000, outputTokens: 100, cacheReadPct: 100, status: 'final' },
+        { callId: 'r-high-partial', timestamp: 1000, date: '2026-12-08', source: 'desktop', modelKey: 'gemini-4-neon', inputTokens: 2159, cacheReadTokens: 664694, outputTokens: 826, cacheReadPct: 99.7, status: 'final' }
+      ]
+    });
+    h.api.switchTokenViewForTest('requests');
+    const st = h.api.getRequestsViewStateForTest();
+    assert.equal(st.rows[0][7], '100%', '真正 0 未缓存输入时允许显示 100%');
+    assert.equal(st.rows[1][7], '99.9%', '存在未缓存输入时即使旧缓存写 100 也必须封顶 99.9%');
+    assert.equal(st.rows[2][7], '99.7%', '99.68% 精确显示 99.7%');
+
+    // 溢出菜单同样遵循 99.9% 封顶（而非 >=99.95% 进位成 100%）
+    h.api.setComposerStateForTest({
+      sessionCalls: [ultraCall]
+    });
+    assert.equal(h.elements.get('overflow-cache-val').textContent, '99.9%');
+    h.api.setComposerStateForTest({
+      sessionCalls: [exactFullCall]
+    });
+    assert.equal(h.elements.get('overflow-cache-val').textContent, '100%');
+  } finally {
+    h.api.dispose();
+  }
+});

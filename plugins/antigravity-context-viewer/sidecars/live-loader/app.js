@@ -354,7 +354,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.13',
+      version: '0.9.14',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -810,7 +810,7 @@
           ${meta.cdpEnabled ? `<button type="button" class="btn-subtle" id="btn-diag-hot-inject">${esc(t('hotInjectBtn'))}</button>` : ''}
         </div>
         <div class="kv-list">
-          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.13')}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.14')}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('originLabel'))}</span><span class="kv-v">${esc(meta.origin || '--')}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('cdpLabel'))}</span><span class="kv-v">${esc(cdpText)}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('topbarLabel'))}</span><span class="kv-v">${esc(topbarText)}</span></div>

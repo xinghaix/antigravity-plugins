@@ -142,7 +142,7 @@ function renderTokenBreakdownWidget(tl, activeCall) {
   }
 
   stripEl.replaceChildren();
-  const cacheHitPct = (freshIn + cacheRead) > 0 ? Math.round((cacheRead / (freshIn + cacheRead)) * 1000) / 10 : null;
+  const cacheHitPct = computeSafeCacheHitPctSafe(cacheRead, freshIn + cacheRead);
   const costVal = tl?.sessionCostSummary?.totalCostUSD ?? activeCall?.costUSD ?? null;
   const stripParts = [];
   if (cacheHitPct != null) stripParts.push(`${t('session.ov.cacheHitLabel')} ${cacheHitPct}%`);
