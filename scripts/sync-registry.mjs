@@ -66,6 +66,11 @@ export function scanPlugins(rootDir = MONOREPO_ROOT) {
       ? readdirSync(rulesDir, { withFileTypes: true }).filter((f) => f.isFile() && f.name.endsWith('.md')).length
       : 0;
 
+    const themesDir = join(pluginDir, 'themes');
+    const themesCount = existsSync(themesDir)
+      ? readdirSync(themesDir, { withFileTypes: true }).filter((f) => f.isFile() && /\.jsonc?$/i.test(f.name)).length
+      : 0;
+
     entries.push({
       id: pluginId,
       dirName: ent.name,
@@ -79,7 +84,8 @@ export function scanPlugins(rootDir = MONOREPO_ROOT) {
         agents: agents.length,
         sidecars: sidecars.length,
         rules: rulesCount,
-        mcp: existsSync(join(pluginDir, 'mcp_config.json')),
+        ...(themesCount > 0 ? { themes: themesCount } : {}),
+        mcp: existsSync(join(pluginDir, 'mcp_config.json')) || existsSync(join(pluginDir, 'mcp.json')),
         hooks: existsSync(join(pluginDir, 'hooks.json')),
       },
       sidecarLinks,

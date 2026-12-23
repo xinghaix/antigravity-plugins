@@ -11,15 +11,20 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export const MONOREPO_ROOT = resolve(__dirname, '..');
 
 const ALLOWED_PLUGIN_KEYS = new Set([
+  '$schema',
   'name',
   'displayName',
   'description',
   'version',
   'logo',
   'suggestedPrompts',
+  'skills',
   'author',
   'homepage',
   'repository',
+  'license',
+  'keywords',
+  'extensions',
   'disabled',
 ]);
 

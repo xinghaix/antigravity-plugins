@@ -43,6 +43,7 @@ export function scaffoldPlugin({
   writeFileSync(
     join(pluginDir, 'plugin.json'),
     `${JSON.stringify({
+      $schema: 'https://antigravity.google/schemas/v1/plugin.json',
       name: pluginId,
       displayName: title,
       description: desc,
