@@ -1,6 +1,6 @@
 /**
- * Antigravity Chinese Localization Engine (Runtime v3.4.0)
- * 整合 Antigravity-Chinese-Localization (MIT, v2.34.0) 词典与动态规则 + ContextMeter 原生安全增强
+ * Antigravity Chinese Localization Engine (Runtime v3.6.0)
+ * 整合 Antigravity-Chinese-Localization (MIT, v2.34.0 基线增量合并至 v2.43.0) 词典与动态规则 + ContextMeter 原生安全增强
  * 上游仓库: https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization
  *
  * Copyright (c) 2026 aabbWei
@@ -9,8 +9,8 @@
  *
  * 核心保障:
  * 1. 基于 Issue #58 的全祖先链物理隔离: 助手正文、Markdown、代码块、用户输入、思考链正文、终端及工具输出保持原文
- * 2. 支持 Antigravity 2.34.0 设置、Issue #68 权限审批、分屏、Side Question、Orchestrator 与思考深度规则
- * 3. 兼容 Node.js vm 沙盒测试与 Electron preload 同步/离线配置门禁，保留品牌三态控制与低频保底扫描
+ * 2. 支持 Antigravity 2.34.0-2.43.0 设置搜索、5 小时滚动限额、权限审批、工作区信任、分屏、Side Question、Orchestrator 与思考深度规则
+ * 3. 兼容 Node.js vm 沙盒测试与 Electron preload 同步/离线配置门禁，保留 6ms 分帧让出、小写路径段白名单护盾与品牌三态控制
  */
 (function (root) {
   'use strict';
@@ -78,12 +78,45 @@
     }).join('+');
   }
 
+  // 单段全小写高频源码目录/路径关键词，仅精确大小写命中词典时才允许翻译（如 "Apps"->"应用", "Docs"->"官方文档"），
+  // 阻止通过 lowerDictionary 大小写不敏感兜底误将文件树或路径片段中的 lowercase "apps" / "docs" 翻成中文。
+  var LOWERCASE_PATH_SEGMENT_BLOCKLIST = {
+    apps: 1, app: 1, docs: 1, doc: 1, src: 1, lib: 1, dist: 1, build: 1, bin: 1,
+    pkg: 1, pkgs: 1, tmp: 1, var: 1, etc: 1, opt: 1, home: 1, root: 1,
+    public: 1, assets: 1, scripts: 1, test: 1, tests: 1, spec: 1, specs: 1,
+    config: 1, configs: 1, utils: 1, util: 1, hooks: 1, pages: 1, views: 1,
+    api: 1, web: 1, ui: 1, cli: 1, core: 1, shared: 1, common: 1, types: 1,
+    models: 1, modules: 1, packages: 1, components: 1, services: 1,
+    styles: 1, locales: 1, i18n: 1, server: 1, client: 1, worker: 1,
+    node_modules: 1, vendor: 1, static: 1, media: 1, logs: 1, cache: 1,
+    data: 1, db: 1, migrations: 1, plugins: 1, themes: 1, templates: 1,
+    tools: 1, examples: 1, samples: 1, fixtures: 1, mocks: 1, stubs: 1,
+    admin: 1, portal: 1, desktop: 1, mobile: 1, backend: 1, frontend: 1
+  };
+
   function looksLikeFilePathOrUrl(str) {
-    if (!str || /\s/.test(str)) return false;
-    if (/^(?:https?|wss?|file|vscode|antigravity):\/\//i.test(str)) return true;
-    if (/^[a-zA-Z0-9_.\-@]+\/[a-zA-Z0-9_.\-\/]+$/.test(str)) return true;
-    if (/^[a-zA-Z]:\\[^\s]+$/.test(str)) return true;
-    if (/^[a-zA-Z0-9_\-]+\.(?:js|ts|tsx|jsx|mjs|cjs|json|md|py|sh|bat|ps1|css|html|yml|yaml|asar|exe|png|svg|txt|log)$/i.test(str)) return true;
+    if (!str) return false;
+    var s = String(str).trim();
+    if (!s) return false;
+    if (/^(?:https?|wss?|file|vscode|antigravity):\/\//i.test(s)) return true;
+    // Windows 盘符绝对路径（允许含空格，如 C:\Program Files\...）与 UNC 路径（\\wsl.localhost\...）
+    if (/^[a-zA-Z]:[\\/][^\r\n]+$/.test(s)) return true;
+    if (/^\\\\[^\s\\]+\\[^\r\n]+$/.test(s)) return true;
+    if (/\s/.test(s)) return false;
+    // Windows 相对/根反斜杠路径（如 xx-admin-ui\apps、\apps\web、.\src\docs、..\docs）
+    if (/^(?:\.{1,2}|~)?\\[^\s]+$/.test(s)) return true;
+    if (/^[a-zA-Z0-9_.\-@]+(?:\\[a-zA-Z0-9_.\-@]+)+\\?$/.test(s)) return true;
+    // POSIX 根路径/前导斜杠/点相对/波浪线路径（如 /xx-admin-ui/docs/、/docs/、./apps、../docs、~/docs）
+    if (/^(?:\.{1,2}|~)\/[a-zA-Z0-9_.\-@\/]*$/.test(s)) return true;
+    if (/^\/[a-zA-Z0-9_.\-@][a-zA-Z0-9_.\-@\/]*$/.test(s)) return true;
+    // 常规相对斜杠路径（支持末尾斜杠，如 xx-admin-ui/docs/、src/apps/index.ts；排除纯数字比例如 12/24）
+    if (/^[a-zA-Z0-9_.\-@]+\/[a-zA-Z0-9_.\-@\/]*$/.test(s) && !/^\d+\/\d+$/.test(s)) {
+      var segs = s.replace(/\/+$/, '').split('/').filter(Boolean);
+      if (s.endsWith('/') || segs.length >= 3 || /[-_.@]/.test(s) || segs.every(function (seg) { return /^[a-z0-9_.\-]+$/.test(seg); })) {
+        return true;
+      }
+    }
+    if (/^[a-zA-Z0-9_.\-]+\.(?:js|ts|tsx|jsx|mjs|cjs|json|jsonc|md|mdx|py|rb|go|rs|java|kt|swift|c|cc|cpp|h|hpp|cs|php|vue|svelte|astro|sh|zsh|bash|bat|cmd|ps1|css|scss|less|html|htm|xml|svg|yml|yaml|toml|ini|env|lock|asar|exe|dll|so|dylib|png|jpg|jpeg|webp|gif|ico|pdf|txt|log|sql|db|sqlite|csv|proto|graphql)$/i.test(s)) return true;
     return false;
   }
 
@@ -494,6 +527,73 @@
         });
       }
       if (/^Show\s+(\d+)\s+more\s+subagents?$/i.test(trimmed)) return trimmed.replace(/^Show\s+(\d+)\s+more\s+subagents?$/i, '显示其余 $1 个子智能体');
+      // v2.39.0-v2.43.0 5 小时滚动限流 / 基础配额刷新 / AI 点数不足 / 超额启用多段组合
+      if (/^(?:You need (?:at least \d+(?:,\d+)*|more) AI Credits to send messages\.|Your plan['’]s baseline quota will refresh on |Your 5-hour usage limit has been reached\.|To continue using this model now,\s*enable AI Credit overages\.?)/i.test(trimmed)) {
+        var qRest = trimmed;
+        var qNeedPart = '';
+        var qRefreshPart = '';
+        var qOveragePart = '';
+
+        var qNeedMatch = qRest.match(/^You need (?:at least\s+(\d+(?:,\d+)*)|more)\s+AI Credits to send messages\.\s*To continue using\s+(.+?)\s+now,\s*purchase more AI Credits\.?(?:\s+|$)/i);
+        if (qNeedMatch) {
+          var qCredits = qNeedMatch[1];
+          var qModelText = qNeedMatch[2].trim();
+          var qContinue = /^this model$/i.test(qModelText)
+            ? '若要立即继续使用此模型，请购买更多 AI 点数。'
+            : ('若要立即继续使用 ' + qModelText + '，请购买更多 AI 点数。');
+          var qNeedPrefix = qCredits ? ('发送消息至少需要 ' + qCredits + ' 个 AI 点数。') : '发送消息需要更多 AI 点数。';
+          qNeedPart = qNeedPrefix + qContinue;
+          qRest = qRest.slice(qNeedMatch[0].length).trim();
+        }
+
+        var qOverageMatch = qRest.match(/(?:^|\s+)To continue using this model now,\s*enable AI Credit overages\.?$/i);
+        if (qOverageMatch) {
+          qOveragePart = '若要立即继续使用此模型，请开启 AI 点数超限使用。';
+          qRest = qRest.slice(0, qRest.length - qOverageMatch[0].length).trim();
+        }
+
+        if (qRest) {
+          var qRefreshMatch = qRest.match(/^Your plan['’]s baseline quota will refresh on\s+(.+?)\.?$/i);
+          var qFiveHourMatch = qRest.match(/^Your 5-hour usage limit has been reached\.(?:\s+It will refresh on\s+(.+?)\.?)?$/i);
+          if (qRefreshMatch) {
+            qRefreshPart = '您当前方案的基础配额将于 ' + qRefreshMatch[1].trim() + ' 刷新。';
+            qRest = '';
+          } else if (qFiveHourMatch) {
+            qRefreshPart = qFiveHourMatch[1]
+              ? ('您的 5 小时用量上限已达，将于 ' + qFiveHourMatch[1].trim() + ' 刷新。')
+              : '您的 5 小时用量上限已达。';
+            qRest = '';
+          }
+        }
+
+        var qCombined = qNeedPart + qRefreshPart + qOveragePart;
+        if (qCombined && !qRest) return qCombined;
+      }
+
+      // v2.39.0-v2.43.0 设置搜索空态与侧栏/结果计数/工作区信任动态文案
+      if (/^No settings match [“"]([^\r\n”"]{1,160})[”"]\.?$/i.test(trimmed)) {
+        return trimmed.replace(/^No settings match [“"]([^\r\n”"]{1,160})[”"]\.?$/i, function (_m, q) {
+          return '未找到与“' + q + '”匹配的设置。';
+        });
+      }
+      if (/^(\d+) results?$/i.test(trimmed)) {
+        return trimmed.replace(/^(\d+) results?$/i, '$1 条结果');
+      }
+      if (/^Show in Sidebar \((\d+)\/(\d+)\)$/.test(trimmed)) {
+        return trimmed.replace(/^Show in Sidebar \((\d+)\/(\d+)\)$/, '在侧边栏中显示 ($1/$2)');
+      }
+      if (/^(\d+) needing your input$/.test(trimmed)) {
+        return trimmed.replace(/^(\d+) needing your input$/, '$1 项等待您的输入');
+      }
+      if (/^Locked while grouped by (.+)$/i.test(trimmed)) {
+        return trimmed.replace(/^Locked while grouped by (.+)$/i, function (_m, g) {
+          var gCn = lookupLower(g.trim()) || g.trim();
+          return '按' + gCn + '分组时已锁定';
+        });
+      }
+      if (/^Trust folders in (.+?)\?$/i.test(trimmed)) {
+        return trimmed.replace(/^Trust folders in (.+?)\?$/i, '信任 $1 中的文件夹？');
+      }
       if (/^Use\s+([A-Za-z0-9_-]+)$/i.test(trimmed)) {
         var voiceCand = trimmed.replace(/^Use\s+/i, '');
         if (VOICE_NAMES[voiceCand.toLowerCase()]) return '使用 ' + voiceCand;
@@ -509,8 +609,8 @@
     function tryCoreWordsFallback(normalized) {
       if (!coreWords || !normalized || normalized.length > 80) return null;
       if (/[\u4e00-\u9fa5]/.test(normalized) || /[-_\\/.]/.test(normalized)) return null;
-      // 保留 Orchestrator 与含型号数字词条不被拼译
-      if (/\bOrchestrator\b/.test(normalized)) return null;
+      // 保留 Orchestrator 与 Antigravity 2.43 Gemini 系列模型名（Neon / Carbon / Hydrogen / Helium）不被拼译
+      if (/\b(?:Orchestrator|Gemini\s+(?:4\s+)?(?:Neon|Carbon|Hydrogen|Helium|Argon))\b/i.test(normalized)) return null;
 
       var trailPunc = '';
       var matchPunc = '';
@@ -689,10 +789,19 @@
       }
 
       if (lowerDictionary) {
-        var ciHit = lowerDictionary.get(normalized.toLowerCase());
-        if (ciHit !== undefined) {
-          return cacheAndReturn(normalized, ciHit);
+        var lowerKey = normalized.toLowerCase();
+        // 纯全小写高频目录/路径词（如 apps / docs / src）不做大小写不敏感兜底，防止文件树与路径段被误译；
+        // UI 按钮/标签（如 Apps / Docs）已由上面的 exactDict 精确匹配完成翻译。
+        if (!(normalized === lowerKey && hasOwn.call(LOWERCASE_PATH_SEGMENT_BLOCKLIST, lowerKey))) {
+          var ciHit = lowerDictionary.get(lowerKey);
+          if (ciHit !== undefined) {
+            return cacheAndReturn(normalized, ciHit);
+          }
         }
+      }
+
+      if (normalized === normalized.toLowerCase() && hasOwn.call(LOWERCASE_PATH_SEGMENT_BLOCKLIST, normalized)) {
+        return cacheAndReturn(normalized, null);
       }
 
       var coreHit = tryCoreWordsFallback(normalized);
@@ -1660,6 +1769,17 @@
     if (MutationObserverClass) {
       observer = new MutationObserverClass(function (mutations) {
         if (!i18nEnabled && getBrandTitleMode() === 'english') return;
+        var activeEl = doc.activeElement;
+        var activeEditable = (
+          activeEl
+          && activeEl.nodeType === 1
+          && (
+            activeEl.isContentEditable === true
+            || activeEl.tagName === 'TEXTAREA'
+            || activeEl.tagName === 'INPUT'
+            || (activeEl.getAttribute && activeEl.getAttribute('contenteditable') === 'true')
+          )
+        ) ? activeEl : null;
         var coreIgnoredTargets = typeof Map !== 'undefined' ? new Map() : null;
         var isCoreIgnoredTarget = function (t) {
           if (!t || t.nodeType !== 1) return false;
@@ -1671,6 +1791,13 @@
         for (var i = 0; i < mutations.length; i++) {
           if (pendingNodes.length >= 500) break;
           var mutation = mutations[i];
+          var mt = mutation.target;
+          if (activeEditable && mt && (mt === activeEditable || (activeEditable.contains && activeEditable.contains(mt)))) {
+            continue;
+          }
+          if (mt && mt.nodeType === 1 && isPluginOwnedNode(mt)) {
+            continue;
+          }
           if (mutation.type === 'childList') {
             var added = mutation.addedNodes;
             if (!added || added.length === 0) continue;
@@ -1688,6 +1815,8 @@
           } else if (mutation.type === 'characterData') {
             var cTarget = mutation.target;
             if (cTarget && cTarget.isConnected !== false) {
+              var cParent = cTarget.parentElement || cTarget.parentNode;
+              if (cParent && cParent.isContentEditable === true) continue;
               cTarget._agyOriginal = undefined;
               enqueueNode(cTarget);
             }

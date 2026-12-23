@@ -1,3 +1,22 @@
+## v0.9.16
+
+全面适配 **Antigravity 2.39.0–2.43.0** 客户端更新（同时保留本仓 `v0.9.12–v0.9.15` 精简统一单壳 UI、原生中性/钴蓝主题与输入栏状态条架构）：
+
+- **修复 Antigravity 2.41.1–2.43.0 ARM64 / x86-64 上下文解锁 (`Gate 3B`) 检测与写入**（`meter-context-unlock.js`）：
+  - 适配 Antigravity 2.41.1+ 反转后的 Gate 3B 分支极性：ARM64 支持 `tbz`/`cbz` 识别并改写为等长无条件跳转 `b`（同步保留 `tbnz`/`cbnz` → `NOP`），x86-64 支持 `jz` (`0x74`/`0x0f 0x84`) 改写为等长 `jmp` (`0xeb`/`0xe9+0x90`)，并新增 `config.applyCheckpointExperimentOverride` (`FUNC_EXP_OVERRIDE_V2`) 符号回退；
+  - 实测在 macOS Apple Silicon Antigravity `v2.43.0` `language_server` 上完整检出 `Gate 3A` 与 `Gate 3B (arm64-tbz)`。
+- **新增 Gemini Helium 全四档模型识别与共享配额池映射**（`meter-core.js`、`src/renderer/main.js`）：
+  - 完整收录 `m556`/`m557`/`m558`/`m559` 及 `gemini-helium-{high,medium,low,xhigh}` 显示名、`gemini-helium` 模型族与 `shared_gemini_main` 共享配额池归组，避免展示原始占位符 ID。
+- **升级客户端汉化词典至 `Antigravity-Chinese-Localization v2.43.0` 与 `i18n-runtime v3.6.0`**（`i18n/{zh-CN.json,i18n-runtime.js}`、`src/i18n/*`）：
+  - 合入上游 `v2.43.0` 全部词条（共 8,844 条，覆盖新版分组设置、Models/Usage 拆分、工作区信任/受限模式、会话派生、自定义主题、增强文件预览、隐藏姓名邮箱等），同时保留 ContextMeter 专属术语与 6ms 分帧让出；
+  - 新增小写源码路径段保护表（防止 `apps`/`docs`/`src`/`plugins` 等文件树目录被误译）、5 小时滚动配额与工作区信任弹窗动态翻译规则、`Gemini Helium` 模型名保护，以及活跃输入区（`contenteditable`/`INPUT`/`TEXTAREA`）MutationObserver 防干扰守卫。
+- **Antigravity 2.42–2.43.0 宿主设置与输入栏浮层兼容**（`src/renderer/{host-settings.js,main.js}`、`meter-accounts.js`、`meter-next-prompt.js`、`live-host.js`、`sidecars/live-loader/*`）：
+  - `host-settings.js` 扩展识别 2.42/2.43 分组设置新导航项（`Usage` / `Permissions` / `Voice` / `Preferences` / `System` 及其双语标签）；
+  - 输入栏内联宽度测算显式忽略 2.42/2.43 `[data-mention-menu]` 与 `model-selector-panel` 弹出层；
+  - 动态客户端 User-Agent 与版本探测兜底同步升级至 `2.43.0`，并在 `plugin.json` 中补齐官方 `$schema`。
+
+---
+
 ## v0.9.15
 
 补齐上下文解锁设置全入口直达，并全面修复多账号切号无凭据静默无响应、弹窗遮挡与 Sidecar / `live-host` 切号及 OAuth 链路问题：

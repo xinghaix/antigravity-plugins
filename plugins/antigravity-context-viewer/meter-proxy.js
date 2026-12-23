@@ -582,6 +582,7 @@ function requestWithProxyTunnel(urlStr, options = {}) {
       const http = require('http');
       const https = require('https');
       const tls = require('tls');
+      const net = require('net');
       const startMs = Date.now();
       const timeoutMs = Number(options.timeoutMs) || 15000;
       const maxBytes = Number.isFinite(options.maxBytes) && options.maxBytes > 0 ? options.maxBytes : (4 * 1024 * 1024);
@@ -671,7 +672,9 @@ function requestWithProxyTunnel(urlStr, options = {}) {
           tunnelAgent.createConnection = () => {
             tunnelConsumed = true;
             if (!isHttps) return tunnelSocket;
-            const tlsOpts = { socket: tunnelSocket, servername: parsedUrl.hostname };
+            const rawHost = String(parsedUrl.hostname || '').replace(/^\[|\]$/g, '');
+            const tlsOpts = { socket: tunnelSocket };
+            if (rawHost && !net.isIP(rawHost)) tlsOpts.servername = rawHost;
             if (options.ca) tlsOpts.ca = options.ca;
             if (typeof options.rejectUnauthorized === 'boolean') tlsOpts.rejectUnauthorized = options.rejectUnauthorized;
             return tls.connect(tlsOpts);

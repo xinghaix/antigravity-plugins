@@ -5618,6 +5618,25 @@ async function fetchQuotaSnapshotFromHost(options = {}) {
 }
 
 async function fetchUserStatusFromHost(options = {}) {
+  if (options && typeof options.hostFetcher === 'function') {
+    const fetched = await options.hostFetcher();
+    if (!fetched) return null;
+    const rawUserStatus = fetched.userStatus !== undefined ? fetched : { userStatus: fetched };
+    const parsed = parseUserPlanStatus(rawUserStatus);
+    const configs = rawUserStatus?.userStatus?.cascadeModelConfigData?.clientModelConfigs
+      || rawUserStatus?.cascadeModelConfigData?.clientModelConfigs
+      || [];
+    const sorts = rawUserStatus?.userStatus?.cascadeModelConfigData?.clientModelSorts
+      || rawUserStatus?.cascadeModelConfigData?.clientModelSorts
+      || [];
+    const availMap = fetched.availableModels ? parseAvailableModelsResponse(fetched.availableModels) : {};
+    if (parsed) {
+      if (Object.keys(availMap).length) parsed.availableModelDetails = availMap;
+      if (configs.length) parsed.cascadeModelConfigs = mergeModelCapabilitiesIntoConfigs(configs, availMap);
+      if (sorts.length) parsed.clientModelSorts = sanitizeClientModelSorts(sorts);
+    }
+    return parsed;
+  }
   if (options && options.userStatus !== undefined) {
     if (!options.userStatus) return null;
     const parsed = parseUserPlanStatus(options.userStatus);
@@ -10813,11 +10832,14 @@ function requestGithubUrl(rawUrl, options = {}) {
         }
         if (tunnelSocket) {
           const tls = require('tls');
+          const net = require('net');
           // Node https.request 在 agent:false 时会忽略 reqOpts.createConnection，必须绑定带 createConnection 的专属 Agent
           const tunnelAgent = new https.Agent({ keepAlive: false, proxyEnv: {} });
           tunnelAgent.createConnection = () => {
             tunnelConsumed = true;
-            const tlsOpts = { socket: tunnelSocket, servername: parsedUrl.hostname };
+            const rawHost = String(parsedUrl.hostname || '').replace(/^\[|\]$/g, '');
+            const tlsOpts = { socket: tunnelSocket };
+            if (rawHost && !net.isIP(rawHost)) tlsOpts.servername = rawHost;
             if (options.ca) tlsOpts.ca = options.ca;
             if (typeof options.rejectUnauthorized === 'boolean') {
               tlsOpts.rejectUnauthorized = options.rejectUnauthorized;

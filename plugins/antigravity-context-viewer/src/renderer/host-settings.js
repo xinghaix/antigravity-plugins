@@ -196,7 +196,7 @@ function createHostSettingsController(deps = {}) {
     );
   }
 
-  const SETTINGS_SECTION_LABEL_RE = /^(general|browser|account|models|editor|agent|agents|projects?|environments?|app|application|credentials?|developer|running|jetski\s*chat|customizations?|extensions?|mcp|notifications?|privacy|appearance|shortcuts?|keybindings?|terminal|workspace|通用|常规|常規|应用|應用|项目|項目|智能体|环境|環境|凭证|憑證|开发者|開發者|运行中|執行中|浏览器|瀏覽器|账号|帳號|账户|帳戶|模型|编辑器|編輯器|通知|隐私|隱私|外观|外觀|快捷键|快捷鍵)$/i;
+  const SETTINGS_SECTION_LABEL_RE = /^(general|browser|account|models|usage|voice|permissions?|preferences|system|editor|agent|agents|projects?|environments?|app|application|credentials?|developer|running|jetski\s*chat|customizations?|extensions?|mcp|notifications?|privacy|appearance|shortcuts?|keybindings?|terminal|workspace|通用|常规|常規|应用|應用|项目|項目|智能体|智能體|环境|環境|凭证|憑證|开发者|開發者|运行中|執行中|浏览器|瀏覽器|账号|帳號|账户|帳戶|模型|用量|语音|語音|权限|權限|首选项|首選項|系统|系統|编辑器|編輯器|通知|隐私|隱私|外观|外觀|快捷键|快捷鍵)$/i;
   const SETTINGS_DIALOG_LABEL_RE = /^(settings|preferences|设置|設定|偏好设置|偏好設定)$/i;
 
   function isHostNavTestId(node) {
@@ -318,7 +318,10 @@ function createHostSettingsController(deps = {}) {
       'Browser',
       'Customizations',
       'Credentials',
+      'Usage',
       'Models',
+      'Permissions',
+      'Voice',
       'Notifications',
       'Shortcuts',
       'Appearance',

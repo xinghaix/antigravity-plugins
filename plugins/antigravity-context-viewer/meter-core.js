@@ -69,6 +69,23 @@
     'model_placeholder_m537': 'Orchestrator (Neon)',
     'placeholder-m537': 'Orchestrator (Neon)',
     'm537': 'Orchestrator (Neon)',
+    'gemini-helium-high': 'Gemini Helium (High)',
+    'model_placeholder_m556': 'Gemini Helium (High)',
+    'placeholder-m556': 'Gemini Helium (High)',
+    'm556': 'Gemini Helium (High)',
+    'gemini-helium-medium': 'Gemini Helium (Medium)',
+    'model_placeholder_m557': 'Gemini Helium (Medium)',
+    'placeholder-m557': 'Gemini Helium (Medium)',
+    'm557': 'Gemini Helium (Medium)',
+    'gemini-helium-low': 'Gemini Helium (Low)',
+    'model_placeholder_m558': 'Gemini Helium (Low)',
+    'placeholder-m558': 'Gemini Helium (Low)',
+    'm558': 'Gemini Helium (Low)',
+    'gemini-helium-xhigh': 'Gemini Helium (XHigh)',
+    'model_placeholder_m559': 'Gemini Helium (XHigh)',
+    'placeholder-m559': 'Gemini Helium (XHigh)',
+    'm559': 'Gemini Helium (XHigh)',
+    'gemini-helium': 'Gemini Helium',
     'gemini-4-argon-high': 'Gemini 4 Argon (High)',
     'model_placeholder_m417': 'Gemini 4 Argon (High)',
     'm417': 'Gemini 4 Argon (High)',
@@ -184,6 +201,9 @@
     if (s.includes('neon') || s.includes('gemini-4-neon') || s.includes('m537') || /\bgemini-pro-orchestrator-neon(?![a-z0-9-])/.test(s)) {
       return 'gemini-4-neon';
     }
+    if (s.includes('helium') || s.includes('gemini-helium') || /(?:^|[^a-z0-9])(?:(?:model_)?placeholder[_-]?)?m(?:556|557|558|559)(?=$|[^a-z0-9])/.test(s)) {
+      return 'gemini-helium';
+    }
     // Antigravity 2.34+/2.36.0 中裸 gemini-pro-orchestrator 为 Orchestrator (Carbon) (MODEL_PLACEHOLDER_M667)，不吞并未知后缀
     if (/\bgemini-pro-orchestrator(?![a-z0-9-])/.test(s)) {
       return 'gemini-4-carbon';
@@ -206,7 +226,7 @@
 
   function getSharedQuotaGroupKey(raw, extraHint = '') {
     const pk = getModelPoolKey(raw, extraHint);
-    if (pk === 'gemini-4-neon' || pk === 'gemini-4-hydrogen' || pk === 'gemini-3.8-flash') return 'shared_gemini_main';
+    if (pk === 'gemini-4-neon' || pk === 'gemini-helium' || pk === 'gemini-4-hydrogen' || pk === 'gemini-3.8-flash') return 'shared_gemini_main';
     if (pk === 'claude-opus-5-5' || pk === 'claude-sonnet-5-5' || pk === 'gpt-oss-120b') return 'shared_3p_pool';
     if (pk === 'gemini-4-argon') return 'shared_gemini_argon';
     if (pk === 'gemini-4-carbon') return 'shared_gemini_carbon';
@@ -617,6 +637,7 @@
     const poolNames = {
       'gemini-4-argon': 'Gemini 4 Argon 配额池（周限额）',
       'gemini-4-neon': 'Gemini 4 Neon / Hydrogen / 3.8 Flash 共享池',
+      'gemini-helium': 'Gemini Helium / Neon / Hydrogen / 3.8 Flash 共享池',
       'gemini-4-hydrogen': 'Gemini 4 Hydrogen / 3.8 Flash 共享池',
       'gemini-3.8-flash': 'Gemini 3.8 Flash / Hydrogen 共享池',
       'gemini-4-carbon': 'Gemini 4 Carbon 配额池',
@@ -7213,7 +7234,7 @@
    * - 正式版用户默认（allowBetaUpdates !== true）不推送预发布版本
    * - 预发布用户（如 0.8.9-beta.1）可识别并升级到后续 beta 或正式版（如 0.8.9）
    */
-  function filterReleases(releasesList, currentVersion = '0.9.15', options = {}) {
+  function filterReleases(releasesList, currentVersion = '0.9.16', options = {}) {
     if (!Array.isArray(releasesList)) return [];
     const allowBetaUpdates = options?.allowBetaUpdates === true;
     const currentParsed = parseSemver(currentVersion);

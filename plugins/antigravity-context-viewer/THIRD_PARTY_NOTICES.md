@@ -5,10 +5,10 @@
 Antigravity 界面汉化基于 Antigravity-Chinese-Localization，感谢 aabbWei 与 antigravity-cn-community 贡献者。
 
 - **上游仓库**：<https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization>
-- **采用版本**：Release `v2.38.0`（2026-12-04 发布，由原 `v2.34.0` 基线升级；以下登记当前采用组件及 SHA-256 哈希）
+- **采用版本**：Release `v2.43.0`（2026-12-23 发布，由原 `v2.34.0` / `v2.38.0` 基线增量升级；以下登记当前采用组件及 SHA-256 哈希）
 - **采用组件与 SHA-256**：
-  - `src/dictionary.js`（5,806 条界面词典与 122 条核心词表 `coreWords`，合入原有词条后共 7,523 条，SHA-256：`641ff212bf1008017871f081850c838af71421d719f726ef6a9531f30a902ff1`）
-  - `src/dom-translator.js`（DOM 物理隔离规则 `shouldSkipNode`、Issue #68 权限审批动态规则、Orchestrator / `Extra High` 修复、Side Question、分屏与 `v2.34.0`–`v2.38.0` 动态正则，SHA-256：`b67142a2451b7722dbc5dbe078dfeb2cb525d00dc847c533c3c9e0aee6d94257`）
+  - `src/dictionary.js`（7,067 条界面词典与核心词表 `coreWords`，合入原有词条后共 8,844 条，SHA-256：`b2efe86f3816ba7eb526e220a51c3813093dc4fcc541ca48ac741c23f8c9c26e`）
+  - `src/dom-translator.js`（DOM 物理隔离规则 `shouldSkipNode`、Issue #68 权限审批动态规则、Orchestrator / `Extra High` / `Gemini Helium` 保护、Side Question、分屏与 `v2.34.0`–`v2.43.0` 动态正则及路径段护盾，SHA-256：`6a3d556716668e33281022106259ff6900165d390cbcde65d49fbb71b3c35f13`）
   - `LICENSE`（SHA-256：`2f667ef94b55589c70d814289ce24327200f3d56cbb31ef35b4dac64ba0addb1`）
 
 ### 完整 MIT 许可证原文

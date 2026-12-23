@@ -1187,12 +1187,12 @@
   let lastUpdateError = null;
   let cachedStrictUpdateState = null;
 
-  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.15';
+  const METER_RENDERER_VERSION = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.16';
   function formatDisplayVersion(rawVer) {
     const clean = String(rawVer ?? METER_RENDERER_VERSION).replace(/^v/i, '').trim();
     const buildDisplay = typeof METER_DISPLAY_VERSION !== 'undefined' && METER_DISPLAY_VERSION
       ? String(METER_DISPLAY_VERSION).trim()
-      : 'v0.9.15';
+      : 'v0.9.16';
     if (!clean) return buildDisplay;
     const normalizedCurrent = String(METER_RENDERER_VERSION || '').replace(/^v/i, '').trim();
     if (normalizedCurrent && clean === normalizedCurrent) return buildDisplay;
@@ -2761,7 +2761,7 @@
         return typeof document.querySelectorAll === 'function' ? Array.from(document.querySelectorAll(sel) || []) : [];
       };
 
-      // 0. Antigravity 2.36–2.38 原生双组底栏结构 (.agy-composer-footer)
+      // 0. Antigravity 2.36–2.43 原生双组底栏结构 (.agy-composer-footer)
       const footerRow = queryOne('.agy-composer-footer');
       if (footerRow && !footerRow.closest?.('header,[role="dialog"],#ag-context-meter')) {
         const footerRect = typeof footerRow.getBoundingClientRect === 'function' ? footerRow.getBoundingClientRect() : null;
@@ -2911,12 +2911,16 @@
       if (typeof node.hasAttribute === 'function') {
         if (
           node.hasAttribute('popover') ||
+          node.hasAttribute('data-mention-menu') ||
           node.hasAttribute('data-radix-popper-content-wrapper') ||
           node.hasAttribute('data-radix-focus-guard') ||
           node.hasAttribute('data-floating-ui-portal') ||
           node.hasAttribute('data-floating-ui-focus-guard') ||
           node.hasAttribute('data-headlessui-portal')
         ) {
+          return true;
+        }
+        if (typeof node.getAttribute === 'function' && node.getAttribute('data-testid') === 'model-selector-panel') {
           return true;
         }
       }
@@ -10408,7 +10412,7 @@
       || matchedProductConfigs.length > 0
       || (stableId && knownIdSet.has(stableId.toLowerCase()))
       || isBuiltInMatch
-      || (poolKeyCandidate && ['gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-3.8-flash', 'claude-opus-5-5', 'claude-sonnet-5-5', 'gpt-oss-120b'].includes(poolKeyCandidate))
+      || (poolKeyCandidate && ['gemini-4-neon', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-3.8-flash', 'claude-opus-5-5', 'claude-sonnet-5-5', 'gpt-oss-120b'].includes(poolKeyCandidate))
     );
 
     const roleHint = `${rawText} ${stableId || ''}`.toLowerCase();
@@ -21318,7 +21322,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     };
 
     // 检查桥接是否存在；若缺失则直接判定为更新功能不可用，严禁显示“最新”
-    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.15';
+    const currentVer = typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.9.16';
     const currentDisplayVer = formatDisplayVersion(currentVer);
     const hasIpcUpdateBridge = typeof window !== 'undefined' && typeof window.contextMeterAPI?.checkUpdate === 'function';
     const hasBridge = hasIpcUpdateBridge || (hasLiveHttpBridge() && hasLiveRouteCapability('/check-update'));

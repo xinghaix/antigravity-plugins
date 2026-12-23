@@ -604,3 +604,31 @@ test('性能回归: 3000+ 节点模拟设置弹窗 O(N) 单趟翻译 <50ms 且 p
   }
   assert.equal(untouchedTxt.nodeValue, 'Save', 'pointerenter 落在大型容器时禁止重扫整棵大子树');
 });
+
+test('Antigravity 2.39-2.43.0 汉化增强：v2.43.0 词条、小写路径段保护、5小时配额动态规则与 Gemini Helium 原文保护', () => {
+  const dict = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'i18n', 'zh-CN.json'), 'utf8'));
+  assert.equal(dict.meta?.upstreamReleaseVersion, '2.43.0');
+  const engine = createI18nEngine(dict);
+
+  // v2.43.0 新增词条与动态规则
+  assert.equal(engine.translate('Workspace Trust'), '工作区信任');
+  assert.equal(engine.translate('Restricted Mode'), '受限模式');
+  assert.equal(engine.translate('Trust folders in my-repo?'), '信任 my-repo 中的文件夹？');
+  assert.equal(engine.translate('Hide name and email'), '隐藏姓名与邮箱');
+  assert.equal(
+    engine.translate('Your 5-hour usage limit has been reached. It will refresh on Dec 23, 5:00 PM.'),
+    '您的 5 小时用量上限已达，将于 Dec 23, 5:00 PM 刷新。'
+  );
+  assert.equal(engine.translate('No settings match "theme".'), '未找到与“theme”匹配的设置。');
+
+  // 小写路径/源码目录保护：文件树中的 lowercase "apps" / "docs" / "src" 及路径段不应被误译
+  assert.equal(engine.translate('apps'), null);
+  assert.equal(engine.translate('docs'), null);
+  assert.equal(engine.translate('src'), null);
+  assert.ok([null, 'xx-admin-ui/docs/'].includes(engine.translate('xx-admin-ui/docs/')));
+  assert.ok([null, 'src/apps/index.ts'].includes(engine.translate('src/apps/index.ts')));
+
+  // Antigravity 2.43 Gemini 模型名保持原文不被拼译
+  assert.ok([null, 'Gemini Helium Extra High'].includes(engine.translate('Gemini Helium Extra High')));
+  assert.ok([null, 'Gemini Neon Extra High'].includes(engine.translate('Gemini Neon Extra High')));
+});

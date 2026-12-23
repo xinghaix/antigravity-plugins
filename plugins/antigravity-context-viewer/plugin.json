@@ -1,8 +1,9 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "antigravity-context-viewer",
   "displayName": "Context Viewer",
-  "description": "Modified edition of antigravity-context-viewer (v0.9.15, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): fully unified single-shell 5-tab workbench across Popover and Aux Sidecar (identical 44px SVG headers, zero emojis, hairline inner pages, unclipped 13-column Live Requests table, Quota <-> Accounts & Speed PK <-> Usage subbars, unified quick-peek cards, and direct Context Unlock entrypoints across Overview/Context/Settings/Host Settings/Overflow Menu), actionable multi-account switch guidance & standalone Node OAuth browser launch, Antigravity native neutral default palette with chromatic charts & optional Cobalt theme (uiPalette persistence), unified anti-fake-100% cache hit rate formatting (99.9% cap on partial hits), native-matched hidden-mode wake icon, strict cross-session data isolation, anti-risk-control quota defaults, dynamic client UA, default-on composer status bar with 0.5px font-size control, fast non-blocking CDP hot-injection & write-locked settings persistence.",
-  "version": "0.9.15",
+  "description": "Modified edition of antigravity-context-viewer (v0.9.16, Antigravity 2.43.0 compatible: unified single-shell 5-tab workbench across Popover & Aux Sidecar with ARM64/x64 Gate 3B unlock polarity fix, Gemini Helium model & shared quota pool support, Antigravity-Chinese-Localization v2.43.0 dictionary + lowercase path-segment & active-editor guards, 2.42/2.43 composer/Settings adaptation, dynamic 2.43.0 UA, strict cross-session isolation, unified anti-fake-100% cache hit rate, default-on composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence).",
+  "version": "0.9.16",
   "logo": "assets/logo.svg",
   "author": {
     "name": "xinghaix (upstream: elviscjn-cjn)",
@@ -15,7 +16,7 @@
   },
   "suggestedPrompts": [
     "打开 Context Viewer 侧边面板 (sidecar://antigravity-context-viewer/live-loader/)",
-    "检查 Context Viewer 当前运行状态与 Antigravity 2.36+ 兼容情况",
+    "检查 Context Viewer 当前运行状态与 Antigravity 2.43+ 兼容情况",
     "查看 Context Viewer 支持哪些上下文监控与界面增强模块"
   ]
 }

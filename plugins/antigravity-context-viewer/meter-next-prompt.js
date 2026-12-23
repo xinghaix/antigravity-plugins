@@ -347,7 +347,7 @@ async function callCloudCodeGenerateContent(prompts, options = {}) {
 
   const ua = typeof require('./meter-accounts').buildAntigravityCloudCodeUserAgent === 'function'
     ? require('./meter-accounts').buildAntigravityCloudCodeUserAgent(options)
-    : `antigravity/hub/2.38.0 (os_type=${process.platform === 'win32' ? 'windows' : process.platform}; arch=${process.arch === 'x64' ? 'amd64' : process.arch})`;
+    : `antigravity/hub/2.43.0 (os_type=${process.platform === 'win32' ? 'windows' : process.platform}; arch=${process.arch === 'x64' ? 'amd64' : process.arch})`;
   const headers = {
     Authorization: `Bearer ${accessToken}`,
     'User-Agent': ua,

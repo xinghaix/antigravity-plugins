@@ -5954,3 +5954,22 @@ test('会话费用使用混合计价，保留已知费率，仅折算未收录�
   assert.equal(summarizeSessionHybridCost([known, { totalTokens: 1000 }]).latestEstimateUSD, null);
   assert.equal(summarizeSessionHybridCost([known, { isPriced: true, costUSD: 0, inputTokens: 1000 }]).unpricedResidualTokens, 0);
 });
+
+test('Antigravity 2.43.0 Gemini Helium (M556-M559) 四档模型标签识别与 shared_gemini_main 共享配额池映射', () => {
+  const { getModelPoolKey, getSharedQuotaGroupKey, resolveDisplayModelLabel } = require('./meter-core');
+  const variants = [
+    ['MODEL_PLACEHOLDER_M556', 'Gemini Helium (High)'],
+    ['MODEL_PLACEHOLDER_M557', 'Gemini Helium (Medium)'],
+    ['MODEL_PLACEHOLDER_M558', 'Gemini Helium (Low)'],
+    ['MODEL_PLACEHOLDER_M559', 'Gemini Helium (XHigh)']
+  ];
+  for (const [id, expectedLabel] of variants) {
+    assert.equal(getModelPoolKey(id), 'gemini-helium');
+    assert.equal(getSharedQuotaGroupKey(id), 'shared_gemini_main');
+    if (typeof resolveDisplayModelLabel === 'function') {
+      assert.equal(resolveDisplayModelLabel(id), expectedLabel);
+    }
+  }
+  assert.equal(getModelPoolKey('gemini-helium-xhigh'), 'gemini-helium');
+  assert.equal(getSharedQuotaGroupKey('Gemini Helium (High)'), 'shared_gemini_main');
+});

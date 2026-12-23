@@ -12,13 +12,13 @@
 
 ## 插件矩阵
 
-> 当前已全面适配 **Google Antigravity 2.36+–2.38+**（支持 `theme-change` Sidecar 主题实时同步、macOS `Gemini.app/Contents/Helpers/agy` 自动探测及零告警 `agy plugin validate --strict` 门禁）。
+> 当前已全面适配 **Google Antigravity 2.36+–2.43+**（支持官方 `v1/plugin.json` `$schema`、`theme-change` Sidecar 主题实时同步、Workspace Trust / Restricted Mode 边界、macOS `Gemini.app/Contents/Helpers/agy` 自动探测及零告警 `agy plugin validate --strict` 门禁）。
 
 | 插件 ID | 名称 | 版本 | 来源与协议 | 能力简介 | 组件构成 | 入口 / 面板 | 文档 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `mcp-manager` | **MCP Manager** | `1.3.0` | 自研 · MIT | 多作用域 MCP 管理、2.36+ 宿主 `ToggleMcpServer` 热开关与 `RefreshMcpServers` 重载、`GetMcpAppResource` / `LaunchMcpApp` (`ui://`) 体检、`tools/call` 测试器与 `hooks.json` 提示词注入 | 1 Skill · Hooks · 1 Sidecar UI | `sidecar://mcp-manager/mcp_manager/` | [查看详情](plugins/mcp-manager/README.md) |
-| `mattpocock-skills` | **Mattpocock Skills** | `1.3.2` | 自研原生迁移（上游 [`mattpocock/skills`](https://github.com/mattpocock/skills)）· MIT | 40 技能、4 叶子子代理、2.36+ 有状态 `run_workflow` 模型档位波次编排、Swarm Channels/`fork`/`plan.json`、完整 `ConversationService` 追踪与 24KB/20K 规则预算巡检 | 28 默认技能 · 4 Subagents · 1 Sidecar UI | `sidecar://mattpocock-skills/mp_studio/` | [查看详情](plugins/mattpocock-skills/README.md) |
-| `antigravity-context-viewer` | **Context Viewer** | `0.9.15` | 改版增强（上游 [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer) + `v2.38.0` 汉化）· MIT | 2.36+–2.38+ 全链路统一单壳 5 视图 Aux Pane 与浮层工作台（零双层头栏、全线性 SVG 零 Emoji、细线内页、无裁切 13 列实时请求表、额度/账号与速度/用量双向子导航、全入口直达上下文解锁与可操作多账号切号引导、原生中性默认配色 + 可选钴蓝主题持久化）、全链路缓存命中率防假 100% 封顶（99.9% 上限与高命中 1 位小数对齐）、原生对齐唤醒图标、严格跨会话数据隔离、防风控配额默认、动态客户端 UA、默认开启输入栏状态条（支持 `0.5px` 调节与自适应悬停卡）、极速无阻塞 CDP 热注入与全链路写锁持久化 | 1 Skill · 1 Sidecar UI & Auto-Loader | `sidecar://antigravity-context-viewer/live-loader/` | [查看详情](plugins/antigravity-context-viewer/README.md) |
+| `mcp-manager` | **MCP Manager** | `1.4.0` | 自研 · MIT | 多作用域 MCP 管理、2.43+ 宿主 `ToggleMcpServer` 热开关与 `RefreshMcpServers` 重载、`timeoutSeconds`/Eager & Background 工具/OAuth/ADC 体检、Agent Plugins 1.1.0 `mcp.json`、`GetMcpAppResource` / `LaunchMcpApp` (`ui://`, `extensions`/`scrollable`/`hideFloatingComposer`)、`tools/call` 测试器、只读 Auto 免批标记与不干扰自动审批的 `hooks.json` 提示词注入 | 1 Skill · Hooks · 1 Sidecar UI | `sidecar://mcp-manager/mcp_manager/` | [查看详情](plugins/mcp-manager/README.md) |
+| `mattpocock-skills` | **Mattpocock Skills** | `1.4.0` | 自研原生迁移（上游 [`mattpocock/skills`](https://github.com/mattpocock/skills)）· MIT | 39 技能（同步至最新上游 `6634aff`，含 `ea` 更名与去 400 词上限）、4 叶子子代理、2.43+ `with_budget`/`tokens_used` 预算护栏有状态 `run_workflow` 波次编排、Swarm Channels/`fork`/`plan.json`、会话派生（Fork）、`ConversationService` 追踪与 24KB/20K 规则预算巡检 | 28 默认技能 · 4 Subagents · 1 Sidecar UI | `sidecar://mattpocock-skills/mp_studio/` | [查看详情](plugins/mattpocock-skills/README.md) |
+| `antigravity-context-viewer` | **Context Viewer** | `0.9.16` | 改版增强（上游 [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer) + `v2.43.0` 汉化）· MIT | Antigravity 2.43.0 全量兼容统一单壳 5 视图 Aux Pane 与浮层工作台：ARM64 `tbz`/`cbz` 与 x86-64 `jz` Gate 3B 上下文解锁修复、Gemini Helium (`M556`–`M559`) 模型与共享配额池、`Antigravity-Chinese-Localization v2.43.0`（8,844 词条 + 小写路径段与活跃输入区防冲突护盾）、2.42/2.43 分组设置与 `[data-mention-menu]`/`model-selector-panel` 适配、动态 `2.43.0` UA、全链路防假 100% 缓存命中率、严格跨会话隔离、原生中性/钴蓝配色、默认开启输入栏状态条与极速无阻塞 CDP 热注入 | 1 Skill · 1 Sidecar UI & Auto-Loader | `sidecar://antigravity-context-viewer/live-loader/` | [查看详情](plugins/antigravity-context-viewer/README.md) |
 
 ---
 

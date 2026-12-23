@@ -8,8 +8,8 @@
       "dirName": "antigravity-context-viewer",
       "path": "plugins/antigravity-context-viewer",
       "displayName": "Context Viewer",
-      "version": "0.9.15",
-      "description": "Modified edition of antigravity-context-viewer (v0.9.15, synced to upstream v0.9.3 + v0.9.4 safety/UA/speed backports & Antigravity-Chinese-Localization v2.38.0): fully unified single-shell 5-tab workbench across Popover and Aux Sidecar (identical 44px SVG headers, zero emojis, hairline inner pages, unclipped 13-column Live Requests table, Quota <-> Accounts & Speed PK <-> Usage subbars, unified quick-peek cards, and direct Context Unlock entrypoints across Overview/Context/Settings/Host Settings/Overflow Menu), actionable multi-account switch guidance & standalone Node OAuth browser launch, Antigravity native neutral default palette with chromatic charts & optional Cobalt theme (uiPalette persistence), unified anti-fake-100% cache hit rate formatting (99.9% cap on partial hits), native-matched hidden-mode wake icon, strict cross-session data isolation, anti-risk-control quota defaults, dynamic client UA, default-on composer status bar with 0.5px font-size control, fast non-blocking CDP hot-injection & write-locked settings persistence.",
+      "version": "0.9.16",
+      "description": "Modified edition of antigravity-context-viewer (v0.9.16, Antigravity 2.43.0 compatible: unified single-shell 5-tab workbench across Popover & Aux Sidecar with ARM64/x64 Gate 3B unlock polarity fix, Gemini Helium model & shared quota pool support, Antigravity-Chinese-Localization v2.43.0 dictionary + lowercase path-segment & active-editor guards, 2.42/2.43 composer/Settings adaptation, dynamic 2.43.0 UA, strict cross-session isolation, unified anti-fake-100% cache hit rate, default-on composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence).",
       "logo": "assets/logo.svg",
       "components": {
         "skills": 1,
@@ -24,7 +24,7 @@
       ],
       "suggestedPrompts": [
         "打开 Context Viewer 侧边面板 (sidecar://antigravity-context-viewer/live-loader/)",
-        "检查 Context Viewer 当前运行状态与 Antigravity 2.36+ 兼容情况",
+        "检查 Context Viewer 当前运行状态与 Antigravity 2.43+ 兼容情况",
         "查看 Context Viewer 支持哪些上下文监控与界面增强模块"
       ]
     },
@@ -33,8 +33,8 @@
       "dirName": "mattpocock-skills",
       "path": "plugins/mattpocock-skills",
       "displayName": "Mattpocock Skills",
-      "version": "1.3.2",
-      "description": "Native Antigravity 2.36+ edition of Matt Pocock's skills synced with upstream main, supporting stateful run_workflow DAGs & model tiers, Swarm channels/fork/plan.json, full ConversationService tracking, hierarchical .agents/skills.json manifests, and 24KB/20K rules budget inspection.",
+      "version": "1.4.0",
+      "description": "Native Antigravity 2.43+ edition of Matt Pocock's skills synced with upstream main, supporting budgeted stateful run_workflow DAGs (with_budget/tokens_used) & model tiers, Swarm channels/fork/plan.json, ConversationService tracking, hierarchical .agents/skills.json manifests, and 24KB/20K rules budget inspection.",
       "logo": "assets/logo.svg",
       "components": {
         "skills": 28,
@@ -48,7 +48,7 @@
         "sidecar://mattpocock-skills/mp_studio/"
       ],
       "suggestedPrompts": [
-        "打开 Mattpocock Skills Studio 查看 .scratch 拓扑波次并生成 2.36+ 编排脚本",
+        "打开 Mattpocock Skills Studio 查看 .scratch 拓扑波次并生成 2.43+ 编排脚本",
         "/ask-matt 帮我看看当前需求适合走哪条研发技能流",
         "/implement-spec 按拓扑依赖波次并发执行当前 Spec 的所有票据并双轴审查"
       ]
@@ -58,8 +58,8 @@
       "dirName": "mcp-manager",
       "path": "plugins/mcp-manager",
       "displayName": "MCP Manager",
-      "version": "1.3.0",
-      "description": "Visual MCP server manager for Antigravity 2.36+: inspect & launch MCP Apps (ui://), live-toggle & reload host servers, configure global/workspace/plugin MCP servers, and auto-inject per-MCP prompts via hooks.",
+      "version": "1.4.0",
+      "description": "Visual MCP server manager for Antigravity 2.43+: inspect & launch MCP Apps (ui://), live-toggle & reload host servers, configure timeoutSeconds/tools/OAuth/ADC across global/workspace/plugin scopes, and auto-inject per-MCP prompts via hooks.",
       "logo": "assets/logo.svg",
       "components": {
         "skills": 1,
@@ -75,7 +75,7 @@
       "suggestedPrompts": [
         "打开 MCP Manager 面板查看当前 MCP 服务与 MCP Apps 状态",
         "帮我在 MCP Manager 中探测并测试目标 MCP 服务的工具或 ui:// 视图",
-        "检查当前工作区与插件 MCP 配置是否有协议、路径或变量问题并重载宿主状态"
+        "检查当前工作区与插件 MCP 配置是否有协议、超时、路径或变量问题并重载宿主状态"
       ]
     }
   ]

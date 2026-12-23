@@ -1472,7 +1472,7 @@ async function fetchGoogleUserInfo(accessToken, customFetch = null, proxyConfigO
   };
 }
 
-const DEFAULT_ANTIGRAVITY_CLIENT_VERSION = '2.38.0';
+const DEFAULT_ANTIGRAVITY_CLIENT_VERSION = '2.43.0';
 const CLIENT_VERSION_SEMVER_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 const CLIENT_VERSION_CACHE_TTL_MS = 60000;
 let cachedDetectedClientVersion = null;
@@ -1608,7 +1608,7 @@ function readClientVersionFromLanguageServerArgs(options = {}) {
 }
 
 /**
- * 动态读取当前已安装 Antigravity 客户端版本号；全部来源不可用时回退至默认版本 2.38.0。
+ * 动态读取当前已安装 Antigravity 客户端版本号；全部来源不可用时回退至默认版本 2.43.0。
  */
 function resolveAntigravityClientVersion(options = {}) {
   const explicitVer = normalizeDetectedClientVersion(options.clientVersion);

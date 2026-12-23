@@ -1137,7 +1137,7 @@ test('v0.9.3-7: 动态客户端 UA (2.38.0 回退)、防风控配额默认关闭
   const fallbackVer = accountsMod.resolveAntigravityClientVersion({
     installDir: path.join(os.tmpdir(), 'non-existent-ag-dir-999999')
   });
-  assert.equal(fallbackVer.version, '2.38.0');
+  assert.equal(fallbackVer.version, '2.43.0');
 
   // 2. 防风控默认关闭：未显式允许直连 Google 接口时，OAuth 登录与云端刷新直接拦截并返回 blockedByPolicy
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-v0937-risk-'));
@@ -1198,10 +1198,12 @@ test('v0.9.3-7: 动态客户端 UA (2.38.0 回退)、防风控配额默认关闭
   assert.equal(coreMod.isValidSpeedSample({ status: 'final', outputTokens: 500, durationSec: 0.1 }), false);
   assert.equal(coreMod.isValidSpeedSample({ status: 'final', outputTokens: 120, durationSec: 1.2 }), true);
 
-  // 4. v2.38.0 中文词典元信息与新增词条校验 + template.html 开关容器类防爆框守卫
+  // 4. v2.43.0 中文词典元信息与新增词条校验 + template.html 开关容器类防爆框守卫
   const zhDict = JSON.parse(fs.readFileSync(path.join(__dirname, 'i18n', 'zh-CN.json'), 'utf8'));
-  assert.equal(zhDict.meta?.upstreamReleaseVersion, '2.38.0');
+  assert.equal(zhDict.meta?.upstreamReleaseVersion, '2.43.0');
   assert.equal(zhDict.exact['Connecting to Language Server…'], '正在连接语言服务器…');
+  assert.equal(zhDict.exact['Workspace Trust'], '工作区信任');
+  assert.equal(zhDict.exact['Restricted Mode'], '受限模式');
   const tplHtml = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'template.html'), 'utf8');
   assert.equal(tplHtml.includes('ctx-toggle-switch'), false, 'template.html 严禁使用无定位尺寸的 ctx-toggle-switch 类');
   assert.match(tplHtml, /<label class="ctx-toggle" for="chk-auto-quota-refresh">/);

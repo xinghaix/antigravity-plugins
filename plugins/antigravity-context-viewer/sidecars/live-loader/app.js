@@ -42,7 +42,7 @@
       themeLight: '浅色',
       optLang: '界面语言',
       optAutoSync: '每 25 秒自动同步会话与连接状态',
-      optChinese: 'CDP 热注入启用桌面端中文汉化 (v2.38.0)',
+      optChinese: 'CDP 热注入启用桌面端中文汉化 (v2.43.0)',
       optTopbarBar: '显示顶栏状态条',
       optComposerBar: '显示输入栏上下文与配额状态条',
       optComposerBarPos: '输入栏状态条位置',
@@ -112,7 +112,7 @@
       themeLight: '淺色',
       optLang: '介面語言',
       optAutoSync: '每 25 秒自動同步會話與連線狀態',
-      optChinese: 'CDP 熱注入啟用桌面端中文化 (v2.38.0)',
+      optChinese: 'CDP 熱注入啟用桌面端中文化 (v2.43.0)',
       optTopbarBar: '顯示頂欄狀態列',
       optComposerBar: '顯示輸入列上下文與配額狀態列',
       optComposerBarPos: '輸入列狀態列位置',
@@ -182,7 +182,7 @@
       themeLight: 'Light',
       optLang: 'Language',
       optAutoSync: 'Auto-sync session status every 25s',
-      optChinese: 'Enable zh-CN desktop localization on CDP inject (v2.38.0)',
+      optChinese: 'Enable zh-CN desktop localization on CDP inject (v2.43.0)',
       optTopbarBar: 'Show topbar status strip',
       optComposerBar: 'Show composer context and quota strip',
       optComposerBarPos: 'Composer bar position',
@@ -372,7 +372,7 @@
     window.__AGContextMeterLive = {
       port: 1,
       token: 'sidecar-inproc',
-      version: '0.9.15',
+      version: '0.9.16',
       capabilities: state.data?.meta?.capabilities || null,
       backendSource: 'sidecar-inproc'
     };
@@ -842,7 +842,7 @@
           ${meta.cdpEnabled ? `<button type="button" class="btn-subtle" id="btn-diag-hot-inject">${esc(t('hotInjectBtn'))}</button>` : ''}
         </div>
         <div class="kv-list">
-          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.15')}</span></div>
+          <div class="kv-row"><span class="kv-k">${esc(t('versionLabel'))}</span><span class="kv-v">v${esc(meta.pluginVersion || '0.9.16')}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('originLabel'))}</span><span class="kv-v">${esc(meta.origin || '--')}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('cdpLabel'))}</span><span class="kv-v">${esc(cdpText)}</span></div>
           <div class="kv-row"><span class="kv-k">${esc(t('topbarLabel'))}</span><span class="kv-v">${esc(topbarText)}</span></div>

@@ -900,7 +900,7 @@ test('Mach-O arm64 (v2.31.2 tbnz) 解锁与还原完整生命周期', async () =
     assert.equal(before.arch, 'arm64');
     assert.equal(before.gate3a.status, 'unpatched');
     assert.equal(before.gate3b.status, 'unpatched');
-    assert.equal(before.gate3b.jumpType, 'arm64-branch');
+    assert.equal(before.gate3b.jumpType, 'arm64-tbnz');
     assert.equal(before.gate3b.length, 4);
 
     // 1. 应用补丁（合成精简 Mach-O 无 __LINKEDIT，测试时跳过 codesign）
@@ -1317,6 +1317,73 @@ test('agy CLI (128K ecx/edx clamp) 识别、固定/动态互切及无备份 side
     const finalSt = await analyzeBinaryAsync(agyPath, { backupDir, skipProcessCheck: true });
     assert.equal(finalSt.status, 'not_patched');
     assert.equal(finalSt.gate3a.origLimit, 128000);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Antigravity 2.41.1–2.43.0 Gate 3B 新极性：ARM64 tbz -> b 与 x86-64 jz -> jmp 补丁写入与无损还原', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-unlock-243-polarity-'));
+  const backupDir = path.join(tmpDir, 'backups');
+  try {
+    // 1. ARM64 Mach-O tbz (Antigravity 2.41.1-2.43.0: 0x36000380 -> tbz w0, #0, +0x70 = +28 insns)
+    const armBuf = createMockMachOArm64Binary({ isPatched: false });
+    // 将 createMockMachOArm64Binary 中的 Gate 3B tbnz (0x37000060) 替换为 2.43.0 实测 tbz (0x36000380)
+    const tbnzOff = armBuf.indexOf(Buffer.from([0x60, 0x00, 0x00, 0x37]));
+    assert.ok(tbnzOff > 0, 'mock arm64 binary should contain tbnz');
+    armBuf.writeUInt32LE(0x36000380, tbnzOff); // tbz w0, #0, +0x70 (+28 insns)
+    const armPath = path.join(tmpDir, 'language_server_arm64_243');
+    fs.writeFileSync(armPath, armBuf, { mode: 0o755 });
+    const armOrigSha = crypto.createHash('sha256').update(armBuf).digest('hex');
+
+    const armBefore = await analyzeBinaryAsync(armPath, { backupDir, forceRefresh: true, skipProcessCheck: true });
+    assert.equal(armBefore.status, 'not_patched');
+    assert.equal(armBefore.gate3b.status, 'unpatched');
+    assert.equal(armBefore.gate3b.jumpType, 'arm64-tbz');
+    assert.deepEqual(armBefore.gate3b.patchBytes, [0x1c, 0x00, 0x00, 0x14]); // b +28
+
+    const armApply = applyUnlock({ targetPath: armPath, backupDir, skipCodesign: true });
+    assert.equal(armApply.ok, true, armApply.error);
+    const armPatchedWord = fs.readFileSync(armPath).readUInt32LE(tbnzOff);
+    assert.equal(armPatchedWord, 0x1400001c, 'arm64-tbz 必须改写为等长无条件跳转 b，而非 NOP');
+
+    const armAfter = await analyzeBinaryAsync(armPath, { backupDir, forceRefresh: true, skipProcessCheck: true });
+    assert.equal(armAfter.gate3b.status, 'patched');
+    assert.equal(armAfter.gate3b.jumpType, 'arm64-b');
+
+    const armRestore = restoreUnlock({ targetPath: armPath, backupDir, skipCodesign: true });
+    assert.equal(armRestore.ok, true, armRestore.error);
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(armPath)).digest('hex'), armOrigSha);
+
+    // 2. x86-64 PE jz rel8 (0x74 0x12 -> 0xeb 0x12)
+    const x64BackupDir = path.join(tmpDir, 'backups-x64');
+    const peBuf = createMockGoBinary({ isPatched: false });
+    const jnzIdx = peBuf.indexOf(Buffer.from([0x84, 0xc0, 0x75]));
+    assert.ok(jnzIdx > 0, 'mock x64 PE should contain test al,al; jnz');
+    peBuf[jnzIdx + 2] = 0x74; // jz rel8
+    const peOrigDisp = peBuf[jnzIdx + 3];
+    const pePath = path.join(tmpDir, 'language_server_x64_243.exe');
+    fs.writeFileSync(pePath, peBuf);
+    const peOrigSha = crypto.createHash('sha256').update(peBuf).digest('hex');
+
+    const peBefore = await analyzeBinaryAsync(pePath, { backupDir: x64BackupDir, forceRefresh: true, skipProcessCheck: true });
+    assert.equal(peBefore.gate3b.status, 'unpatched');
+    assert.equal(peBefore.gate3b.jumpType, 'rel8_jz');
+    assert.deepEqual(peBefore.gate3b.patchBytes, [0xeb, peOrigDisp]);
+
+    const peApply = await applyUnlockAsync({ targetPath: pePath, backupDir: x64BackupDir, mode: 'dynamic', skipProcessCheck: true });
+    assert.equal(peApply.ok, true, peApply.error);
+    const pePatched = fs.readFileSync(pePath);
+    assert.equal(pePatched[jnzIdx + 2], 0xeb, 'rel8 jz 必须改写为 jmp rel8 (0xeb)');
+    assert.equal(pePatched[jnzIdx + 3], peOrigDisp);
+
+    const peAfter = await analyzeBinaryAsync(pePath, { backupDir: x64BackupDir, forceRefresh: true, skipProcessCheck: true });
+    assert.equal(peAfter.gate3b.status, 'patched');
+    assert.equal(peAfter.gate3b.jumpType, 'rel8_jmp');
+
+    const peRestore = await restoreUnlockAsync({ targetPath: pePath, backupDir: x64BackupDir, skipProcessCheck: true });
+    assert.equal(peRestore.ok, true, peRestore.error);
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(pePath)).digest('hex'), peOrigSha);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
