@@ -11,7 +11,7 @@ The goal is the entire spec implemented on a single **integration branch**, with
 
 The tickets are not a list of steps. They are a **task graph** with blocking relationships between them. This means there is always a **frontier** of tickets which are ready to be grabbed.
 
-Start every subagent with a fresh context window.
+Delegate all hands-on work, including debugging, to subagents, each started with a fresh context window.
 
 Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: to the spec, tickets, research notes, and previous commits. Don't duplicate information already available via pointers.
 
@@ -36,14 +36,14 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 7. Once all tickets are complete, read and follow [code-review](../code-review/SKILL.md) via `read_file` on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**.
 
-8. If a draft PR exists, comment the code review's reports on it and mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
+8. If a draft PR exists, rewrite its body (keeping the closing references), comment the code review's reports on it and mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
 
 9. Clean up all **implementer subagent** worktrees.
 
 ## Antigravity Native Runtime Notes
 
-- **Antigravity 2.36+ Orchestration Modes** (pick the lightest fit for the DAG):
-  - **Mode A · Topological Wave Runner (`run_workflow`, recommended for 3+ tickets)**: Read the `run-workflow` skill and execute topological waves deterministically in Python: `phase("Wave N")`, `await parallel(wave_tickets, lambda t: agent(..., workspace="share", model="inherit"|"flash_lite"|"flash"|"pro", schema=...))`, run a wave-merger/test turn, then close with stateful `mp-standards-reviewer` + `mp-spec-reviewer` (re-verifying after fixes and releasing via `del`). Pass sparse file-path pointers (`spec.md`, ticket `.md`, `GLOSSARY.md`) in every agent prompt because workflow agents do not share conversation history.
+- **Antigravity 2.43+ Orchestration Modes** (pick the lightest fit for the DAG):
+  - **Mode A · Topological Wave Runner (`run_workflow`, recommended for 3+ tickets)**: Read the `run-workflow` skill and execute topological waves deterministically in Python: `phase("Wave N")`, `await with_budget(lambda scope: parallel(wave_tickets, lambda t: agent(..., workspace="share", model="inherit"|"flash_lite"|"flash"|"pro", schema=...)), max_tokens=..., max_agents=..., max_seconds=...)` (check spend with `tokens_used(scope)` — remember `total_tokens` includes `cache_read_tokens`, and never swallow `BudgetExceeded`), run a wave-merger/test turn, then close with stateful `mp-standards-reviewer` + `mp-spec-reviewer` (re-verifying after fixes and releasing via `del`). Pass sparse file-path pointers (`spec.md`, ticket `.md`, `GLOSSARY.md`) in every agent prompt because workflow agents do not share conversation history.
   - **Mode B · Collaborative Board (`swarm`, for cross-worker contract coordination)**: Read `swarm_pane`, spawn workers via `swarm{action:"add", workspace="share", name=...}` (use `fork:"coordinator"` for warm context, `tasks:[...]` for sharded pools, and `swarm{action:"channel"}` + `@#channel` when >8 workers or multi-area so `main` stays quiet), and publish `<appData>/brain/<conversationId>/.system_generated/swarm/plan.json` (`goal`, `tasks`, `threads` — do **not** add a `narrator` when using `swarm_pane` unless the user asks). Enforce `[done]` + `#seq` peer-to-peer handoffs, switch models on quota exhaustion via `swarm{action:"model"}` (never `kill`+re-`add`), and ask UI workers to flag screenshots as `Screenshot: <abs path under worker brain dir> | <caption <=10 words>`.
-  - **Mode C · Lightweight Subagents (`invoke_subagent`)**: For 1–2 tickets, launch `invoke_subagent` with `TypeName: "self"`, `Workspace: "share"`, and optional `Model: "inherit" | "flash_lite" | "flash" | "pro"` (no polling needed; reactive wakeup notifies on completion). Use `mp-explorer` before dispatching to inspect hotspots read-only.
+  - **Mode C · Lightweight Subagents (`invoke_subagent`)**: For 1–2 tickets, launch `invoke_subagent` with `TypeName: "self"`, `Workspace: "share"`, and optional `Model: "inherit" | "flash_lite" | "flash" | "pro"` (or a specific Gemini model such as Gemini Helium on Antigravity 2.43+; no polling needed, reactive wakeup notifies on completion). Use `mp-explorer` before dispatching to inspect hotspots read-only.
 - **Visual DAG Waves**: Users can inspect computed topological ticket waves and generate ready-to-run `run_workflow` / `swarm` scripts in `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`.

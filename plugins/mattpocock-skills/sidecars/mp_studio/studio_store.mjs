@@ -319,12 +319,14 @@ export function buildOrchestrationPlan({
   const serializedImplModel = JSON.stringify(implModel);
   const serializedReviewModel = JSON.stringify(reviewModel);
   const workflowScript = [
-    `# Auto-generated Antigravity 2.36+ run_workflow script for feature: ${featObj.slug}`,
+    `# Auto-generated Antigravity 2.43+ run_workflow script for feature: ${featObj.slug}`,
     'import json',
     '',
     `BASE_BRANCH = ${serializedBranch}`,
     `IMPL_MODEL = ${serializedImplModel}      # "inherit" | "flash_lite" | "flash" | "pro"`,
     `REVIEW_MODEL = ${serializedReviewModel}    # "inherit" | "flash_lite" | "flash" | "pro"`,
+    'MAX_WAVE_TOKENS = 800_000  # includes cache_read_tokens',
+    'MAX_WAVE_SECONDS = 1200',
     `WAVES = json.loads(${serializedWaves})`,
     '',
     'ticket_schema = {',
@@ -341,20 +343,24 @@ export function buildOrchestrationPlan({
     'for wave_info in WAVES:',
     '    w_num = wave_info["wave"]',
     '    phase(f"Wave {w_num}: Parallel Ticket Implementation")',
-    '    results = await parallel(',
-    '        wave_info["items"],',
-    '        lambda item: agent(',
-    '            (',
-    '                f"Read and follow `implement` & `tdd` skills.\\n"',
-    '                f"Implement ticket {item[\'path\']} (spec: {item[\'spec_path\'] or \'none\'}).\\n"',
-    '                "Consult GLOSSARY.md and docs/agents/ if present. Finish only after tests pass."',
+    '    async def run_wave(scope, items=wave_info["items"]):',
+    '        res = await parallel(',
+    '            items,',
+    '            lambda item: agent(',
+    '                (',
+    '                    f"Read and follow `implement` & `tdd` skills.\\n"',
+    '                    f"Implement ticket {item[\'path\']} (spec: {item[\'spec_path\'] or \'none\'}).\\n"',
+    '                    "Consult GLOSSARY.md and docs/agents/ if present. Finish only after tests pass."',
+    '                ),',
+    '                schema=ticket_schema,',
+    '                role=f"Ticket #{item[\'id\']}: {item[\'title\'][:28]}",',
+    '                workspace="share",',
+    '                model=IMPL_MODEL,',
     '            ),',
-    '            schema=ticket_schema,',
-    '            role=f"Ticket #{item[\'id\']}: {item[\'title\'][:28]}",',
-    '            workspace="share",',
-    '            model=IMPL_MODEL,',
-    '        ),',
-    '    )',
+    '        )',
+    '        log(f"Wave {w_num} tokens:", tokens_used(scope)["total_tokens"])',
+    '        return res',
+    '    results = await with_budget(run_wave, max_tokens=MAX_WAVE_TOKENS, max_agents=max(4, len(wave_info["items"])), max_seconds=MAX_WAVE_SECONDS)',
     '    for r in results:',
     '        log(f"Ticket {r[\'ticket_id\']} passed={r[\'tests_passed\']}: {r[\'branch_or_summary\']}")',
     '',
@@ -410,6 +416,7 @@ export function buildOrchestrationPlan({
     'del standards_reviewer, spec_reviewer',
     'log("Standards verdict:", std_review)',
     'log("Spec verdict:", spec_review)',
+    'log("Workflow total tokens:", tokens_used()["total_tokens"])',
   ].join('\n');
 
   const wave1Items = wavesDetail[0]?.items || [];
@@ -471,7 +478,7 @@ export function buildOrchestrationPlan({
     wave1Items.length
       ? `Spawn Wave 1 parallel workers via \`swarm{action:"add", workspace="share"}\` for: ${wave1Items.map((i) => `\`${i.path}\``).join(', ')} (pass \`fork:"coordinator"\` if workers need warm spec/architecture context, or \`tasks:[...]\` for sharded pools).`
       : 'Check current `.scratch/` ticket states on the swarm board.',
-    'Important 2.36+ Swarm discipline:',
+    'Important 2.43+ Swarm discipline:',
     '- Do **not** add a `narrator` when writing `swarm_pane` `plan.json` (the Overview UI replaces it unless the user explicitly asks).',
     recommendedChannels
       ? `- **Channels recommended** (${unfinishedTickets.length} unfinished tickets / ${board.features.length} feature area(s)): create area channels via \`swarm{action:"channel", op:"create", channel:"${channelAreaSlug}", topic:"..."}\`, assign workers with \`channels:["${channelAreaSlug}"]\`, and use \`@#${channelAreaSlug}\` for cross-area asks (never \`@#main\`; use \`@all\`).`

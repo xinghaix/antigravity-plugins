@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.0] - 2026-12-23
+
+### Changed & Added
+- **Synced Upstream `mattpocock/skills` (`v1.3.2` @ `6634aff`, +41 commits since `58af1d7`, 39 total skills, 27 promoted)**:
+  - **Renamed `chief-of-staff` → `ea` (`#1612`)** and removed archived `misc/setup-pre-commit` & orphaned `teach/GLOSSARY-FORMAT.md` (`#1565`); updated `overrides/metadata.mjs` buckets, recipes, and `upstream_sync.mjs` runtime notes accordingly.
+  - **`code-review` (`#1605`) & Leaf Subagents**: Dropped the artificial 400-word cap on subagent review reports in both `skills/code-review` and bundled `agents/mp-standards-reviewer.md` / `agents/mp-spec-reviewer.md`.
+  - **`implement` & `implement-spec` (`#1546`, `#1548`, `#1556`, `#1608`)**: Fetch a ticket's originating spec alongside the ticket, review all commits made in the session, delegate all hands-on work including debugging, and rewrite the PR body before marking ready.
+  - **`wayfinder` & `prototype` (`#1545`, `#1549`, `#1620`, `#1621`)**: Let `prototype` define prototype tickets, ensure research tickets always block a grilling ticket, require `Not yet specified` to be empty before finishing a map, and cut redundant branch summaries.
+  - **`setup-matt-pocock-skills`, `domain-modeling`, `grilling`, `handoff`, `teach`, `wizard`, `improve-codebase-architecture`, `retro` (`#1504`, `#1539`, `#1540`, `#1547`, `#1550`–`#1554`, `#1603`, `#1604`, `#1616`, `#1629`)**: Added bounded-context `GLOSSARY-MAP` support, stopped asking questions while subagents explore, dated handoffs, added `glab mr note create` GitLab template, hardened `.env` wizard re-prompting, and tightened `teach` URL citation discipline.
+- **Antigravity 2.38–2.43.0 Native Upgrades (`studio_store.mjs`, `upstream_sync.mjs`, `overrides/metadata.mjs`, `app.js`, `plugin.json`)**:
+  - Added `with_budget(max_tokens=..., max_agents=..., max_seconds=...)` & `tokens_used()` cost-bounding guards to generated `run_workflow` scripts and orchestration blueprints (`implement-spec`, `loop-me`, `wayfinder`, `triage`, `diagnosing-bugs`, `software-factory`).
+  - Added Antigravity 2.39+ **Conversation Forking** (`Fork in Current Folder` / `Fork in New Git Worktree`) guidance in `prototype`, `handoff`, `ask-matt`, and Workflow Phase Boundaries.
+  - Added Antigravity 2.38+ **Continuing Automations** ("Same conversation each run") guidance to `ea`, 2.41.1+ customization budget accuracy (`~/` expansion in `skills.json`/`rules.json`, built-in skills excluded from 20K budget), 2.43.0 **Workspace Trust / Restricted Mode** awareness, specific Gemini model subagent scheduling (including **Gemini Helium**), and `"$schema": "https://antigravity.google/schemas/v1/plugin.json"` in `plugin.json`.
+
 ## [1.3.2] - 2026-12-04
 
 ### Changed

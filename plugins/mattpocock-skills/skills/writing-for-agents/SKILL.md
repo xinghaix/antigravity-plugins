@@ -82,4 +82,4 @@ You win twice: fewer tokens, and a sharper hook for the agent to hang its thinki
 
 ## Antigravity Native Runtime Notes
 
-- **Antigravity 2.36+ Rules & Hierarchical Discovery Budgets**: Antigravity walks upward from CWD to the repo root to load `AGENTS.md`, `GEMINI.md`, `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`, and `.agents/skills.json`. Keep every rule file under `24,000` bytes (truncated on line boundaries after `@[label](path)` includes) and aggregate always-on rules within `20,000` tokens (`defaultRulesBudget`), moving bulky reference docs into linked files.
+- **Antigravity 2.43+ Rules & Hierarchical Discovery Budgets**: Antigravity walks upward from CWD to the repo root (`.git` or `.jj`) to load `AGENTS.md`, `GEMINI.md`, `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`, and `.agents/skills.json` (`~/` paths expand to home). Keep every rule file under `24,000` bytes (truncated after `@[label](path)` includes), aggregate always-on rules within `20,000` tokens (`defaultRulesBudget`), and user skill descriptions concise inside the separate `20,000`-token customization budget (built-in skills excluded since 2.41.1).

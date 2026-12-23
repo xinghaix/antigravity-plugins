@@ -21,12 +21,12 @@
 1. **目录展平与清单对齐**：将上游二级分桶 `skills/<bucket>/<name>` 自动编译展平为 Antigravity 单层 `skills/<name>/SKILL.md`，剔除 Codex 专属 `agents/openai.yaml`，并保持插件根目录无 `AGENTS.md` 冲突（通过 `agy plugin validate --strict` 零告警）。
 2. **消除 `Skill tool` 幻觉**：将所有 `Call the Skill tool with "..."` 编译替换为 Antigravity 原生的相对路径 `read_file` 指针（`../<skill>/SKILL.md`），并在 UI 开关切换时自动联动启用依赖技能。
 3. **专用叶子子代理（防断网、防递归）**：新增 4 个受限原生子代理（`agents/mp-standards-reviewer.md`、`agents/mp-spec-reviewer.md`、`agents/mp-researcher.md`、`agents/mp-explorer.md`），修复内置 `research` 子代理无网只读问题，并从工具权限层面杜绝 `/code-review` 子代理递归重入。
-4. **Antigravity 2.36+ 原生多智能体编排引擎（`run_workflow` + `swarm` + `schedule`/`automation`）**：
-   - `implement-spec` 新增三模式调度：3 张以上票据推荐 `run_workflow`（Python 拓扑波次 + `workspace="share"` + `inherit/flash_lite/flash/pro` 模型档位 + 有状态双轴复审 `del` 释放），跨智能体协作推荐原生 `swarm`（2.36+ Channels `@#channel`、`fork`、`tasks` 分片、`swarm{action:"model"}` 配额切换、`[done]/#seq` 点对点交接、`Screenshot:` 时间线与 `.system_generated/swarm/plan.json` 实时看板，无需额外 `narrator`），1-2 票据沿用轻量 `invoke_subagent`。
-   - `code-review`、`wayfinder`、`codebase-design`、`triage`、`diagnosing-bugs`（`await trajectory()` 线索挖掘）与 `loop-me` 适配 `run_workflow`；`chief-of-staff` 与 `software-factory` 映射 Antigravity `schedule` / 2.36+ `automation`（`"builtin": "schedule"` + `CRON_TZ`）与插件根目录 `hooks.json`。
-   - **Studio 在线编排与会话直连**：支持动态感知 `2.36+` 主题切换（`theme-change` `themeType`）与工作区切换（`sidecar.getWorkspaceUris()` / `onWorkspaceChange`），自动为 `.scratch` 票据计算拓扑波次与环检测并生成可调模型档位的 `run_workflow` Python 脚本 / `Swarm` 看板；同时集成完整 `2.36+ ConversationService`（支持 `flash_lite`/`flash`/`pro` 创建、标星、置顶、归档/取消归档与永久删除）以及在 **Aux Pane 打开票据 / `spec.md` / `GLOSSARY.md` / ADR**。
-5. **Antigravity 2.36+ 零复制层级声明清单与规则预算巡检（`.agents/skills.json` + 24KB/20K 规则预算）**：
-   - 在项目工作台自动沿父目录至仓库根扫描 `.agents/skills.json` / `rules.json` / `plugins.json`（含 `inherits`、`include_only` 与 `exclude`），支持一键零复制生成 `.agents/skills.json`，并实时校验 `AGENTS.md` / `GEMINI.md` / `.agents/rules/*.md` 是否逼近或超出 2.36+ 单文件 `24,000` 字节上限与汇总 `20,000` Tokens 预算。
+4. **Antigravity 2.43+ 原生多智能体编排引擎（`run_workflow` + `swarm` + `schedule`/`automation`）**：
+   - `implement-spec` 新增三模式调度：3 张以上票据推荐 `run_workflow`（Python 拓扑波次 + `with_budget`/`tokens_used` 成本与时长护栏 + `workspace="share"` + `inherit/flash_lite/flash/pro` 模型档位 + 有状态双轴复审 `del` 释放），跨智能体协作推荐原生 `swarm`（Channels `@#channel`、`fork`、`tasks` 分片、`swarm{action:"model"}` 配额切换、`[done]/#seq` 点对点交接、`Screenshot:` 时间线与 `.system_generated/swarm/plan.json` 实时看板，无需额外 `narrator`），1-2 票据沿用轻量 `invoke_subagent`（2.43+ 支持指定具体 Gemini 模型如 Helium/Neon/Carbon）。
+   - `code-review`、`wayfinder`、`codebase-design`、`triage`、`diagnosing-bugs`（`await trajectory()` 线索挖掘）与 `loop-me` 适配 `run_workflow`；`ea`（原 `chief-of-staff`）与 `software-factory` 映射 Antigravity `schedule` / `automation`（`"builtin": "schedule"` + `CRON_TZ`，支持 2.38+ 同一对话持续续跑）与插件根目录 `hooks.json`；`prototype`/`handoff` 集成 2.39+ **会话派生（Conversation Forking / Git Worktree）**。
+   - **Studio 在线编排与会话直连**：支持动态感知主题切换（`theme-change` `themeType`）与工作区切换（`sidecar.getWorkspaceUris()` / `onWorkspaceChange`），自动为 `.scratch` 票据计算拓扑波次与环检测并生成带 `with_budget`/`tokens_used` 护栏的 `run_workflow` Python 脚本 / `Swarm` 看板；同时集成完整 `ConversationService`（支持 `flash_lite`/`flash`/`pro` 创建、标星、置顶、归档/取消归档与永久删除）以及在 **Aux Pane 打开票据 / `spec.md` / `GLOSSARY.md` / ADR**。
+5. **Antigravity 2.43+ 零复制层级声明清单与规则预算巡检（`.agents/skills.json` + 24KB/20K 规则预算）**：
+   - 在项目工作台自动沿父目录至仓库根扫描 `.agents/skills.json` / `rules.json` / `plugins.json`（含 `inherits`、`include_only`、`exclude` 与 `~/` 展开），支持一键零复制生成 `.agents/skills.json`，并实时校验 `AGENTS.md` / `GEMINI.md` / `.agents/rules/*.md` 是否逼近或超出单文件 `24,000` 字节上限与汇总 `20,000` Tokens 预算（提示 2.43 工作区信任与 2.41.1 内置技能不计入自定义预算边界）。
 
 ---
 

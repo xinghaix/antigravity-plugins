@@ -125,7 +125,7 @@ Also call the Skill tool with "codebase-design".
   });
 
   let st = store.getState([wsDir]);
-  assert.equal(st.skills.length >= 40, true);
+  assert.equal(st.skills.length >= 39, true);
   const perfectDocs = st.skills.find((s) => s.name === 'perfect-docs');
   assert.ok(perfectDocs, 'perfect-docs should be present in compiled catalog');
   assert.equal(perfectDocs.bucket, 'in-progress');
@@ -255,6 +255,8 @@ Also call the Skill tool with "codebase-design".
   assert.equal(orchPlan.waves.length, 2);
   assert.ok(orchPlan.workflowScript.includes('IMPL_MODEL = "flash"'));
   assert.ok(orchPlan.workflowScript.includes('REVIEW_MODEL = "pro"'));
+  assert.ok(orchPlan.workflowScript.includes('with_budget('));
+  assert.ok(orchPlan.workflowScript.includes('tokens_used('));
   assert.ok(orchPlan.workflowScript.includes('phase(f"Wave {w_num}: Parallel Ticket Implementation")'));
   assert.ok(orchPlan.workflowScript.includes('workspace="share"'));
   assert.ok(orchPlan.workflowScript.includes('mp-standards-reviewer'));
@@ -303,8 +305,9 @@ Also call the Skill tool with "codebase-design".
   assert.equal(validateFrontmatter('---\nname: bad\ndescription: Unquoted: colon breaks yaml\n---\n').valid, false);
 
   const implPreview = store.getSkillPreview({ name: 'implement-spec' });
-  assert.ok(implPreview.adaptedSkillMd.includes('2.36+'));
+  assert.ok(implPreview.adaptedSkillMd.includes('2.43+'));
   assert.ok(implPreview.adaptedSkillMd.includes('run_workflow'));
+  assert.ok(implPreview.adaptedSkillMd.includes('with_budget'));
   assert.ok(implPreview.adaptedSkillMd.includes('swarm_pane'));
   assert.ok(implPreview.adaptedSkillMd.includes('workspace="share"'));
   assert.ok(implPreview.adaptedSkillMd.includes('fork:"coordinator"'));
@@ -312,6 +315,7 @@ Also call the Skill tool with "codebase-design".
 
   const loopPreview = store.getSkillPreview({ name: 'loop-me' });
   assert.ok(loopPreview.adaptedSkillMd.includes('run_workflow'));
+  assert.ok(loopPreview.adaptedSkillMd.includes('with_budget'));
   assert.ok(loopPreview.adaptedSkillMd.includes('implementer = agent'));
   assert.ok(loopPreview.adaptedSkillMd.includes('del implementer, verifier'));
   assert.ok(loopPreview.adaptedSkillMd.includes('trajectory('));
@@ -324,9 +328,14 @@ Also call the Skill tool with "codebase-design".
   assert.ok(writingPreview.adaptedSkillMd.includes('24,000'));
   assert.ok(writingPreview.adaptedSkillMd.includes('20,000'));
 
-  const chiefPreview = store.getSkillPreview({ name: 'chief-of-staff' });
-  assert.ok(chiefPreview.adaptedSkillMd.includes('CRON_TZ='));
-  assert.ok(chiefPreview.adaptedSkillMd.includes('## Remember'));
+  const eaPreview = store.getSkillPreview({ name: 'ea' });
+  assert.ok(eaPreview.adaptedSkillMd.includes('CRON_TZ='));
+  assert.ok(eaPreview.adaptedSkillMd.includes('Same conversation each run'));
+
+  const specRevAgent = readFileSync(join(REPO_ROOT, 'agents', 'mp-spec-reviewer.md'), 'utf-8');
+  const stdRevAgent = readFileSync(join(REPO_ROOT, 'agents', 'mp-standards-reviewer.md'), 'utf-8');
+  assert.equal(/under 400 words/i.test(specRevAgent), false, 'mp-spec-reviewer must drop 400-word cap (#1605)');
+  assert.equal(/under 400 words/i.test(stdRevAgent), false, 'mp-standards-reviewer must drop 400-word cap (#1605)');
 
   const implementSkillMd = readFileSync(join(REPO_ROOT, 'skills', 'implement', 'SKILL.md'), 'utf-8');
   assert.ok(

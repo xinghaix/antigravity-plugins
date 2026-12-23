@@ -139,4 +139,4 @@ Required before declaring done:
 
 ## Antigravity Native Runtime Notes
 
-- **Isolated reproducer & `trajectory()` evidence mining (Antigravity 2.36+)**: Use `mp-explorer` via `invoke_subagent` for read-only trace/log investigation, or launch `run_workflow` with `await trajectory(tools=["run_command"], last=20)` to mine prior failed command outputs without rerunning slow reproducers and fan out candidate hypothesis checks in `parallel()` (`model="flash_lite"`).
+- **Isolated reproducer & `trajectory()` evidence mining (Antigravity 2.43+)**: Use `mp-explorer` via `invoke_subagent` for read-only trace/log investigation, or launch `run_workflow` with `await trajectory(tools=["run_command"], last=20)` to mine prior failed command outputs without rerunning slow reproducers and fan out candidate hypothesis checks in `parallel()` (`model="flash_lite"`, bounded with `with_budget`).
