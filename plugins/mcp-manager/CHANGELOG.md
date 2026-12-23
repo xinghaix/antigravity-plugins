@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.0] - 2026-12-23
+
+### Fixed (Antigravity 2.38–2.43.0 Compatibility)
+- **Preserve 2.43 Auto-Mode Read-Only MCP Auto-Approval (`hooks/mcp_prompt_hook.mjs`)**: Changed `PreToolUse` passthrough decision from `"ask"` to `"allow"` (matching Antigravity 2.41+/2.43+ hook semantics) so normal permission rules and 2.43 Auto-mode automatic approval for read-only, non-destructive MCP tools are never overridden. Also tracked `rootConversationId` (2.38+) in session state and added Agent Plugins 1.1.0 `mcp.json` / `.antigravity-plugin/plugin.json` lookup.
+- **Standard `serverUrl` vs Legacy `httpUrl`/`sseUrl` Diagnostics (`mcp_store.mjs`)**: Removed the outdated `legacy_server_url` info notice on `serverUrl` (both `serverUrl` and `url` are first-class Streamable HTTP fields in Antigravity 2.43) and added `unsupported_legacy_http_field` warnings for unsupported `httpUrl` / `sseUrl` fields.
+- **MCP App `file` Entrypoint `extensions` Field (`mcp_probe.mjs`)**: Recognized `entrypoint.extensions` alongside `fileExtensions` / `file_extensions` so valid Antigravity 2.43 custom file viewer tools no longer trigger false `invalid_file_entrypoint` warnings.
+
+### Added (Antigravity 2.39–2.43.0 Features)
+- **Extended MCP Config Validation & Editor Support (`mcp_store.mjs`, `index.html`, `app.js`)**:
+  - Added `timeoutSeconds` editor input, card metadata chip, and validation (warning on positive values `< 10s` that cap startup connection time).
+  - Added `tools.<name>.eager` and `tools.<name>.background` (`"off"` | `"always"`) validation and card summary badges, `authProviderType: "google_credentials"` trusted domain check (`*.googleapis.com`, `*.google.com`, `localhost`, `unix://`), plugin plaintext `oauth.clientSecret` warning, and desktop + Remote Agents OAuth callback URI hints.
+  - Added **Agent Plugins 1.1.0** (`mcp.json`, `.antigravity-plugin/plugin.json`) discovery in plugin scanning and `"$schema": "https://antigravity.google/schemas/v1/plugin.json"` in `exportAsPlugin` and `plugin.json`.
+  - Added **Workspace Trust / Restricted Mode** hint in the workspace editor and **Auto-Approve RO** badges on read-only, non-destructive tools in the probe drawer.
+- **MCP Apps 2.41–2.43 Metadata (`mcp_probe.mjs`, `host_bridge.mjs`, `app.js`)**:
+  - Parsed `aux_pane` `hideFloatingComposer` (with warning when placed on other entrypoint types) and resource `_meta["com.google.antigravity/ui"].scrollable` (`false` raises inline max height from `800px` to `10000px`, surfaced in the UI resource inspector).
+
 ## [1.3.0] - 2026-11-30
 
 ### Fixed (Antigravity 2.36.0 Compatibility)

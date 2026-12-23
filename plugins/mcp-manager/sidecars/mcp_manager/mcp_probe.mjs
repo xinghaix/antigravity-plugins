@@ -66,9 +66,11 @@ export function extractMcpAppMeta(tool = {}, hostUiMeta = null) {
     .map((e) => {
       const rawType = String(e.type || '').trim();
       const type = normalizeEntrypointType(rawType);
-      const extsRaw = Array.isArray(e.fileExtensions)
-        ? e.fileExtensions
-        : (Array.isArray(e.file_extensions) ? e.file_extensions : []);
+      const extsRaw = Array.isArray(e.extensions)
+        ? e.extensions
+        : (Array.isArray(e.fileExtensions)
+          ? e.fileExtensions
+          : (Array.isArray(e.file_extensions) ? e.file_extensions : []));
       const fileExtensions = extsRaw
         .filter((x) => typeof x === 'string' && x.trim())
         .map((x) => x.trim());
@@ -77,6 +79,7 @@ export function extractMcpAppMeta(tool = {}, hostUiMeta = null) {
         rawType,
         title: String(e.title || ''),
         fileExtensions,
+        hideFloatingComposer: e.hideFloatingComposer === true,
       };
     });
   const requiredArgs = Array.isArray(tool?.inputSchema?.required)
@@ -111,19 +114,23 @@ export function extractMcpAppMeta(tool = {}, hostUiMeta = null) {
 }
 
 function normalizeToolRecord(t = {}) {
+  const annotations = isPlainObject(t?.annotations) ? t.annotations : null;
   return {
     ...extractMcpAppMeta(t),
     name: String(t?.name || ''),
     title: typeof t?.title === 'string' ? t.title : '',
     description: typeof t?.description === 'string' ? t.description : '',
     inputSchema: isPlainObject(t?.inputSchema) ? t.inputSchema : null,
-    annotations: isPlainObject(t?.annotations) ? t.annotations : null,
+    annotations,
+    autoApproveReadOnly: Boolean(annotations?.readOnlyHint === true && annotations?.destructiveHint !== true),
   };
 }
 
 function normalizeResourceRecord(r = {}) {
   const uri = typeof r?.uri === 'string' ? r.uri : '';
   const uiMeta = isPlainObject(r?._meta?.ui) ? r._meta.ui : null;
+  const agyUiMeta = isPlainObject(r?._meta?.['com.google.antigravity/ui']) ? r._meta['com.google.antigravity/ui'] : null;
+  const scrollable = typeof agyUiMeta?.scrollable === 'boolean' ? agyUiMeta.scrollable : true;
   return {
     uri,
     name: typeof r?.name === 'string' ? r.name : uri,
@@ -132,6 +139,8 @@ function normalizeResourceRecord(r = {}) {
     isUiResource: uri.startsWith('ui://'),
     csp: isPlainObject(uiMeta?.csp) ? uiMeta.csp : null,
     prefersBorder: typeof uiMeta?.prefersBorder === 'boolean' ? uiMeta.prefersBorder : null,
+    scrollable,
+    inlineMaxHeightPx: scrollable ? 800 : 10000,
   };
 }
 
@@ -186,7 +195,7 @@ export function diagnoseMcpAppTools(tools = [], resources = null, { capabilities
             code: 'invalid_file_entrypoint',
             level: 'warn',
             tool: toolLabel,
-            message: `工具 "${toolLabel}" 声明了 "file" 入口但未提供 fileExtensions；Antigravity 2.36+ 要求 file 入口必须指定文件扩展名`,
+            message: `工具 "${toolLabel}" 声明了 "file" 入口但未提供 extensions / fileExtensions；Antigravity 要求 file 入口必须指定文件扩展名`,
           });
         }
       } else if (ep.fileExtensions?.length > 0) {
@@ -194,7 +203,15 @@ export function diagnoseMcpAppTools(tools = [], resources = null, { capabilities
           code: 'invalid_file_entrypoint',
           level: 'warn',
           tool: toolLabel,
-          message: `工具 "${toolLabel}" 在非 "file" 入口 ("${ep.type}") 上设置了 fileExtensions；Antigravity 2.36+ 仅允许在 "file" 入口使用 fileExtensions`,
+          message: `工具 "${toolLabel}" 在非 "file" 入口 ("${ep.type}") 上设置了 extensions / fileExtensions；仅允许在 "file" 入口使用`,
+        });
+      }
+      if (ep.hideFloatingComposer && ep.type !== 'aux_pane') {
+        warnings.push({
+          code: 'invalid_hide_floating_composer',
+          level: 'info',
+          tool: toolLabel,
+          message: `工具 "${toolLabel}" 在非 "aux_pane" 入口 ("${ep.type}") 上设置了 hideFloatingComposer，宿主仅在 aux_pane 入口生效`,
         });
       }
     }

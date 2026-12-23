@@ -61,6 +61,7 @@ export function normalizeHostServerStates(payload) {
           seenUiKeys.add(t.name);
         }
         const appMeta = extractMcpAppMeta({ ...t, inputSchema }, matchedUiMeta);
+        const annotations = isPlainObject(t.annotations) ? t.annotations : null;
         tools.push({
           ...appMeta,
           name: String(t.name),
@@ -70,7 +71,8 @@ export function normalizeHostServerStates(payload) {
           description: typeof t.description === 'string' ? t.description : '',
           inputSchema,
           strict: Boolean(t.strict),
-          annotations: isPlainObject(t.annotations) ? t.annotations : null,
+          annotations,
+          autoApproveReadOnly: Boolean(annotations?.readOnlyHint === true && annotations?.destructiveHint !== true),
         });
       }
     }
@@ -308,6 +310,9 @@ export async function fetchHostMcpAppResource({ serverName, uri }, opts = {}) {
     });
   }
 
+  const agyUiMeta = isPlainObject(meta?.['com.google.antigravity/ui']) ? meta['com.google.antigravity/ui'] : null;
+  const scrollable = typeof agyUiMeta?.scrollable === 'boolean' ? agyUiMeta.scrollable : true;
+
   return {
     ok: true,
     serverName: cleanServer,
@@ -316,6 +321,8 @@ export async function fetchHostMcpAppResource({ serverName, uri }, opts = {}) {
     htmlBytes,
     exceedsHtmlCap,
     emptyHtml,
+    scrollable,
+    inlineMaxHeightPx: scrollable ? 800 : 10000,
     meta,
     warnings,
     latencyMs: Date.now() - start,

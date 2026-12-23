@@ -193,6 +193,26 @@ export function resolveAppDataDir({
   return join(homeDir || homedir(), '.gemini', 'antigravity');
 }
 
+function isTrustedGoogleAdcEndpoint(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  const trimmed = rawUrl.trim();
+  if (/^unix:\/\//i.test(trimmed)) return true;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    return host === 'localhost'
+      || host === '127.0.0.1'
+      || host === '::1'
+      || host === '[::1]'
+      || host === 'googleapis.com'
+      || host.endsWith('.googleapis.com')
+      || host === 'google.com'
+      || host.endsWith('.google.com');
+  } catch {
+    return false;
+  }
+}
+
 export function analyzeServer(name, cfg, home = homedir(), context = {}) {
   const warnings = [];
   if (!isPlainObject(cfg)) {
@@ -213,7 +233,7 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
     warnings.push({
       code: 'plugin_vars_outside_plugin',
       level: 'warn',
-      message: '检测到 ${PLUGIN_ROOT} / ${PLUGIN_DATA}：Antigravity 2.36+ 仅在插件 mcp_config.json 中自动展开这些变量，全局或工作区配置中不会展开',
+      message: '检测到 ${PLUGIN_ROOT} / ${PLUGIN_DATA}：Antigravity 仅在插件 mcp_config.json / mcp.json 中自动展开这些变量，全局或工作区配置中不会展开',
     });
   }
 
@@ -221,7 +241,15 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
     warnings.push({
       code: 'plugin_auth_overrides_oauth',
       level: 'info',
-      message: '该插件声明了 auth.json，Antigravity 2.36+ 会优先使用插件 auth.json 提供方并忽略 mcp_config.json 中的 oauth 客户端配置',
+      message: '该插件声明了 auth.json，Antigravity 会优先使用插件 auth.json 提供方并忽略 mcp_config.json 中的 oauth 客户端配置',
+    });
+  }
+
+  if (hasPluginContext && isPlainObject(cfg.oauth) && typeof cfg.oauth.clientSecret === 'string' && cfg.oauth.clientSecret.trim() && !/\$\{[A-Za-z0-9_]+\}/.test(cfg.oauth.clientSecret)) {
+    warnings.push({
+      code: 'plugin_plaintext_oauth_secret',
+      level: 'warn',
+      message: '检测到插件配置中含有明文 oauth.clientSecret：发布的插件不应内嵌明文密钥，建议使用公开 PKCE 客户端或变量占位符',
     });
   }
 
@@ -231,6 +259,21 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
     : (typeof effectiveCfg.serverUrl === 'string' && effectiveCfg.serverUrl.trim() ? effectiveCfg.serverUrl.trim() : '');
   const hasUrl = endpointUrl.length > 0;
 
+  if (typeof effectiveCfg.httpUrl === 'string' && effectiveCfg.httpUrl.trim()) {
+    warnings.push({
+      code: 'unsupported_legacy_http_field',
+      level: hasUrl || hasCommand ? 'warn' : 'error',
+      message: '检测到不受支持的旧字段 httpUrl：Antigravity 仅支持 Streamable HTTP 的 serverUrl / url 字段',
+    });
+  }
+  if (typeof effectiveCfg.sseUrl === 'string' && effectiveCfg.sseUrl.trim()) {
+    warnings.push({
+      code: 'unsupported_legacy_http_field',
+      level: hasUrl || hasCommand ? 'warn' : 'error',
+      message: '检测到不受支持的旧字段 sseUrl：Antigravity 不支持旧版 HTTP+SSE，请改用 Streamable HTTP (serverUrl / url) 或 mcp-remote 桥接',
+    });
+  }
+
   let transport = 'unknown';
   if (hasCommand) transport = 'stdio';
   else if (hasUrl) transport = 'http';
@@ -238,7 +281,7 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
     warnings.push({
       code: 'missing_transport',
       level: 'error',
-      message: '缺少 command（本地 Stdio）或 url（远程 Streamable HTTP）',
+      message: '缺少 command（本地 Stdio）或 serverUrl / url（远程 Streamable HTTP）',
     });
   }
 
@@ -262,11 +305,11 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
   }
 
   if (transport === 'http') {
-    if (!/^https?:\/\//i.test(endpointUrl)) {
+    if (!/^(?:https?|unix):\/\//i.test(endpointUrl)) {
       warnings.push({
         code: 'invalid_url',
         level: 'error',
-        message: 'url 必须以 http:// 或 https:// 开头',
+        message: '端点 URL 必须以 http://、https://（或本地 unix://）开头',
       });
     } else if (SSE_PATH_RE.test(endpointUrl)) {
       warnings.push({
@@ -276,12 +319,47 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
         canBridgeSse: true,
       });
     }
-    if (!cfg.url && cfg.serverUrl) {
+    if (cfg.authProviderType === 'google_credentials' && !isTrustedGoogleAdcEndpoint(endpointUrl)) {
       warnings.push({
-        code: 'legacy_server_url',
-        level: 'info',
-        message: '当前使用旧字段 serverUrl，推荐迁移为标准字段 url',
+        code: 'untrusted_adc_domain',
+        level: 'warn',
+        message: 'authProviderType="google_credentials" 仅对可信 Google 域名 (*.googleapis.com / *.google.com)、localhost 或 unix:// 生效',
       });
+    }
+  }
+
+  if (cfg.timeoutSeconds !== undefined && cfg.timeoutSeconds !== null) {
+    if (typeof cfg.timeoutSeconds !== 'number' || !Number.isInteger(cfg.timeoutSeconds)) {
+      warnings.push({
+        code: 'invalid_timeout_seconds',
+        level: 'warn',
+        message: 'timeoutSeconds 应为整数（秒；0 表示默认 180s/300s，负数如 -1 表示关闭超时限制）',
+      });
+    } else if (cfg.timeoutSeconds > 0 && cfg.timeoutSeconds < 10) {
+      warnings.push({
+        code: 'short_timeout_seconds',
+        level: 'warn',
+        message: `timeoutSeconds=${cfg.timeoutSeconds}s 过短：该值同时限制建连与单次工具调用，可能导致慢启动服务连接失败`,
+      });
+    }
+  }
+
+  let eagerToolsCount = 0;
+  let backgroundToolsCount = 0;
+  if (isPlainObject(cfg.tools)) {
+    for (const [toolKey, toolOpt] of Object.entries(cfg.tools)) {
+      if (!isPlainObject(toolOpt)) continue;
+      if (toolOpt.eager === true) eagerToolsCount += 1;
+      if (toolOpt.background !== undefined) {
+        if (toolOpt.background === 'always') backgroundToolsCount += 1;
+        else if (toolOpt.background !== 'off') {
+          warnings.push({
+            code: 'invalid_tool_background',
+            level: 'warn',
+            message: `tools.${toolKey}.background 的值 "${String(toolOpt.background)}" 无效，仅支持 "off" 或 "always"`,
+          });
+        }
+      }
     }
   }
 
@@ -293,6 +371,10 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
     });
   }
 
+  const declaredVariablesCount = Array.isArray(cfg.variables)
+    ? cfg.variables.filter((v) => isPlainObject(v) && typeof v.name === 'string' && v.name.trim()).length
+    : 0;
+
   return {
     name,
     transport,
@@ -300,6 +382,10 @@ export function analyzeServer(name, cfg, home = homedir(), context = {}) {
     endpointUrl: endpointUrl || null,
     resolvedCommand: commandCheck?.resolvedPath || null,
     usesPluginVars,
+    declaredVariablesCount,
+    timeoutSeconds: typeof cfg.timeoutSeconds === 'number' && Number.isInteger(cfg.timeoutSeconds) ? cfg.timeoutSeconds : null,
+    eagerToolsCount,
+    backgroundToolsCount,
     warnings,
     config: cfg,
   };
@@ -446,11 +532,17 @@ export function createStore(options = {}) {
       if (!ent.isDirectory() && !ent.isSymbolicLink()) continue;
       const dirName = ent.name;
       const pluginDir = join(rootDir, dirName);
-      const mcpPath = join(pluginDir, 'mcp_config.json');
-      if (!existsSync(mcpPath)) continue;
+      const mcpConfigPath = join(pluginDir, 'mcp_config.json');
+      const portableMcpPath = join(pluginDir, 'mcp.json');
+      const mcpPath = existsSync(mcpConfigPath)
+        ? mcpConfigPath
+        : (existsSync(portableMcpPath) ? portableMcpPath : '');
+      if (!mcpPath) continue;
 
       let manifest = {};
-      const manifestPath = join(pluginDir, 'plugin.json');
+      const nestedManifestPath = join(pluginDir, '.antigravity-plugin', 'plugin.json');
+      const rootManifestPath = join(pluginDir, 'plugin.json');
+      const manifestPath = existsSync(nestedManifestPath) ? nestedManifestPath : rootManifestPath;
       if (existsSync(manifestPath)) {
         try {
           manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
@@ -901,6 +993,7 @@ export function createStore(options = {}) {
 
     const displayLabel = displayName?.trim() || slug;
     const manifest = {
+      $schema: 'https://antigravity.google/schemas/v1/plugin.json',
       name: slug,
       displayName: displayLabel,
       description: description?.trim() || `Packaged MCP plugin for ${serverName}`,
@@ -916,7 +1009,7 @@ export function createStore(options = {}) {
         [cleanServerKey]: config,
       },
     };
-    const readme = `# ${manifest.displayName}\n\n${manifest.description}\n\nBundled MCP Server: \`${cleanServerKey}\` (Antigravity 2.36+ host ID: \`${namespacedName}\`)\n`;
+    const readme = `# ${manifest.displayName}\n\n${manifest.description}\n\nBundled MCP Server: \`${cleanServerKey}\` (Antigravity 2.43+ host ID: \`${namespacedName}\`)\n`;
 
     writeFileSync(join(targetDir, 'plugin.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf-8');
     writeFileSync(join(targetDir, 'mcp_config.json'), JSON.stringify(mcpCfg, null, 2) + '\n', { encoding: 'utf-8', mode: 0o600 });

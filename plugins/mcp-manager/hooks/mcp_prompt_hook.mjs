@@ -145,9 +145,11 @@ export function buildPluginServerAliasMap({ homeDir = homedir(), configRoot, wor
     for (const ent of dirs) {
       if (!ent.isDirectory() && !ent.isSymbolicLink()) continue;
       const pDir = join(pRoot, ent.name);
-      const mcpObj = readJsonObjSafe(join(pDir, 'mcp_config.json'));
+      const mcpObj = readJsonObjSafe(join(pDir, 'mcp_config.json')) || readJsonObjSafe(join(pDir, 'mcp.json'));
       if (!mcpObj || !isPlainObject(mcpObj.mcpServers)) continue;
-      const manifest = readJsonObjSafe(join(pDir, 'plugin.json')) || {};
+      const manifest = readJsonObjSafe(join(pDir, '.antigravity-plugin', 'plugin.json'))
+        || readJsonObjSafe(join(pDir, 'plugin.json'))
+        || {};
       const pluginSlug = typeof manifest.name === 'string' && manifest.name.trim()
         ? manifest.name.trim()
         : ent.name;
@@ -401,9 +403,11 @@ export function isServerDisabledInConfigs(
     for (const ent of dirs) {
       if (!ent.isDirectory() && !ent.isSymbolicLink()) continue;
       const pDir = join(pRoot, ent.name);
-      const mcpObj = readJsonObjSafe(join(pDir, 'mcp_config.json'));
+      const mcpObj = readJsonObjSafe(join(pDir, 'mcp_config.json')) || readJsonObjSafe(join(pDir, 'mcp.json'));
       if (!mcpObj) continue;
-      const manifest = readJsonObjSafe(join(pDir, 'plugin.json')) || {};
+      const manifest = readJsonObjSafe(join(pDir, '.antigravity-plugin', 'plugin.json'))
+        || readJsonObjSafe(join(pDir, 'plugin.json'))
+        || {};
       const pluginSlug = typeof manifest.name === 'string' && manifest.name.trim()
         ? manifest.name.trim()
         : ent.name;
@@ -460,9 +464,10 @@ function sessionFilePath(stateDir, conversationId) {
   return join(stateDir, `${safe}.json`);
 }
 
-function loadSessionState(filePath, conversationId) {
+function loadSessionState(filePath, conversationId, rootConversationId = '') {
   const empty = {
     conversationId: String(conversationId || 'default'),
+    ...(rootConversationId && rootConversationId !== conversationId ? { rootConversationId } : {}),
     delivered: {},
     pending: [],
     transcriptOffset: 0,
@@ -472,8 +477,10 @@ function loadSessionState(filePath, conversationId) {
   try {
     const parsed = JSON.parse(readFileSync(filePath, 'utf-8'));
     if (!isPlainObject(parsed)) return empty;
+    const resolvedRoot = rootConversationId || (typeof parsed.rootConversationId === 'string' ? parsed.rootConversationId : '');
     return {
       conversationId: typeof parsed.conversationId === 'string' ? parsed.conversationId : empty.conversationId,
+      ...(resolvedRoot && resolvedRoot !== conversationId ? { rootConversationId: resolvedRoot } : {}),
       delivered: isPlainObject(parsed.delivered) ? { ...parsed.delivered } : {},
       pending: Array.isArray(parsed.pending) ? [...new Set(parsed.pending.filter((s) => typeof s === 'string'))] : [],
       transcriptOffset: typeof parsed.transcriptOffset === 'number' && parsed.transcriptOffset >= 0
@@ -527,7 +534,9 @@ function markDelivered(sessionState, serverName, entry) {
  */
 export function handleHookEvent(payload, opts = {}) {
   const event = String(payload?.hookEventName || '').trim();
-  const passthrough = () => (event === 'PreToolUse' ? { decision: 'ask' } : {});
+  // Return "allow" on PreToolUse passthrough so Antigravity 2.41+/2.43+ normal permission checks
+  // and Auto-mode read-only MCP auto-approval remain intact.
+  const passthrough = () => (event === 'PreToolUse' ? { decision: 'allow' } : {});
 
   const homeDir = opts.homeDir || homedir();
   const configRoot = resolveConfigRoot({ homeDir, configRoot: opts.configRoot });
@@ -558,8 +567,9 @@ export function handleHookEvent(payload, opts = {}) {
     workspacePaths: effectiveWorkspaces,
   });
   const convId = payload?.conversationId || 'default';
+  const rootConvId = typeof payload?.rootConversationId === 'string' ? payload.rootConversationId.trim() : '';
   const sPath = sessionFilePath(stateDir, convId);
-  const sessionState = loadSessionState(sPath, convId);
+  const sessionState = loadSessionState(sPath, convId, rootConvId);
   let stateDirty = false;
 
   if (event === 'SessionStart') {
@@ -738,7 +748,7 @@ export function handleHookEvent(payload, opts = {}) {
     if (stateDirty) {
       saveSessionState(sPath, sessionState, nowMs);
     }
-    return { decision: 'ask' };
+    return { decision: 'allow' };
   }
 
   return passthrough();
@@ -763,7 +773,7 @@ if (isMainModule()) {
     const output = handleHookEvent(payload);
     process.stdout.write(`${JSON.stringify(output)}\n`);
   } catch {
-    const fallback = payload?.hookEventName === 'PreToolUse' ? { decision: 'ask' } : {};
+    const fallback = payload?.hookEventName === 'PreToolUse' ? { decision: 'allow' } : {};
     process.stdout.write(`${JSON.stringify(fallback)}\n`);
   }
 }

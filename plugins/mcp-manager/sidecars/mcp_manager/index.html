@@ -34,7 +34,7 @@
               <polyline points="21 3 21 9 15 9"/>
             </svg>
           </button>
-          <button id="btn-host-refresh" type="button" class="btn btn-secondary btn-sm" data-i18n-title="hostRefreshTip" title="通知 Antigravity 2.36+ 宿主热重载 MCP 服务">
+          <button id="btn-host-refresh" type="button" class="btn btn-secondary btn-sm" data-i18n-title="hostRefreshTip" title="通知 Antigravity 2.43+ 宿主热重载 MCP 服务">
             <span data-i18n="hostRefreshBtn">重载宿主</span>
           </button>
           <button id="btn-probe-all" type="button" class="btn btn-secondary btn-sm">
@@ -134,7 +134,7 @@
           <button type="button" class="tpl-chip" data-tpl="sqlite">SQLite</button>
           <button type="button" class="tpl-chip" data-tpl="http">Remote HTTP</button>
           <button type="button" class="tpl-chip" data-tpl="sse-bridge">SSE Bridge</button>
-          <button type="button" class="tpl-chip" data-tpl="mcp-app">MCP App (2.36+)</button>
+          <button type="button" class="tpl-chip" data-tpl="mcp-app">MCP App (2.43+)</button>
         </div>
 
         <div id="editor-form-pane">
@@ -225,6 +225,7 @@
             <label class="field">
               <span class="field-label">OAuth Client Secret (<span data-i18n="optional">可选</span>)</span>
               <input id="ed-oauth-secret" type="password" placeholder="OAuth clientSecret" autocomplete="off">
+              <span class="field-hint" data-i18n="oauthCallbackHint">手动 OAuth 客户端需注册回调 URI：本地 <code>https://antigravity.google/oauth-callback</code>，Remote Agents <code>https://antigravity.google.com/oauth/callback</code>。</span>
             </label>
           </div>
 
@@ -239,6 +240,12 @@
                 <option value="deny" data-i18n="toolPolicyDeny">排除黑名单 (disabledTools)</option>
               </select>
             </label>
+            <label class="field">
+              <span class="field-label" data-i18n="timeoutSecondsLabel">超时上限 (timeoutSeconds，可选)</span>
+              <input id="ed-timeout-seconds" type="number" step="1" data-i18n-placeholder="timeoutSecondsPlaceholder" placeholder="默认 180s（-1 表示关闭限制）" autocomplete="off">
+            </label>
+          </div>
+          <div class="form-grid-2">
             <div class="field switch-field">
               <span class="field-label" data-i18n="enableStatusLabel">启用状态</span>
               <label class="switch-row">
@@ -246,6 +253,9 @@
                 <span class="switch-track"></span>
                 <span id="ed-enabled-label">保存后立即启用</span>
               </label>
+            </div>
+            <div class="field">
+              <span class="field-hint" id="ed-ws-trust-hint" data-i18n="wsTrustHint">Antigravity 2.43+ 未信任工作区处于受限模式（Restricted Mode），仓库级 .agents/mcp_config.json 将在信任文件夹后生效。</span>
             </div>
           </div>
           <label id="ed-tools-wrap" class="field hidden">

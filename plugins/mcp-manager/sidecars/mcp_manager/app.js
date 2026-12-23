@@ -9,9 +9,9 @@
       loading: '加载中…',
       refreshTip: '刷新配置',
       hostRefreshBtn: '重载宿主',
-      hostRefreshTip: '通知 Antigravity 2.36+ 宿主热重载 MCP 服务',
+      hostRefreshTip: '通知 Antigravity 2.43+ 宿主热重载 MCP 服务',
       hostRefreshedToast: '已触发 Antigravity 宿主热重载 MCP 状态',
-      hostRefreshLocalToast: '已刷新本地状态（当前未连接 Antigravity 2.36+ LS）',
+      hostRefreshLocalToast: '已刷新本地状态（当前未连接 Antigravity 2.43+ LS）',
       hostLoadingPill: '宿主加载中…',
       openConfigPaneBtn: '打开配置文件',
       openedInPaneToast: '已在侧栏打开 {path}',
@@ -60,13 +60,23 @@
       hostErrorBadge: '宿主异常: {status}',
       hostReadyTip: '点击查看 Antigravity 已加载的工具列表',
       togglePluginTip: '插件自带 MCP 由所属插件整体控制开关',
-      togglePluginLiveTip: '点击通过 Antigravity 2.36+ ToggleMcpServer 热切换该插件服务',
+      togglePluginLiveTip: '点击通过 Antigravity 2.43+ ToggleMcpServer 热切换该插件服务',
       toggleOnTip: '点击禁用',
       toggleOffTip: '点击启用',
       envMeta: '环境变量 {n}',
       headersMeta: 'Headers {n}',
       allowToolsMeta: '白名单 {n} 个工具',
       denyToolsMeta: '已排除 {n} 个工具',
+      timeoutMeta: '超时 {val}',
+      timeoutUnlimited: '不限时',
+      eagerToolsMeta: 'Eager {n}',
+      bgToolsMeta: '后台工具 {n}',
+      varsMeta: '凭据变量 {n}',
+      oauthCallbackHint: '手动 OAuth 客户端需注册回调 URI：本地 https://antigravity.google/oauth-callback，Remote Agents https://antigravity.google.com/oauth/callback。',
+      timeoutSecondsLabel: '超时上限 (timeoutSeconds，可选)',
+      timeoutSecondsPlaceholder: '默认 180s（-1 表示关闭限制）',
+      wsTrustHint: 'Antigravity 2.43+ 未信任工作区处于受限模式（Restricted Mode），仓库级 .agents/mcp_config.json 将在信任文件夹后生效。',
+      autoApproveRoBadge: 'Auto只读免批',
       cmdReadyMeta: '命令路径已就绪',
       bridgeSseBtn: '转为 mcp-remote 桥接',
       probingBtn: '探测中…',
@@ -203,7 +213,7 @@
       promptDeletedToast: '已清除 {name} 的专属提示词',
       exportIncludePromptLabel: '若已配置专属提示词，打包为插件内置 rules/AGENTS.md',
       mcpAppBadge: 'MCP App · {n}',
-      hostIdMeta: '2.36 宿主 ID: {id}',
+      hostIdMeta: '宿主 ID: {id}',
       pluginVarsMeta: '使用 ${PLUGIN_ROOT}/${PLUGIN_DATA}',
       pluginAuthJsonMeta: '含 auth.json 鉴权',
       hostInstructionsMeta: '含服务端 instructions',
@@ -218,9 +228,9 @@
       noFileUriToast: '当前视图外无法直接打开侧栏文件，路径: {path}',
       appOnlyDisableWarn: '注意: 工具 "{tool}" 为 App-Only 可见性，禁用后前端 app.callServerTool() 将无法调用它。',
       resourcesLabel: 'UI 资源 ({n}):',
-      inspectUiResourceTip: '点击通过 Antigravity 2.36+ GetMcpAppResource 检查该 ui:// 资源体积与合规性',
+      inspectUiResourceTip: '点击通过 Antigravity 2.43+ GetMcpAppResource 检查该 ui:// 资源体积、scrollable 与合规性',
       uiResourceInspectTitle: '宿主 UI 资源体检 · {uri}',
-      uiResourceInspectOk: 'MIME: {mime} · 体积 {kb} KB / 10 MiB · {ms}ms',
+      uiResourceInspectOk: 'MIME: {mime} · 体积 {kb} KB / 10 MiB · 内联上限 {maxH}px · {ms}ms',
       uiResourceInspectLoading: '正在调用 GetMcpAppResource 读取 {uri}…',
       promptsCountMeta: 'Prompts: {n}',
       testToolBtn: '测试',
@@ -238,7 +248,7 @@
       loading: 'Loading…',
       refreshTip: 'Refresh',
       hostRefreshBtn: 'Reload Host',
-      hostRefreshTip: 'Trigger Antigravity 2.36+ RefreshMcpServers RPC',
+      hostRefreshTip: 'Trigger Antigravity 2.43+ RefreshMcpServers RPC',
       hostRefreshedToast: 'Triggered Antigravity host MCP reload',
       hostRefreshLocalToast: 'Refreshed local view (host LS RPC unavailable here)',
       hostLoadingPill: 'Host Loading…',
@@ -289,13 +299,23 @@
       hostErrorBadge: 'Host Status: {status}',
       hostReadyTip: 'Click to inspect tools loaded by Antigravity',
       togglePluginTip: 'Plugin MCPs are toggled via their parent plugin',
-      togglePluginLiveTip: 'Click to live-toggle this plugin server via Antigravity 2.36+ ToggleMcpServer',
+      togglePluginLiveTip: 'Click to live-toggle this plugin server via Antigravity 2.43+ ToggleMcpServer',
       toggleOnTip: 'Click to disable',
       toggleOffTip: 'Click to enable',
       envMeta: '{n} env',
       headersMeta: '{n} headers',
       allowToolsMeta: 'Allowlist: {n} tools',
       denyToolsMeta: 'Excluded: {n} tools',
+      timeoutMeta: 'Timeout {val}',
+      timeoutUnlimited: 'Off',
+      eagerToolsMeta: '{n} eager',
+      bgToolsMeta: '{n} background',
+      varsMeta: '{n} vars',
+      oauthCallbackHint: 'Manual OAuth clients must register https://antigravity.google/oauth-callback (local) and https://antigravity.google.com/oauth/callback (Remote Agents).',
+      timeoutSecondsLabel: 'Timeout (timeoutSeconds, optional)',
+      timeoutSecondsPlaceholder: 'Default 180s (-1 disables limit)',
+      wsTrustHint: 'Antigravity 2.43+ untrusted workspaces run in Restricted Mode; repository .agents/mcp_config.json activates after trusting the folder.',
+      autoApproveRoBadge: 'Auto-Approve RO',
       cmdReadyMeta: 'Command resolved',
       bridgeSseBtn: 'Convert to mcp-remote',
       probingBtn: 'Probing…',
@@ -432,7 +452,7 @@
       promptDeletedToast: 'Removed prompt for {name}',
       exportIncludePromptLabel: 'Bundle saved server prompt into rules/AGENTS.md inside the exported plugin',
       mcpAppBadge: 'MCP App · {n}',
-      hostIdMeta: '2.36 Host ID: {id}',
+      hostIdMeta: 'Host ID: {id}',
       pluginVarsMeta: 'Uses ${PLUGIN_ROOT}/${PLUGIN_DATA}',
       pluginAuthJsonMeta: 'Plugin auth.json',
       hostInstructionsMeta: 'Server instructions',
@@ -447,9 +467,9 @@
       noFileUriToast: 'Host Aux Pane unavailable outside Antigravity; path: {path}',
       appOnlyDisableWarn: 'Warning: "{tool}" uses visibility ["app"]; disabling it breaks app.callServerTool().',
       resourcesLabel: 'UI Resources ({n}):',
-      inspectUiResourceTip: 'Inspect this ui:// resource via Antigravity 2.36+ GetMcpAppResource',
+      inspectUiResourceTip: 'Inspect this ui:// resource via Antigravity 2.43+ GetMcpAppResource',
       uiResourceInspectTitle: 'Host UI Resource Check · {uri}',
-      uiResourceInspectOk: 'MIME: {mime} · {kb} KB / 10 MiB · {ms}ms',
+      uiResourceInspectOk: 'MIME: {mime} · {kb} KB / 10 MiB · max {maxH}px · {ms}ms',
       uiResourceInspectLoading: 'Inspecting {uri} via GetMcpAppResource…',
       promptsCountMeta: 'Prompts: {n}',
       testToolBtn: 'Test',
@@ -940,6 +960,12 @@
     if (hdrCount) metaBits.push(t('headersMeta', { n: hdrCount }));
     if (enabledTools.length) metaBits.push(t('allowToolsMeta', { n: enabledTools.length }));
     else if (disabledTools.length) metaBits.push(t('denyToolsMeta', { n: disabledTools.length }));
+    if (typeof srv.timeoutSeconds === 'number' && srv.timeoutSeconds !== 0) {
+      metaBits.push(t('timeoutMeta', { val: srv.timeoutSeconds < 0 ? t('timeoutUnlimited') : `${srv.timeoutSeconds}s` }));
+    }
+    if (srv.eagerToolsCount > 0) metaBits.push(t('eagerToolsMeta', { n: srv.eagerToolsCount }));
+    if (srv.backgroundToolsCount > 0) metaBits.push(t('bgToolsMeta', { n: srv.backgroundToolsCount }));
+    if (srv.declaredVariablesCount > 0) metaBits.push(t('varsMeta', { n: srv.declaredVariablesCount }));
     if (srv.resolvedCommand) metaBits.push(t('cmdReadyMeta'));
     if (srv.usesPluginVars) metaBits.push(t('pluginVarsMeta'));
     if (srv.hasPluginAuthJson) metaBits.push(t('pluginAuthJsonMeta'));
@@ -1095,7 +1121,11 @@
         tags.push(`<span class="badge badge-app badge-mini"${extTitle}>File</span>`);
       }
       if (tool.isAppOnly) tags.push('<span class="badge badge-warn badge-mini">App-Only</span>');
-      if (tool.annotations?.readOnlyHint) tags.push('<span class="badge badge-mini">ReadOnly</span>');
+      if (tool.autoApproveReadOnly || (tool.annotations?.readOnlyHint === true && tool.annotations?.destructiveHint !== true)) {
+        tags.push(`<span class="badge badge-success badge-mini">${esc(t('autoApproveRoBadge'))}</span>`);
+      } else if (tool.annotations?.readOnlyHint) {
+        tags.push('<span class="badge badge-mini">ReadOnly</span>');
+      }
       if (tool.annotations?.destructiveHint) tags.push('<span class="badge badge-danger badge-mini">Destructive</span>');
       return tags.length ? `<div class="tool-chip-badges">${tags.join('')}</div>` : '';
     };
@@ -1154,6 +1184,7 @@
                 ${esc(t('uiResourceInspectOk', {
                   mime: uiInspector.result.mimeType || '(empty)',
                   kb: (uiInspector.result.htmlBytes / 1024).toFixed(1),
+                  maxH: uiInspector.result.inlineMaxHeightPx || 800,
                   ms: uiInspector.result.latencyMs,
                 }))}
               </div>
@@ -1705,6 +1736,11 @@
 
     $('ed-enabled').checked = !c.disabled;
     $('ed-enabled-label').textContent = !c.disabled ? t('saveEnableNow') : t('saveDisableNow');
+    if ($('ed-timeout-seconds')) {
+      $('ed-timeout-seconds').value = typeof c.timeoutSeconds === 'number' && Number.isInteger(c.timeoutSeconds)
+        ? String(c.timeoutSeconds)
+        : '';
+    }
 
     if (Array.isArray(c.enabledTools)) {
       $('ed-tool-mode').value = 'allow';
@@ -1734,6 +1770,7 @@
     delete cfg.oauth;
     delete cfg.enabledTools;
     delete cfg.disabledTools;
+    delete cfg.timeoutSeconds;
     delete cfg.disabled;
 
     if (state.editor.transport === 'stdio') {
@@ -1768,6 +1805,12 @@
     if (toolMode === 'allow' && tools.length) cfg.enabledTools = tools;
     if (toolMode === 'deny' && tools.length) cfg.disabledTools = tools;
 
+    const rawTimeout = $('ed-timeout-seconds')?.value?.trim() || '';
+    if (rawTimeout !== '') {
+      const parsedTimeout = Number.parseInt(rawTimeout, 10);
+      if (Number.isInteger(parsedTimeout)) cfg.timeoutSeconds = parsedTimeout;
+    }
+
     if (!$('ed-enabled').checked) cfg.disabled = true;
     return cfg;
   }
@@ -1775,6 +1818,7 @@
   function syncEditorScopeUi() {
     const isWs = $('ed-scope').value === 'workspace';
     $('ed-ws-wrap').classList.toggle('hidden', !isWs);
+    $('ed-ws-trust-hint')?.classList.toggle('hidden', !isWs);
   }
 
   function openEditorModal(srv = null, isClone = false) {

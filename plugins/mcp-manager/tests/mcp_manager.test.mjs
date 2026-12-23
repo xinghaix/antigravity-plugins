@@ -393,7 +393,7 @@ try {
   assert.deepEqual(handleHookEvent({ hookEventName: 'SessionStart', conversationId: 'c0' }, hookOpts), {});
   assert.deepEqual(handleHookEvent({ hookEventName: 'PreInvocation', conversationId: 'c0' }, hookOpts), {});
   assert.deepEqual(handleHookEvent({ hookEventName: 'PostToolUse', conversationId: 'c0', toolCall: { name: 'read_file', args: {} } }, hookOpts), {});
-  assert.deepEqual(handleHookEvent({ hookEventName: 'PreToolUse', conversationId: 'c0', toolCall: { name: 'call_mcp_tool', args: { ServerName: 'clickhouse-mcp' } } }, hookOpts), { decision: 'ask' });
+  assert.deepEqual(handleHookEvent({ hookEventName: 'PreToolUse', conversationId: 'c0', toolCall: { name: 'call_mcp_tool', args: { ServerName: 'clickhouse-mcp' } } }, hookOpts), { decision: 'allow' });
 
   // 14. Hook on_demand lazy schema-read flow + deduplication + live edit re-delivery
   saveServerPrompt({
@@ -500,13 +500,13 @@ try {
   assert.equal(preTr2.injectSteps.length, 1);
   assert.match(preTr2.injectSteps[0].systemMessage.systemMessage, /Trino rule: use EXPLAIN first\./);
 
-  // Direct on_demand fallback on PreToolUse -> returns ask & queues for next PreInvocation
+  // Direct on_demand fallback on PreToolUse -> returns allow & queues for next PreInvocation
   const preOnDemandDirect = handleHookEvent({
     hookEventName: 'PreToolUse',
     conversationId: 'conv-direct-ondemand',
     toolCall: { name: 'call_mcp_tool', args: { ServerName: 'trino-mcp', ToolName: 'list_catalogs' } },
   }, hookOpts);
-  assert.deepEqual(preOnDemandDirect, { decision: 'ask' });
+  assert.deepEqual(preOnDemandDirect, { decision: 'allow' });
   const preInvAfterDirect = handleHookEvent({
     hookEventName: 'PreInvocation',
     conversationId: 'conv-direct-ondemand',
@@ -534,7 +534,7 @@ try {
     conversationId: 'conv-strict-1',
     toolCall: { name: 'call_mcp_tool', args: { ServerName: 'strict-srv', ToolName: 'exec' } },
   }, hookOpts);
-  assert.deepEqual(strictRetry, { decision: 'ask' });
+  assert.deepEqual(strictRetry, { decision: 'allow' });
 
   // Eager tool mcp_<serverName>_<toolName>
   const eagerDeny = handleHookEvent({
@@ -550,7 +550,7 @@ try {
       conversationId: 'conv-strict-eager',
       toolCall: { name: 'mcp_strict-srv_run_query', args: {} },
     }, hookOpts),
-    { decision: 'ask' },
+    { decision: 'allow' },
   );
 
   // If strict-srv was already briefed proactively via schema read + PreInvocation, PreToolUse does NOT deny
@@ -570,7 +570,7 @@ try {
       conversationId: 'conv-strict-proactive',
       toolCall: { name: 'call_mcp_tool', args: { ServerName: 'strict-srv', ToolName: 'exec' } },
     }, hookOpts),
-    { decision: 'ask' },
+    { decision: 'allow' },
   );
 
   // 18. Hook session_start mode: active vs disabled in mcp_config.json vs prompt enabled: false + stale session cleanup
@@ -1162,6 +1162,136 @@ try {
   const copyTarget236 = join(tempRoot, 'cli-copy-236', 'mcp-manager');
   installPlugin({ link: false, target: copyTarget236 });
   assert.ok(existsSync(join(copyTarget236, 'sidecars', 'mcp_manager', 'host_bridge.mjs')));
+
+  // 30. Antigravity 2.38-2.43.0 features: serverUrl standard, httpUrl/sseUrl error, timeoutSeconds,
+  //     tools eager/background, google_credentials trusted domain, Agent Plugins 1.1.0,
+  //     MCP Apps extensions/hideFloatingComposer/scrollable, and ReadOnly auto-approve
+  const serverUrlOk = analyzeServer('std-http', { serverUrl: 'https://api.example.com/mcp', timeoutSeconds: 600 }, homeDir);
+  assert.equal(serverUrlOk.warnings.length, 0);
+  assert.equal(serverUrlOk.timeoutSeconds, 600);
+
+  const legacyHttpErr = analyzeServer('legacy-http', { httpUrl: 'https://old.example.com/mcp' }, homeDir);
+  assert.ok(legacyHttpErr.warnings.some((w) => w.code === 'unsupported_legacy_http_field'));
+
+  const badTimeoutAndTools = analyzeServer('tuned-srv', {
+    serverUrl: 'https://untrusted.example.com/mcp',
+    authProviderType: 'google_credentials',
+    timeoutSeconds: 5,
+    tools: {
+      fast_read: { eager: true, background: 'always' },
+      bad_bg: { background: 'maybe' },
+    },
+  }, homeDir);
+  assert.ok(badTimeoutAndTools.warnings.some((w) => w.code === 'untrusted_adc_domain'));
+  assert.ok(badTimeoutAndTools.warnings.some((w) => w.code === 'short_timeout_seconds'));
+  assert.ok(badTimeoutAndTools.warnings.some((w) => w.code === 'invalid_tool_background'));
+  assert.equal(badTimeoutAndTools.eagerToolsCount, 1);
+  assert.equal(badTimeoutAndTools.backgroundToolsCount, 1);
+
+  const trustedAdc = analyzeServer('gcp-srv', {
+    serverUrl: 'https://bigquery.googleapis.com/mcp/',
+    authProviderType: 'google_credentials',
+  }, homeDir);
+  assert.equal(trustedAdc.warnings.some((w) => w.code === 'untrusted_adc_domain'), false);
+
+  // Agent Plugins 1.1.0 discovery (.antigravity-plugin/plugin.json + mcp.json)
+  const plug110Dir = join(configRoot, 'plugins', 'portable-110');
+  mkdirSync(join(plug110Dir, '.antigravity-plugin'), { recursive: true });
+  writeFileSync(join(plug110Dir, '.antigravity-plugin', 'plugin.json'), JSON.stringify({
+    name: 'portable-110',
+    displayName: 'Portable 1.1.0',
+  }));
+  writeFileSync(join(plug110Dir, 'mcp.json'), JSON.stringify({
+    mcpServers: {
+      cloud: { serverUrl: 'https://cloud.example.com/mcp', oauth: { clientId: 'cid', clientSecret: 'plain-secret' } },
+    },
+  }));
+  const st243 = store.getState();
+  const p110 = st243.plugins.find((p) => p.dir === 'portable-110');
+  assert.ok(p110, 'Expected Agent Plugins 1.1.0 plugin to be discovered');
+  assert.equal(p110.servers[0].namespacedName, 'portable-110_cloud');
+  assert.ok(p110.servers[0].warnings.some((w) => w.code === 'plugin_plaintext_oauth_secret'));
+  assert.equal(expManifest.$schema, 'https://antigravity.google/schemas/v1/plugin.json');
+
+  // MCP Apps 2.43: file entrypoint with `extensions`, aux_pane `hideFloatingComposer`, and `scrollable: false`
+  const valid243FileDiag = diagnoseMcpAppTools([
+    {
+      name: 'view_topo',
+      _meta: {
+        ui: { resourceUri: 'ui://topo/viewer.html' },
+        'com.google.antigravity/ui': {
+          entrypoints: [{ type: 'file', title: 'Topo', extensions: ['.acmetopo'] }],
+        },
+      },
+    },
+    {
+      name: 'open_panel',
+      _meta: {
+        ui: { resourceUri: 'ui://topo/viewer.html' },
+        'com.google.antigravity/ui': {
+          entrypoints: [{ type: 'aux_pane', title: 'Panel', hideFloatingComposer: true }],
+        },
+      },
+    },
+  ], [
+    {
+      uri: 'ui://topo/viewer.html',
+      mimeType: 'text/html;profile=mcp-app',
+      _meta: { 'com.google.antigravity/ui': { scrollable: false } },
+    },
+  ], { capabilities: { tools: {}, resources: {} } });
+  assert.equal(valid243FileDiag.length, 0);
+
+  const badHideComposerDiag = diagnoseMcpAppTools([
+    {
+      name: 'global_view',
+      _meta: {
+        ui: { resourceUri: 'ui://topo/viewer.html' },
+        'com.google.antigravity/ui': {
+          entrypoints: [{ type: 'global', title: 'Global', hideFloatingComposer: true }],
+        },
+      },
+    },
+  ]);
+  assert.ok(badHideComposerDiag.some((w) => w.code === 'invalid_hide_floating_composer'));
+
+  const mockScrollableFetch = async () => new globalThis.Response(JSON.stringify({
+    html: '<!doctype html><html><body>Flow</body></html>',
+    mimeType: 'text/html;profile=mcp-app',
+    metaJson: JSON.stringify({ 'com.google.antigravity/ui': { scrollable: false } }),
+  }), { status: 200 });
+  const scrollableRes = await fetchHostMcpAppResource(
+    { serverName: 'demo-plugin_shared', uri: 'ui://topo/viewer.html' },
+    { fetchImpl: mockScrollableFetch, env: mockLsEnv },
+  );
+  assert.equal(scrollableRes.scrollable, false);
+  assert.equal(scrollableRes.inlineMaxHeightPx, 10000);
+
+  const roHostStates = normalizeHostServerStates({
+    states: [
+      {
+        spec: { serverName: 'ro-srv' },
+        status: 'MCP_SERVER_STATUS_READY',
+        tools: [
+          { name: 'get_items', annotations: { readOnlyHint: true, destructiveHint: false } },
+          { name: 'drop_items', annotations: { readOnlyHint: true, destructiveHint: true } },
+        ],
+      },
+    ],
+  });
+  assert.equal(roHostStates.states['ro-srv'].tools[0].autoApproveReadOnly, true);
+  assert.equal(roHostStates.states['ro-srv'].tools[1].autoApproveReadOnly, false);
+
+  // Hook rootConversationId tracking (2.38+)
+  const subHookRes = handleHookEvent({
+    hookEventName: 'SessionStart',
+    conversationId: 'sub-conv-243',
+    rootConversationId: 'root-conv-243',
+    cwd: hookCwdWs,
+  }, hookOpts);
+  assert.equal(subHookRes.injectSteps.length, 1);
+  const subSessionSaved = JSON.parse(readFileSync(join(hookStateDir, 'sub-conv-243.json'), 'utf-8'));
+  assert.equal(subSessionSaved.rootConversationId, 'root-conv-243');
 
   console.log('ALL MCP MANAGER TESTS PASSED');
 } finally {
