@@ -1287,9 +1287,7 @@ function copyPickerText(inputId, label) {
   const input = el(inputId);
   const val = input?.value || '';
   if (!val) return;
-  try {
-    navigator?.clipboard?.writeText?.(val);
-  } catch { }
+  void copyTextToClipboardSafe(val);
   const statusEl = el('cp-status-msg');
   if (statusEl) statusEl.textContent = t('colors.copied', { label, val });
 }

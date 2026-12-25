@@ -2049,11 +2049,47 @@
   }
 
   async function copyTextToClipboardSafe(text) {
-    if (!text) return false;
+    const str = String(text ?? '');
+    if (!str) return false;
     if (typeof navigator !== 'undefined' && typeof navigator?.clipboard?.writeText === 'function') {
       try {
-        await navigator.clipboard.writeText(String(text));
+        await navigator.clipboard.writeText(str);
         return true;
+      } catch { }
+    }
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      const host = document.body || document.documentElement;
+      if (host) {
+        const prevActive = document.activeElement;
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        try { ta.setAttribute?.('readonly', ''); } catch { }
+        try {
+          ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;outline:0;opacity:0;pointer-events:none;';
+        } catch { }
+        let ok = false;
+        try {
+          host.appendChild(ta);
+          try { ta.focus?.({ preventScroll: true }); } catch { try { ta.focus?.(); } catch { } }
+          ta.select?.();
+          ta.setSelectionRange?.(0, str.length);
+          ok = typeof document.execCommand === 'function' && Boolean(document.execCommand('copy'));
+        } catch {
+          ok = false;
+        } finally {
+          try { ta.remove?.(); } catch { try { host.removeChild?.(ta); } catch { } }
+          if (prevActive && typeof prevActive.focus === 'function' && prevActive !== document.body) {
+            try { prevActive.focus({ preventScroll: true }); } catch { }
+          }
+        }
+        if (ok) return true;
+      }
+    }
+    const isRemoteHost = Boolean(typeof window !== 'undefined' && window.__ANTIGRAVITY_SIDECAR_CONFIG__?.remoteHost);
+    if (!isRemoteHost && typeof window !== 'undefined' && typeof window.contextMeterAPI?.copyText === 'function') {
+      try {
+        const res = await window.contextMeterAPI.copyText(str);
+        if (res?.ok !== false) return true;
       } catch { }
     }
     return false;
@@ -16849,7 +16885,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       a.remove?.();
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch { } }, 4000);
     } catch {
-      try { void navigator?.clipboard?.writeText?.(csv); } catch { }
+      try { void copyTextToClipboardSafe(csv); } catch { }
     }
     showSpeedToast(t('speed.rank.exportOk', { n: groups.length }));
   }
@@ -17076,25 +17112,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
   }
 
-  function copyUnlockPostUrl(fromFailedOpen = false) {
-    let copied = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(UNLOCK_POST_URL);
-        copied = true;
-      }
-    } catch { }
-    if (!copied) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = UNLOCK_POST_URL;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        copied = true;
-      } catch { }
-    }
+  async function copyUnlockPostUrl(fromFailedOpen = false) {
+    await copyTextToClipboardSafe(UNLOCK_POST_URL);
     showUnlockToast(fromFailedOpen
       ? t('models.linkCopyFallback')
       : t('models.copyOk'));
@@ -17498,25 +17517,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   let rehydrateRemoveArmed = false;
   let rehydrateRemoveArmTimer = null;
 
-  function copyUrlWithToast(targetUrl, showToastFn, fromFailedOpen = false) {
-    let copied = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(targetUrl);
-        copied = true;
-      }
-    } catch { }
-    if (!copied) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = targetUrl;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        copied = true;
-      } catch { }
-    }
+  async function copyUrlWithToast(targetUrl, showToastFn, fromFailedOpen = false) {
+    await copyTextToClipboardSafe(targetUrl);
     showToastFn(fromFailedOpen ? t('models.linkCopyFallback') : t('models.copyOk'));
   }
 

@@ -583,9 +583,7 @@ function initContextInspectorControls() {
     const btn = el('btn-comp-preview-copy');
     const txt = String(state.inspectorCurrentPreviewText || '');
     if (!txt) return;
-    try {
-      navigator.clipboard?.writeText?.(txt);
-    } catch { }
+    void copyTextToClipboardSafe(txt);
     if (btn) {
       btn.textContent = t('session.inspector.copiedBtn');
       if (inspectorCopyResetTimer) clearTimeout(inspectorCopyResetTimer);

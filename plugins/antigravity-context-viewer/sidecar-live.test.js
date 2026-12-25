@@ -1415,3 +1415,80 @@ test('stale live-host auto-reclaim: sidecar-live shuts down previousLiveInfo aft
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('sidecar ui-server exposes /api/clipboard fallback and live-loader/renderer wire multi-layer clipboard copy', async () => {
+  const { startSidecarUiServer, getClipboardCommands, writeSystemClipboard } = require('./sidecars/live-loader/ui-server');
+  const posts = new Map();
+  class MockResponse {
+    constructor(body, init = {}) {
+      this.body = body;
+      this.init = init;
+    }
+  }
+  class MockSidecarApp {
+    page() {}
+    api(route, handler, method = 'POST') {
+      if (method !== 'GET') posts.set(route, handler);
+    }
+    run() { return { port: 49994, async close() {} }; }
+  }
+
+  const macCmds = getClipboardCommands('darwin', { LC_ALL: 'C', LANG: '' });
+  assert.equal(macCmds[0].cmd, 'pbcopy');
+  assert.equal(macCmds[0].env.LC_ALL, undefined);
+  assert.equal(macCmds[0].env.LANG, 'en_US.UTF-8');
+  assert.deepEqual(getClipboardCommands('win32', {}).map(c => c.cmd), ['powershell.exe', 'clip.exe']);
+  assert.equal(getClipboardCommands('linux', { WAYLAND_DISPLAY: 'wayland-1' })[0].cmd, 'wl-copy');
+
+  const capturedSpawns = [];
+  const tmpAg = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-ui-clip-'));
+  fs.mkdirSync(path.join(tmpAg, 'conversations'), { recursive: true });
+  try {
+    const srv = await startSidecarUiServer({
+      agDir: tmpAg,
+      importSidecarSdk: async () => ({ SidecarApp: MockSidecarApp, Response: MockResponse }),
+      deps: {
+        spawnSync: (cmd, args, opts) => {
+          capturedSpawns.push({ cmd, args, opts });
+          return { status: 0, error: null };
+        },
+        localApi: { normalizeLoopbackOrigin: v => v, connect: async () => null },
+        collector: {
+          collect: async () => null,
+          fetchQuotaSnapshotFromHost: async () => ({ ok: true, snapshot: { pools: [] } }),
+          collectTokenHistoryAsync: async () => ({ summary: {} }),
+          getContextUnlockStatus: async () => ({ status: 'unpatched' }),
+          getPluginSettings: () => ({}),
+          savePluginSettings: () => ({ ok: true })
+        },
+        cli: { queryLiveWindow: async () => ({ running: false }) },
+        sidecarLive: { getSidecarPluginStatus: () => ({ installed: true }) },
+        asarEngine: { getStateDir: () => tmpAg },
+        liveHost: { ALLOWED_ROUTES: [], LIVE_CAPABILITIES: {}, createLiveRequestHandler: () => () => {} }
+      }
+    });
+
+    assert.equal(posts.has('/api/clipboard'), true);
+    const clipRes = await posts.get('/api/clipboard')({ text: 'antigravity-meter live 中文' });
+    assert.equal(clipRes.ok, true);
+    assert.equal(capturedSpawns.length, 1);
+    assert.equal(capturedSpawns[0].opts.input, 'antigravity-meter live 中文');
+    assert.deepEqual(capturedSpawns[0].opts.stdio, ['pipe', 'ignore', 'ignore']);
+
+    const badRes = await posts.get('/api/clipboard')({ text: 42 });
+    assert.match(JSON.parse(badRes.body).error, /must be a string/);
+    assert.deepEqual(writeSystemClipboard('', { spawnSyncImpl: () => { throw new Error('unused'); } }), { ok: true, method: 'noop' });
+
+    const loaderAppSrc = fs.readFileSync(path.join(__dirname, 'sidecars', 'live-loader', 'app.js'), 'utf8');
+    assert.ok(loaderAppSrc.includes("document.execCommand('copy')"), 'live-loader app.js must fall back to execCommand copy');
+    assert.ok(loaderAppSrc.includes("api('/api/clipboard'"), 'live-loader app.js must fall back to /api/clipboard');
+    assert.ok(loaderAppSrc.includes('copyText: (text) => api(\'/api/clipboard\''), 'live-loader must expose contextMeterAPI.copyText');
+
+    const rendererSrc = fs.readFileSync(path.join(__dirname, 'meter-renderer.js'), 'utf8');
+    assert.ok(rendererSrc.includes("window.contextMeterAPI?.copyText"), 'meter-renderer.js must support sidecar backend clipboard fallback');
+
+    await srv.close();
+  } finally {
+    fs.rmSync(tmpAg, { recursive: true, force: true });
+  }
+});

@@ -763,18 +763,22 @@ function renderDashboardHtml(initialData = {}) {
     }
 
     function copyTextFallback(txt) {
+      const execCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        ta.remove();
+      };
       if (navigator?.clipboard?.writeText) {
-        navigator.clipboard.writeText(txt).catch(() => {});
+        navigator.clipboard.writeText(txt).catch(execCopy);
         return;
       }
-      const ta = document.createElement('textarea');
-      ta.value = txt;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch {}
-      ta.remove();
+      execCopy();
     }
 
     function clearTargetedSession() {
