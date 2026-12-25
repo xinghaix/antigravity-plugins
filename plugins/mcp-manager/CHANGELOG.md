@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.2] - 2026-12-25
+
+### Fixed & Improved
+- **Calibrated Native Sidebar Icon (`assets/logo.svg`)**: Resized the monochrome MCP plug icon to match Antigravity's native sidebar icon optical grid (`~80%` fill, `1.65` stroke) using pure neutral `#888888` so it stays clearly legible across light/dark/custom themes without Chromium `blob:` SVG `prefers-color-scheme` dark-mode glitches.
+- **High-Contrast Sidecar Support (`sidecars/mcp_manager/styles.css`)**: Added `@media (prefers-contrast: more)` enhanced border contrast alongside native Antigravity Strong Contrast `--border` / `--card-border` token inheritance.
+
 ## [1.4.1] - 2026-12-25
 
 ### Added & Changed

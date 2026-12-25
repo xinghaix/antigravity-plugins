@@ -44,6 +44,13 @@
   --field-bg: color-mix(in srgb, var(--fg) 5%, var(--card-bg));
 }
 
+@media (prefers-contrast: more) {
+  :root {
+    --border-col: var(--border, color-mix(in srgb, var(--fg) 26%, transparent));
+    --card-border-col: var(--card-border, color-mix(in srgb, var(--fg) 34%, transparent));
+  }
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
 body {

@@ -1,12 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128" fill="none">
-  <style>
-    .s { stroke: #1F2328; }
-    @media (prefers-color-scheme: dark) {
-      .s { stroke: #E5E7EB; }
-    }
-  </style>
-  <path class="s" d="M12 20v-4.2" stroke-width="1.65" stroke-linecap="round"/>
-  <path class="s" d="M9.2 8.2V4.4" stroke-width="1.65" stroke-linecap="round"/>
-  <path class="s" d="M14.8 8.2V4.4" stroke-width="1.65" stroke-linecap="round"/>
-  <path class="s" d="M17.2 8.2v3.3a5.2 5.2 0 0 1-10.4 0V8.2h10.4Z" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M8.5 7.5V2.8" stroke="#888888" stroke-width="1.65" stroke-linecap="round"/>
+  <path d="M15.5 7.5V2.8" stroke="#888888" stroke-width="1.65" stroke-linecap="round"/>
+  <path d="M19 7.5v4.2a7 7 0 0 1-14 0V7.5h14Z" stroke="#888888" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 18.7v2.8" stroke="#888888" stroke-width="1.65" stroke-linecap="round"/>
 </svg>
