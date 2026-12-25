@@ -22,6 +22,7 @@ const {
   recordModelCallsAsync,
   getPluginSettings,
   savePluginSettings,
+  discoverSidebarPlugins,
   launchCliSession,
   checkUpdateAsync,
   applyUpdateAsync,
@@ -881,6 +882,13 @@ function registerMeterIpcHandlers(ipcMain) {
     if (!url) throw new Error('仅允许本机主聊天窗口');
     try { return savePluginSettings(payload || {}); }
     catch (e) { return { ok: false, error: e.message }; }
+  });
+
+  ipcMain.handle('context-meter:sidebar-plugins', async (event, options) => {
+    const url = isLocalMainFrameSender(event);
+    if (!url) throw new Error('仅允许本机主聊天窗口');
+    try { return discoverSidebarPlugins(options || {}); }
+    catch (e) { return { ok: false, error: e.message, plugins: [] }; }
   });
 
   ipcMain.handle('context-meter:launch-cli', async (event, options) => {

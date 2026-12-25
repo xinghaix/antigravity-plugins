@@ -12463,7 +12463,7 @@
       min-width: 0;
       height: 28px;
       min-height: 28px;
-      margin: 0 4px;
+      margin: 0 4px 0 auto;
       padding: 0 2px;
       row-gap: 0;
       column-gap: 2px;

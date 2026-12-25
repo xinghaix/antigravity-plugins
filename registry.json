@@ -33,7 +33,7 @@
       "dirName": "mattpocock-skills",
       "path": "plugins/mattpocock-skills",
       "displayName": "Mattpocock Skills",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "description": "Native Antigravity 2.43+ edition of Matt Pocock's skills synced with upstream main, supporting budgeted stateful run_workflow DAGs (with_budget/tokens_used) & model tiers, Swarm channels/fork/plan.json, ConversationService tracking, hierarchical .agents/skills.json manifests, and 24KB/20K rules budget inspection.",
       "logo": "assets/logo.svg",
       "components": {
@@ -58,7 +58,7 @@
       "dirName": "mcp-manager",
       "path": "plugins/mcp-manager",
       "displayName": "MCP Manager",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "description": "Visual MCP server manager for Antigravity 2.43+: inspect & launch MCP Apps (ui://), live-toggle & reload host servers, configure timeoutSeconds/tools/OAuth/ADC across global/workspace/plugin scopes, and auto-inject per-MCP prompts via hooks.",
       "logo": "assets/logo.svg",
       "components": {

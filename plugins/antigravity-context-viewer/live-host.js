@@ -17,6 +17,7 @@ const {
   recordModelCallsAsync,
   getPluginSettings,
   savePluginSettings,
+  discoverSidebarPlugins,
   launchCliSession,
   getContextUnlockStatus,
   applyContextUnlockAsync,
@@ -242,6 +243,7 @@ const ALLOWED_ROUTES = [
   '/record-calls',
   '/get-settings',
   '/save-settings',
+  '/sidebar-plugins',
   '/launch-cli',
   '/context-unlock-status',
   '/context-unlock-apply',
@@ -434,6 +436,16 @@ function createLiveRequestHandler(arg1, arg2) {
         }
         if (req.url === '/save-settings') {
           const result = savePluginSettings(request, settingsDirOpts);
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(result));
+          return;
+        }
+        if (req.url === '/sidebar-plugins') {
+          const sidebarOpts = {
+            ...settingsDirOpts,
+            ...(request?.pluginsDir ? { pluginsDir: request.pluginsDir } : {})
+          };
+          const result = discoverSidebarPlugins(sidebarOpts);
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(result));
           return;

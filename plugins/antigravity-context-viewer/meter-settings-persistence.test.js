@@ -2033,3 +2033,311 @@ test('上下文解锁全入口直达与多账号切号无凭据提示/子导航/
     fs.rmSync(tmpState, { recursive: true, force: true });
   }
 });
+
+test('v0.9.17 UI 修正: 输入栏状态条严格靠右且防 React 重排漂移到左侧、设置导航匹配原生图标/样式、左侧侧边栏插件开关默认开启与去重', async () => {
+  const hostSettingsSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'host-settings.js'), 'utf8');
+  const mainSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'main.js'), 'utf8');
+
+  // 1. Composer status bar CSS & order repair (Issue 1)
+  assert.match(mainSrc, /CSB_HOST_STYLE_REV = 'csb-inline-v7'/);
+  assert.match(mainSrc, /#composer-status-bar\[data-csb-placement="inline"\][\s\S]*?margin:\s*0 4px 0 auto !important;/);
+
+  const h = createRendererHarness({
+    ipcSettings: { ok: true, showComposerQuotaSummary: true, composerBarPosition: 'inline', showInLeftSidebar: true }
+  });
+  try {
+    await h.flush();
+    const doc = h.sandbox.document;
+    const allNodes = new Set();
+    const matchMiniSel = (node, sel) => {
+      if (!node || !sel) return false;
+      for (const raw of String(sel).split(',')) {
+        const s = raw.trim();
+        if (!s) continue;
+        if (s.startsWith('#')) { if (node.id === s.slice(1)) return true; continue; }
+        if (s.startsWith('.')) { if (String(node.className || '').split(/\s+/).includes(s.slice(1))) return true; continue; }
+        const dt = s.match(/^\[data-testid="([^"]+)"\]$/);
+        if (dt) { if (node.getAttribute('data-testid') === dt[1]) return true; continue; }
+        const ds = s.match(/^\[data-sidecar-id\]$/);
+        if (ds) { if (node.getAttribute('data-sidecar-id')) return true; continue; }
+        if (s === 'button' && node.tagName === 'BUTTON') return true;
+        if (s.includes('permissions-selector-trigger') && node.getAttribute('data-testid') === 'permissions-selector-trigger') return true;
+        if (s.includes('stop-button') && node.getAttribute('data-testid') === 'stop-button') return true;
+        if (s.includes('[aria-label*="mic" i]') && /mic/i.test(node.getAttribute('aria-label') || '')) return true;
+      }
+      return false;
+    };
+    const mkNode = (tag, cls = '', rect = null) => {
+      const attrs = new Map();
+      const node = {
+        tagName: String(tag || 'div').toUpperCase(),
+        id: '',
+        className: cls,
+        textContent: '',
+        title: '',
+        children: [],
+        parentElement: null,
+        hidden: false,
+        isConnected: true,
+        style: { display: '' },
+        classList: {
+          contains: (c) => String(node.className || '').split(/\s+/).includes(c),
+          add: (...cs) => {
+            const set = new Set(String(node.className || '').split(/\s+/).filter(Boolean));
+            for (const c of cs) set.add(c);
+            node.className = [...set].join(' ');
+          },
+          remove: (...cs) => {
+            const set = new Set(String(node.className || '').split(/\s+/).filter(Boolean));
+            for (const c of cs) set.delete(c);
+            node.className = [...set].join(' ');
+          }
+        },
+        setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'id') node.id = String(v); },
+        getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+        hasAttribute(k) { return attrs.has(k); },
+        removeAttribute(k) { attrs.delete(k); },
+        appendChild(ch) {
+          if (ch.parentElement && ch.parentElement.children) {
+            const i = ch.parentElement.children.indexOf(ch);
+            if (i >= 0) ch.parentElement.children.splice(i, 1);
+          }
+          ch.parentElement = node;
+          ch.isConnected = true;
+          node.children.push(ch);
+          return ch;
+        },
+        insertBefore(ch, ref) {
+          if (ch.parentElement && ch.parentElement.children) {
+            const i = ch.parentElement.children.indexOf(ch);
+            if (i >= 0) ch.parentElement.children.splice(i, 1);
+          }
+          ch.parentElement = node;
+          ch.isConnected = true;
+          const idx = ref ? node.children.indexOf(ref) : -1;
+          if (idx >= 0) node.children.splice(idx, 0, ch);
+          else node.children.push(ch);
+          return ch;
+        },
+        after(other) {
+          if (!node.parentElement) return;
+          if (other.parentElement && other.parentElement.children) {
+            const i = other.parentElement.children.indexOf(other);
+            if (i >= 0) other.parentElement.children.splice(i, 1);
+          }
+          const idx = node.parentElement.children.indexOf(node);
+          other.parentElement = node.parentElement;
+          other.isConnected = true;
+          node.parentElement.children.splice(idx + 1, 0, other);
+        },
+        remove() {
+          if (node.parentElement && node.parentElement.children) {
+            const i = node.parentElement.children.indexOf(node);
+            if (i >= 0) node.parentElement.children.splice(i, 1);
+          }
+          node.parentElement = null;
+          node.isConnected = false;
+        },
+        contains(t) { return t === node || node.children.some(c => c === t || c.contains?.(t)); },
+        closest(sel) {
+          let cur = node;
+          while (cur) {
+            if (matchMiniSel(cur, sel)) return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        matches(sel) { return matchMiniSel(node, sel); },
+        querySelectorAll(sel) {
+          const out = [];
+          const walk = (n) => {
+            for (const c of n.children || []) {
+              if (matchMiniSel(c, sel)) out.push(c);
+              walk(c);
+            }
+          };
+          walk(node);
+          return out;
+        },
+        querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
+        addEventListener() {},
+        get nextElementSibling() {
+          if (!node.parentElement) return null;
+          const idx = node.parentElement.children.indexOf(node);
+          return idx >= 0 && idx + 1 < node.parentElement.children.length ? node.parentElement.children[idx + 1] : null;
+        },
+        get previousElementSibling() {
+          if (!node.parentElement) return null;
+          const idx = node.parentElement.children.indexOf(node);
+          return idx > 0 ? node.parentElement.children[idx - 1] : null;
+        },
+        getBoundingClientRect() { return rect || { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }; }
+      };
+      allNodes.add(node);
+      return node;
+    };
+
+    const rootTree = mkNode('div', 'root-tree');
+    const origCreateEl = doc.createElement.bind(doc);
+    doc.createElement = (tag) => {
+      const n = mkNode(tag);
+      return n;
+    };
+    doc.querySelectorAll = (sel) => rootTree.querySelectorAll(sel);
+    doc.querySelector = (sel) => rootTree.querySelector(sel);
+    doc.getElementById = (id) => rootTree.querySelector(`#${id}`) || origCreateEl && null;
+    doc.contains = (n) => rootTree.contains(n);
+
+    const composerCard = mkNode('div', 'surface-composer', { left: 0, top: 600, width: 980, height: 92, right: 980, bottom: 692 });
+    const footerRow = mkNode('div', 'agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5', { left: 10, top: 656, width: 960, height: 32, right: 970, bottom: 688 });
+    const leftGroup = mkNode('div', 'flex min-w-0 flex-1 items-center gap-0', { left: 12, top: 658, width: 520, height: 28, right: 532, bottom: 686 });
+    const plusBtn = mkNode('button', '', { left: 12, top: 658, width: 28, height: 28, right: 40, bottom: 686 });
+    plusBtn.setAttribute('aria-label', 'Dynamic attachments'); // contains "mic" - must NOT falsely match rightGroup!
+    plusBtn.textContent = '+';
+    const modelBtn = mkNode('button', '', { left: 44, top: 658, width: 150, height: 28, right: 194, bottom: 686 });
+    modelBtn.textContent = 'Gemini Neon 极高';
+    leftGroup.appendChild(plusBtn);
+    leftGroup.appendChild(modelBtn);
+
+    const rightGroup = mkNode('div', 'shrink-0 flex items-center gap-0.5', { left: 790, top: 658, width: 175, height: 28, right: 965, bottom: 686 });
+    const permBtn = mkNode('button', '', { left: 790, top: 658, width: 70, height: 28, right: 860, bottom: 686 });
+    permBtn.setAttribute('data-testid', 'permissions-selector-trigger');
+    permBtn.textContent = '极速';
+    const stopBtn = mkNode('button', '', { left: 930, top: 658, width: 28, height: 28, right: 958, bottom: 686 });
+    stopBtn.setAttribute('data-testid', 'stop-button');
+    rightGroup.appendChild(permBtn);
+    rightGroup.appendChild(stopBtn);
+
+    footerRow.appendChild(leftGroup);
+    footerRow.appendChild(rightGroup);
+    composerCard.appendChild(footerRow);
+    rootTree.appendChild(composerCard);
+
+    h.sandbox.__AGContextMeter.ensureComposerStatusBarMountedForTest();
+    const csbBar = h.elements.get('composer-status-bar');
+    assert.equal(csbBar.getAttribute('data-csb-placement'), 'inline');
+    assert.equal(footerRow.children.indexOf(leftGroup), 0, '官方左侧控件必须保持在最左 (index 0)');
+    assert.equal(footerRow.children.indexOf(csbBar), 1, '插件状态条必须位于左侧控件之后、右侧控件紧左侧 (index 1)');
+    assert.equal(footerRow.children.indexOf(rightGroup), 2, '官方右侧控件必须保持在最右 (index 2)');
+
+    // 模拟 React Reconciliation 将 leftGroup 重新插到 rightGroup 前面，导致 csbBar 漂移到 index 0
+    footerRow.insertBefore(csbBar, leftGroup);
+    assert.equal(footerRow.children.indexOf(csbBar), 0);
+    // 再次调用 ensureComposerStatusBarMountedForTest()：快速短路不得放过错位，必须自动修回 [leftGroup, csbBar, rightGroup]
+    h.sandbox.__AGContextMeter.ensureComposerStatusBarMountedForTest();
+    assert.equal(footerRow.children.indexOf(leftGroup), 0, 'React 重排后官方左侧控件仍须恢复到最左');
+    assert.equal(footerRow.children.indexOf(csbBar), 1, '漂移到 index 0 的状态条必须被自动修回到右侧控件紧左侧');
+    assert.equal(footerRow.children.indexOf(rightGroup), 2);
+
+    // 2. Native Settings nav item matches Antigravity 2.43 Z0c icon + Tailwind classes (Issue 2)
+    assert.match(hostSettingsSrc, /ag-hs-nav-icon/);
+    assert.match(hostSettingsSrc, /hover:bg-sidebar-muted/);
+    assert.match(hostSettingsSrc, /aria-current/);
+    assert.match(hostSettingsSrc, /function nativeNavUsesIcons/);
+
+    // 3. Left sidebar plugins rendering, default-ON toggle, and native dedup (Issue 3)
+    const navItems = mkNode('div');
+    navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+    const autoBtn = mkNode('button', 'group/sidebar-button select-none font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted');
+    autoBtn.setAttribute('data-testid', 'automations-button');
+    const pluginsWrap = mkNode('div', 'group relative flex w-full items-center');
+    const pluginsBtn = mkNode('button', 'group/sidebar-button select-none font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-sidebar-secondary text-foreground');
+    pluginsBtn.setAttribute('data-testid', 'plugins-button');
+    pluginsWrap.appendChild(pluginsBtn);
+    navItems.appendChild(autoBtn);
+    navItems.appendChild(pluginsWrap);
+    rootTree.appendChild(navItems);
+
+    h.sandbox.__AGContextMeter.setLeftSidebarPluginsForTest([
+      { pluginId: 'antigravity-context-viewer', sidecarId: 'antigravity-context-viewer/live-loader', title: 'Context Viewer', showInLeftSidebar: true },
+      { pluginId: 'mcp-manager', sidecarId: 'mcp-manager/mcp_manager', title: 'MCP Manager', showInLeftSidebar: true },
+      { pluginId: 'mattpocock-skills', sidecarId: 'mattpocock-skills/mp_studio', title: 'Mattpocock Skills', showInLeftSidebar: false }
+    ]);
+    let sbState = h.sandbox.__AGContextMeter.getLeftSidebarPluginsStateForTest();
+    assert.equal(sbState.mounted, true);
+    assert.equal(sbState.showInLeftSidebar, true);
+    assert.deepEqual(Array.from(sbState.items, x => x.pluginId), ['antigravity-context-viewer', 'mcp-manager']);
+    const mountedBox = doc.getElementById('ag-plugin-sidebar-nav-items');
+    assert.equal(pluginsWrap.nextElementSibling, mountedBox, '插件快捷入口必须紧贴在左侧侧边栏「插件」按钮下方');
+
+    // 当宿主已原生接管侧栏（存在 #sidebar-plugin-nav-items 或 plugins-nav-more-button）时：
+    // 1. 即使原生「在边栏中显示」取消勾选了 Context Viewer，回退层也绝不再次注入重复/幽灵入口；
+    // 2. 插件自身开关关闭项连同外层 plugin-sidebar-sortable-item（含 ⋮ 按钮）整行隐藏
+    const nativeSidebarBox = mkNode('div');
+    nativeSidebarBox.setAttribute('id', 'sidebar-plugin-nav-items');
+    const nativeMcpRow = mkNode('div');
+    nativeMcpRow.setAttribute('data-testid', 'plugin-sidebar-sortable-item');
+    const nativeMcp = mkNode('button');
+    nativeMcp.setAttribute('data-sidecar-id', 'mcp-manager/mcp_manager');
+    nativeMcpRow.appendChild(nativeMcp);
+    const nativeMpRow = mkNode('div');
+    nativeMpRow.setAttribute('data-testid', 'plugin-sidebar-sortable-item');
+    const nativeMp = mkNode('button');
+    nativeMp.setAttribute('data-sidecar-id', 'mattpocock-skills/mp_studio');
+    nativeMpRow.appendChild(nativeMp);
+    nativeSidebarBox.appendChild(nativeMcpRow);
+    nativeSidebarBox.appendChild(nativeMpRow);
+    rootTree.appendChild(nativeSidebarBox);
+
+    h.sandbox.__AGContextMeter.syncLeftSidebarPluginsForTest();
+    sbState = h.sandbox.__AGContextMeter.getLeftSidebarPluginsStateForTest();
+    assert.equal(sbState.mounted, false, '宿主原生管理侧栏时不得注入回退容器（防止原生取消勾选后再次复活）');
+    assert.deepEqual(Array.from(sbState.items, x => x.pluginId), []);
+    assert.equal(nativeMcpRow.getAttribute('data-ag-sidebar-hidden'), null);
+    assert.equal(nativeMpRow.getAttribute('data-ag-sidebar-hidden'), 'true', '已关闭插件开关的原生项应连同外层 sortable 行整行隐藏');
+
+    // 验证三个插件的 logo.svg 均已适配黑白双色主题（无深色底框，含 prefers-color-scheme: dark）
+    for (const logoRel of [
+      'assets/logo.svg',
+      '../mcp-manager/assets/logo.svg',
+      '../mattpocock-skills/assets/logo.svg'
+    ]) {
+      const svgText = fs.readFileSync(path.resolve(__dirname, logoRel), 'utf8');
+      assert.match(svgText, /@media\s*\(prefers-color-scheme:\s*dark\)/, `${logoRel} 必须支持 prefers-color-scheme: dark`);
+      assert.equal(svgText.includes('<rect'), false, `${logoRel} 不得包含固定深色背景方框`);
+    }
+  } finally {
+    h.sandbox.__AGContextMeter.dispose();
+  }
+
+  // 4. Backend discoverSidebarPlugins & persistence (default ON)
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sidebar-plugins-'));
+  try {
+    const fakePluginsDir = path.join(tmpDir, 'plugins');
+    const makeFakePlugin = (id, scName, title, withSidebar = true) => {
+      const pDir = path.join(fakePluginsDir, id);
+      const scDir = path.join(pDir, 'sidecars', scName);
+      fs.mkdirSync(scDir, { recursive: true });
+      fs.mkdirSync(path.join(pDir, 'assets'), { recursive: true });
+      fs.writeFileSync(path.join(pDir, 'assets', 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"></svg>');
+      fs.writeFileSync(path.join(pDir, 'plugin.json'), JSON.stringify({ name: id, displayName: title, logo: 'assets/logo.svg' }));
+      const views = [{ path: '/', entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE', title }];
+      if (withSidebar) views.push({ path: '/sidebar', entrypoint: 'SIDECAR_UI_ENTRYPOINT_SIDEBAR', title });
+      fs.writeFileSync(path.join(scDir, 'sidecar.json'), JSON.stringify({ has_web_ui: true, ui_config: { views } }));
+    };
+    makeFakePlugin('antigravity-context-viewer', 'live-loader', 'Context Viewer', true);
+    makeFakePlugin('mcp-manager', 'mcp_manager', 'MCP Manager', true);
+    makeFakePlugin('no-sidebar-plugin', 'demo', 'No Sidebar', false);
+
+    const defSettings = collector.getPluginSettings({ agDir: tmpDir });
+    assert.equal(defSettings.showInLeftSidebar, true, '左侧侧边栏开关默认必须开启');
+
+    let disc = collector.discoverSidebarPlugins({ agDir: tmpDir, pluginsDir: fakePluginsDir, configJsonPath: path.join(tmpDir, 'missing-config.json') });
+    assert.equal(disc.ok, true);
+    assert.deepEqual(disc.plugins.map(p => [p.pluginId, p.showInLeftSidebar]), [
+      ['antigravity-context-viewer', true],
+      ['mcp-manager', true]
+    ]);
+    assert.ok(disc.plugins[0].logoDataUri.startsWith('data:image/svg+xml;base64,'));
+
+    collector.savePluginSettings({ showInLeftSidebar: false }, { agDir: tmpDir });
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).showInLeftSidebar, false);
+    disc = collector.discoverSidebarPlugins({ agDir: tmpDir, pluginsDir: fakePluginsDir, configJsonPath: path.join(tmpDir, 'missing-config.json') });
+    assert.deepEqual(disc.plugins.map(p => [p.pluginId, p.showInLeftSidebar]), [
+      ['antigravity-context-viewer', false],
+      ['mcp-manager', true]
+    ]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

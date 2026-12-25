@@ -32,6 +32,7 @@ function createHostSettingsController(deps = {}) {
   const NAV_WRAPPER_ATTR = 'data-ag-hs-nav-wrapper';
   const PAGE_ID = 'ag-cm-host-settings-page';
   const STYLE_ID = 'ag-cm-host-settings-styles';
+  const STYLE_REV = 'hs-nav-v2';
   const HIDDEN_ATTR = 'data-ag-hs-hidden';
   const controllerToken = typeof Symbol === 'function' ? Symbol('ag-cm-host-settings-ctrl') : `ag_hs_${Date.now()}_${Math.random()}`;
 
@@ -78,9 +79,11 @@ function createHostSettingsController(deps = {}) {
 
   function ensureStyles() {
     if (typeof document === 'undefined' || !document.head) return;
-    if (document.getElementById(STYLE_ID)) return;
-    const style = document.createElement('style');
+    const existing = document.getElementById(STYLE_ID);
+    if (existing && existing.getAttribute?.('data-ag-hs-style-rev') === STYLE_REV) return;
+    const style = existing || document.createElement('style');
     style.id = STYLE_ID;
+    style.setAttribute?.('data-ag-hs-style-rev', STYLE_REV);
     style.textContent = `
       #${NAV_ID} {
         display: flex !important;
@@ -98,20 +101,40 @@ function createHostSettingsController(deps = {}) {
         outline: 1.5px solid var(--ring, rgba(255, 255, 255, 0.25)) !important;
         outline-offset: -1.5px !important;
       }
+      #${NAV_ID} > .ag-hs-nav-icon {
+        width: 16px !important;
+        height: 16px !important;
+        flex-shrink: 0 !important;
+        pointer-events: none !important;
+        transition: color 150ms ease;
+      }
       #${NAV_ID} > .ag-hs-nav-label {
         pointer-events: none !important;
-        color: inherit !important;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        flex: 1 1 auto;
+        min-width: 0;
+        transition: color 150ms ease;
       }
       #${NAV_ID}[data-active="false"]:not(:hover) {
         background: transparent !important;
         background-color: transparent !important;
         box-shadow: none !important;
-        color: var(--ag-hs-inactive-color, var(--muted-foreground, inherit)) !important;
+        color: var(--ag-hs-inactive-label-color, var(--ag-hs-inactive-color, var(--secondary-foreground, inherit))) !important;
+      }
+      #${NAV_ID}[data-active="false"]:not(:hover) > .ag-hs-nav-icon {
+        color: var(--ag-hs-inactive-icon-color, var(--muted-foreground, currentColor)) !important;
+      }
+      #${NAV_ID}[data-active="false"]:not(:hover) > .ag-hs-nav-label {
+        color: var(--ag-hs-inactive-label-color, var(--ag-hs-inactive-color, var(--secondary-foreground, inherit))) !important;
       }
       #${NAV_ID}[data-active="false"]:hover {
+        background: var(--ag-hs-hover-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.06))) !important;
+        color: var(--ag-hs-active-color, var(--foreground, #ffffff)) !important;
+      }
+      #${NAV_ID}[data-active="false"]:hover > .ag-hs-nav-icon,
+      #${NAV_ID}[data-active="false"]:hover > .ag-hs-nav-label {
         color: var(--ag-hs-active-color, var(--foreground, #ffffff)) !important;
       }
       #${NAV_ID}[data-active="true"] {
@@ -119,6 +142,7 @@ function createHostSettingsController(deps = {}) {
         color: var(--ag-hs-active-color, var(--foreground, #ffffff)) !important;
         font-weight: inherit;
       }
+      #${NAV_ID}[data-active="true"] > .ag-hs-nav-icon,
       #${NAV_ID}[data-active="true"] > .ag-hs-nav-label {
         color: var(--ag-hs-active-color, var(--foreground, #ffffff)) !important;
       }
@@ -129,13 +153,21 @@ function createHostSettingsController(deps = {}) {
         background: transparent !important;
         background-color: transparent !important;
         box-shadow: none !important;
-        color: var(--ag-hs-inactive-color, var(--muted-foreground, #9a9aa0)) !important;
+        color: var(--ag-hs-inactive-label-color, var(--ag-hs-inactive-color, var(--secondary-foreground, #c8c8ce))) !important;
       }
       [data-ag-hs-custom-active="true"] button[id^="settings-nav-item-"]:not(:hover) *,
       [data-ag-hs-custom-active="true"] button[data-testid^="settings-nav-item-"]:not(:hover) *,
       [data-ag-hs-custom-active="true"] [role="tab"]:not(#${NAV_ID}):not(:hover) *,
       [data-ag-hs-custom-active="true"] [data-ag-hs-muted="true"]:not(:hover) * {
         color: inherit !important;
+      }
+      [data-ag-hs-custom-active="true"] button[id^="settings-nav-item-"]:not(:hover) svg,
+      [data-ag-hs-custom-active="true"] button[data-testid^="settings-nav-item-"]:not(:hover) svg,
+      [data-ag-hs-custom-active="true"] button[id^="settings-nav-item-"]:not(:hover) .google-symbols,
+      [data-ag-hs-custom-active="true"] button[data-testid^="settings-nav-item-"]:not(:hover) .google-symbols,
+      [data-ag-hs-custom-active="true"] [data-ag-hs-muted="true"]:not(:hover) svg,
+      [data-ag-hs-custom-active="true"] [data-ag-hs-muted="true"]:not(:hover) .google-symbols {
+        color: var(--ag-hs-inactive-icon-color, var(--muted-foreground, #9a9aa0)) !important;
       }
       [data-ag-cm-host-open="true"] [data-ag-cm-split-row="true"] {
         min-height: 0 !important;
@@ -177,7 +209,7 @@ function createHostSettingsController(deps = {}) {
         display: block !important;
       }
     `;
-    document.head.appendChild(style);
+    if (!existing) document.head.appendChild(style);
   }
 
   function isPluginOwnedNode(node) {
@@ -648,7 +680,8 @@ function createHostSettingsController(deps = {}) {
     if (!nativeBtns.length) return;
     let activeBg = '';
     let activeColor = '';
-    let inactiveColor = '';
+    let inactiveLabelColor = '';
+    let inactiveIconColor = '';
     for (const btn of nativeBtns) {
       let hovered = false;
       try { hovered = Boolean(btn.matches?.(':hover')); } catch { }
@@ -656,21 +689,30 @@ function createHostSettingsController(deps = {}) {
       try {
         const cs = window.getComputedStyle(btn);
         if (!cs) continue;
-        const inner = typeof btn.querySelector === 'function' ? btn.querySelector('span') : null;
-        const textColor = (inner ? window.getComputedStyle(inner)?.color : '') || cs.color || '';
+        const innerSpan = typeof btn.querySelector === 'function' ? btn.querySelector('span:not(.google-symbols)') : null;
+        const innerIcon = typeof btn.querySelector === 'function' ? btn.querySelector('svg, .google-symbols, [data-icon]') : null;
+        const textColor = (innerSpan ? window.getComputedStyle(innerSpan)?.color : '') || cs.color || '';
+        const iconColor = (innerIcon ? window.getComputedStyle(innerIcon)?.color : '') || '';
         if (isVisibleComputedBg(cs.backgroundColor)) {
           if (!activeBg) activeBg = cs.backgroundColor;
           if (!activeColor && textColor) activeColor = textColor;
-        } else if (!inactiveColor && textColor) {
-          inactiveColor = textColor;
+        } else {
+          if (!inactiveLabelColor && textColor) inactiveLabelColor = textColor;
+          if (!inactiveIconColor && iconColor) inactiveIconColor = iconColor;
         }
       } catch { }
-      if (activeBg && activeColor && inactiveColor) break;
+      if (activeBg && activeColor && inactiveLabelColor && inactiveIconColor) break;
     }
     try {
       if (activeBg) navScope.style.setProperty('--ag-hs-active-bg', activeBg);
       if (activeColor) navScope.style.setProperty('--ag-hs-active-color', activeColor);
-      if (inactiveColor) navScope.style.setProperty('--ag-hs-inactive-color', inactiveColor);
+      if (inactiveLabelColor) {
+        navScope.style.setProperty('--ag-hs-inactive-color', inactiveLabelColor);
+        navScope.style.setProperty('--ag-hs-inactive-label-color', inactiveLabelColor);
+      }
+      if (inactiveIconColor) {
+        navScope.style.setProperty('--ag-hs-inactive-icon-color', inactiveIconColor);
+      }
     } catch { }
   }
 
@@ -683,7 +725,32 @@ function createHostSettingsController(deps = {}) {
     if (navButtonEl) {
       navButtonEl.setAttribute('data-active', active ? 'true' : 'false');
       navButtonEl.setAttribute('aria-selected', active ? 'true' : 'false');
-      if (!active) clearNavBtnActiveClasses(navButtonEl);
+      if (active) navButtonEl.setAttribute('aria-current', 'page');
+      else navButtonEl.removeAttribute?.('aria-current');
+      const usesNativeTw = navButtonEl.getAttribute?.('data-ag-hs-tw') === 'true';
+      if (usesNativeTw && navButtonEl.classList) {
+        if (active) {
+          navButtonEl.classList.remove('hover:bg-sidebar-muted');
+          navButtonEl.classList.add('bg-sidebar-secondary');
+        } else {
+          clearNavBtnActiveClasses(navButtonEl);
+          navButtonEl.classList.add('hover:bg-sidebar-muted');
+        }
+      } else if (!active) {
+        clearNavBtnActiveClasses(navButtonEl);
+      }
+      const iconEl = navButtonEl.querySelector?.('.ag-hs-nav-icon');
+      const labelEl = navButtonEl.querySelector?.('.ag-hs-nav-label');
+      if (usesNativeTw && iconEl?.classList) {
+        iconEl.classList.toggle('text-foreground', Boolean(active));
+        iconEl.classList.toggle('text-muted-foreground', !active);
+        iconEl.classList.toggle('group-hover/nav-item:text-foreground', !active);
+      }
+      if (usesNativeTw && labelEl?.classList) {
+        labelEl.classList.toggle('text-foreground', Boolean(active));
+        labelEl.classList.toggle('text-secondary-foreground', !active);
+        labelEl.classList.toggle('group-hover/nav-item:text-foreground', !active);
+      }
     }
     if (navScope) {
       if (active) navScope.setAttribute?.('data-ag-hs-custom-active', 'true');
@@ -916,6 +983,20 @@ function createHostSettingsController(deps = {}) {
     return btn;
   }
 
+  const NAV_ICON_SVG = '<svg class="ag-hs-nav-icon shrink-0 transition-colors" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.2l3.3-3.3"/><path d="M4.8 18a8.5 8.5 0 1 1 14.4 0"/></svg>';
+
+  function nativeNavUsesIcons(anchorBtn) {
+    const hasIconChild = (btn) => Boolean(
+      btn && (
+        btn.querySelector?.('svg, .google-symbols, [data-icon]') ||
+        /\bgoogle-symbols\b|<svg\b/i.test(String(btn.innerHTML || ''))
+      )
+    );
+    if (hasIconChild(anchorBtn)) return true;
+    const pool = activeNavList ? getNavButtons(activeNavList) : [];
+    return pool.some((b) => b && b !== navButtonEl && hasIconChild(b));
+  }
+
   function createNavButton(anchorBtn) {
     const btn = document.createElement('button');
     btn.id = NAV_ID;
@@ -923,12 +1004,38 @@ function createHostSettingsController(deps = {}) {
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', 'false');
     btn.setAttribute('data-active', 'false');
-    const baseClass = String(anchorBtn?.className || '')
+    const rawAnchorCls = String(anchorBtn?.className || '');
+    const usesNativeTw = /\b(?:px-\d|py-\d|rounded-|bg-sidebar|hover:bg-sidebar|gap-)\b/.test(rawAnchorCls);
+    let baseClass = rawAnchorCls
       .replace(/\bbg-sidebar-secondary\b|\bbg-ide-input-background\b|\bbg-accent\b|\bis-active\b|\bactive\b|\bselected\b|\btext-foreground\b/g, '')
       .replace(/\s+/g, ' ')
       .trim();
+    if (usesNativeTw) {
+      btn.setAttribute('data-ag-hs-tw', 'true');
+      if (!/\bhover:bg-sidebar-muted\b/.test(baseClass)) baseClass = `${baseClass} hover:bg-sidebar-muted`.trim();
+      if (!/\bgap-/.test(baseClass)) baseClass = `${baseClass} gap-1.5`.trim();
+      if (!/\bflex\b/.test(baseClass)) baseClass = `flex items-center ${baseClass}`.trim();
+    }
     btn.className = baseClass ? `${baseClass} ag-cm-host-nav-item` : 'ag-cm-host-nav-item';
-    btn.innerHTML = `<span class="ag-hs-nav-label" style="pointer-events:none">Context Meter</span>`;
+
+    const anchorSpan = anchorBtn?.querySelector?.('span:not(.google-symbols)') || null;
+    let labelCls = String(anchorSpan?.className || '')
+      .replace(/\btext-foreground\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (usesNativeTw) {
+      if (!/\btext-secondary-foreground\b/.test(labelCls)) labelCls = `${labelCls} text-secondary-foreground`.trim();
+      if (!/\bgroup-hover\/nav-item:text-foreground\b/.test(labelCls)) labelCls = `${labelCls} group-hover/nav-item:text-foreground`.trim();
+      if (!/\btruncate\b/.test(labelCls)) labelCls = `${labelCls} transition-colors select-none truncate flex-1`.trim();
+    }
+    const showIcon = nativeNavUsesIcons(anchorBtn);
+    const iconHtml = showIcon
+      ? (usesNativeTw
+          ? NAV_ICON_SVG.replace('ag-hs-nav-icon shrink-0 transition-colors', 'ag-hs-nav-icon shrink-0 transition-colors text-muted-foreground group-hover/nav-item:text-foreground')
+          : NAV_ICON_SVG)
+      : '';
+    const labelClassAttr = labelCls ? `ag-hs-nav-label ${labelCls}` : 'ag-hs-nav-label';
+    btn.innerHTML = `${iconHtml}<span class="${labelClassAttr}" style="pointer-events:none">Context Meter</span>`;
     return bindNavButtonEvents(btn);
   }
 

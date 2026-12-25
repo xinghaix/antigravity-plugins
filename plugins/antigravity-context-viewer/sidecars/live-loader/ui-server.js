@@ -136,6 +136,7 @@ function sanitizeSettingsPayload(settings) {
     showCliButton: settings.showCliButton === true,
     topbarItemsConfig: settings.topbarItemsConfig || { order: ['quota', 'context', 'speed', 'tokens', 'cli'], hidden: ['cli'] },
     showComposerQuotaSummary: settings.showComposerQuotaSummary !== false,
+    showInLeftSidebar: settings.showInLeftSidebar !== false,
     composerBarPosition: (settings.composerBarPosition === 'below' || settings.composerBarPosition === 'inline') ? settings.composerBarPosition : 'inline',
     composerBarFontSize: Number.isFinite(Number(settings.composerBarFontSize)) ? Math.round(Math.max(9, Math.min(16, Number(settings.composerBarFontSize))) * 2) / 2 : 12,
     composerBarItemsConfig: settings.composerBarItemsConfig || { order: ['status', 'speed', 'tokens', 'context', 'quota'], hidden: [] },
@@ -500,6 +501,7 @@ function createUiHandlers(options = {}) {
     }
     if (typeof data.showCliButton === 'boolean') patch.showCliButton = data.showCliButton;
     if (typeof data.showComposerQuotaSummary === 'boolean') patch.showComposerQuotaSummary = data.showComposerQuotaSummary;
+    if (typeof data.showInLeftSidebar === 'boolean') patch.showInLeftSidebar = data.showInLeftSidebar;
     if (typeof data.composerBarPosition === 'string' && ['inline', 'below'].includes(data.composerBarPosition)) {
       patch.composerBarPosition = data.composerBarPosition;
     }
@@ -709,6 +711,7 @@ async function startSidecarUiServer(options = {}) {
   const uiDir = options.uiDir || LOADER_DIR;
 
   app.page('/', () => fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8'));
+  app.page('/sidebar', () => fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8'));
   app.api('/styles.css', () => new Response(
     fs.readFileSync(path.join(uiDir, 'styles.css'), 'utf8'),
     { contentType: 'text/css; charset=utf-8' }

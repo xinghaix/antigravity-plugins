@@ -9,7 +9,10 @@
 - **精简设置页与 Sidecar UI**（`src/renderer/{context-settings-ui.js,template.html,main.js,i18n.js,styles.css}`、`sidecars/live-loader/app.js`）：
   - 移除「Antigravity 客户端界面语言」「左上角品牌文字显示」「启用客户端界面汉化」及推荐配置中的「客户端简体中文界面」勾选；
   - 将「插件面板语言（简/繁/英）」整合至原生设置页「外观、停靠位置与顶栏偏好」分组，未显式设置时自动跟随宿主原生 `html[lang]`；
-- **同步清理相关文档与第三方声明**（`THIRD_PARTY_NOTICES.md`、`README.md`、`README.en.md`、`skills/context-viewer/SKILL.md`、`plugin.json`、`package.json`）。
+- **同步清理相关文档与第三方声明**（`THIRD_PARTY_NOTICES.md`、`README.md`、`README.en.md`、`skills/context-viewer/SKILL.md`、`plugin.json`、`package.json`）；
+- **输入栏状态条严格靠右与抗重排修复**（`src/renderer/main.js`、`src/renderer/styles.css`）：修复 `.agy-composer-footer` 在 React 重排或宽泛选择器匹配下导致 `#composer-status-bar` 漂移至左侧、挤占官方 `+ / 模型选择` 按钮的问题，新增兄弟顺序校验与 `margin: 0 4px 0 auto !important` 右对齐约束（`csb-inline-v7`）；
+- **原生设置侧边栏 `Context Meter` 菜单项 1:1 视觉对齐**（`src/renderer/host-settings.js`）：按宿主版本自适应渲染与原生 Google Symbols 光学尺寸一致的 `16×16` 线性仪表盘图标，补齐原生 Tailwind 悬停/激活类与 `aria-current="page"`，并采样原生图标与文本双色；
+- **左侧侧边栏原生入口、跨插件共享开关与黑白主题自适应图标**（`sidecars/live-loader/*`、`meter-collector.js`、`live-host.js`、`meter-main.js`、`src/renderer/{main.js,colors.js,context-settings-ui.js,template.html,i18n.js}`、`assets/logo.svg`）：声明 `SIDECAR_UI_ENTRYPOINT_SIDEBAR`（`/sidebar`），在三端设置页新增默认开启的「左侧侧边栏入口」开关并与原生「在边栏中显示」菜单协同防幽灵复活，同时将 `assets/logo.svg` 重绘为适配深浅主题的无底框单色线性图标并支持宿主应用内反色兜底。
 
 ---
 

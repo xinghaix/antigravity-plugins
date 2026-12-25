@@ -25,6 +25,12 @@ assert.equal(
   'SIDECAR_UI_ENTRYPOINT_AUX_PANE',
   'sidecar.json must expose Aux Pane UI view'
 );
+assert.equal(
+  sidecarJson.ui_config?.views?.[1]?.entrypoint,
+  'SIDECAR_UI_ENTRYPOINT_SIDEBAR',
+  'sidecar.json must expose left sidebar UI view'
+);
+assert.equal(sidecarJson.ui_config?.views?.[1]?.path, '/sidebar');
 assert.ok(existsSync(resolve(dirname(sidecarPath), sidecarJson.args[0])), 'sidecar target script must exist');
 for (const asset of ['ui-server.js', 'index.html', 'styles.css', 'app.js']) {
   assert.ok(existsSync(join(dirname(sidecarPath), asset)), `missing sidecar UI asset: ${asset}`);

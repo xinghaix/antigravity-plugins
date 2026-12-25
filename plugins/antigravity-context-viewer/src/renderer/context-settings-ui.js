@@ -2333,6 +2333,19 @@ const {
     <div class="ag-ns-card">
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.showInLeftSidebar.title">左侧侧边栏快捷入口</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.showInLeftSidebar.desc">在客户端左侧导航栏插件下方显示 Context Viewer 快捷入口</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-switch-wrap">
+            <span class="ag-ns-switch-state" data-ag-ns-sw-status="showInLeftSidebar" aria-live="polite"></span>
+            <button type="button" id="ag-ns-sw-showInLeftSidebar" class="ag-ns-switch" role="switch" aria-checked="true" data-ag-ns-switch="showInLeftSidebar"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入栏状态摘要条</div>
           <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要</div>
         </div>

@@ -43,6 +43,7 @@
       optLang: '界面语言',
       optAutoSync: '每 25 秒自动同步会话与连接状态',
       optTopbarBar: '显示顶栏状态条',
+      optLeftSidebar: '在左侧侧边栏显示快捷入口',
       optComposerBar: '显示输入栏上下文与配额状态条',
       optComposerBarPos: '输入栏状态条位置',
       optComposerBarPosInline: '工具栏内',
@@ -112,6 +113,7 @@
       optLang: '介面語言',
       optAutoSync: '每 25 秒自動同步會話與連線狀態',
       optTopbarBar: '顯示頂欄狀態列',
+      optLeftSidebar: '在左側側邊欄顯示快捷入口',
       optComposerBar: '顯示輸入列上下文與配額狀態列',
       optComposerBarPos: '輸入列狀態列位置',
       optComposerBarPosInline: '工具列內',
@@ -181,6 +183,7 @@
       optLang: 'Language',
       optAutoSync: 'Auto-sync session status every 25s',
       optTopbarBar: 'Show topbar status strip',
+      optLeftSidebar: 'Show shortcut in left sidebar',
       optComposerBar: 'Show composer context and quota strip',
       optComposerBarPos: 'Composer bar position',
       optComposerBarPosInline: 'Inside toolbar',
@@ -733,6 +736,14 @@
         <div class="band-head"><h2 class="band-title">${esc(t('secBars'))}</h2></div>
 
         <div class="setting-row">
+          <span class="setting-label">${esc(t('optLeftSidebar'))}</span>
+          <label class="switch">
+            <input id="chk-show-in-sidebar" type="checkbox"${settings.showInLeftSidebar !== false ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
           <span class="setting-label">${esc(t('optTopbarBar'))}</span>
           <label class="switch">
             <input id="chk-show-topbar" type="checkbox"${settings.topbarMode !== 'hidden' ? ' checked' : ''}>
@@ -968,6 +979,20 @@
         });
       });
     };
+    const sidebarChk = $('chk-show-in-sidebar');
+    sidebarChk?.addEventListener('change', (ev) => {
+      const nextChecked = Boolean(ev.target.checked);
+      const prevChecked = !nextChecked;
+      void saveSetting({ showInLeftSidebar: nextChecked }, {
+        revertFn: () => { if (sidebarChk) sidebarChk.checked = prevChecked; }
+      }).then((ok) => {
+        if (ok) {
+          try {
+            window.parent?.postMessage?.({ type: 'ag-plugins-sidebar-changed', pluginId: 'antigravity-context-viewer', showInLeftSidebar: nextChecked }, '*');
+          } catch { }
+        }
+      });
+    });
     const topbarChk = $('chk-show-topbar');
     topbarChk?.addEventListener('change', (ev) => {
       const nextChecked = Boolean(ev.target.checked);

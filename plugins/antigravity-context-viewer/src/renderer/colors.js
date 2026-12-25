@@ -817,6 +817,7 @@ function applyTheme() {
   refreshActiveChartViews();
   syncNativeOverlayTheme();
   if (typeof syncNativeWakeButtonMetrics === 'function') syncNativeWakeButtonMetrics();
+  if (typeof syncNativeSidebarPluginIconTheme === 'function') syncNativeSidebarPluginIconTheme();
 }
 
 let lastSyncedOverlayKey = '';

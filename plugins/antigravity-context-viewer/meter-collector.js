@@ -3946,6 +3946,191 @@ function getCustomPlanPath(overridePathOrDir) {
   return path.join(home, '.gemini', 'antigravity', 'custom_plan_v1.json');
 }
 
+function getPluginsSidebarPrefsPath(options = {}) {
+  const override = typeof options === 'string'
+    ? options
+    : (options?.sidebarPrefsFile || options?.targetDir || options?.agDir || options?.stateDir || '');
+  if (override) {
+    if (override.endsWith('.json')) {
+      return path.basename(override) === 'antigravity-plugins-sidebar.json'
+        ? override
+        : path.join(path.dirname(override), 'antigravity-plugins-sidebar.json');
+    }
+    return path.join(override, 'antigravity-plugins-sidebar.json');
+  }
+  if (process.env.AG_DIR) {
+    return path.join(process.env.AG_DIR, 'antigravity-plugins-sidebar.json');
+  }
+  const home = process.env.USERPROFILE || os.homedir();
+  return path.join(home, '.gemini', 'antigravity', 'antigravity-plugins-sidebar.json');
+}
+
+function readPluginsSidebarPrefs(options = {}) {
+  const filePath = getPluginsSidebarPrefsPath(options);
+  try {
+    if (!origFsMethods.existsSync(filePath)) return { version: 1, plugins: {}, filePath };
+    const res = safeReadJsonSync(filePath, null);
+    const data = res && res.ok ? res.data : null;
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      return {
+        version: Number(data.version) || 1,
+        plugins: (data.plugins && typeof data.plugins === 'object' && !Array.isArray(data.plugins)) ? data.plugins : {},
+        filePath
+      };
+    }
+  } catch { }
+  return { version: 1, plugins: {}, filePath };
+}
+
+function writePluginSidebarPref(pluginId, enabled, options = {}) {
+  const cleanId = String(pluginId || '').trim();
+  if (!cleanId) return { ok: false, error: '无效的插件 ID' };
+  const filePath = getPluginsSidebarPrefsPath(options);
+  const nextVal = enabled !== false;
+  try {
+    withFileLockSync(filePath, () => {
+      const cur = readPluginsSidebarPrefs({ sidebarPrefsFile: filePath });
+      const nextPlugins = { ...(cur.plugins || {}) };
+      nextPlugins[cleanId] = {
+        ...(nextPlugins[cleanId] && typeof nextPlugins[cleanId] === 'object' ? nextPlugins[cleanId] : {}),
+        showInLeftSidebar: nextVal,
+        updatedAt: new Date().toISOString()
+      };
+      const out = { version: 1, plugins: nextPlugins };
+      safeWriteJsonSync(filePath, out);
+    });
+    return { ok: true, pluginId: cleanId, showInLeftSidebar: nextVal, filePath };
+  } catch (e) {
+    return { ok: false, error: e?.message || String(e), filePath };
+  }
+}
+
+function readSafePluginLogoDataUri(pluginDir, logoRelPath) {
+  if (!pluginDir || !logoRelPath || typeof logoRelPath !== 'string') return null;
+  try {
+    const absLogo = path.resolve(pluginDir, logoRelPath);
+    const absRoot = path.resolve(pluginDir);
+    if (absLogo !== absRoot && !absLogo.startsWith(absRoot + path.sep)) return null;
+    if (!origFsMethods.existsSync(absLogo)) return null;
+    const st = origFsMethods.statSync(absLogo);
+    if (!st.isFile() || st.size <= 0 || st.size > 49152) return null;
+    const ext = path.extname(absLogo).toLowerCase();
+    const mime = ext === '.svg' ? 'image/svg+xml' : (ext === '.png' ? 'image/png' : null);
+    if (!mime) return null;
+    const buf = origFsMethods.readFileSync(absLogo);
+    return `data:${mime};base64,${buf.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+function discoverSidebarPlugins(options = {}) {
+  const home = options.homeDir || process.env.USERPROFILE || os.homedir();
+  const configRoot = options.configRoot || path.join(home, '.gemini', 'config');
+  const pluginsDir = options.pluginsDir || path.join(configRoot, 'plugins');
+  const configJsonPath = options.configJsonPath || path.join(configRoot, 'config.json');
+  const prefs = readPluginsSidebarPrefs(options);
+
+  let selfFallbackEnabled = true;
+  try {
+    const customSettings = loadCustomPlanSettings(options?.targetDir || options?.agDir || options?.stateDir);
+    if (typeof customSettings?.uiPreferences?.showInLeftSidebar === 'boolean') {
+      selfFallbackEnabled = customSettings.uiPreferences.showInLeftSidebar;
+    }
+  } catch { }
+
+  const disabledMap = {};
+  try {
+    if (origFsMethods.existsSync(configJsonPath)) {
+      const cfg = JSON.parse(origFsMethods.readFileSync(configJsonPath, 'utf8'));
+      if (cfg && typeof cfg.plugins === 'object' && cfg.plugins) {
+        for (const [dirName, val] of Object.entries(cfg.plugins)) {
+          if (val && typeof val === 'object' && typeof val.enabled === 'boolean') {
+            disabledMap[dirName] = !val.enabled;
+          }
+        }
+      }
+    }
+  } catch { }
+
+  const results = [];
+  try {
+    if (!origFsMethods.existsSync(pluginsDir)) {
+      return { ok: true, plugins: results, prefsPath: prefs.filePath };
+    }
+    const entries = origFsMethods.readdirSync(pluginsDir, { withFileTypes: true });
+    for (const ent of entries) {
+      if (!ent.isDirectory() && !ent.isSymbolicLink()) continue;
+      const dirName = ent.name;
+      const pluginDir = path.join(pluginsDir, dirName);
+      const nestedManifest = path.join(pluginDir, '.antigravity-plugin', 'plugin.json');
+      const rootManifest = path.join(pluginDir, 'plugin.json');
+      const manifestPath = origFsMethods.existsSync(nestedManifest) ? nestedManifest : rootManifest;
+      if (!origFsMethods.existsSync(manifestPath)) continue;
+
+      let manifest = null;
+      try {
+        manifest = JSON.parse(origFsMethods.readFileSync(manifestPath, 'utf8'));
+      } catch { continue; }
+      if (!manifest || typeof manifest !== 'object') continue;
+
+      const pluginId = (typeof manifest.name === 'string' && manifest.name.trim()) ? manifest.name.trim() : dirName;
+      const isDisabled = typeof disabledMap[dirName] === 'boolean'
+        ? disabledMap[dirName]
+        : (typeof disabledMap[pluginId] === 'boolean' ? disabledMap[pluginId] : Boolean(manifest.disabled));
+      if (isDisabled) continue;
+
+      const sidecarsDir = path.join(pluginDir, 'sidecars');
+      if (!origFsMethods.existsSync(sidecarsDir)) continue;
+      let scEntries = [];
+      try {
+        scEntries = origFsMethods.readdirSync(sidecarsDir, { withFileTypes: true });
+      } catch { continue; }
+
+      const logoDataUri = readSafePluginLogoDataUri(pluginDir, manifest.logo);
+      const prefEntry = prefs.plugins?.[pluginId] || prefs.plugins?.[dirName] || null;
+      const showInLeftSidebar = (prefEntry && typeof prefEntry.showInLeftSidebar === 'boolean')
+        ? prefEntry.showInLeftSidebar
+        : (pluginId === 'antigravity-context-viewer' ? selfFallbackEnabled : true);
+
+      for (const scEnt of scEntries) {
+        if (!scEnt.isDirectory() && !scEnt.isSymbolicLink()) continue;
+        const scJsonPath = path.join(sidecarsDir, scEnt.name, 'sidecar.json');
+        if (!origFsMethods.existsSync(scJsonPath)) continue;
+        let sc = null;
+        try {
+          sc = JSON.parse(origFsMethods.readFileSync(scJsonPath, 'utf8'));
+        } catch { continue; }
+        if (!sc || sc.has_web_ui !== true) continue;
+        const views = Array.isArray(sc.ui_config?.views) ? sc.ui_config.views : [];
+        const sidebarView = views.find(v => v && v.entrypoint === 'SIDECAR_UI_ENTRYPOINT_SIDEBAR');
+        const auxView = views.find(v => v && v.entrypoint === 'SIDECAR_UI_ENTRYPOINT_AUX_PANE');
+        if (!sidebarView) continue;
+
+        const title = String(
+          sidebarView.title || auxView?.title || sc.ui_config?.display_name || sc.display_name || manifest.displayName || pluginId
+        ).trim();
+        results.push({
+          pluginId,
+          pluginDirName: dirName,
+          sidecarName: scEnt.name,
+          sidecarId: `${dirName}/${scEnt.name}`,
+          canonicalSidecarId: `${pluginId}/${scEnt.name}`,
+          title,
+          logoDataUri,
+          showInLeftSidebar: Boolean(showInLeftSidebar),
+          hasSidebarView: true,
+          auxPath: auxView?.path || '/',
+          sidebarPath: sidebarView.path || '/sidebar'
+        });
+      }
+    }
+  } catch { }
+
+  results.sort((a, b) => a.title.localeCompare(b.title));
+  return { ok: true, plugins: results, prefsPath: prefs.filePath };
+}
+
 function sanitizeAccountPlanEntry(entry, accountKey = 'default') {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
   const out = { ...entry };
@@ -4713,6 +4898,12 @@ function getPluginSettings(options = {}) {
     topbarItemsConfig,
     showTurnFooterStats: uiPrefs.showTurnFooterStats !== false,
     showComposerQuotaSummary: uiPrefs.showComposerQuotaSummary !== false,
+    showInLeftSidebar: (() => {
+      const sp = readPluginsSidebarPrefs({ targetDir });
+      const entry = sp?.plugins?.['antigravity-context-viewer'];
+      if (entry && typeof entry.showInLeftSidebar === 'boolean') return entry.showInLeftSidebar;
+      return uiPrefs.showInLeftSidebar !== false;
+    })(),
     composerBarPosition: validComposerBarPositions.has(uiPrefs.composerBarPosition) ? uiPrefs.composerBarPosition : 'inline',
     composerBarFontSize: sanitizeComposerBarFontSize(uiPrefs.composerBarFontSize),
     composerBarItemsConfig,
@@ -5051,6 +5242,9 @@ function savePluginSettings(payload = {}, options = {}) {
       if (typeof payload.showComposerQuotaSummary === 'boolean') {
         topLevelUiPrefs.showComposerQuotaSummary = payload.showComposerQuotaSummary;
       }
+      if (typeof payload.showInLeftSidebar === 'boolean') {
+        topLevelUiPrefs.showInLeftSidebar = payload.showInLeftSidebar;
+      }
       if (typeof payload.composerBarPosition === 'string' && validComposerBarPositions.has(payload.composerBarPosition)) {
         topLevelUiPrefs.composerBarPosition = payload.composerBarPosition;
       }
@@ -5260,6 +5454,12 @@ function savePluginSettings(payload = {}, options = {}) {
 
   if (!lockOutcome || !lockOutcome.ok) {
     return lockOutcome || { ok: false, error: '配置落盘失败' };
+  }
+  const nextSidebarVal = typeof payload.showInLeftSidebar === 'boolean'
+    ? payload.showInLeftSidebar
+    : (typeof payload.uiPreferences?.showInLeftSidebar === 'boolean' ? payload.uiPreferences.showInLeftSidebar : undefined);
+  if (typeof nextSidebarVal === 'boolean') {
+    writePluginSidebarPref('antigravity-context-viewer', nextSidebarVal, { targetDir });
   }
   const { settings, key, writeRes } = lockOutcome;
 
@@ -12370,6 +12570,10 @@ module.exports = {
   resolveAccountCustomPlan,
   getPluginSettings,
   savePluginSettings,
+  getPluginsSidebarPrefsPath,
+  readPluginsSidebarPrefs,
+  writePluginSidebarPref,
+  discoverSidebarPlugins,
   DEFAULT_VIEW_PREFS,
   sanitizeDefaultViewPrefs,
   sanitizeSessionCockpitLayout,
