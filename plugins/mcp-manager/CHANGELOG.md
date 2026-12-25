@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.1] - 2026-12-25
+
+### Added & Changed
+- **Left Sidebar Entrypoint & Toggle (`sidecar.json`, `main.mjs`, `mcp_store.mjs`, `index.html`, `styles.css`, `app.js`)**:
+  - Declared native `SIDECAR_UI_ENTRYPOINT_SIDEBAR` (`/sidebar`) alongside `SIDECAR_UI_ENTRYPOINT_AUX_PANE` (`/`) so Antigravity 2.43+ displays MCP Manager in the left sidebar Plugins section.
+  - Added a default-ON **"左侧边栏 / Left Sidebar"** toggle pill (`#chk-show-in-sidebar`, `GET`/`POST /api/sidebar-setting`) persisted to `~/.gemini/antigravity/antigravity-plugins-sidebar.json` (never dirtying `--link` Git repos) with live parent-window sync.
+- **Native Light/Dark Adaptive Monochrome Logo (`assets/logo.svg`)**: Redesigned `assets/logo.svg` as a minimal borderless monochrome plug icon adapting natively to light (`#1F2328`) and dark (`#E5E7EB` via `@media (prefers-color-scheme: dark)`) Antigravity themes.
+
 ## [1.4.0] - 2026-12-23
 
 ### Fixed (Antigravity 2.38–2.43.0 Compatibility)

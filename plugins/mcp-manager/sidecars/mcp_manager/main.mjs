@@ -86,6 +86,7 @@ async function buildFullState(data) {
 }
 
 app.page('/', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
+app.page('/sidebar', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
 
 for (const [route, [file, contentType]] of Object.entries(STATIC)) {
   app.api(route, () => new Response(readFileSync(join(__dirname, file), 'utf-8'), { contentType }), 'GET');
@@ -94,6 +95,9 @@ for (const [route, [file, contentType]] of Object.entries(STATIC)) {
 app.api('/api/state', handle(async (data) => buildFullState(data)), 'GET');
 
 app.api('/api/state/query', handle(async (data) => buildFullState(data)));
+
+app.api('/api/sidebar-setting', handle(() => ({ ok: true, ...store.getSidebarSetting() })), 'GET');
+app.api('/api/sidebar-setting', handle((data) => store.setSidebarSetting(data)), 'POST');
 
 app.api('/api/host/refresh', handle(async (data) => {
   const refresh = await refreshHostMcpServers(data?.serverName || '');

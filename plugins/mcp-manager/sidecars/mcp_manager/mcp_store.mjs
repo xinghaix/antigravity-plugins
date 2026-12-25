@@ -446,8 +446,62 @@ export function createStore(options = {}) {
   const builtinPluginsDir = options.builtinPluginsDir || join(appDataDir, 'builtin', 'plugins');
   const dataDir = options.dataDir || process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || join(configRoot, 'sidecar_data', 'mcp_manager');
   const promptsFile = resolvePromptsFile({ homeDir: home, configRoot, promptsFile: options.promptsFile });
+  const sidebarPrefsFile = options.sidebarPrefsFile || join(appDataDir, 'antigravity-plugins-sidebar.json');
   const workspacesFile = join(dataDir, 'workspaces.json');
   const backupsDir = join(dataDir, 'backups');
+
+  function getSidebarSetting() {
+    let showInLeftSidebar = true;
+    try {
+      if (existsSync(sidebarPrefsFile)) {
+        const parsed = JSON.parse(readFileSync(sidebarPrefsFile, 'utf-8'));
+        const entry = parsed?.plugins?.['mcp-manager'];
+        if (isPlainObject(entry) && typeof entry.showInLeftSidebar === 'boolean') {
+          showInLeftSidebar = entry.showInLeftSidebar;
+        }
+      }
+    } catch {
+      // Fallback to default ON
+    }
+    return {
+      pluginId: 'mcp-manager',
+      showInLeftSidebar,
+      prefsFile: sidebarPrefsFile,
+    };
+  }
+
+  function setSidebarSetting({ showInLeftSidebar } = {}) {
+    const enabled = showInLeftSidebar !== false;
+    let doc = { version: 1, plugins: {} };
+    try {
+      if (existsSync(sidebarPrefsFile)) {
+        const parsed = JSON.parse(readFileSync(sidebarPrefsFile, 'utf-8'));
+        if (isPlainObject(parsed)) {
+          doc = {
+            version: Number(parsed.version) || 1,
+            plugins: isPlainObject(parsed.plugins) ? { ...parsed.plugins } : {},
+          };
+        }
+      }
+    } catch {
+      doc = { version: 1, plugins: {} };
+    }
+    doc.plugins['mcp-manager'] = {
+      ...(isPlainObject(doc.plugins['mcp-manager']) ? doc.plugins['mcp-manager'] : {}),
+      showInLeftSidebar: enabled,
+      updatedAt: new Date().toISOString(),
+    };
+    mkdirSync(dirname(sidebarPrefsFile), { recursive: true });
+    const tmp = `${sidebarPrefsFile}.tmp-${process.pid}-${Date.now()}`;
+    writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`, { encoding: 'utf-8', mode: 0o600 });
+    renameSync(tmp, sidebarPrefsFile);
+    return {
+      ok: true,
+      pluginId: 'mcp-manager',
+      showInLeftSidebar: enabled,
+      prefsFile: sidebarPrefsFile,
+    };
+  }
 
   function ensureDataDir() {
     mkdirSync(dataDir, { recursive: true });
@@ -818,6 +872,7 @@ export function createStore(options = {}) {
       plugins,
       conflicts,
       prompts: promptsMap,
+      sidebarSetting: getSidebarSetting(),
       hostSummary: isPlainObject(options?.hostExtra) ? options.hostExtra : null,
       paths: {
         globalConfigPath,
@@ -1064,5 +1119,7 @@ export function createStore(options = {}) {
     restoreBackup,
     savePrompt,
     deletePrompt,
+    getSidebarSetting,
+    setSidebarSetting,
   };
 }

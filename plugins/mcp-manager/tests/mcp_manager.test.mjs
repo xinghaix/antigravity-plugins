@@ -1293,6 +1293,26 @@ try {
   const subSessionSaved = JSON.parse(readFileSync(join(hookStateDir, 'sub-conv-243.json'), 'utf-8'));
   assert.equal(subSessionSaved.rootConversationId, 'root-conv-243');
 
+  // Left sidebar entrypoint & default-ON toggle persistence
+  const sidecarJson = JSON.parse(readFileSync(resolve(__dirname, '..', 'sidecars', 'mcp_manager', 'sidecar.json'), 'utf-8'));
+  assert.equal(sidecarJson.ui_config.views[0].entrypoint, 'SIDECAR_UI_ENTRYPOINT_AUX_PANE');
+  assert.equal(sidecarJson.ui_config.views[1].entrypoint, 'SIDECAR_UI_ENTRYPOINT_SIDEBAR');
+  assert.equal(sidecarJson.ui_config.views[1].path, '/sidebar');
+  const mainMjsSrc = readFileSync(resolve(__dirname, '..', 'sidecars', 'mcp_manager', 'main.mjs'), 'utf-8');
+  assert.ok(mainMjsSrc.includes("app.page('/sidebar'"));
+  assert.ok(mainMjsSrc.includes("'/api/sidebar-setting'"));
+
+  const sidebarPrefsFile = join(tempRoot, 'sidebar-prefs.json');
+  writeFileSync(sidebarPrefsFile, JSON.stringify({ version: 1, plugins: { 'other-plugin': { showInLeftSidebar: false } } }));
+  const sbStore = createStore({ homeDir, configRoot, dataDir, sidebarPrefsFile, userPluginsDir: join(configRoot, 'plugins'), builtinPluginsDir: join(tempRoot, 'no-builtin') });
+  assert.equal(sbStore.getSidebarSetting().showInLeftSidebar, true, 'sidebar toggle must default to ON');
+  assert.equal(sbStore.getState().sidebarSetting.showInLeftSidebar, true);
+  sbStore.setSidebarSetting({ showInLeftSidebar: false });
+  assert.equal(sbStore.getSidebarSetting().showInLeftSidebar, false);
+  const persistedSb = JSON.parse(readFileSync(sidebarPrefsFile, 'utf-8'));
+  assert.equal(persistedSb.plugins['mcp-manager'].showInLeftSidebar, false);
+  assert.equal(persistedSb.plugins['other-plugin'].showInLeftSidebar, false, 'must preserve other plugins preferences');
+
   console.log('ALL MCP MANAGER TESTS PASSED');
 } finally {
   rmSync(tempRoot, { recursive: true, force: true });

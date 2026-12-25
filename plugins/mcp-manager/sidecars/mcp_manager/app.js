@@ -14,6 +14,10 @@
       hostRefreshLocalToast: '已刷新本地状态（当前未连接 Antigravity 2.43+ LS）',
       hostLoadingPill: '宿主加载中…',
       openConfigPaneBtn: '打开配置文件',
+      sidebarToggleLabel: '左侧边栏',
+      sidebarToggleTip: '在 Antigravity 左侧侧边栏显示 MCP Manager 入口（默认开启）',
+      sidebarToggleOnToast: '已开启左侧侧边栏入口',
+      sidebarToggleOffToast: '已隐藏左侧侧边栏入口',
       openedInPaneToast: '已在侧栏打开 {path}',
       probeAll: '探测全部',
       probingProgress: '探测中 {done}/{total}…',
@@ -253,6 +257,10 @@
       hostRefreshLocalToast: 'Refreshed local view (host LS RPC unavailable here)',
       hostLoadingPill: 'Host Loading…',
       openConfigPaneBtn: 'Open Config',
+      sidebarToggleLabel: 'Left Sidebar',
+      sidebarToggleTip: 'Show MCP Manager entry in the Antigravity left sidebar (enabled by default)',
+      sidebarToggleOnToast: 'Left sidebar entry enabled',
+      sidebarToggleOffToast: 'Left sidebar entry hidden',
       openedInPaneToast: 'Opened {path} in Aux Pane',
       probeAll: 'Probe All',
       probingProgress: 'Probing {done}/{total}…',
@@ -793,6 +801,10 @@
 
     renderAlerts();
     renderServers(all);
+    const sidebarChk = $('chk-show-in-sidebar');
+    if (sidebarChk && state.data?.sidebarSetting) {
+      sidebarChk.checked = state.data.sidebarSetting.showInLeftSidebar !== false;
+    }
     if (state.promptTarget && !$('modal-prompt').classList.contains('hidden')) {
       $('prompt-modal-title').textContent = t('promptModalTitle', { name: state.promptTarget.name });
       syncPromptEnabledLabel();
@@ -2286,6 +2298,21 @@
   $('pr-text').addEventListener('input', syncPromptCharCount);
   $('btn-prompt-save').addEventListener('click', savePromptModal);
   $('btn-prompt-delete').addEventListener('click', deletePromptModal);
+
+  $('chk-show-in-sidebar')?.addEventListener('change', async (ev) => {
+    const enabled = Boolean(ev.target.checked);
+    try {
+      const res = await api('/api/sidebar-setting', { showInLeftSidebar: enabled });
+      if (state.data) state.data.sidebarSetting = res;
+      try {
+        window.parent?.postMessage?.({ type: 'ag-plugins-sidebar-changed', pluginId: 'mcp-manager', showInLeftSidebar: enabled }, '*');
+      } catch { /* ignore */ }
+      toast(t(enabled ? 'sidebarToggleOnToast' : 'sidebarToggleOffToast'), 'success');
+    } catch (err) {
+      ev.target.checked = !enabled;
+      toast(err.message, 'error');
+    }
+  });
 
   applyStaticI18n();
   (async () => {

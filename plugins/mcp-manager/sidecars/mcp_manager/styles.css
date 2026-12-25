@@ -245,7 +245,31 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   display: flex;
   align-items: center;
   gap: 5px;
+  flex-wrap: wrap;
 }
+
+.sidebar-toggle-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border-col);
+  background: var(--card-bg);
+  color: var(--fg-2);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.sidebar-toggle-pill:hover { background: var(--hover); }
+.sidebar-toggle-pill input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch-track-sm { width: 24px; height: 14px; }
+.switch-track-sm::after { width: 10px; height: 10px; top: 2px; left: 2px; }
+input:checked + .switch-track-sm::after { transform: translateX(10px); }
 
 .scope-tab {
   border: 1px solid transparent;
