@@ -30,7 +30,7 @@
   color-scheme: dark;
   --bg: var(--background, #141517);
   --card-bg: var(--card, #1c1d20);
-  --elevated-bg: #23252a;
+  --elevated-bg: color-mix(in srgb, var(--card-bg) 93%, var(--fg) 7%);
   --secondary-bg: var(--secondary, #27292f);
   --muted-bg: var(--muted, #1a1b1e);
   --fg: var(--foreground, #eceef2);
@@ -45,6 +45,13 @@
   --hover: color-mix(in srgb, var(--fg) 6%, transparent);
   --fill: color-mix(in srgb, var(--fg) 8%, transparent);
   --field-bg: color-mix(in srgb, var(--fg) 4.5%, var(--card-bg));
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-col: var(--border, color-mix(in srgb, var(--fg) 26%, transparent));
+    --card-border-col: var(--card-border, color-mix(in srgb, var(--fg) 34%, transparent));
+  }
 }
 
 * { box-sizing: border-box; }

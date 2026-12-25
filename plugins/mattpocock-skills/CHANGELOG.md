@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.2] - 2026-12-25
+
+### Fixed & Improved
+- **Calibrated Native Sidebar Icon (`assets/logo.svg`)**: Resized the monochrome terminal-node icon to match Antigravity's native sidebar optical grid (`~80%` fill, `1.65–1.7` stroke) using pure neutral `#888888` for reliable visibility across light, dark, and custom Antigravity themes.
+- **Native Theme & High-Contrast Parity (`sidecars/mp_studio/{styles.css,app.js}`)**: Replaced hardcoded dark `--elevated-bg` with dynamic `color-mix(in srgb, var(--card-bg) 93%, var(--fg) 7%)` for custom dark themes (Nord/Dracula/Catppuccin/Solarized), added `@media (prefers-contrast: more)` support, and expanded `applyHostThemeType` to recognize `hc-black` / `hc-light` high-contrast theme types.
+
 ## [1.4.1] - 2026-12-25
 
 ### Added & Changed

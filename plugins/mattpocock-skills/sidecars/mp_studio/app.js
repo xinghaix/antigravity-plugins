@@ -386,8 +386,12 @@
   }
   function applyHostThemeType(themeType) {
     const norm = String(themeType || '').trim().toLowerCase();
-    if (norm === 'dark' || norm === 'light') {
-      document.documentElement.dataset.theme = norm;
+    if (/dark|black/.test(norm)) {
+      document.documentElement.dataset.theme = 'dark';
+      return true;
+    }
+    if (/light/.test(norm)) {
+      document.documentElement.dataset.theme = 'light';
       return true;
     }
     return false;
