@@ -535,6 +535,22 @@ Also call the Skill tool with "codebase-design".
   const stylesCssSrc = readFileSync(join(REPO_ROOT, 'sidecars', 'mp_studio', 'styles.css'), 'utf-8');
   assert.ok(stylesCssSrc.includes('--accent: var(--primary, #3b82f6);'), 'dark theme must honor host --primary token');
 
+  // 5g. Left sidebar entrypoint & default-ON toggle persistence
+  const mpSidecarJson = JSON.parse(readFileSync(join(REPO_ROOT, 'sidecars', 'mp_studio', 'sidecar.json'), 'utf-8'));
+  assert.equal(mpSidecarJson.ui_config.views[0].entrypoint, 'SIDECAR_UI_ENTRYPOINT_AUX_PANE');
+  assert.equal(mpSidecarJson.ui_config.views[1].entrypoint, 'SIDECAR_UI_ENTRYPOINT_SIDEBAR');
+  assert.equal(mpSidecarJson.ui_config.views[1].path, '/sidebar');
+  const mpMainSrc = readFileSync(join(REPO_ROOT, 'sidecars', 'mp_studio', 'main.mjs'), 'utf-8');
+  assert.ok(mpMainSrc.includes("app.page('/sidebar'"));
+  assert.ok(mpMainSrc.includes("'/api/sidebar-setting'"));
+  const mpSidebarPrefs = join(tempRoot, 'mp-sidebar-prefs.json');
+  const sbStore = createStore({ homeDir: fakeHome, repoRoot: REPO_ROOT, pluginTarget, stateDir, sidebarPrefsFile: mpSidebarPrefs });
+  assert.equal(sbStore.getSidebarSetting().showInLeftSidebar, true, 'sidebar toggle must default to ON');
+  assert.equal(sbStore.getState().sidebarSetting.showInLeftSidebar, true);
+  sbStore.setSidebarSetting({ showInLeftSidebar: false });
+  assert.equal(sbStore.getSidebarSetting().showInLeftSidebar, false);
+  assert.equal(JSON.parse(readFileSync(mpSidebarPrefs, 'utf-8')).plugins['mattpocock-skills'].showInLeftSidebar, false);
+
   // 6. Uninstall cleanup
   const unRes = uninstallPlugin({ target: pluginTarget });
   assert.equal(unRes.removed, true);

@@ -67,6 +67,7 @@ function detectHostWorkspaces(data) {
 }
 
 app.page('/', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
+app.page('/sidebar', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
 
 for (const [route, [file, contentType]] of Object.entries(STATIC)) {
   app.api(route, () => new Response(readFileSync(join(__dirname, file), 'utf-8'), { contentType }), 'GET');
@@ -99,6 +100,8 @@ app.api('/api/skill/toggle', handle((data) => store.toggleSkill(data)));
 app.api('/api/bucket/toggle', handle((data) => store.toggleBucket(data)));
 app.api('/api/preset/apply', handle((data) => store.applyPreset(data)));
 app.api('/api/install/mode', handle((data) => store.switchInstallMode(data)));
+app.api('/api/sidebar-setting', handle(() => ({ ok: true, ...store.getSidebarSetting() })), 'GET');
+app.api('/api/sidebar-setting', handle((data) => store.setSidebarSetting(data)), 'POST');
 
 app.api('/api/workspaces/add', handle((data) => {
   const added = store.addWorkspace(data.path);

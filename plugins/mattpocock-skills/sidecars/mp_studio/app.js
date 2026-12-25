@@ -163,6 +163,10 @@
       wsGlossarySaveBtn: '保存 GLOSSARY.md',
       wsGlossarySavedToast: 'GLOSSARY.md 已保存',
       // Settings tab
+      stSidebarTitle: '在左侧侧边栏显示快捷入口',
+      stSidebarSub: '在 Antigravity 左侧导航栏「插件」下方显示 Mattpocock Skills 入口（默认开启）',
+      stSidebarOnToast: '已开启左侧侧边栏入口',
+      stSidebarOffToast: '已隐藏左侧侧边栏入口',
       stUpstreamTitle: '上游仓库同步（mattpocock/skills）',
       stInstallTitle: '插件安装模式与全局动态开关',
       stInstallSub: '默认使用软链接模式（--link）跟随源码更新；切换到独立复制模式（--copy）可实现不污染 Git 仓库的全局动态开关',
@@ -328,6 +332,10 @@
       wsGlossaryTitle: 'Domain Glossary (GLOSSARY.md) & ADRs',
       wsGlossarySaveBtn: 'Save GLOSSARY.md',
       wsGlossarySavedToast: 'GLOSSARY.md saved',
+      stSidebarTitle: 'Show in Left Sidebar',
+      stSidebarSub: 'Display a Mattpocock Skills shortcut below Plugins in the Antigravity left sidebar (enabled by default)',
+      stSidebarOnToast: 'Left sidebar entry enabled',
+      stSidebarOffToast: 'Left sidebar entry hidden',
       stUpstreamTitle: 'Upstream Sync (mattpocock/skills)',
       stInstallTitle: 'Plugin Install Mode & Global Dynamic Toggles',
       stInstallSub: 'Default symlink (--link) tracks this repo directly; standalone copy (--copy) supports untracked global dynamic skill toggling',
@@ -1277,8 +1285,22 @@
     const up = state.data.upstream || {};
     const inst = state.data.install || {};
     const mode = inst.installMode || 'not_installed';
+    const showInLeftSidebar = state.data?.sidebarSetting?.showInLeftSidebar !== false;
 
     return `
+      <section class="panel-card">
+        <div class="panel-card-head">
+          <div>
+            <h3>${esc(t('stSidebarTitle'))}</h3>
+            <p>${esc(t('stSidebarSub'))}</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="chk-mp-show-in-sidebar" ${showInLeftSidebar ? 'checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </section>
+
       <section class="panel-card">
         <div class="panel-card-head">
           <div>
@@ -1716,6 +1738,20 @@
   }
 
   function bindSettingsEvents() {
+    $('chk-mp-show-in-sidebar')?.addEventListener('change', async (ev) => {
+      const enabled = Boolean(ev.target.checked);
+      try {
+        const res = await api('/api/sidebar-setting', { showInLeftSidebar: enabled });
+        if (state.data) state.data.sidebarSetting = res;
+        try {
+          window.parent?.postMessage?.({ type: 'ag-plugins-sidebar-changed', pluginId: 'mattpocock-skills', showInLeftSidebar: enabled }, '*');
+        } catch { /* ignore */ }
+        toast(t(enabled ? 'stSidebarOnToast' : 'stSidebarOffToast'));
+      } catch (err) {
+        ev.target.checked = !enabled;
+        toast(err.message, 'err');
+      }
+    });
     $('btn-settings-sync')?.addEventListener('click', runSync);
     $('btn-mode-link')?.addEventListener('click', async () => {
       try {

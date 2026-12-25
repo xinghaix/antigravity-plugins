@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.1] - 2026-12-25
+
+### Added & Changed
+- **Left Sidebar Entrypoint & Toggle (`sidecar.json`, `main.mjs`, `studio_store.mjs`, `app.js`)**:
+  - Declared native `SIDECAR_UI_ENTRYPOINT_SIDEBAR` (`/sidebar`) alongside `SIDECAR_UI_ENTRYPOINT_AUX_PANE` (`/`) so Antigravity 2.43+ displays Mattpocock Skills in the left sidebar Plugins section.
+  - Added a default-ON **"在左侧侧边栏显示快捷入口 / Show in Left Sidebar"** toggle card (`#chk-mp-show-in-sidebar`, `GET`/`POST /api/sidebar-setting`) in Sync & Settings persisted to `~/.gemini/antigravity/antigravity-plugins-sidebar.json` (zero Git dirtying in `--link` mode) with live sync.
+- **Native Light/Dark Adaptive Monochrome Logo (`assets/logo.svg`)**: Redesigned `assets/logo.svg` as a minimal borderless monochrome terminal-node icon adapting natively to light (`#1F2328`) and dark (`#E5E7EB` via `@media (prefers-color-scheme: dark)`) Antigravity themes.
+
 ## [1.4.0] - 2026-12-23
 
 ### Changed & Added

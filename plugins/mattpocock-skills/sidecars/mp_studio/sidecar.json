@@ -12,6 +12,11 @@
         "path": "/",
         "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
         "title": "Mattpocock Skills"
+      },
+      {
+        "path": "/sidebar",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
+        "title": "Mattpocock Skills"
       }
     ]
   }

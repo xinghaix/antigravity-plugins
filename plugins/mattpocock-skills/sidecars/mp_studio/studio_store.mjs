@@ -836,9 +836,59 @@ export function createStore({
   repoRoot = REPO_ROOT,
   pluginTarget = defaultPluginTarget(homeDir),
   stateDir = defaultStateDir(homeDir),
+  appDataDir,
+  sidebarPrefsFile,
 } = {}) {
   const statePath = join(stateDir, 'state.json');
   const backupsDir = join(stateDir, 'backups');
+  const resolvedAppDataDir = (() => {
+    if (typeof appDataDir === 'string' && appDataDir.trim()) return resolve(appDataDir.trim());
+    const execDir = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR;
+    if (typeof execDir === 'string' && execDir.trim()) {
+      for (let d = resolve(execDir.trim()); d !== dirname(d); d = dirname(d)) {
+        if (basename(d) === 'sidecar_data') return dirname(d);
+      }
+    }
+    return join(homeDir, '.gemini', 'antigravity');
+  })();
+  const resolvedSidebarPrefsFile = sidebarPrefsFile || join(resolvedAppDataDir, 'antigravity-plugins-sidebar.json');
+
+  function getSidebarSetting() {
+    let showInLeftSidebar = true;
+    const parsed = readJsonSafe(resolvedSidebarPrefsFile, null);
+    const entry = parsed?.plugins?.['mattpocock-skills'];
+    if (entry && typeof entry === 'object' && typeof entry.showInLeftSidebar === 'boolean') {
+      showInLeftSidebar = entry.showInLeftSidebar;
+    }
+    return {
+      pluginId: 'mattpocock-skills',
+      showInLeftSidebar,
+      prefsFile: resolvedSidebarPrefsFile,
+    };
+  }
+
+  function setSidebarSetting({ showInLeftSidebar } = {}) {
+    const enabled = showInLeftSidebar !== false;
+    const raw = readJsonSafe(resolvedSidebarPrefsFile, null);
+    const doc = {
+      version: Number(raw?.version) || 1,
+      plugins: (raw?.plugins && typeof raw.plugins === 'object' && !Array.isArray(raw.plugins))
+        ? { ...raw.plugins }
+        : {},
+    };
+    doc.plugins['mattpocock-skills'] = {
+      ...(doc.plugins['mattpocock-skills'] && typeof doc.plugins['mattpocock-skills'] === 'object' ? doc.plugins['mattpocock-skills'] : {}),
+      showInLeftSidebar: enabled,
+      updatedAt: new Date().toISOString(),
+    };
+    atomicWriteJson(resolvedSidebarPrefsFile, doc, 0o600);
+    return {
+      ok: true,
+      pluginId: 'mattpocock-skills',
+      showInLeftSidebar: enabled,
+      prefsFile: resolvedSidebarPrefsFile,
+    };
+  }
 
   function loadUserState() {
     const raw = readJsonSafe(statePath, null) || {};
@@ -1102,6 +1152,7 @@ export function createStore({
       workspaces,
       activeWorkspace: targetWs ? inspectWorkspace(targetWs) : null,
       backupsCount: userState.backups.length,
+      sidebarSetting: getSidebarSetting(),
     };
   }
 
@@ -1751,6 +1802,8 @@ export function createStore({
     listBackups,
     restoreBackup,
     syncUpstream,
+    getSidebarSetting,
+    setSidebarSetting,
     buildOrchestrationPlan: (params) => buildOrchestrationPlan(params),
   };
 }
