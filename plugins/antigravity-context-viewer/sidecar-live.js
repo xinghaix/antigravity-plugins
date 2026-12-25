@@ -15,9 +15,9 @@ const HOT_INJECT_LOCK_TTL_MS = 12000;
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.16';
+    return pkg.version || '0.9.17';
   } catch {
-    return '0.9.16';
+    return '0.9.17';
   }
 }
 
@@ -336,14 +336,6 @@ async function tickSidecarLive(deps = {}) {
   const readBundleStamp = deps.getBundleStamp || (() => getBundleStamp());
   const readSavedStamp = deps.readInjectedBundleStamp || (origin => readInjectedBundleStamp(origin));
   const writeSavedStamp = deps.writeInjectedBundleStamp || ((origin, stamp) => writeInjectedBundleStamp(origin, stamp));
-  const isChineseEnabled = deps.isChineseEnabled || (() => {
-    if (typeof deps.injectChinese === 'boolean') return deps.injectChinese;
-    try {
-      return require('./meter-collector').getPluginSettings()?.sidecarChinese !== false;
-    } catch {
-      return true;
-    }
-  });
 
   const live = await queryWindow();
   if (!live || !live.running) {
@@ -368,23 +360,12 @@ async function tickSidecarLive(deps = {}) {
     ? live.injectedStamp
     : (currentStamp ? readSavedStamp(live.origin) : null);
   const bundleUpdated = Boolean(currentStamp && currentStamp !== activeStamp) || Boolean(deps.forceInject);
-  const wantChinese = Boolean(isChineseEnabled());
-  const hasI18nField = Object.prototype.hasOwnProperty.call(live, 'i18nActive');
-  const missingLiveChinese = Boolean(hasI18nField && wantChinese && !live.i18nActive);
 
   if (live.hasIpcBridge) {
-    if (!bundleUpdated && !missingLiveChinese) {
+    if (!bundleUpdated) {
       return { action: 'noop', reason: 'asar_ipc_active', live };
     }
-    if (!bundleUpdated && missingLiveChinese) {
-      const ok = await hotInject({ onlyChinese: true, injectChinese: true });
-      return {
-        action: ok ? 'injected' : 'retry',
-        reason: ok ? 'chinese_synced' : 'inject_failed',
-        live
-      };
-    }
-    const ok = await hotInject({ skipLiveSession: true, bundleStamp: currentStamp, injectChinese: wantChinese });
+    const ok = await hotInject({ skipLiveSession: true, bundleStamp: currentStamp });
     if (ok && currentStamp) {
       writeSavedStamp(live.origin, currentStamp);
     }
@@ -397,15 +378,7 @@ async function tickSidecarLive(deps = {}) {
 
   const bridgeAlive = Boolean(isBridgeAlive(live.origin));
   if (live.active && bridgeAlive && !bundleUpdated) {
-    if (!missingLiveChinese) {
-      return { action: 'noop', reason: 'already_active', live };
-    }
-    const ok = await hotInject({ onlyChinese: true, injectChinese: true });
-    return {
-      action: ok ? 'injected' : 'retry',
-      reason: ok ? 'chinese_synced' : 'inject_failed',
-      live
-    };
+    return { action: 'noop', reason: 'already_active', live };
   }
 
   const shouldUseLock = Boolean(deps.injectLockPath) || (!deps.hotInject && deps.useInjectLock !== false);
@@ -420,7 +393,7 @@ async function tickSidecarLive(deps = {}) {
     if (bridgeRes && typeof bridgeRes === 'object' && bridgeRes.ready === false) {
       return { action: 'retry', reason: bridgeRes.reason || 'bridge_not_ready', live };
     }
-    const ok = await hotInject({ skipLiveSession: false, bundleStamp: currentStamp, injectChinese: wantChinese });
+    const ok = await hotInject({ skipLiveSession: false, bundleStamp: currentStamp });
     if (ok && currentStamp) {
       writeSavedStamp(live.origin, currentStamp);
     }

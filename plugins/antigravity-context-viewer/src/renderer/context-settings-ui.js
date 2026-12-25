@@ -2171,6 +2171,20 @@ const {
 
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.panelLang.title">插件面板语言</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.panelLang.desc">仅控制 Context Meter 面板与设置语言，不随宿主界面切换</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="panelLanguage">
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="zh-CN">简体中文</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="zh-TW">繁體中文</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="en">English</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="ns.topbarMode.title">顶栏状态条</div>
           <div class="ag-ns-row-desc" data-i18n="ns.topbarMode.desc">在会话顶栏显示状态入口，可在下方逐项调整显示与顺序</div>
         </div>
@@ -2500,59 +2514,7 @@ const {
     </div>
   </div>
 
-  <!-- 4. 客户端界面语言与品牌 -->
-  <div id="ag-ns-sec-i18n" class="ag-ns-group" data-section-id="client-brand-lang-card">
-    <h2 class="ag-ns-group-title" data-i18n="ns.group.i18n">客户端界面语言与品牌</h2>
-    <div class="ag-ns-card">
-      <div class="ag-ns-row ag-ns-row-stack">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <div class="ag-ns-row-text">
-            <div class="ag-ns-row-title" data-i18n="ns.clientLang.title">Antigravity 客户端界面语言</div>
-            <div id="ag-ns-i18n-desc" class="ag-ns-row-desc" data-i18n="settings.clientLang.detecting">正在检测桌面端汉化运行状态…</div>
-          </div>
-          <span id="ag-ns-i18n-badge" class="ag-ns-pill">English</span>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="clientLanguage">
-            <button type="button" id="ag-ns-btn-client-zh" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="zh-CN">简体中文</button>
-            <button type="button" id="ag-ns-btn-client-en" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="en">English</button>
-          </div>
-          <button type="button" id="ag-ns-btn-apply-client-lang" class="ag-ns-btn is-primary" data-ag-ns-action="applyClientLang" data-i18n="settings.clientLang.applyRestart">应用并重启</button>
-        </div>
-        <div id="ag-ns-client-lang-feedback" class="ag-ns-note-box" hidden></div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="ns.brand.title">左上角品牌文字显示</div>
-          <div id="ag-ns-brand-desc" class="ag-ns-row-desc" data-i18n="ns.brand.desc">仅作用于宿主左上角品牌位，不影响插件面板语言</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="brandTitle">
-            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="english" data-i18n="enhance.brand.english">Antigravity</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="hidden" data-i18n="enhance.brand.hidden">隐藏</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="translated" data-i18n="enhance.brand.translated">反重力</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="ns.panelLang.title">插件面板语言</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.panelLang.desc">仅控制 Context Meter 面板与设置语言，不随宿主界面切换</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="panelLanguage">
-            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="zh-CN">简体中文</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="zh-TW">繁體中文</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="en">English</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 5. 压缩恢复与回答规则 -->
+  <!-- 4. 压缩恢复与回答规则 -->
   <div id="ag-ns-sec-enhance" class="ag-ns-group" data-section-id="rehydrate-hook-card">
     <h2 class="ag-ns-group-title" data-i18n="ns.group.enhance">压缩恢复与回答规则</h2>
     <div class="ag-ns-card">
@@ -3594,31 +3556,6 @@ const {
         asLiveSummary.className = 'ag-ns-note-box ' + (status.autoSwitchLiveSummaryTone === 'warn' ? 'is-error' : '');
       } else {
         asLiveSummary.hidden = true;
-      }
-    }
-
-    var i18nBadge = byId(root, 'ag-ns-i18n-badge');
-    if (i18nBadge && status.clientLangBadgeText) {
-      i18nBadge.textContent = status.clientLangBadgeText;
-      i18nBadge.className = 'ag-ns-pill ' + (status.clientLangBadgeClass || '');
-    }
-    var i18nDesc = byId(root, 'ag-ns-i18n-desc');
-    if (i18nDesc && status.clientLangDescText) {
-      i18nDesc.textContent = status.clientLangDescText;
-    }
-    var applyClientLangBtn = byId(root, 'ag-ns-btn-apply-client-lang');
-    if (applyClientLangBtn) {
-      applyClientLangBtn.disabled = Boolean(status.clientLangBusy);
-      if (status.clientLangBtnText) applyClientLangBtn.textContent = status.clientLangBtnText;
-    }
-    var clientLangFb = byId(root, 'ag-ns-client-lang-feedback');
-    if (clientLangFb) {
-      if (status.clientLangFeedback) {
-        clientLangFb.hidden = false;
-        clientLangFb.textContent = status.clientLangFeedback;
-        clientLangFb.className = 'ag-ns-note-box ' + (status.clientLangFeedbackOk === false ? 'is-error' : (status.clientLangFeedbackOk === true ? 'is-ok' : ''));
-      } else {
-        clientLangFb.hidden = true;
       }
     }
 

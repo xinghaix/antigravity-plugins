@@ -383,14 +383,14 @@ test('P0+P1 backend: modulesConfig.mutateModulesConfig & meter-accounts store lo
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-persist-locks-'));
   try {
     modulesConfig.mutateModulesConfig((cfg) => {
-      cfg.modules.chinese.brandTitle = 'translated';
+      cfg.modules.proxy.enabled = true;
     }, { stateDir: tmpDir, allowLegacyMigration: false });
     modulesConfig.mutateModulesConfig((cfg) => {
       cfg.modules.proxy.proxyUrl = 'http://127.0.0.1:8888';
     }, { stateDir: tmpDir, allowLegacyMigration: false });
 
     const loadedMod = modulesConfig.loadModulesConfig({ stateDir: tmpDir, allowLegacyMigration: false });
-    assert.equal(loadedMod.modules.chinese.brandTitle, 'translated');
+    assert.equal(loadedMod.modules.proxy.enabled, true);
     assert.equal(loadedMod.modules.proxy.proxyUrl, 'http://127.0.0.1:8888');
     assert.equal(fs.existsSync(path.join(tmpDir, 'modules.json.lock')), false);
 
@@ -409,31 +409,21 @@ test('P0+P1 backend: modulesConfig.mutateModulesConfig & meter-accounts store lo
   }
 });
 
-test('P0 install.js: tryHotInject does not pass stateDir as agDir in production & getChineseLiveScript supports brandTitle-only mode', () => {
+test('P0 install.js: tryHotInject does not pass stateDir as agDir in production & client i18n script helper is removed', () => {
   assert.equal(
     INSTALL_SOURCE.includes('getPluginSettings({ agDir: stateDir })'),
     false,
     'install.js must not read custom_plan_v1.json from stateDir unconditionally'
   );
-  const brandOnlyScript = installMod.getChineseLiveScript({ enabled: false, brandTitle: 'translated' });
-  assert.ok(brandOnlyScript, 'brandTitle-only live script must be generated');
-  assert.ok(brandOnlyScript.includes('"enabled":false'), 'brandTitle-only script must keep i18n disabled');
-  assert.ok(brandOnlyScript.includes('"brandTitle":"translated"'), 'brandTitle-only script must embed translated brandTitle');
+  assert.equal(installMod.getChineseLiveScript, undefined, 'getChineseLiveScript must be removed');
 });
 
-test('P0+P1 live-host: brandTitleOnly saves without ASAR/clobbering sidecarChinese, patchless disable keeps proxyUrl, and agDir scopes settings', async () => {
+test('P0+P1 live-host: patchless disable keeps proxyUrl, and agDir scopes settings', async () => {
   const tmpAg = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-livehost-ag-'));
   const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-livehost-state-'));
   const prevStateEnv = process.env.AG_METER_STATE_DIR;
   process.env.AG_METER_STATE_DIR = tmpState;
   try {
-    collector.savePluginSettings({ sidecarChinese: true }, { agDir: tmpAg });
-    modulesConfig.mutateModulesConfig((c) => {
-      c.modules.chinese.enabled = false;
-      c.modules.chinese.language = 'en';
-      c.modules.chinese.brandTitle = 'english';
-    }, { stateDir: tmpState, allowLegacyMigration: false });
-
     const handler = liveHost.createLiveRequestHandler({
       api: { origin: 'https://127.0.0.1:51000', origins: ['https://127.0.0.1:51000'] },
       secret: 'sec',
@@ -441,17 +431,7 @@ test('P0+P1 live-host: brandTitleOnly saves without ASAR/clobbering sidecarChine
       managed: false
     });
 
-    // 1. brandTitleOnly works even when managed=false and disk has no ASAR Chinese injection, and does NOT clobber sidecarChinese=true
-    const brandRes = await invokeLiveHandler(handler, '/toggle-module', {
-      name: 'chinese',
-      enable: false,
-      opts: { language: 'en', brandTitle: 'hidden', brandTitleOnly: true, asarPath: path.join(tmpState, 'missing.asar') }
-    });
-    assert.equal(brandRes.json.ok, true);
-    assert.equal(brandRes.json.data.modules.chinese.brandTitle, 'hidden');
-    assert.equal(collector.getPluginSettings({ agDir: tmpAg }).sidecarChinese, true, 'brandTitleOnly must not clobber sidecarChinese');
-
-    // 2. Patchless proxy disable persists edited proxyUrl & bypassList
+    // 1. Patchless proxy disable persists edited proxyUrl & bypassList
     const proxyRes = await invokeLiveHandler(handler, '/toggle-module', {
       name: 'proxy',
       enable: false,
@@ -468,7 +448,7 @@ test('P0+P1 live-host: brandTitleOnly saves without ASAR/clobbering sidecarChine
     assert.equal(modAfter.modules.proxy.proxyUrl, 'http://127.0.0.1:10809');
     assert.equal(modAfter.modules.proxy.bypassList, 'localhost,127.0.0.1');
 
-    // 3. /save-settings & /get-settings via live-host respect agDir option
+    // 2. /save-settings & /get-settings via live-host respect agDir option
     const saveRes = await invokeLiveHandler(handler, '/save-settings', { heatPreset: 'green', customColors: { panelBg: '#112233' } });
     assert.equal(saveRes.json.ok, true);
     const getRes = await invokeLiveHandler(handler, '/get-settings', {});
@@ -482,7 +462,7 @@ test('P0+P1 live-host: brandTitleOnly saves without ASAR/clobbering sidecarChine
   }
 });
 
-test('P0+P1 Sidecar ui-server & app.js: btn-lang & btn-auto persist, sidecarChinese syncs modules.json, syncTheme respects explicit themeMode, and failed saves revert', async () => {
+test('P0+P1 Sidecar ui-server & app.js: btn-lang & btn-auto persist, syncTheme respects explicit themeMode, and failed saves revert', async () => {
   const tmpAg = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sidecar-persist-ag-'));
   const tmpState = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-sidecar-persist-state-'));
   fs.mkdirSync(path.join(tmpAg, 'conversations'), { recursive: true });
@@ -512,20 +492,14 @@ test('P0+P1 Sidecar ui-server & app.js: btn-lang & btn-auto persist, sidecarChin
     });
 
     const saveResp = await posts.get('/api/settings')({
-      sidecarChinese: false,
       sidecarAutoRefresh: false,
       panelLanguage: 'en',
       themeMode: 'light'
     });
     assert.equal(saveResp.ok, true);
-    assert.equal(saveResp.settings.sidecarChinese, false);
     assert.equal(saveResp.settings.sidecarAutoRefresh, false);
     assert.equal(saveResp.settings.panelLanguage, 'en');
     assert.equal(saveResp.settings.themeMode, 'light');
-
-    const modCfg = modulesConfig.loadModulesConfig({ stateDir: tmpState, allowLegacyMigration: false });
-    assert.equal(modCfg.modules.chinese.enabled, false, 'ui-server /api/settings sidecarChinese must sync modules.json');
-    assert.equal(modCfg.modules.chinese.language, 'en');
 
     await srv.close();
   } finally {
@@ -750,51 +724,13 @@ test('P0+P1+P2 renderer: customColors/heatPreset/cycleTheme/tokenSource/activeCo
   }
 });
 
-test('P0+P1 renderer Live mode: brandTitle restores from /modules-status & saves with brandTitleOnly=true; failed live chinese toggle reverts', async () => {
-  const h = createRendererHarness({
-    liveMode: true,
-    modulesStatus: {
-      ok: true,
-      data: { modules: { chinese: { enabled: false, language: 'en', brandTitle: 'translated' }, proxy: { enabled: false } } },
-      disk: { chineseReady: false, proxyReady: false, meterReady: false },
-      runtime: { chineseActive: false, proxyActive: false }
-    }
-  });
-  const api = h.sandbox.__AGContextMeter;
-  try {
-    await h.flush();
-    await h.flush();
-    assert.equal(h.elements.get('btn-brand-translated').getAttribute('aria-pressed'), 'true', 'Live mode must restore brandTitle=translated from /modules-status');
-
-    // Clicking brandTitle sends brandTitleOnly=true
-    h.elements.get('btn-brand-hidden').click();
-    await h.flush();
-    assert.ok(
-      h.moduleToggleCalls.some(c => c.name === 'chinese' && c.opts?.brandTitle === 'hidden' && c.opts?.brandTitleOnly === true),
-      'applyBrandTitleSetting must pass brandTitleOnly: true'
-    );
-
-    // Failed /sidecar-chinese-toggle reverts checkbox & localStorage
-    const chk = h.elements.get('check-live-chinese');
-    chk.checked = false;
-    chk.trigger('change', { target: { checked: false } });
-    await h.flush();
-    await h.flush();
-    assert.equal(h.sidecarChineseCalls.length, 1);
-    assert.equal(chk.checked, true, 'failed /sidecar-chinese-toggle must revert checkbox');
-    assert.equal(h.storageMap.get('ag_ui_sidecar_chinese'), '1', 'failed /sidecar-chinese-toggle must revert localStorage');
-  } finally {
-    api.dispose();
-  }
-});
-
 test('P2 meter-cli-ui: standalone dashboard HTML persists and restores theme in localStorage', () => {
   const html = cliUi.renderDashboardHtml();
   assert.ok(html.includes("localStorage.getItem('ag_cli_ui_theme')"), 'CLI UI must restore ag_cli_ui_theme on boot');
   assert.ok(html.includes("localStorage.setItem('ag_cli_ui_theme', next)"), 'CLI UI must persist ag_cli_ui_theme on toggle');
 });
 
-test('P0+P1 renderer: heatPreset-only restore without customColors, userActionSeq race protection, and Native Settings brandTitle/radial/billingRegion/applyProxy', async () => {
+test('P0+P1 renderer: heatPreset-only restore without customColors, userActionSeq race protection, and Native Settings radial/billingRegion/applyProxy', async () => {
   // 1. heatPreset-only restore works even when customColors is absent
   const hHeat = createRendererHarness({
     ipcSettings: {
@@ -821,24 +757,7 @@ test('P0+P1 renderer: heatPreset-only restore without customColors, userActionSe
   assert.equal(RENDERER_SOURCE.includes('id="overflow-show-orb-btn"'), false, 'Overflow show-orb button must be removed');
   assert.ok(RENDERER_SOURCE.includes('subscriptionCountry: null,'), 'Native Settings billingRegion reset must send explicit nulls');
   assert.ok(RENDERER_SOURCE.includes("if (res?.ok) {\n              showNativeSettingsToast(t('prefs.saved'));"), 'Native Settings applyProxy must only toast saved when res.ok is true');
-
-  // 3. IPC mode brandTitle restore updates BOTH currentBrandTitle and selectedBrandTitle
-  const hIpc = createRendererHarness({
-    modulesStatus: {
-      ok: true,
-      data: { modules: { chinese: { enabled: false, language: 'en', brandTitle: 'translated' }, proxy: { enabled: false } } },
-      disk: { chineseReady: true, proxyReady: true, meterReady: true },
-      runtime: { chineseActive: false, proxyActive: false }
-    }
-  });
-  try {
-    await hIpc.flush();
-    await hIpc.flush();
-    assert.equal(hIpc.elements.get('btn-brand-translated').getAttribute('aria-pressed'), 'true');
-    assert.equal(hIpc.elements.get('btn-brand-english').getAttribute('aria-pressed'), 'false');
-  } finally {
-    hIpc.sandbox.__AGContextMeter.dispose();
-  }
+  assert.equal(RENDERER_SOURCE.includes('ag-ns-sec-i18n'), false, 'Native Settings client i18n/brand section must be removed');
 });
 
 test('composer status bar: 默认开启与默认工具栏内嵌、2.38 双组结构窄窗回落与恢复、设置切换及跨重启持久化', async () => {
@@ -1198,12 +1117,8 @@ test('v0.9.3-7: 动态客户端 UA (2.38.0 回退)、防风控配额默认关闭
   assert.equal(coreMod.isValidSpeedSample({ status: 'final', outputTokens: 500, durationSec: 0.1 }), false);
   assert.equal(coreMod.isValidSpeedSample({ status: 'final', outputTokens: 120, durationSec: 1.2 }), true);
 
-  // 4. v2.43.0 中文词典元信息与新增词条校验 + template.html 开关容器类防爆框守卫
-  const zhDict = JSON.parse(fs.readFileSync(path.join(__dirname, 'i18n', 'zh-CN.json'), 'utf8'));
-  assert.equal(zhDict.meta?.upstreamReleaseVersion, '2.43.0');
-  assert.equal(zhDict.exact['Connecting to Language Server…'], '正在连接语言服务器…');
-  assert.equal(zhDict.exact['Workspace Trust'], '工作区信任');
-  assert.equal(zhDict.exact['Restricted Mode'], '受限模式');
+  // 4. template.html 开关容器类防爆框守卫 + i18n 目录已彻底移除
+  assert.equal(fs.existsSync(path.join(__dirname, 'i18n', 'zh-CN.json')), false, 'i18n/zh-CN.json 已移除');
   const tplHtml = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'template.html'), 'utf8');
   assert.equal(tplHtml.includes('ctx-toggle-switch'), false, 'template.html 严禁使用无定位尺寸的 ctx-toggle-switch 类');
   assert.match(tplHtml, /<label class="ctx-toggle" for="chk-auto-quota-refresh">/);

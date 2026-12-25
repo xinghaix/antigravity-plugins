@@ -6975,16 +6975,6 @@
       margin-top: 4px
     }
 
-    .ctx-brand-feedback {
-      font-size: 11px;
-      margin-top: 6px;
-      padding: 5px 8px;
-      border-radius: 5px;
-      background: var(--ag-bg-subcard);
-      border: 1px solid var(--ag-border-subcard);
-      color: var(--ag-text-primary)
-    }
-
     .ctx-tab-pane[hidden] {
       display: none !important
     }
@@ -9298,17 +9288,6 @@
       text-align: center;
       padding: 5px 8px;
       font-size: 11px
-    }
-
-    .ctx-client-lang-note {
-      font-size: 10.5px;
-      color: var(--ag-text-muted);
-      background: var(--ag-bg-subcard);
-      border: 1px solid var(--ag-border-subcard);
-      border-radius: 6px;
-      padding: 6px 8px;
-      margin-top: 8px;
-      line-height: 1.45
     }
 
     .ctx-pref-actions {

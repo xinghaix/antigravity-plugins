@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.16';
-  const METER_DISPLAY_VERSION = 'v0.9.16';
+  const METER_VERSION = '0.9.17';
+  const METER_DISPLAY_VERSION = 'v0.9.17';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -48,7 +48,7 @@
         const openDrawers = [];
         for (const btnId of [
           'btn-toggle-details', 'btn-toggle-card-details', 'btn-toggle-unlock-details',
-          'btn-toggle-enhance-details', 'btn-toggle-rehydrate-details', 'btn-toggle-proxy', 'btn-toggle-display-settings', 'btn-toggle-colors', 'btn-toggle-token-colors'
+          'btn-toggle-enhance-details', 'btn-toggle-rehydrate-details', 'btn-toggle-proxy', 'btn-toggle-colors', 'btn-toggle-token-colors'
         ]) {
           if (prevRoot.getElementById(btnId)?.getAttribute?.('aria-expanded') === 'true') {
             openDrawers.push(btnId);
@@ -7490,16 +7490,6 @@
       margin-top: 4px
     }
 
-    .ctx-brand-feedback {
-      font-size: 11px;
-      margin-top: 6px;
-      padding: 5px 8px;
-      border-radius: 5px;
-      background: var(--ag-bg-subcard);
-      border: 1px solid var(--ag-border-subcard);
-      color: var(--ag-text-primary)
-    }
-
     .ctx-tab-pane[hidden] {
       display: none !important
     }
@@ -9813,17 +9803,6 @@
       text-align: center;
       padding: 5px 8px;
       font-size: 11px
-    }
-
-    .ctx-client-lang-note {
-      font-size: 10.5px;
-      color: var(--ag-text-muted);
-      background: var(--ag-bg-subcard);
-      border: 1px solid var(--ag-border-subcard);
-      border-radius: 6px;
-      padding: 6px 8px;
-      margin-top: 8px;
-      line-height: 1.45
     }
 
     .ctx-pref-actions {
@@ -17387,7 +17366,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.16</span>
+        data-i18n-title="header.versionBtn.title">v0.9.17</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -19402,13 +19381,6 @@
               </div>
             </label>
             <label class="ctx-preset-check-item">
-              <input id="chk-rec-lang" type="checkbox">
-              <div class="ctx-preset-check-meta">
-                <strong data-i18n="enhance.preset.itemLang">客户端简体中文界面（Antigravity 本身）</strong>
-                <span data-i18n="enhance.preset.itemLangSub">仅改变桌面端壳层中文，不影响你选择的插件面板语言。</span>
-              </div>
-            </label>
-            <label class="ctx-preset-check-item">
               <input id="chk-rec-ctx" type="checkbox">
               <div class="ctx-preset-check-meta">
                 <strong data-i18n="enhance.preset.itemCtx">上下文模式：跟随模型</strong>
@@ -19450,42 +19422,6 @@
             </div>
             <div id="enhance-global-manual-note" class="ctx-result-manual-note" hidden data-i18n="models.manualRestart">
               请手动重启：关闭所有 Antigravity 窗口（包括托盘图标里的“退出”），再重新打开 Antigravity。</div>
-          </div>
-        </div>
-
-        <!-- 2. 客户端界面语言与品牌标题 (Antigravity 本身) -->
-        <div class="ctx-settings-card" id="client-brand-lang-card">
-          <div class="ctx-settings-card-hdr">
-            <div class="ctx-settings-card-title" data-i18n="settings.clientLang.title">🖥️ 客户端界面语言与品牌（Antigravity 本身）
-            </div>
-            <span id="chinese-badge" class="key-pill pill-muted" data-i18n="settings.common.reading">读取中…</span>
-          </div>
-          <div id="chinese-status-desc" class="ctx-settings-card-desc" data-i18n="settings.clientLang.detecting">
-            正在检测桌面端汉化运行状态…</div>
-          <div class="ctx-segmented ctx-lang-segmented" id="client-lang-segmented" role="group" aria-label="客户端界面语言"
-            data-i18n-aria="settings.clientLang.aria">
-            <button id="btn-client-lang-zh-CN" class="ctx-seg-btn" type="button" data-client-lang="zh-CN">简体中文</button>
-            <button id="btn-client-lang-en" class="ctx-seg-btn" type="button" data-client-lang="en">English</button>
-          </div>
-          <div class="ctx-small-label" style="margin-top:8px" data-i18n="enhance.brand.label">左上角品牌文字显示（仅作用于左上角品牌位，不影响
-            Logo、菜单或代码）：</div>
-          <div class="ctx-segmented ctx-lang-segmented" id="brand-title-segmented" role="group" aria-label="品牌名称选项"
-            data-i18n-aria="enhance.brand.aria">
-            <button id="btn-brand-english" class="ctx-seg-btn active" type="button" data-brand-title="english"
-              data-i18n="enhance.brand.english">Antigravity</button>
-            <button id="btn-brand-hidden" class="ctx-seg-btn" type="button" data-brand-title="hidden"
-              data-i18n="enhance.brand.hidden">隐藏</button>
-            <button id="btn-brand-translated" class="ctx-seg-btn" type="button" data-brand-title="translated"
-              data-i18n="enhance.brand.translated">反重力</button>
-          </div>
-          <div id="brand-apply-feedback" class="ctx-brand-feedback" style="display:none;"></div>
-          <div id="client-lang-license-note" class="ctx-client-lang-note" data-i18n="settings.clientLang.licenseNote">
-            说明：此设置控制 Antigravity 客户端本身，与顶部插件面板语言相互独立。切换客户端语言需重新安装/重启客户端后生效。</div>
-          <div class="ctx-settings-card-actions">
-            <button id="btn-toggle-chinese-module" class="unlock-btn unlock-btn-primary" type="button"
-              data-i18n="settings.clientLang.toggle">切换汉化状态</button>
-            <button id="btn-apply-brand-title" class="unlock-btn unlock-btn-secondary" type="button"
-              data-i18n="enhance.brand.applyBtn">保存品牌选择并应用</button>
           </div>
         </div>
 
@@ -19700,12 +19636,6 @@
           </div>
         </div>
 
-        <!-- 保留：兼容隐藏旧中文折叠触发节点以防测试脚本寻找该 ID -->
-        <div id="chinese-i18n-drawer" hidden>
-          <button id="btn-toggle-chinese" type="button" hidden></button>
-          <div id="chinese-drawer-body" style="display:none;"><span id="chinese-drawer-arrow"></span></div>
-        </div>
-
         <!-- 5. 免 TUN 网络直连 (AntigravityProxyNoTun) -->
         <div class="tech-drawer" id="proxy-notun-drawer">
           <button id="btn-toggle-proxy" class="drawer-trigger" aria-expanded="false" type="button">
@@ -19751,28 +19681,6 @@
               <div id="proxy-test-result"
                 style="font-size:11px;margin-top:6px;display:none;color:var(--ag-text-secondary);">
               </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 5.5 顶栏功能与显示设置 -->
-        <div class="tech-drawer" id="display-settings-drawer">
-          <button id="btn-toggle-display-settings" class="drawer-trigger" aria-expanded="false" type="button">
-            <span class="drawer-trigger-left">
-              <span data-i18n="settings.display.title">⚙️ 顶栏功能与显示设置</span>
-            </span>
-            <span id="display-settings-drawer-arrow" class="drawer-arrow" data-i18n="drawer.expand">▼ 展开设置</span>
-          </button>
-          <div id="display-settings-drawer-body" class="drawer-body" style="display:none;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px;font-size:11px;">
-              <label for="check-live-chinese" style="display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--ag-text-primary);font-weight:500;">
-                <input id="check-live-chinese" type="checkbox" checked>
-                <span data-i18n="settings.display.liveChineseLabel">启用客户端界面汉化（免改盘热注入，关闭后重载恢复英文）</span>
-              </label>
-              <span style="color:var(--ag-text-muted);font-size:10.5px;white-space:nowrap;" data-i18n="settings.display.defaultOn">默认开启</span>
-            </div>
-            <div style="font-size:10.5px;color:var(--ag-text-muted);line-height:1.45;padding:2px 2px 2px;" data-i18n="settings.display.footnote">
-              配置保存于宿主独立设置文件（跨插件版本与客户端更新自动保留）。
             </div>
           </div>
         </div>
@@ -19941,7 +19849,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.16</span>
+        data-i18n-title="header.versionBtn.title">v0.9.17</span>
     </div>
     <div class="panel-header-actions">
       <button id="btn-palette-toggle-tokens" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
@@ -21065,15 +20973,6 @@
             </div>
           </div>
 
-          <div
-            style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px dashed var(--ag-border-subcard);font-size:11px">
-            <span style="color:var(--ag-text-primary);font-weight:500" data-i18n="settings.display.langTitle">界面汉化</span>
-            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ag-text-secondary)">
-              <input id="check-live-chinese-tokens" type="checkbox" checked>
-              <span data-i18n="settings.display.liveChineseShort">启用客户端界面汉化（默认开启）</span>
-            </label>
-          </div>
-
         </div>
       </div>
 
@@ -21212,7 +21111,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.16</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.17</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -21655,24 +21554,6 @@ function resolveExplicitPanelLanguagePref() {
  */
 function resolveHostClientLanguageSignal() {
   try {
-    const i18nCfg = (typeof window !== 'undefined' && window.__AGY_I18N_CONFIG__)
-      || (typeof globalThis !== 'undefined' && globalThis.__AGY_I18N_CONFIG__);
-    if (i18nCfg && typeof i18nCfg === 'object' && (typeof i18nCfg.enabled === 'boolean' || typeof i18nCfg.language === 'string')) {
-      return (i18nCfg.enabled === true && String(i18nCfg.language || '').trim().toLowerCase() !== 'en')
-        ? 'zh-CN'
-        : 'en';
-    }
-  } catch { }
-  try {
-    const chCfg = (typeof window !== 'undefined' && window.__AGY_CHINESE_CONFIG__)
-      || (typeof globalThis !== 'undefined' && globalThis.__AGY_CHINESE_CONFIG__);
-    if (chCfg && typeof chCfg === 'object' && (typeof chCfg.enabled === 'boolean' || typeof chCfg.language === 'string')) {
-      return (chCfg.enabled === true && String(chCfg.language || '').trim().toLowerCase() !== 'en')
-        ? 'zh-CN'
-        : 'en';
-    }
-  } catch { }
-  try {
     const doc = typeof document !== 'undefined' ? document : null;
     const docEl = doc?.documentElement;
     const rawDocLang = String(
@@ -22113,12 +21994,6 @@ const PANEL_I18N = {
   'settings.panelLang.desc': { 'zh-CN': '控制 Context Meter 面板、按钮、图表与提示文字. 切换立即生效并保存，重启后保留；不改写上下文长度，不触发重启.', 'zh-TW': '控制 Context Meter 面板、按鈕、圖表與提示文字. 切換立即生效並儲存，重啟後保留；不改寫上下文長度，不觸發重啟.', en: 'Controls Context Meter UI, charts, and messages. Applies and saves immediately without changing context limits or restarting.' },
   'settings.panelLang.saved': { 'zh-CN': '已切换并保存', 'zh-TW': '已切換並儲存', en: 'Saved' },
   'settings.panelLang.saveLocal': { 'zh-CN': '已切换，仅本地生效', 'zh-TW': '已切換，僅本機生效', en: 'Applied locally' },
-  'settings.clientLang.title': { 'zh-CN': '🖥️ Antigravity 客户端界面语言', 'zh-TW': '🖥️ Antigravity 用戶端介面語言', en: '🖥️ Antigravity Client UI Language' },
-  'settings.clientLang.aria': { 'zh-CN': '客户端界面语言', 'zh-TW': '用戶端介面語言', en: 'Client UI language' },
-  'settings.clientLang.statusLabel': { 'zh-CN': '客户端当前语言与生效方式', 'zh-TW': '用戶端目前語言與生效方式', en: 'Client language status & apply behavior' },
-  'settings.clientLang.licenseNote': { 'zh-CN': '说明：此设置控制 Antigravity 客户端本身，与上方插件面板语言相互独立。切换客户端语言需重新安装/重启客户端后生效。由于上游客户端繁體中文词典（qqxpee/antigravity2-cn）未声明开源许可证，暂未内置客户端繁體中文选项。', 'zh-TW': '說明：此設定控制 Antigravity 用戶端本身，與上方外掛面板語言相互獨立。切換用戶端語言需重新安裝／重新啟動用戶端後生效。由於上游用戶端繁體中文詞典（qqxpee/antigravity2-cn）未聲明開源授權，暫未內建用戶端繁體中文選項。', en: 'Note: Controls Antigravity itself, independent from Panel Language. Changing client language requires reinstalling/restarting Antigravity. Traditional Chinese client dicts (upstream qqxpee/antigravity2-cn) have no declared license and are not bundled.' },
-  'settings.clientLang.sourceLabel': { 'zh-CN': '汉化方案来源：', 'zh-TW': '中文化方案來源：', en: 'Localization source:' },
-  'settings.clientLang.sourceValue': { 'zh-CN': 'AntigravityChinese (开源社区贡献)', 'zh-TW': 'AntigravityChinese（開源社群貢獻）', en: 'AntigravityChinese (Community)' },
   'settings.proxy.title': { 'zh-CN': '🌐 免 TUN 网络直连与本地代理', 'zh-TW': '🌐 免 TUN 網路直連與本機代理', en: '🌐 TUN-free Local Proxy' },
   'settings.proxy.statusLabel': { 'zh-CN': '代理直连配置与状态', 'zh-TW': '代理直連設定與狀態', en: 'Proxy configuration & status' },
   'settings.proxy.urlLabel': { 'zh-CN': '本地代理地址，如 http://127.0.0.1:7897：', 'zh-TW': '本機代理位址，如 http://127.0.0.1:7897：', en: 'Local proxy URL, e.g. http://127.0.0.1:7897:' },
@@ -22676,33 +22551,10 @@ const PANEL_I18N = {
   'cost.unpricedTip': { 'zh-CN': '模型：{model}（公开费率未收录）', 'zh-TW': '模型：{model}（公開費率未收錄）', en: 'Model: {model} (public rate unavailable)' },
   'cost.missingModel': { 'zh-CN': '缺少模型信息', 'zh-TW': '缺少模型資訊', en: 'Missing model info' },
 
-  // 模块状态（客户端语言 / 代理）
+  // 模块状态（代理）
   'mod.readFail': { 'zh-CN': '⚠️ 读取失败', 'zh-TW': '⚠️ 讀取失敗', en: '⚠️ Read Failed' },
   'mod.readErr': { 'zh-CN': '⚠️ 读取异常', 'zh-TW': '⚠️ 讀取異常', en: '⚠️ Read Error' },
   'mod.processing': { 'zh-CN': '正在处理…', 'zh-TW': '正在處理…', en: 'Processing…' },
-  'mod.zh.failDetect': { 'zh-CN': '检测汉化状态失败: {err}', 'zh-TW': '偵測中文化狀態失敗: {err}', en: 'Failed to detect client language status: {err}' },
-  'mod.zh.errDetect': { 'zh-CN': '检测汉化状态异常: {err}', 'zh-TW': '偵測中文化狀態異常: {err}', en: 'Error detecting client language status: {err}' },
-  'mod.zh.badgeRestartEn': { 'zh-CN': '⏳ 需重启恢复英文', 'zh-TW': '⏳ 需重啟恢復英文', en: '⏳ Restart for English' },
-  'mod.zh.badgeOffReady': { 'zh-CN': '⚪ 已关闭 (官方英文)', 'zh-TW': '⚪ 已關閉 (官方英文)', en: '⚪ English (Active)' },
-  'mod.zh.badgeNotInstalled': { 'zh-CN': '⚪ 官方英文 (未注入汉化)', 'zh-TW': '⚪ 官方英文 (未注入中文化)', en: '⚪ English (Default)' },
-  'mod.zh.badgeActive': { 'zh-CN': '🟢 已翻译生效', 'zh-TW': '🟢 已翻譯生效', en: '🟢 zh-CN Active' },
-  'mod.zh.badgeNotInjected': { 'zh-CN': '⚠️ 磁盘未注入', 'zh-TW': '⚠️ 磁碟未注入', en: '⚠️ Not Injected' },
-  'mod.zh.badgePendingRestart': { 'zh-CN': '⏳ 待重启客户端生效', 'zh-TW': '⏳ 待重啟用戶端生效', en: '⏳ Restart Required' },
-  'mod.zh.descRestartEn': { 'zh-CN': '已切换为官方英文；当前界面仍保留已加载的中文 DOM 缓存，需完全退出并重新打开 Antigravity 客户端后彻底生效。', 'zh-TW': '已切換為官方英文；目前介面仍保留已載入的中文 DOM 快取，需完全結束並重新開啟 Antigravity 用戶端後徹底生效。', en: 'Switched to English; current UI still retains loaded Chinese DOM cache. Fully quit and reopen Antigravity to apply.' },
-  'mod.zh.descOffReady': { 'zh-CN': '客户端当前保持官方原生英文（磁盘已具备简体中文资源与配置门禁，切换为简体中文并重启即可生效）。', 'zh-TW': '用戶端目前保持官方原生英文（磁碟已具備簡體中文資源與設定門禁，切換為簡體中文並重啟即可生效）。', en: 'Client is running native English (zh-CN resources are staged on disk; switch to zh-CN and restart to apply).' },
-  'mod.zh.descOffNotInstalled': { 'zh-CN': '客户端汉化处于未安装状态，保持官方原生英文界面。', 'zh-TW': '用戶端中文化處於未安裝狀態，保持官方原生英文介面。', en: 'Client localization is not installed; running native English.' },
-  'mod.zh.descActive': { 'zh-CN': '客户端简体中文运行中：DOM 监听器正常工作，左侧边栏与核心菜单已翻译。', 'zh-TW': '用戶端簡體中文執行中：DOM 監聽器正常運作，左側邊欄與核心選單已翻譯。', en: 'Client zh-CN localization is active.' },
-  'mod.zh.descNeedInject': { 'zh-CN': '配置已开启简体中文，但当前磁盘 ASAR 未注入汉化资源；需退出客户端后通过命令行运行 node cli.js chinese:enable 完成注入。', 'zh-TW': '設定已開啟簡體中文，但目前磁碟 ASAR 未注入中文化資源；需結束用戶端後執行 node cli.js chinese:enable 完成注入。', en: 'zh-CN is enabled in config, but ASAR lacks localization injection. Quit Antigravity and run: node cli.js chinese:enable' },
-  'mod.zh.descPendingRestart': { 'zh-CN': '简体中文代码已注入且配置已开启；需完全退出并重新打开 Antigravity 客户端加载生效。', 'zh-TW': '簡體中文程式碼已注入且設定已開啟；需完全結束並重新開啟 Antigravity 用戶端載入生效。', en: 'zh-CN localization is injected and enabled; quit and reopen Antigravity to take effect.' },
-  'mod.zh.descPartialInject': { 'zh-CN': '磁盘 ASAR 仅包含部分汉化代码但资源或门禁不完整（{reason}）；请彻底退出 Antigravity 后，在安装包目录运行 install.bat（macOS/Linux 执行 node cli.js chinese:enable）补装。', 'zh-TW': '磁碟 ASAR 僅包含部分漢化程式碼但資源或門禁不完整（{reason}）；請徹底結束 Antigravity 後，在安裝包目錄執行 install.bat（macOS/Linux 執行 node cli.js chinese:enable）補裝。', en: 'Localization module in app.asar is incomplete ({reason}). Fully quit Antigravity and run install.bat (or node cli.js chinese:enable on macOS/Linux) from the package directory.' },
-  'mod.zh.savedEnableRestart': { 'zh-CN': '✔ 已开启客户端简体中文并保存配置，完全退出并重启 Antigravity 后生效。', 'zh-TW': '✔ 已開啟用戶端簡體中文並儲存設定，完全結束並重啟 Antigravity 後生效。', en: '✔ Simplified Chinese saved; quit and restart Antigravity to apply.' },
-  'mod.zh.savedDisableRestart': { 'zh-CN': '✔ 已切换为官方英文并保存配置，完全退出并重启 Antigravity 后恢复英文。', 'zh-TW': '✔ 已切換為官方英文並儲存設定，完全結束並重啟 Antigravity 後恢復英文。', en: '✔ Native English saved; quit and restart Antigravity to restore English.' },
-  'mod.zh.btnDisable': { 'zh-CN': '应用并重启', 'zh-TW': '套用並重啟', en: 'Apply & Restart' },
-  'mod.zh.btnEnable': { 'zh-CN': '应用并重启', 'zh-TW': '套用並重啟', en: 'Apply & Restart' },
-  'settings.clientLang.applyRestart': { 'zh-CN': '应用并重启', 'zh-TW': '套用並重啟', en: 'Apply & Restart' },
-  'mod.zh.submitting': { 'zh-CN': '正在提交客户端语言配置…', 'zh-TW': '正在提交用戶端語言設定…', en: 'Saving client language…' },
-  'mod.zh.readbackMismatch': { 'zh-CN': '写入后读回语言与所选目标不一致，请重试', 'zh-TW': '寫入後讀回語言與所選目標不一致，請重試', en: 'Saved client language mismatch on readback; please retry' },
-  'mod.zh.toggleFail': { 'zh-CN': '切换客户端语言失败', 'zh-TW': '切換用戶端語言失敗', en: 'Failed to switch client language' },
   'mod.proxy.failDetect': { 'zh-CN': '检测免 TUN 代理状态失败: {err}', 'zh-TW': '偵測免 TUN 代理狀態失敗: {err}', en: 'Failed to detect proxy status: {err}' },
   'mod.proxy.errDetect': { 'zh-CN': '检测免 TUN 代理状态异常: {err}', 'zh-TW': '偵測免 TUN 代理狀態異常: {err}', en: 'Error detecting proxy status: {err}' },
   'mod.proxy.badgeOk': { 'zh-CN': '🟢 直连已配置', 'zh-TW': '🟢 直連已設定', en: '🟢 Configured' },
@@ -23398,8 +23250,6 @@ const PANEL_I18N = {
   'enhance.preset.itemPromptSub': { 'zh-CN': '保留原生任务工具规范，注入工具契约与事实校验准则（写入验证，非保证模型不出错）', 'zh-TW': '保留原生任務工具規範，注入工具契約與事實校驗準則（寫入驗證，非保證模型不出錯）', en: 'Keeps native tools, adds verification & tool discipline (template write only; does not guarantee zero errors)' },
   'enhance.preset.itemTitle': { 'zh-CN': '自动中文会话标题', 'zh-TW': '自動中文工作階段標題', en: 'Auto Chinese Chat Titles' },
   'enhance.preset.itemTitleSub': { 'zh-CN': '让客户端为新对话生成简短简体中文标题（可单独开关恢复）', 'zh-TW': '讓用戶端為新對話產生簡短簡體中文標題（可單獨開關恢復）', en: 'Instructs the client to generate concise Chinese titles for new chats' },
-  'enhance.preset.itemLang': { 'zh-CN': '客户端界面简体中文', 'zh-TW': '用戶端介面簡體中文', en: 'Client Simplified Chinese UI' },
-  'enhance.preset.itemLangSub': { 'zh-CN': '切换 Antigravity 宿主本身为简体中文（可随时切回官方英文）', 'zh-TW': '切換 Antigravity 宿主本身為簡體中文（可隨時切回官方英文）', en: 'Switches Antigravity host UI to zh-CN (reversible to English)' },
   'enhance.preset.itemCtx': { 'zh-CN': '上下文跟随模型 (推荐上限释放)', 'zh-TW': '上下文跟隨模型 (推薦上限釋放)', en: 'Follow Model Context Limit' },
   'enhance.preset.itemCtxSub': { 'zh-CN': '解除前端硬编码上限，按当前模型原生能力透传真实预算', 'zh-TW': '解除前端寫死上限，依目前模型原生能力透傳真實預算', en: 'Lifts hardcoded client cap so each model uses its native limit' },
   'enhance.preset.itemRehydrate': { 'zh-CN': '改善 AGY 有损压缩', 'zh-TW': '改善 AGY 有損壓縮', en: 'Mitigate AGY Lossy Compaction' },
@@ -23408,22 +23258,9 @@ const PANEL_I18N = {
   'enhance.restoreAll.btn': { 'zh-CN': '全部恢复官方默认…', 'zh-TW': '全部恢復官方預設…', en: 'Restore All to Stock…' },
   'enhance.confirm.go': { 'zh-CN': '确认执行', 'zh-TW': '確認執行', en: 'Confirm' },
   'enhance.confirm.presetSummary': { 'zh-CN': '即将执行以下已勾选项：{items}；未勾选项目保持不变。变更后可能需要重启语言服务或 Antigravity 客户端加载生效。', 'zh-TW': '即將執行以下已勾選項：{items}；未勾選項目維持不變。變更後可能需要重啟語言服務或 Antigravity 用戶端載入生效。', en: 'About to apply checked items: {items}; unchecked items stay untouched. A language server or client restart may be required.' },
-  'enhance.confirm.restoreSummary': { 'zh-CN': '「全部恢复官方默认」将还原以下 4 项：系统提示词(0档原版)、关闭中文会话标题、客户端英文界面及品牌(Antigravity)、宿主默认上下文行为。不会清除网络代理、面板语言及已保存的模型长度偏好。是否继续？', 'zh-TW': '「全部恢復官方預設」將還原以下 4 項：系統提示詞(0檔原版)、關閉中文工作階段標題、用戶端英文介面及品牌(Antigravity)、宿主預設上下文行為。不會清除網路代理、面板語言及已儲存的模型長度偏好。是否繼續？', en: '"Restore All to Stock" resets these 4 items: Tier 0 prompt, stock English titles, English host UI & brand (Antigravity), and native context behavior. Keeps proxy, panel language, and saved model preferences. Continue?' },
+  'enhance.confirm.restoreSummary': { 'zh-CN': '「全部恢复官方默认」将还原以下 4 项：系统提示词(0档原版)、关闭中文会话标题、宿主默认上下文行为、停用并清理压缩恢复 Hook。不会清除网络代理、面板语言及已保存的模型长度偏好。是否继续？', 'zh-TW': '「全部恢復官方預設」將還原以下 4 項：系統提示詞(0檔原版)、關閉中文工作階段標題、宿主預設上下文行為、停用並清理壓縮恢復 Hook。不會清除網路代理、面板語言及已儲存的模型長度偏好。是否繼續？', en: '"Restore All to Stock" resets these 4 items: Tier 0 prompt, stock English titles, native context behavior, and compaction rehydration hook. Keeps proxy, panel language, and saved model preferences. Continue?' },
   'enhance.confirm.noneSelected': { 'zh-CN': '请至少勾选一项要应用的配置。', 'zh-TW': '請至少勾選一項要套用的設定。', en: 'Select at least one option first.' },
   'enhance.btn.restartLs': { 'zh-CN': '重启语言服务', 'zh-TW': '重啟語言服務', en: 'Restart Language Server' },
-  'enhance.brand.label': { 'zh-CN': '左上角品牌文字显示（仅作用于左上角品牌位，不影响 Logo、菜单或代码）：', 'zh-TW': '左上角品牌文字顯示（僅作用於左上角品牌位，不影響 Logo、選單或程式碼）：', en: 'Header Brand Text (applies only to top-left brand slot; does not alter logo, menus, or code):' },
-  'enhance.brand.aria': { 'zh-CN': '品牌显示模式', 'zh-TW': '品牌顯示模式', en: 'Brand display mode' },
-  'enhance.brand.english': { 'zh-CN': 'Antigravity', 'zh-TW': 'Antigravity', en: 'Antigravity' },
-  'enhance.brand.hidden': { 'zh-CN': '隐藏', 'zh-TW': '隱藏', en: 'Hide' },
-  'enhance.brand.translated': { 'zh-CN': '反重力', 'zh-TW': '反重力', en: 'Translated Name' },
-  'enhance.brand.applyBtn': { 'zh-CN': '保存品牌选择并应用', 'zh-TW': '儲存品牌選擇並套用', en: 'Save & Apply Brand' },
-  'enhance.brand.hiddenValue': { 'zh-CN': '隐藏', 'zh-TW': '隱藏', en: 'Hide' },
-  'enhance.brand.switched': { 'zh-CN': '已保存并应用：左上角品牌已更新为「{mode}」。', 'zh-TW': '已儲存並套用：左上角品牌已更新為「{mode}」。', en: 'Header name updated to "{mode}" (applied).' },
-  'enhance.brand.appliedName': { 'zh-CN': '已保存并应用：左上角品牌已更新为「{mode}」。', 'zh-TW': '已儲存並套用：左上角品牌已更新為「{mode}」。', en: 'Header name updated to "{mode}" (applied).' },
-  'enhance.brand.appliedHidden': { 'zh-CN': '已保存并应用：左上角品牌已隐藏。', 'zh-TW': '已儲存並套用：左上角品牌已隱藏。', en: 'Header name hidden (applied).' },
-  'enhance.brand.savedNotFound': { 'zh-CN': '品牌设置已保存为「{mode}」，但当前窗口未检测到品牌元素，未能即时应用。', 'zh-TW': '品牌設定已儲存為「{mode}」，但目前視窗未偵測到品牌元素，未能即時套用。', en: 'Brand setting saved ({mode}), but header element was not found in this window (not applied live).' },
-  'enhance.brand.savedApplyFailed': { 'zh-CN': '品牌设置已保存为「{mode}」，但当前窗口实时更新未生效。', 'zh-TW': '品牌設定已儲存為「{mode}」，但目前視窗即時更新未生效。', en: 'Brand setting saved ({mode}), but live update did not take effect.' },
-  'enhance.brand.saveFailErr': { 'zh-CN': '保存品牌设置失败：{err}', 'zh-TW': '儲存品牌設定失敗：{err}', en: 'Failed to save brand setting: {err}' },
   'list.sep': { 'zh-CN': '、', 'zh-TW': '、', en: ', ' },
   'list.semiSep': { 'zh-CN': '；', 'zh-TW': '；', en: '; ' },
   'enhance.prompt.title': { 'zh-CN': '🧠 回答与工具使用规则', 'zh-TW': '🧠 回答與工具使用規則', en: '🧠 Response & Tool Usage Rules' },
@@ -23660,25 +23497,12 @@ const PANEL_I18N = {
   'settings.display.title': { 'zh-CN': '⚙️ 顶栏功能与显示设置', 'zh-TW': '⚙️ 頂欄功能與顯示設定', en: '⚙️ Toolbar & Display Settings' },
   'settings.display.cliVisible': { 'zh-CN': 'CLI 已显示', 'zh-TW': 'CLI 已顯示', en: 'CLI Visible' },
   'settings.display.cliHidden': { 'zh-CN': 'CLI 已隐藏', 'zh-TW': 'CLI 已隱藏', en: 'CLI Hidden' },
-  'settings.display.liveChineseLabel': { 'zh-CN': '启用客户端界面汉化（免改盘热注入，关闭后重载恢复英文）', 'zh-TW': '啟用用戶端介面中文化（免改磁碟熱注入，關閉後重載恢復英文）', en: 'Enable client zh-CN localization (patchless hot-inject; reload for English)' },
   'settings.display.defaultOn': { 'zh-CN': '默认开启', 'zh-TW': '預設開啟', en: 'Default On' },
   'settings.display.defaultOff': { 'zh-CN': '默认关闭', 'zh-TW': '預設關閉', en: 'Default Off' },
   'settings.display.showCliLabel': { 'zh-CN': '在顶栏显示 <code>&gt;_ CLI</code> 快捷启动按钮', 'zh-TW': '在頂欄顯示 <code>&gt;_ CLI</code> 快捷啟動按鈕', en: 'Show <code>&gt;_ CLI</code> quick launch button in toolbar' },
   'settings.display.footnote': { 'zh-CN': '配置保存于宿主独立设置文件（跨插件版本与客户端更新自动保留）。', 'zh-TW': '設定儲存於宿主獨立設定檔（跨外掛版本與用戶端更新自動保留）。', en: 'Saved to standalone host preferences (persists across plugin & client updates).' },
-  'settings.display.langTitle': { 'zh-CN': '界面汉化', 'zh-TW': '介面中文化', en: 'Client UI Language' },
-  'settings.display.liveChineseShort': { 'zh-CN': '启用客户端界面汉化（默认开启）', 'zh-TW': '啟用用戶端介面中文化（預設開啟）', en: 'Enable client zh-CN UI (default on)' },
   'settings.display.toolbarTitle': { 'zh-CN': '顶栏功能', 'zh-TW': '頂欄功能', en: 'Toolbar Features' },
   'settings.display.showCliShort': { 'zh-CN': '在顶栏显示 >_ CLI 按钮（默认关闭）', 'zh-TW': '在頂欄顯示 >_ CLI 按鈕（預設關閉）', en: 'Show >_ CLI button in toolbar (default off)' },
-  'mod.zh.liveBadgeOk': { 'zh-CN': '🟢 已翻译生效', 'zh-TW': '🟢 已翻譯生效', en: '🟢 Translation Active' },
-  'mod.zh.liveBadgeLoading': { 'zh-CN': '⏳ 正在加载汉化…', 'zh-TW': '⏳ 正在載入中文化…', en: '⏳ Loading Translation…' },
-  'mod.zh.liveBadgeRestartEn': { 'zh-CN': '⏳ 需重启恢复英文', 'zh-TW': '⏳ 需重啟恢復英文', en: '⏳ Restart for English' },
-  'mod.zh.liveBadgeOff': { 'zh-CN': '⚪ 已关闭', 'zh-TW': '⚪ 已關閉', en: '⚪ Disabled' },
-  'mod.zh.liveDescOk': { 'zh-CN': 'Sidecar 免改盘汉化运行中：DOM 实时翻译已生效（默认开启，不修改 app.asar）。', 'zh-TW': 'Sidecar 免改磁碟中文化執行中：DOM 即時翻譯已生效（預設開啟，不修改 app.asar）。', en: 'Sidecar patchless translation is active (app.asar untouched).' },
-  'mod.zh.liveDescLoading': { 'zh-CN': '已开启 Sidecar 免改盘汉化（默认开启），等待本地桥接注入词库…', 'zh-TW': '已開啟 Sidecar 免改磁碟中文化（預設開啟），等待本機橋接注入詞庫…', en: 'Sidecar patchless translation enabled; waiting for dictionary injection…' },
-  'mod.zh.liveDescRestartEn': { 'zh-CN': '已在插件设置中关闭客户端汉化；当前窗口仍保留中文 DOM 缓存，重载或重启 Antigravity 后恢复纯净原生英文。', 'zh-TW': '已在外掛設定中關閉用戶端中文化；目前視窗仍保留中文 DOM 快取，重載或重啟 Antigravity 後恢復原生英文。', en: 'Client translation disabled in settings; reload or restart Antigravity to restore native English.' },
-  'mod.zh.liveDescOff': { 'zh-CN': '客户端汉化已关闭，当前保持官方原生英文界面（开启后免重启即时生效）。', 'zh-TW': '用戶端中文化已關閉，目前保持官方原生英文介面（開啟後免重啟即時生效）。', en: 'Client translation disabled; native English UI is active.' },
-  'mod.zh.liveBtnOff': { 'zh-CN': '关闭客户端汉化', 'zh-TW': '關閉用戶端中文化', en: 'Disable Client zh-CN' },
-  'mod.zh.liveBtnOn': { 'zh-CN': '开启客户端汉化', 'zh-TW': '開啟用戶端中文化', en: 'Enable Client zh-CN' },
   'mod.proxy.liveBadgeOff': { 'zh-CN': '⚪ 免改盘未启用', 'zh-TW': '⚪ 免改磁碟未啟用', en: '⚪ Patchless Disabled' },
   'mod.proxy.liveBadgeActive': { 'zh-CN': '🟢 免改盘代理生效中', 'zh-TW': '🟢 免改磁碟代理生效中', en: '🟢 Patchless Proxy Active' },
   'mod.proxy.liveBadgePendingRestart': { 'zh-CN': '⏳ 启动器已更新 · 待重启', 'zh-TW': '⏳ 啟動器已更新 · 待重啟', en: '⏳ Launcher Updated · Restart Needed' },
@@ -24263,7 +24087,6 @@ const PANEL_I18N = {
   'ns.group.appearance': { 'zh-CN': '外观、停靠位置与顶栏偏好', 'zh-TW': '外觀、停靠位置與頂欄偏好', en: 'Appearance, Dock & Topbar' },
   'ns.group.interaction': { 'zh-CN': '交互与显示偏好', 'zh-TW': '互動與顯示偏好', en: 'Interaction & Display' },
   'ns.group.accounts': { 'zh-CN': '多账号与阈值自动切号', 'zh-TW': '多帳號與閾值自動切號', en: 'Accounts & Auto-Switch' },
-  'ns.group.i18n': { 'zh-CN': '客户端界面语言与品牌', 'zh-TW': '用戶端介面語言與品牌', en: 'Client Language & Brand' },
   'ns.group.enhance': { 'zh-CN': '压缩恢复与回答规则', 'zh-TW': '壓縮恢復與回答規則', en: 'Compaction Recovery & Rules' },
   'ns.group.proxy': { 'zh-CN': '免 TUN 代理与网络', 'zh-TW': '免 TUN 代理與網路', en: 'No-TUN Proxy & Network' },
   'ns.group.billing': { 'zh-CN': '订阅与费用估算', 'zh-TW': '訂閱與費用估算', en: 'Subscription & Cost Estimate' },
@@ -24368,9 +24191,6 @@ const PANEL_I18N = {
   'ns.autoSwitchTarget.desc': { 'zh-CN': '仅从 Gemini 或 Claude / GPT 的 5 小时与周额度中选择具体监控项', 'zh-TW': '僅從 Gemini 或 Claude / GPT 的 5 小時與週額度中選擇具體監控項', en: 'Choose a specific 5h or weekly quota target for Gemini or Claude / GPT' },
   'ns.autoSwitchRule.title': { 'zh-CN': '触发口径与阈值百分比', 'zh-TW': '觸發口徑與閾值百分比', en: 'Trigger Metric & Threshold' },
   'ns.autoSwitchRule.desc': { 'zh-CN': '修改规则后请点击保存切号规则，再拨动总开关', 'zh-TW': '修改規則後請點擊儲存切號規則，再撥動總開關', en: 'Save rule changes before toggling the master switch' },
-  'ns.clientLang.title': { 'zh-CN': 'Antigravity 客户端界面语言', 'zh-TW': 'Antigravity 用戶端介面語言', en: 'Antigravity Client Language' },
-  'ns.brand.title': { 'zh-CN': '左上角品牌文字显示', 'zh-TW': '左上角品牌文字顯示', en: 'Top-Left Brand Text' },
-  'ns.brand.desc': { 'zh-CN': '仅作用于宿主左上角品牌位，不影响插件面板语言', 'zh-TW': '僅作用於宿主左上角品牌位，不影響外掛面板語言', en: 'Applies only to host header brand slot without changing plugin panel language' },
   'ns.rehydrate.desc': { 'zh-CN': '压缩后自动从本地记录把最初要求、最近原话与刚改文件补回给 AI', 'zh-TW': '壓縮後自動從本機紀錄把最初要求、最近原話與剛改檔案補回給 AI', en: 'Restores initial request, recent turns, and edited files from local records after compaction' },
   'ns.enhance.desc': { 'zh-CN': '调整语言服务提示模板档位并支持恢复官方默认', 'zh-TW': '調整語言服務提示範本檔位並支援恢復官方預設', en: 'Tunes language-server prompt tiers with stock restore support' },
   'ns.enhanceTitle.desc': { 'zh-CN': '等长替换会话命名提示词，支持随时恢复英文', 'zh-TW': '等長替換工作階段命名提示詞，支援隨時恢復英文', en: 'Fixed-length slot replacement for chat naming prompt, reversible to English' },
@@ -29214,17 +29034,9 @@ try {
   // =========================================================================
   let resizeObserver = null;
   let hostDomObserver = null;
-  let brandObserver = null;
   let observedTitlebar = null;
   let layoutRaf = 0;
   const earlyDisposeHooks = [];
-  const disconnectBrandObserver = () => {
-    try { brandObserver?.disconnect?.(); } catch { }
-    if (brandObserver && globalThis.__AGContextMeterBrandObserver === brandObserver) {
-      globalThis.__AGContextMeterBrandObserver = null;
-    }
-    brandObserver = null;
-  };
   const earlyForceDispose = () => {
     state.disposed = true;
     for (const controller of state.controllers) {
@@ -29240,7 +29052,6 @@ try {
     }
     try { resizeObserver?.disconnect?.(); } catch { }
     try { hostDomObserver?.disconnect?.(); } catch { }
-    disconnectBrandObserver();
     if (globalThis.__AGContextMeterActiveHost === host) {
       globalThis.__AGContextMeterActiveHost = null;
     }
@@ -46257,11 +46068,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     en: el('btn-top-lang-en')
   };
   const panelLangSaveBadge = el('panel-lang-save-badge');
-  const btnClientLangZhCn = el('btn-client-lang-zh-CN');
-  const btnClientLangEn = el('btn-client-lang-en');
-  let selectedClientLanguage = null;
-  let clientLangExplicitlyPicked = false;
-  let isClientLangBusy = false;
   let hasExplicitPanelLanguage = Boolean(resolveExplicitPanelLanguagePref());
 
   function syncPanelLanguageButtons(lang) {
@@ -46280,21 +46086,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       else removeClass(btn, 'active');
       btn.setAttribute?.('aria-pressed', String(active));
       btn.setAttribute?.('aria-selected', String(active));
-    }
-  }
-
-  function syncClientLanguageButtons() {
-    const activeClientLang = selectedClientLanguage || (currentChineseEnabled ? 'zh-CN' : 'en');
-    const isZh = activeClientLang === 'zh-CN';
-    if (btnClientLangZhCn) {
-      if (isZh) addClass(btnClientLangZhCn, 'active');
-      else removeClass(btnClientLangZhCn, 'active');
-      btnClientLangZhCn.setAttribute?.('aria-pressed', String(isZh));
-    }
-    if (btnClientLangEn) {
-      if (!isZh) addClass(btnClientLangEn, 'active');
-      else removeClass(btnClientLangEn, 'active');
-      btnClientLangEn.setAttribute?.('aria-pressed', String(!isZh));
     }
   }
 
@@ -46340,14 +46131,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (proxyDrawerArrow && proxyDrawerBody) {
         const open = proxyDrawerBody.style.display === 'block';
         proxyDrawerArrow.textContent = open ? t('drawer.shortCollapse') : t('drawer.shortExpand');
-      }
-      if (chineseDrawerArrow && chineseDrawerBody) {
-        const open = chineseDrawerBody.style.display === 'block';
-        chineseDrawerArrow.textContent = open ? t('drawer.collapse') : t('drawer.expand');
-      }
-      if (displaySettingsArrow && displaySettingsBody) {
-        const open = displaySettingsBody.style.display === 'block';
-        displaySettingsArrow.textContent = open ? t('drawer.collapse') : t('drawer.expand');
       }
       const cliStatusPill = el('cli-visibility-badge');
       if (cliStatusPill) {
@@ -46413,7 +46196,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
     } catch { }
     try {
-      if (isChineseExpanded || isProxyExpanded || isContextSettingsView) {
+      if (isProxyExpanded || isContextSettingsView) {
         void refreshModulesDisplay();
       }
       if (isContextSettingsView && typeof refreshEnhanceStatus === 'function') {
@@ -46469,51 +46252,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       void applyPanelLanguage(langCode, { persist: true });
     });
   }
-
-  // 模块 2: 客户端界面汉化 (AntigravityChinese)
-  // -------------------------------------------------------------
-  const btnToggleChinese = el('btn-toggle-chinese');
-  const chineseDrawerBody = el('chinese-drawer-body');
-  const chineseDrawerArrow = el('chinese-drawer-arrow');
-  const chineseBadge = el('chinese-badge');
-  const chineseStatusDesc = el('chinese-status-desc');
-  const btnToggleChineseModule = el('btn-toggle-chinese-module');
-
-  let isChineseExpanded = false;
-  let currentChineseEnabled = false;
-  let sidecarChineseEnabled = true;
-
-  function syncChineseCheckboxes(enabled) {
-    const val = enabled !== false;
-    const chk1 = el('check-live-chinese');
-    const chk2 = el('check-live-chinese-tokens');
-    if (chk1) chk1.checked = val;
-    if (chk2) chk2.checked = val;
-  }
-
-  try {
-    const preSettings = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
-    const preChinese = preSettings?.sidecarChinese !== undefined
-      ? preSettings.sidecarChinese
-      : preSettings?.uiPreferences?.sidecarChinese;
-    if (typeof preChinese === 'boolean') {
-      sidecarChineseEnabled = preChinese;
-    } else if (typeof localStorage !== 'undefined') {
-      const localChinese = localStorage.getItem('ag_ui_sidecar_chinese');
-      if (localChinese === '0' || localChinese === 'false') sidecarChineseEnabled = false;
-    }
-  } catch { }
-  syncChineseCheckboxes(sidecarChineseEnabled);
-
-  btnToggleChinese?.addEventListener('click', () => {
-    isChineseExpanded = !isChineseExpanded;
-    if (chineseDrawerBody) chineseDrawerBody.style.display = isChineseExpanded ? 'block' : 'none';
-    if (chineseDrawerArrow) chineseDrawerArrow.textContent = isChineseExpanded ? t('drawer.collapse') : t('drawer.expand');
-    btnToggleChinese?.setAttribute('aria-expanded', String(isChineseExpanded));
-    if (isChineseExpanded) {
-      void refreshModulesDisplay();
-    }
-  });
 
   // -------------------------------------------------------------
   // 模块 3: 免 TUN 网络直连 (AntigravityProxyNoTun)
@@ -46622,17 +46360,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   const chkPresetPrompt = el('chk-rec-prompt');
   const chkPresetTitle = el('chk-rec-title');
-  const chkPresetLang = el('chk-rec-lang');
   const chkPresetCtx = el('chk-rec-ctx');
   const chkPresetRehydrate = el('chk-rec-rehydrate');
   if (chkPresetPrompt) chkPresetPrompt.checked = false;
   if (chkPresetTitle) chkPresetTitle.checked = false;
-
-  const brandTitleBtns = {
-    english: el('btn-brand-english'),
-    hidden: el('btn-brand-hidden'),
-    translated: el('btn-brand-translated')
-  };
 
   const enhancePromptBadge = el('enhance-prompt-badge');
   const enhanceStatPrompt = el('enhance-stat-prompt');
@@ -46649,8 +46380,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const enhanceTierClears = el('enhance-tier-clears');
   const enhanceTierReplaces = el('enhance-tier-replaces');
   const enhanceTierMeaning = el('enhance-tier-meaning');
-  const btnApplyBrandTitle = el('btn-apply-brand-title');
-  const brandApplyFeedback = el('brand-apply-feedback');
   const enhanceChineseTitleCheck = el('chk-enhance-chinese-title');
   const btnApplyEnhancePrompt = el('btn-enhance-apply-prompt');
   const btnRefreshEnhance = el('btn-enhance-refresh');
@@ -46661,13 +46390,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const enhanceDetailsArrow = el('enhance-details-arrow');
   const enhanceBinaryList = el('enhance-binary-list');
 
-  let currentBrandTitle = (() => {
-    try {
-      const cand = (typeof window !== 'undefined' && (window.__AGY_CHINESE_CONFIG__?.brandTitle || window.__AGY_I18N_CONFIG__?.brandTitle)) || '';
-      if (cand === 'hidden' || cand === 'translated' || cand === 'english') return cand;
-    } catch { }
-    return 'english';
-  })();
   let currentEnhanceStatus = null;
   let selectedEnhanceTier = 0;
   let enhanceTitleDraft = false;
@@ -46680,7 +46402,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   let hasPendingLsReload = false;
   let enhanceGlobalResultState = null; // { ok, resolveMessage, opts }
   let enhancePromptResultState = null; // { ok, resolveMessage }
-  let brandFeedbackState = null;       // { mode, isSuccess, resolveMessage, isApplied }
   let lastProxyTestState = null;       // { pending, thrownErr, res }
 
   const rehydrateBadge = el('rehydrate-badge');
@@ -46754,7 +46475,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       copyUrlWithToast(targetUrl, showToastFn, true);
     }
   }
-  const recDirty = { prompt: false, title: false, lang: false, ctx: false, rehydrate: false };
+  const recDirty = { prompt: false, title: false, ctx: false, rehydrate: false };
 
   function recommendedPromptOn() {
     const s = currentEnhanceStatus?.summary || currentEnhanceStatus;
@@ -46763,9 +46484,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function recommendedTitleOn() {
     const s = currentEnhanceStatus?.summary || currentEnhanceStatus;
     return s?.chineseTitleMode === 'zh';
-  }
-  function recommendedLangOn() {
-    return Boolean(currentChineseEnabled);
   }
   function recommendedCtxOn() {
     return currentUnlockStatus?.configuredMode === 'dynamic';
@@ -46778,7 +46496,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const diff = [];
     if (Boolean(chkPresetPrompt?.checked) !== recommendedPromptOn()) diff.push({ key: 'prompt', enable: Boolean(chkPresetPrompt?.checked) });
     if (Boolean(chkPresetTitle?.checked) !== recommendedTitleOn()) diff.push({ key: 'title', enable: Boolean(chkPresetTitle?.checked) });
-    if (Boolean(chkPresetLang?.checked) !== recommendedLangOn()) diff.push({ key: 'lang', enable: Boolean(chkPresetLang?.checked) });
     if (Boolean(chkPresetCtx?.checked) !== recommendedCtxOn()) diff.push({ key: 'ctx', enable: Boolean(chkPresetCtx?.checked) });
     if (Boolean(chkPresetRehydrate?.checked) !== recommendedRehydrateOn()) diff.push({ key: 'rehydrate', enable: Boolean(chkPresetRehydrate?.checked) });
     return diff;
@@ -46799,10 +46516,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       chkPresetTitle.checked = !unsupported && recommendedTitleOn();
       if (force) recDirty.title = false;
     }
-    if (chkPresetLang && (force || !recDirty.lang)) {
-      chkPresetLang.checked = recommendedLangOn();
-      if (force) recDirty.lang = false;
-    }
     if (chkPresetCtx && (force || !recDirty.ctx)) {
       chkPresetCtx.checked = !ctxUnsupported && recommendedCtxOn();
       if (force) recDirty.ctx = false;
@@ -46810,16 +46523,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (chkPresetRehydrate && (force || !recDirty.rehydrate)) {
       chkPresetRehydrate.checked = recommendedRehydrateOn();
       if (force) recDirty.rehydrate = false;
-    }
-  }
-
-  function syncBrandTitleButtons(mode = currentBrandTitle) {
-    for (const [k, btn] of Object.entries(brandTitleBtns)) {
-      if (!btn) continue;
-      const active = k === mode;
-      if (active) addClass(btn, 'active');
-      else removeClass(btn, 'active');
-      btn.setAttribute?.('aria-pressed', String(active));
     }
   }
 
@@ -46877,7 +46580,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function renderEnhanceSectionUI() {
-    syncBrandTitleButtons(currentBrandTitle);
     renderEnhancePromptMatrix(selectedEnhanceTier);
     syncEnhanceInteractiveDisabledState();
 
@@ -46992,13 +46694,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     syncHostSettingsUi();
   }
 
-  /** 获取用于操作反馈插值的品牌名称展示值 */
-  function getBrandDisplayValue(modeKey) {
-    if (modeKey === 'translated') return '反重力';
-    if (modeKey === 'hidden') return t('enhance.brand.hiddenValue');
-    return 'Antigravity';
-  }
-
   /** 解析后端或增强桥接返回错误，兼容 errorKey 与后端原文翻译 */
   function resolveSettingsErrorText(rawOrRes, fallbackKey = 'msg.unknownErr') {
     if (rawOrRes && typeof rawOrRes === 'object') {
@@ -47041,7 +46736,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const labels = {
       prompt: () => t('enhance.preset.itemPrompt'),
       title: () => t('enhance.preset.itemTitle'),
-      lang: () => t('enhance.preset.itemLang'),
       ctx: () => t('enhance.preset.itemCtx'),
       rehydrate: () => t('enhance.preset.itemRehydrate')
     };
@@ -47091,9 +46785,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     if (enhancePromptResultState && enhancePromptResult && enhancePromptResult.style.display && enhancePromptResult.style.display !== 'none') {
       showEnhancePromptResult(enhancePromptResultState.ok, enhancePromptResultState.resolveMessage);
-    }
-    if (brandFeedbackState && brandApplyFeedback && !brandApplyFeedback.hidden && brandApplyFeedback.style.display && brandApplyFeedback.style.display !== 'none') {
-      showBrandFeedback(brandFeedbackState.mode, brandFeedbackState.isSuccess, brandFeedbackState.resolveMessage, brandFeedbackState.isApplied);
     }
     if (lastProxyTestState && proxyTestResult && proxyTestResult.style.display && proxyTestResult.style.display !== 'none') {
       renderProxyTestResultView();
@@ -47268,7 +46959,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
   });
 
-  [['prompt', chkPresetPrompt], ['title', chkPresetTitle], ['lang', chkPresetLang], ['ctx', chkPresetCtx], ['rehydrate', chkPresetRehydrate]].forEach(([key, box]) => {
+  [['prompt', chkPresetPrompt], ['title', chkPresetTitle], ['ctx', chkPresetCtx], ['rehydrate', chkPresetRehydrate]].forEach(([key, box]) => {
     box?.addEventListener('change', () => {
       recDirty[key] = true;
     });
@@ -47307,7 +46998,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const presetDiff = mode === 'preset' ? getRecommendedDiff() : [];
     const wantPrompt = presetDiff.find((item) => item.key === 'prompt');
     const wantTitle = presetDiff.find((item) => item.key === 'title');
-    const wantLang = presetDiff.find((item) => item.key === 'lang');
     const wantCtx = presetDiff.find((item) => item.key === 'ctx');
     const wantRehydrate = presetDiff.find((item) => item.key === 'rehydrate');
 
@@ -47347,26 +47037,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           } catch (stepErr) {
             const rawErr = stepErr?.message;
             failedResolvers.push(() => `${resolveItemLabel()}: ${translateBackendText(rawErr) || t('msg.unknownErr')}`);
-          }
-        }
-
-        if (wantLang) {
-          try {
-            const lRes = await invokeModulesApi('toggle', 'chinese', Boolean(wantLang.enable), {
-              language: wantLang.enable ? 'zh-CN' : 'en',
-              brandTitle: wantLang.enable ? currentBrandTitle : 'english'
-            });
-            if (!lRes || !lRes.ok) {
-              const errPayload = lRes;
-              failedResolvers.push(() => `${t('enhance.preset.itemLang')}: ${resolveSettingsErrorText(errPayload, 'mod.zh.toggleFail')}`);
-            } else {
-              doneResolvers.push(() => t('enhance.preset.itemLang'));
-              anyChanged = true;
-              if (lRes.restartRequired !== false) needsHostRestart = true;
-            }
-          } catch (stepErr) {
-            const rawErr = stepErr?.message;
-            failedResolvers.push(() => `${t('enhance.preset.itemLang')}: ${translateBackendText(rawErr) || t('mod.zh.toggleFail')}`);
           }
         }
 
@@ -47423,21 +47093,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         } catch (stepErr) {
           const rawErr = stepErr?.message;
           failedResolvers.push(() => `${resolvePromptTitleLabel()}: ${translateBackendText(rawErr) || t('msg.restoreFail')}`);
-        }
-
-        try {
-          const lRes = await invokeModulesApi('toggle', 'chinese', false, { language: 'en', brandTitle: 'english' });
-          if (!lRes || !lRes.ok) {
-            const errPayload = lRes;
-            failedResolvers.push(() => `${t('enhance.preset.itemLang')}: ${resolveSettingsErrorText(errPayload, 'mod.zh.toggleFail')}`);
-          } else {
-            currentBrandTitle = 'english';
-            doneResolvers.push(() => t('enhance.preset.itemLang'));
-            if (lRes.restartRequired !== false) needsHostRestart = true;
-          }
-        } catch (stepErr) {
-          const rawErr = stepErr?.message;
-          failedResolvers.push(() => `${t('enhance.preset.itemLang')}: ${translateBackendText(rawErr) || t('mod.zh.toggleFail')}`);
         }
 
         try {
@@ -47803,316 +47458,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     copyUrlWithToast(REHYDRATE_AUTHOR_URL, showRehydrateToast, false);
   });
 
-  let selectedBrandTitle = currentBrandTitle;
-
-  /**
-   * 定位品牌按钮内的目标文本节点，避免直接覆写 textContent 破坏 React 子元素结构
-   */
-  function findBrandTextNode(el) {
-    if (!el) return null;
-    const nodes = el.childNodes ? Array.from(el.childNodes) : (el.children || []);
-    for (const node of nodes) {
-      if (node && node.nodeType === 3) {
-        return node;
-      }
-    }
-    let cur = el;
-    let depth = 0;
-    while (cur && depth < 6) {
-      const children = cur.childNodes ? Array.from(cur.childNodes) : [];
-      if (children.length === 1) {
-        const only = children[0];
-        if (only && only.nodeType === 3) return only;
-        if (only && only.nodeType === 1) {
-          cur = only;
-          depth++;
-          continue;
-        }
-      }
-      break;
-    }
-    return null;
-  }
-
-  /**
-   * 仅更新品牌节点的纯文本内容，保持 DOM 结构与 i18n 运行时状态同步
-   */
-  function writeBrandButtonText(btn, expectedText) {
-    if (!btn) return;
-    const textNode = findBrandTextNode(btn);
-    if (textNode) {
-      if (textNode.nodeValue !== expectedText) {
-        textNode.nodeValue = expectedText;
-      }
-      textNode._agyOriginal = expectedText;
-      return;
-    }
-    if ((btn.textContent || '') !== expectedText) {
-      btn.textContent = expectedText;
-    }
-  }
-
-  /**
-   * 在修改品牌 DOM 之前先同步运行时配置，防止 i18n 扫描器与品牌设置互相冲突
-   */
-  function syncRuntimeBrandConfig(modeKey) {
-    try {
-      if (typeof window !== 'undefined' && window.__AGY_I18N_CONFIG__) {
-        window.__AGY_I18N_CONFIG__.brandTitle = modeKey;
-      }
-    } catch { }
-  }
-
-  function ensureBrandObserver(modeKey, targetBtn) {
-    disconnectBrandObserver();
-    try {
-      if (globalThis.__AGContextMeterBrandObserver && typeof globalThis.__AGContextMeterBrandObserver.disconnect === 'function') {
-        globalThis.__AGContextMeterBrandObserver.disconnect();
-        globalThis.__AGContextMeterBrandObserver = null;
-      }
-    } catch { }
-    if (state.disposed || !targetBtn || modeKey === 'english') return;
-    try {
-      const container = targetBtn.parentElement || targetBtn;
-      const expectedText = modeKey === 'hidden' ? '' : '反重力';
-      let burstWindowStart = 0;
-      let burstCount = 0;
-      const obs = new MutationObserver(() => {
-        if (state.disposed || brandObserver !== obs || globalThis.__AGContextMeterBrandObserver !== obs) {
-          try { obs.disconnect(); } catch { }
-          return;
-        }
-        const btn = document.querySelector('button[data-agy-brand-item="true"]') || targetBtn;
-        if (!btn) return;
-        const txt = btn.textContent?.trim() || '';
-        if (txt === expectedText) return;
-        const now = Date.now();
-        if (now - burstWindowStart > 250) {
-          burstWindowStart = now;
-          burstCount = 0;
-        }
-        burstCount++;
-        if (burstCount > 8) {
-          // 熔断保护：检测到高频互搏变更时主动停止监听，防止渲染进程主线程卡死
-          disconnectBrandObserver();
-          return;
-        }
-        try {
-          obs.disconnect();
-          writeBrandButtonText(btn, expectedText);
-        } finally {
-          if (!state.disposed && brandObserver === obs && globalThis.__AGContextMeterBrandObserver === obs) {
-            try { obs.observe(container, { childList: true, subtree: true, characterData: true }); } catch { }
-          }
-        }
-      });
-      brandObserver = obs;
-      globalThis.__AGContextMeterBrandObserver = obs;
-      obs.observe(container, { childList: true, subtree: true, characterData: true });
-    } catch { }
-  }
-
-  function applyBrandTitleToDom(modeKey) {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') {
-      return { found: false, applied: false, nodeText: null };
-    }
-    disconnectBrandObserver();
-    // 1. 优先通过持久化标记锁定曾确认过的品牌节点（确保隐藏清空文字后仍可精准识别与无损恢复）
-    let targetBtn = document.querySelector('button[data-agy-brand-item="true"]');
-
-    // 2. 若尚未标记，遍历所有 title-menu-bar-item 菜单按钮，精准仅匹配原文本为 Antigravity 的节点
-    if (!targetBtn && typeof document.querySelectorAll === 'function') {
-      const menuItems = document.querySelectorAll('button[data-testid="title-menu-bar-item"]');
-      for (const btn of menuItems) {
-        const txt = btn.textContent?.trim();
-        if (txt === 'Antigravity' || txt === '反重力' || btn._agyBrandManaged) {
-          targetBtn = btn;
-          break;
-        }
-      }
-    }
-
-    // 3. 备选：极左上角区域（top <= 70 && left <= 300）候选定位
-    if (!targetBtn && typeof document.querySelectorAll === 'function') {
-      const candidateBtns = document.querySelectorAll('button.agy-button, button[class*="agy-button"]');
-      for (const btn of candidateBtns) {
-        const rect = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { top: 0, left: 0 };
-        if (rect.top <= 70 && rect.left <= 300) {
-          const txt = btn.textContent?.trim();
-          if (txt === 'Antigravity' || txt === '反重力' || btn._agyBrandManaged) {
-            targetBtn = btn;
-            break;
-          }
-        }
-      }
-    }
-
-    if (!targetBtn) {
-      return { found: false, applied: false, nodeText: null };
-    }
-
-    // 永久保留节点引用与原始身份标记，不顺带修改 document.title 或任务栏标题
-    targetBtn.setAttribute('data-agy-brand-item', 'true');
-    targetBtn._agyBrandManaged = true;
-    if (!targetBtn._agyOriginalText) {
-      targetBtn._agyOriginalText = 'Antigravity';
-    }
-
-    const expectedText = modeKey === 'translated' ? '反重力' : (modeKey === 'hidden' ? '' : 'Antigravity');
-
-    // 保留菜单入口可用（不设置 display: none，隐藏模式仅清空文字），确保菜单功能随时可点击
-    targetBtn.style.display = '';
-    writeBrandButtonText(targetBtn, expectedText);
-    targetBtn.setAttribute('data-agy-brand-mode', modeKey);
-
-    ensureBrandObserver(modeKey, targetBtn);
-
-    const currentText = targetBtn.textContent?.trim() || '';
-    const isApplied = (modeKey === 'hidden' ? currentText === '' : currentText === expectedText);
-
-    return {
-      found: true,
-      applied: isApplied,
-      nodeText: currentText
-    };
-  }
-
-  function showBrandFeedback(mode, isSuccess = true, customMsgOrResolver = '', isApplied = false) {
-    if (!brandApplyFeedback) return;
-    const resolveMessage = typeof customMsgOrResolver === 'function'
-      ? customMsgOrResolver
-      : (customMsgOrResolver
-        ? () => String(customMsgOrResolver)
-        : () => {
-          if (!isSuccess) return t('msg.saveFail');
-          const brandVal = getBrandDisplayValue(mode);
-          if (!isApplied) return t('enhance.brand.savedNotFound', { mode: brandVal });
-          return mode === 'hidden'
-            ? t('enhance.brand.appliedHidden')
-            : t('enhance.brand.appliedName', { mode: brandVal });
-        });
-    brandFeedbackState = { mode, isSuccess, resolveMessage, isApplied };
-    brandApplyFeedback.style.display = 'block';
-    brandApplyFeedback.hidden = false;
-    if (!isSuccess) {
-      brandApplyFeedback.textContent = resolveMessage();
-      brandApplyFeedback.style.color = '#ef4444';
-      return;
-    }
-    brandApplyFeedback.textContent = resolveMessage();
-    if (!isApplied) {
-      const rBtn = document.createElement('button');
-      rBtn.textContent = t('models.btnRestartHost');
-      rBtn.addEventListener('click', () => openClientRestartConfirmFlow());
-      brandApplyFeedback.appendChild(rBtn);
-    }
-    brandApplyFeedback.style.color = isApplied ? '#10b981' : 'var(--ag-text-primary)';
-  }
-
-  async function applyBrandTitleSetting(modeKey) {
-    if (btnApplyBrandTitle) btnApplyBrandTitle.disabled = true;
-    try {
-      await yieldForSettingsPaint();
-      const res = await invokeModulesApi('toggle', 'chinese', currentChineseEnabled, {
-        language: currentChineseEnabled ? 'zh-CN' : 'en',
-        brandTitle: modeKey,
-        brandTitleOnly: true
-      });
-      if (!res || !res.ok) {
-        selectedBrandTitle = currentBrandTitle;
-        syncBrandTitleButtons(currentBrandTitle);
-        syncHostSettingsUi();
-        const errPayload = res;
-        const resolveErr = () => t('enhance.brand.saveFailErr', { err: resolveSettingsErrorText(errPayload, 'msg.saveFail') });
-        showBrandFeedback(modeKey, false, resolveErr, false);
-        showEnhanceResultBox(false, resolveErr);
-        return { ok: false, error: resolveSettingsErrorText(errPayload, 'msg.saveFail') };
-      }
-      currentBrandTitle = modeKey;
-      selectedBrandTitle = modeKey;
-      syncBrandTitleButtons(modeKey);
-
-      // 实时真实 DOM 应用（先同步运行时配置再更新 DOM，防止 i18n 扫描器与品牌设置互相冲突）
-      syncRuntimeBrandConfig(modeKey);
-      const domResult = applyBrandTitleToDom(modeKey);
-
-      // 实时热同步（若已注入运行时环境）
-      try {
-        if (typeof window !== 'undefined' && typeof window.__AGY_RUN_FULL_SCAN__ === 'function') {
-          window.__AGY_RUN_FULL_SCAN__();
-        }
-      } catch { }
-
-      if (domResult.applied) {
-        const resolveApplied = modeKey === 'hidden'
-          ? () => t('enhance.brand.appliedHidden')
-          : () => t('enhance.brand.appliedName', { mode: getBrandDisplayValue(modeKey) });
-        showBrandFeedback(modeKey, true, resolveApplied, true);
-        showEnhanceResultBox(true, resolveApplied, { needsHostRestart: false });
-      } else {
-        const resolveNotApplied = !domResult.found
-          ? () => t('enhance.brand.savedNotFound', { mode: getBrandDisplayValue(modeKey) })
-          : () => t('enhance.brand.savedApplyFailed', { mode: getBrandDisplayValue(modeKey) });
-        showBrandFeedback(modeKey, true, resolveNotApplied, false);
-        showEnhanceResultBox(false, resolveNotApplied, { needsHostRestart: true });
-      }
-    } catch (e) {
-      const rawErr = e?.message;
-      const resolveErr = () => t('enhance.brand.saveFailErr', { err: translateBackendText(rawErr) || t('msg.saveFail') });
-      showBrandFeedback(modeKey, false, resolveErr, false);
-      showEnhanceResultBox(false, resolveErr);
-    } finally {
-      if (btnApplyBrandTitle) btnApplyBrandTitle.disabled = false;
-    }
-  }
-
-  for (const [modeKey, btn] of Object.entries(brandTitleBtns)) {
-    btn?.addEventListener('click', () => {
-      selectedBrandTitle = modeKey;
-      syncBrandTitleButtons(modeKey);
-      void applyBrandTitleSetting(modeKey);
-    });
-  }
-
-  btnApplyBrandTitle?.addEventListener('click', () => {
-    void applyBrandTitleSetting(selectedBrandTitle || currentBrandTitle);
-  });
-
-  function detectHostDomTranslated(runtimeMeta = null) {
-    const cfgSnap = typeof window !== 'undefined' && typeof window.__AGY_I18N_CONFIG__ === 'object' && window.__AGY_I18N_CONFIG__
-      ? window.__AGY_I18N_CONFIG__
-      : null;
-    if (cfgSnap) {
-      return Boolean(cfgSnap.enabled === true && cfgSnap.language !== 'en');
-    }
-    if (runtimeMeta && typeof runtimeMeta.chineseActive === 'boolean') {
-      return Boolean(runtimeMeta.chineseActive);
-    }
-    if (typeof window !== 'undefined' && (typeof window.__AGY_I18N_DATA__ !== 'undefined' || typeof window.__AGY_TRANSLATE_EL__ !== 'undefined')) {
-      return true;
-    }
-    try {
-      const fixedSelectors = [
-        "[data-testid='new-conversation-button']",
-        "[data-testid='automations-button']",
-        "[data-testid='settings-button']",
-        "[data-testid='open-editor-single']",
-        "[data-testid='title-menu-bar-item']"
-      ];
-      const exactSystemLabels = new Set([
-        '新建对话', '新建会话', '自动化', '设置', '打开 IDE', '工作区', '视图', '窗口', '自定义扩展'
-      ]);
-      for (let i = 0; i < fixedSelectors.length; i++) {
-        const nodes = document.querySelectorAll ? document.querySelectorAll(fixedSelectors[i]) : [];
-        for (let j = 0; j < nodes.length; j++) {
-          const txt = (nodes[j].textContent || '').replace(/^\+\s*/, '').trim();
-          if (txt && exactSystemLabels.has(txt)) return true;
-        }
-      }
-    } catch { }
-    return false;
-  }
-
   function applyPatchlessProxyStatusUI(cfg, runtimeMeta, { forceProxySync = false } = {}) {
     isPatchlessProxyMode = true;
     hasLoadedLiveProxyStatus = true;
@@ -48198,44 +47543,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     try {
       const hasIpcModulesApi = Boolean(typeof window !== 'undefined' && typeof window.contextMeterAPI?.getModulesStatus === 'function');
       if (!hasIpcModulesApi) {
-        currentChineseEnabled = sidecarChineseEnabled;
-        if (!isClientLangBusy && !clientLangExplicitlyPicked) {
-          selectedClientLanguage = currentChineseEnabled ? 'zh-CN' : 'en';
-        }
-        const isDomTranslated = detectHostDomTranslated(null);
-        if (chineseBadge) {
-          if (currentChineseEnabled && isDomTranslated) {
-            chineseBadge.textContent = t('mod.zh.liveBadgeOk');
-            chineseBadge.className = 'key-pill pill-ok';
-          } else if (currentChineseEnabled) {
-            chineseBadge.textContent = t('mod.zh.liveBadgeLoading');
-            chineseBadge.className = 'key-pill pill-warn';
-          } else if (isDomTranslated) {
-            chineseBadge.textContent = t('mod.zh.liveBadgeRestartEn');
-            chineseBadge.className = 'key-pill pill-warn';
-          } else {
-            chineseBadge.textContent = t('mod.zh.liveBadgeOff');
-            chineseBadge.className = 'key-pill pill-muted';
-          }
-        }
-        if (chineseStatusDesc) {
-          if (currentChineseEnabled && isDomTranslated) {
-            chineseStatusDesc.textContent = t('mod.zh.liveDescOk');
-          } else if (currentChineseEnabled) {
-            chineseStatusDesc.textContent = t('mod.zh.liveDescLoading');
-          } else if (isDomTranslated) {
-            chineseStatusDesc.textContent = t('mod.zh.liveDescRestartEn');
-          } else {
-            chineseStatusDesc.textContent = t('mod.zh.liveDescOff');
-          }
-        }
-        if (btnToggleChineseModule) {
-          btnToggleChineseModule.disabled = false;
-          btnToggleChineseModule.textContent = currentChineseEnabled ? t('mod.zh.liveBtnOff') : t('mod.zh.liveBtnOn');
-        }
-        syncChineseCheckboxes(currentChineseEnabled);
-        syncClientLanguageButtons();
-
         const liveBridgeAvailable = hasLiveHttpBridge();
         if (!hasLoadedLiveProxyStatus) {
           isPatchlessProxyMode = true;
@@ -48265,13 +47572,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const liveCfg = liveModRes.data;
         const liveDisk = liveModRes.disk || {};
         const liveRuntimeMeta = liveModRes.runtime && typeof liveModRes.runtime === 'object' ? liveModRes.runtime : null;
-        if (liveCfg?.modules?.chinese?.brandTitle) {
-          currentBrandTitle = liveCfg.modules.chinese.brandTitle;
-          selectedBrandTitle = currentBrandTitle;
-          syncBrandTitleButtons(currentBrandTitle);
-          syncRuntimeBrandConfig(currentBrandTitle);
-          applyBrandTitleToDom(currentBrandTitle);
-        }
         const liveProxyDiskReady = liveDisk.proxyReady !== undefined ? Boolean(liveDisk.proxyReady) : Boolean(liveDisk.proxy);
         if (!liveProxyDiskReady) {
           applyPatchlessProxyStatusUI(liveCfg, liveRuntimeMeta, { forceProxySync });
@@ -48342,13 +47642,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (seq !== modulesStatusReqSeq) return;
       if (!res || !res.ok || !res.data) {
         const errMsg = (res && res.error) ? translateBackendText(res.error) : t('msg.unknownErr');
-        if (chineseBadge) {
-          chineseBadge.textContent = t('mod.readFail');
-          chineseBadge.className = 'key-pill pill-danger';
-        }
-        if (chineseStatusDesc) {
-          chineseStatusDesc.textContent = t('mod.zh.failDetect', { err: errMsg });
-        }
         if (proxyBadge) {
           proxyBadge.textContent = t('mod.readFail');
           proxyBadge.className = 'key-pill pill-danger';
@@ -48363,83 +47656,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         showEnhanceResultBox(false, () => translateBackendText(res.configError));
       }
 
-      const cfgLangNorm = String(cfg.modules?.chinese?.language || '').trim().toLowerCase();
-      currentChineseEnabled = cfgLangNorm ? (cfgLangNorm === 'zh-cn') : Boolean(cfg.modules?.chinese?.enabled);
-      if (!isClientLangBusy && !clientLangExplicitlyPicked) {
-        selectedClientLanguage = currentChineseEnabled ? 'zh-CN' : 'en';
-      }
       syncRecommendedCheckboxes();
-      currentBrandTitle = cfg.modules?.chinese?.brandTitle || 'english';
-      selectedBrandTitle = currentBrandTitle;
-      syncBrandTitleButtons(currentBrandTitle);
-      syncRuntimeBrandConfig(currentBrandTitle);
-      applyBrandTitleToDom(currentBrandTitle);
       const runtimeMeta = res.runtime && typeof res.runtime === 'object' ? res.runtime : null;
-      const isDomTranslated = detectHostDomTranslated(runtimeMeta);
       if (!hasExplicitPanelLanguage && !resolveExplicitPanelLanguagePref()) {
-        const hasExplicitRuntimeSignal = Boolean(
-          (typeof window.__AGY_I18N_CONFIG__ === 'object' && window.__AGY_I18N_CONFIG__)
-          || (typeof window.__AGY_CHINESE_CONFIG__ === 'object' && window.__AGY_CHINESE_CONFIG__)
-          || (runtimeMeta && typeof runtimeMeta.chineseActive === 'boolean')
-          || resolveHostClientLanguageSignal()
-        );
-        if (hasExplicitRuntimeSignal) {
-          const followLang = isDomTranslated ? 'zh-CN' : 'en';
-          if (followLang !== currentPanelLanguage) {
-            void applyPanelLanguage(followLang, { persist: false });
-          }
+        const hostLangSignal = resolveHostClientLanguageSignal();
+        if (hostLangSignal && hostLangSignal !== currentPanelLanguage) {
+          void applyPanelLanguage(hostLangSignal, { persist: false });
         }
       }
       const disk = res.disk || {};
-      const isChineseDiskReady = disk.chineseReady !== undefined ? Boolean(disk.chineseReady) : Boolean(disk.chinese);
-      const isChinesePartial = Boolean(disk.chinese && disk.chineseReady === false);
       const isProxyDiskReady = disk.proxyReady !== undefined ? Boolean(disk.proxyReady) : Boolean(disk.proxy);
       const isProxyPartial = Boolean(disk.proxy && disk.proxyReady === false);
-
-      if (chineseBadge) {
-        if (!currentChineseEnabled) {
-          if (isDomTranslated) {
-            chineseBadge.textContent = t('mod.zh.badgeRestartEn');
-            chineseBadge.className = 'key-pill pill-warn';
-          } else {
-            chineseBadge.textContent = isChineseDiskReady ? t('mod.zh.badgeOffReady') : t('mod.zh.badgeNotInstalled');
-            chineseBadge.className = 'key-pill pill-muted';
-          }
-        } else if (isDomTranslated) {
-          chineseBadge.textContent = t('mod.zh.badgeActive');
-          chineseBadge.className = 'key-pill pill-ok';
-        } else if (!isChineseDiskReady) {
-          chineseBadge.textContent = t('mod.zh.badgeNotInjected');
-          chineseBadge.className = 'key-pill pill-danger';
-        } else {
-          chineseBadge.textContent = t('mod.zh.badgePendingRestart');
-          chineseBadge.className = 'key-pill pill-warn';
-        }
-      }
-      if (chineseStatusDesc) {
-        if (!currentChineseEnabled) {
-          if (isDomTranslated) {
-            chineseStatusDesc.textContent = t('mod.zh.descRestartEn');
-          } else {
-            chineseStatusDesc.textContent = isChineseDiskReady
-              ? t('mod.zh.descOffReady')
-              : t('mod.zh.descOffNotInstalled');
-          }
-        } else if (isDomTranslated) {
-          chineseStatusDesc.textContent = t('mod.zh.descActive');
-        } else if (!isChineseDiskReady) {
-          chineseStatusDesc.textContent = isChinesePartial && disk.chineseReason
-            ? t('mod.zh.descPartialInject', { reason: translateBackendText(disk.chineseReason) })
-            : t('mod.zh.descNeedInject');
-        } else {
-          chineseStatusDesc.textContent = t('mod.zh.descPendingRestart');
-        }
-      }
-      if (btnToggleChineseModule) {
-        btnToggleChineseModule.textContent = t('settings.clientLang.applyRestart');
-      }
-      syncChineseCheckboxes(currentChineseEnabled);
-      syncClientLanguageButtons();
 
       isPatchlessProxyMode = false;
       runtimeProxyActive = Boolean(runtimeMeta?.proxyActive);
@@ -48457,12 +47684,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (inputProxyBypass && (forceProxySync || (!proxyInputDirty && document?.activeElement !== inputProxyBypass))) {
         inputProxyBypass.value = diskProxyBypass;
       }
-      if (runtimeMeta) {
-        if (typeof runtimeMeta.chineseNeedsRestart === 'boolean') {
-          needsRestartAfterApply = Boolean(runtimeMeta.proxyNeedsRestart || runtimeMeta.chineseNeedsRestart);
-        } else if (runtimeMeta.proxyNeedsRestart) {
-          needsRestartAfterApply = true;
-        }
+      if (runtimeMeta && runtimeMeta.proxyNeedsRestart) {
+        needsRestartAfterApply = true;
         renderClientStatusBar();
       }
 
@@ -48516,13 +47739,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     } catch (err) {
       if (seq !== modulesStatusReqSeq) return;
       const errMsg = err?.message || String(err);
-      if (chineseBadge) {
-        chineseBadge.textContent = t('mod.readErr');
-        chineseBadge.className = 'key-pill pill-danger';
-      }
-      if (chineseStatusDesc) {
-        chineseStatusDesc.textContent = t('mod.zh.errDetect', { err: errMsg });
-      }
       if (proxyBadge) {
         proxyBadge.textContent = t('mod.readErr');
         proxyBadge.className = 'key-pill pill-danger';
@@ -48533,187 +47749,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       syncHostSettingsUi();
     }
   }
-
-  let clientLangFeedbackState = { ok: null, text: '' };
-
-  async function setClientLanguageTarget(targetLangOrBool, opts = {}) {
-    if (isClientLangBusy) return null;
-    const targetLang = typeof targetLangOrBool === 'string'
-      ? (targetLangOrBool.toLowerCase() === 'zh-cn' ? 'zh-CN' : 'en')
-      : (targetLangOrBool ? 'zh-CN' : 'en');
-    const wantChinese = targetLang === 'zh-CN';
-    const hasIpcToggle = Boolean(typeof window !== 'undefined' && typeof window.contextMeterAPI?.toggleModule === 'function');
-
-    if (hasIpcToggle) {
-      selectedClientLanguage = targetLang;
-      syncClientLanguageButtons();
-      isClientLangBusy = true;
-      clientLangFeedbackState = { ok: true, text: t('mod.zh.submitting') };
-      if (btnToggleChineseModule) {
-        btnToggleChineseModule.disabled = true;
-        btnToggleChineseModule.textContent = t('mod.zh.submitting');
-      }
-      showEnhanceResultBox(true, () => t('mod.zh.submitting'), { needsHostRestart: false });
-      syncHostSettingsUi();
-      try {
-        await yieldForSettingsPaint();
-        const res = await invokeModulesApi('toggle', 'chinese', wantChinese, {
-          language: targetLang,
-          brandTitle: currentBrandTitle
-        });
-        if (!res || !res.ok) {
-          const errPayload = res;
-          const msg = resolveSettingsErrorText(errPayload, 'mod.zh.toggleFail');
-          clientLangFeedbackState = { ok: false, text: msg };
-          showEnhanceResultBox(false, () => msg);
-          return res || { ok: false, error: msg };
-        }
-        const returnedCh = res.data?.modules?.chinese;
-        if (returnedCh) {
-          const readbackLang = String(returnedCh.language || (returnedCh.enabled ? 'zh-CN' : 'en')).toLowerCase() === 'zh-cn' ? 'zh-CN' : 'en';
-          if (readbackLang !== targetLang) {
-            const mismatchMsg = t('mod.zh.readbackMismatch');
-            clientLangFeedbackState = { ok: false, text: mismatchMsg };
-            showEnhanceResultBox(false, () => mismatchMsg);
-            return { ok: false, error: mismatchMsg };
-          }
-        }
-        needsRestartAfterApply = Boolean(res.restartRequired);
-        renderClientStatusBar();
-        if (res.restartRequired) {
-          const savedMsg = t(wantChinese ? 'mod.zh.savedEnableRestart' : 'mod.zh.savedDisableRestart');
-          clientLangFeedbackState = {
-            ok: true,
-            text: hostSupportsRestart ? savedMsg : `${savedMsg} ${t('client.restart.hostNotSupported')}`
-          };
-          showEnhanceResultBox(true, () => savedMsg, { needsHostRestart: true });
-        } else {
-          const syncedMsg = translateBackendText(res.message || '已同步回当前运行状态，无需重启');
-          clientLangFeedbackState = { ok: true, text: syncedMsg };
-          showEnhanceResultBox(true, () => syncedMsg, { needsHostRestart: false });
-        }
-        await refreshModulesDisplay();
-        if (res.restartRequired && opts.triggerRestartIfSupported && hostSupportsRestart && globalRestartModal) {
-          openClientRestartConfirmFlow();
-        }
-        clientLangExplicitlyPicked = false;
-        return res;
-      } catch (e) {
-        const failMsg = `${t('mod.zh.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
-        clientLangFeedbackState = { ok: false, text: failMsg };
-        showEnhanceResultBox(false, () => failMsg);
-        return { ok: false, error: e?.message || t('mod.zh.toggleFail') };
-      } finally {
-        isClientLangBusy = false;
-        if (btnToggleChineseModule) {
-          btnToggleChineseModule.disabled = false;
-          btnToggleChineseModule.textContent = t('settings.clientLang.applyRestart');
-        }
-        syncHostSettingsUi();
-      }
-    }
-
-    const prevSidecarChinese = sidecarChineseEnabled;
-    const prevCurrentChinese = currentChineseEnabled;
-    const prevSelectedClientLang = selectedClientLanguage;
-    ++userActionSeq;
-    sidecarChineseEnabled = wantChinese;
-    currentChineseEnabled = sidecarChineseEnabled;
-    selectedClientLanguage = targetLang;
-    syncChineseCheckboxes(sidecarChineseEnabled);
-    syncClientLanguageButtons();
-    try {
-      localStorage?.setItem('ag_ui_sidecar_chinese', sidecarChineseEnabled ? '1' : '0');
-    } catch { }
-    isClientLangBusy = true;
-    clientLangFeedbackState = { ok: true, text: t('mod.zh.submitting') };
-    if (btnToggleChineseModule) {
-      btnToggleChineseModule.disabled = true;
-      btnToggleChineseModule.textContent = t('mod.zh.submitting');
-    }
-    showEnhanceResultBox(true, () => t('mod.zh.submitting'), { needsHostRestart: false });
-    syncHostSettingsUi();
-    const revertLiveChineseState = () => {
-      sidecarChineseEnabled = prevSidecarChinese;
-      currentChineseEnabled = prevCurrentChinese;
-      selectedClientLanguage = prevSelectedClientLang;
-      syncChineseCheckboxes(sidecarChineseEnabled);
-      syncClientLanguageButtons();
-      try {
-        localStorage?.setItem('ag_ui_sidecar_chinese', sidecarChineseEnabled ? '1' : '0');
-      } catch { }
-    };
-    try {
-      const email = ANTIGRAVITY_TOKEN_DATA.planStatus?.email || 'default';
-      let saveResp = null;
-      if (hasLiveHttpBridge()) {
-        saveResp = await postLiveHttpEndpoint('/sidecar-chinese-toggle', { enable: sidecarChineseEnabled, email });
-        if (saveResp && saveResp.ok !== false) {
-          const prev = (window.__AGContextMeterSettings && typeof window.__AGContextMeterSettings === 'object')
-            ? window.__AGContextMeterSettings
-            : { ok: true };
-          const prevUi = (prev.uiPreferences && typeof prev.uiPreferences === 'object') ? prev.uiPreferences : {};
-          window.__AGContextMeterSettings = {
-            ...prev,
-            ok: true,
-            sidecarChinese: sidecarChineseEnabled,
-            uiPreferences: { ...prevUi, sidecarChinese: sidecarChineseEnabled }
-          };
-        }
-      } else {
-        saveResp = await persistUiSettings({ sidecarChinese: sidecarChineseEnabled });
-      }
-      if (!saveResp || saveResp.ok === false) {
-        revertLiveChineseState();
-        const errText = resolveSettingsErrorText(saveResp, 'mod.zh.toggleFail');
-        const failMsg = `${t('mod.zh.toggleFail')}: ${errText}`;
-        clientLangFeedbackState = { ok: false, text: failMsg };
-        showEnhanceResultBox(false, () => failMsg);
-        return { ok: false, error: errText };
-      }
-      clientLangFeedbackState = { ok: true, text: t(sidecarChineseEnabled ? 'mod.zh.liveBtnOn' : 'mod.zh.liveBtnOff') };
-      clientLangExplicitlyPicked = false;
-      return { ok: true, sidecarChinese: sidecarChineseEnabled };
-    } catch (e) {
-      revertLiveChineseState();
-      const failMsg = `${t('mod.zh.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
-      clientLangFeedbackState = { ok: false, text: failMsg };
-      showEnhanceResultBox(false, () => failMsg);
-      return { ok: false, error: e?.message || t('mod.zh.toggleFail') };
-    } finally {
-      isClientLangBusy = false;
-      if (btnToggleChineseModule) {
-        btnToggleChineseModule.disabled = false;
-        btnToggleChineseModule.textContent = currentChineseEnabled ? t('mod.zh.liveBtnOff') : t('mod.zh.liveBtnOn');
-      }
-      syncHostSettingsUi();
-      void refreshModulesDisplay();
-      if (sidecarChineseEnabled) {
-        setTimeout(() => void refreshModulesDisplay(), 300);
-      }
-    }
-  }
-
-  btnClientLangZhCn?.addEventListener('click', () => {
-    selectedClientLanguage = 'zh-CN';
-    clientLangExplicitlyPicked = true;
-    syncClientLanguageButtons();
-  });
-  btnClientLangEn?.addEventListener('click', () => {
-    selectedClientLanguage = 'en';
-    clientLangExplicitlyPicked = true;
-    syncClientLanguageButtons();
-  });
-
-  btnToggleChineseModule?.addEventListener('click', () => {
-    const curLang = currentChineseEnabled ? 'zh-CN' : 'en';
-    const nextLang = clientLangExplicitlyPicked && selectedClientLanguage
-      ? selectedClientLanguage
-      : (selectedClientLanguage && selectedClientLanguage !== curLang
-        ? selectedClientLanguage
-        : (selectedClientLanguage && needsRestartAfterApply ? selectedClientLanguage : (currentChineseEnabled ? 'en' : 'zh-CN')));
-    void setClientLanguageTarget(nextLang, { triggerRestartIfSupported: true });
-  });
 
   async function applyProxyModuleUpdate(enableTarget) {
     if (isProxyBusy) return { ok: false, busy: true };
@@ -48854,30 +47889,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     void refreshUnlockStatus();
     void refreshModulesDisplay();
   }, 500);
-  const initDetectTimer2 = setTimeout(() => {
-    if (state.disposed) return;
-    if (currentChineseEnabled) {
-      void refreshModulesDisplay();
-    }
-  }, 2000);
   earlyDisposeHooks.push(() => {
     clearTimeout(initDetectTimer1);
-    clearTimeout(initDetectTimer2);
   });
-
-  // 二级抽屉 0（面板 B 内）: 顶栏功能与显示设置开关折叠展开
-  const btnDisplaySettings = el('btn-toggle-display-settings');
-  const displaySettingsBody = el('display-settings-drawer-body');
-  const displaySettingsArrow = el('display-settings-drawer-arrow');
-  function toggleDisplaySettingsDrawer(forceOpen) {
-    if (!displaySettingsBody) return;
-    const isHidden = displaySettingsBody.style.display === 'none' || !displaySettingsBody.style.display;
-    const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
-    displaySettingsBody.style.display = nextOpen ? 'block' : 'none';
-    if (displaySettingsArrow) displaySettingsArrow.textContent = nextOpen ? t('drawer.collapse') : t('drawer.expand');
-    btnDisplaySettings?.setAttribute('aria-expanded', String(nextOpen));
-  }
-  btnDisplaySettings?.addEventListener('click', () => toggleDisplaySettingsDrawer());
 
   // 二级抽屉 1（面板 B 内）: 指标与背景颜色自定义抽屉折叠展开
   const btnColors = el('btn-toggle-colors');
@@ -49582,11 +48596,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (colorDrawer && colorDrawer.style.display !== 'none') {
         toggleColorsDrawer(false);
         if (isFocusInsidePlugin()) btnColors?.focus?.();
-        return;
-      }
-      if (displaySettingsBody && displaySettingsBody.style.display !== 'none') {
-        toggleDisplaySettingsDrawer(false);
-        if (isFocusInsidePlugin()) btnDisplaySettings?.focus?.();
         return;
       }
       if (IS_SIDECAR_EMBED) return;
@@ -50769,14 +49778,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           setComposerBarItemsConfig(savedComposerItems, { persist: false, syncHostSettings: false });
         }
         syncBarEditorsUi();
-        const savedSidecarChinese = settingsRes.sidecarChinese !== undefined
-          ? settingsRes.sidecarChinese
-          : settingsRes.uiPreferences?.sidecarChinese;
-        sidecarChineseEnabled = savedSidecarChinese !== false;
-        syncChineseCheckboxes(sidecarChineseEnabled);
-        try {
-          localStorage?.setItem('ag_ui_sidecar_chinese', sidecarChineseEnabled ? '1' : '0');
-        } catch { }
         void refreshModulesDisplay();
         hasCompletedStartupRestore = true;
       } else {
@@ -51430,12 +50431,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       openClientRestartConfirmFlow();
     });
   }
-
-  function handleSidecarChineseCheckboxChange(e) {
-    void setClientLanguageTarget(Boolean(e?.target?.checked));
-  }
-  el('check-live-chinese')?.addEventListener('change', handleSidecarChineseCheckboxChange);
-  el('check-live-chinese-tokens')?.addEventListener('change', handleSidecarChineseCheckboxChange);
 
   function handleShowCliCheckboxChange(e) {
     const prev = showCliButton;
@@ -58044,6 +57039,20 @@ const {
 
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.panelLang.title">插件面板语言</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.panelLang.desc">仅控制 Context Meter 面板与设置语言，不随宿主界面切换</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="panelLanguage">
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="zh-CN">简体中文</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="zh-TW">繁體中文</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="en">English</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="ns.topbarMode.title">顶栏状态条</div>
           <div class="ag-ns-row-desc" data-i18n="ns.topbarMode.desc">在会话顶栏显示状态入口，可在下方逐项调整显示与顺序</div>
         </div>
@@ -58373,59 +57382,7 @@ const {
     </div>
   </div>
 
-  <!-- 4. 客户端界面语言与品牌 -->
-  <div id="ag-ns-sec-i18n" class="ag-ns-group" data-section-id="client-brand-lang-card">
-    <h2 class="ag-ns-group-title" data-i18n="ns.group.i18n">客户端界面语言与品牌</h2>
-    <div class="ag-ns-card">
-      <div class="ag-ns-row ag-ns-row-stack">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <div class="ag-ns-row-text">
-            <div class="ag-ns-row-title" data-i18n="ns.clientLang.title">Antigravity 客户端界面语言</div>
-            <div id="ag-ns-i18n-desc" class="ag-ns-row-desc" data-i18n="settings.clientLang.detecting">正在检测桌面端汉化运行状态…</div>
-          </div>
-          <span id="ag-ns-i18n-badge" class="ag-ns-pill">English</span>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="clientLanguage">
-            <button type="button" id="ag-ns-btn-client-zh" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="zh-CN">简体中文</button>
-            <button type="button" id="ag-ns-btn-client-en" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="en">English</button>
-          </div>
-          <button type="button" id="ag-ns-btn-apply-client-lang" class="ag-ns-btn is-primary" data-ag-ns-action="applyClientLang" data-i18n="settings.clientLang.applyRestart">应用并重启</button>
-        </div>
-        <div id="ag-ns-client-lang-feedback" class="ag-ns-note-box" hidden></div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="ns.brand.title">左上角品牌文字显示</div>
-          <div id="ag-ns-brand-desc" class="ag-ns-row-desc" data-i18n="ns.brand.desc">仅作用于宿主左上角品牌位，不影响插件面板语言</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="brandTitle">
-            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="english" data-i18n="enhance.brand.english">Antigravity</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="hidden" data-i18n="enhance.brand.hidden">隐藏</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="translated" data-i18n="enhance.brand.translated">反重力</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ag-ns-row">
-        <div class="ag-ns-row-text">
-          <div class="ag-ns-row-title" data-i18n="ns.panelLang.title">插件面板语言</div>
-          <div class="ag-ns-row-desc" data-i18n="ns.panelLang.desc">仅控制 Context Meter 面板与设置语言，不随宿主界面切换</div>
-        </div>
-        <div class="ag-ns-control">
-          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="panelLanguage">
-            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="zh-CN">简体中文</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="zh-TW">繁體中文</button>
-            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="en">English</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 5. 压缩恢复与回答规则 -->
+  <!-- 4. 压缩恢复与回答规则 -->
   <div id="ag-ns-sec-enhance" class="ag-ns-group" data-section-id="rehydrate-hook-card">
     <h2 class="ag-ns-group-title" data-i18n="ns.group.enhance">压缩恢复与回答规则</h2>
     <div class="ag-ns-card">
@@ -59467,31 +58424,6 @@ const {
         asLiveSummary.className = 'ag-ns-note-box ' + (status.autoSwitchLiveSummaryTone === 'warn' ? 'is-error' : '');
       } else {
         asLiveSummary.hidden = true;
-      }
-    }
-
-    var i18nBadge = byId(root, 'ag-ns-i18n-badge');
-    if (i18nBadge && status.clientLangBadgeText) {
-      i18nBadge.textContent = status.clientLangBadgeText;
-      i18nBadge.className = 'ag-ns-pill ' + (status.clientLangBadgeClass || '');
-    }
-    var i18nDesc = byId(root, 'ag-ns-i18n-desc');
-    if (i18nDesc && status.clientLangDescText) {
-      i18nDesc.textContent = status.clientLangDescText;
-    }
-    var applyClientLangBtn = byId(root, 'ag-ns-btn-apply-client-lang');
-    if (applyClientLangBtn) {
-      applyClientLangBtn.disabled = Boolean(status.clientLangBusy);
-      if (status.clientLangBtnText) applyClientLangBtn.textContent = status.clientLangBtnText;
-    }
-    var clientLangFb = byId(root, 'ag-ns-client-lang-feedback');
-    if (clientLangFb) {
-      if (status.clientLangFeedback) {
-        clientLangFb.hidden = false;
-        clientLangFb.textContent = status.clientLangFeedback;
-        clientLangFb.className = 'ag-ns-note-box ' + (status.clientLangFeedbackOk === false ? 'is-error' : (status.clientLangFeedbackOk === true ? 'is-ok' : ''));
-      } else {
-        clientLangFb.hidden = true;
       }
     }
 
@@ -61272,8 +60204,6 @@ function createHostSettingsController(deps = {}) {
             autoSwitchTarget: encodeAutoSwitchTargetKey(asCfg.poolKey, asCfg.windowKey),
             autoSwitchMetric: asCfg.metricMode || 'remaining_pct',
             autoSwitchThreshold: Number.isFinite(Number(asCfg.thresholdPct)) ? Number(asCfg.thresholdPct) : 10,
-            clientLanguage: selectedClientLanguage || (currentChineseEnabled ? 'zh-CN' : 'en'),
-            brandTitle: selectedBrandTitle || currentBrandTitle || 'english',
             panelLanguage: currentPanelLanguage,
             enhancePromptTier: String(enhTierNum),
             enhanceChineseTitle: Boolean(enhanceTitleDraft),
@@ -61314,13 +60244,6 @@ function createHostSettingsController(deps = {}) {
             autoSwitchLiveSummaryTone: (typeof buildAutoSwitchRuleSummary === 'function' ? buildAutoSwitchRuleSummary(asCfg, ov).tone : 'idle'),
             autoSwitchCandidates,
             autoSwitchEmptyCandidatesText: t('ns.autoSwitch.emptyCands'),
-            clientLangBadgeText: chineseBadge?.textContent || (currentChineseEnabled ? '简体中文' : 'English'),
-            clientLangBadgeClass: currentChineseEnabled && !needsRestartAfterApply ? 'is-accent' : (needsRestartAfterApply ? 'is-warn' : ''),
-            clientLangDescText: chineseStatusDesc?.textContent || t('settings.clientLang.detecting'),
-            clientLangBusy: Boolean(isClientLangBusy),
-            clientLangBtnText: isClientLangBusy ? t('mod.zh.submitting') : t('settings.clientLang.applyRestart'),
-            clientLangFeedback: clientLangFeedbackState.text || '',
-            clientLangFeedbackOk: clientLangFeedbackState.ok,
             unlockBadgeText: unlockBadge?.textContent || (currentUnlockStatus?.status === 'patched_loaded' ? t('status.badge.loaded') : (currentUnlockStatus?.status === 'patched_pending_restart' ? t('status.badge.pendingRestart') : t('status.badge.notPatched'))),
             unlockBadgeClass: currentUnlockStatus?.status === 'patched_loaded' ? 'is-accent' : (currentUnlockStatus?.status === 'patched_pending_restart' || currentUnlockStatus?.status === 'partial_match' ? 'is-warn' : ''),
             unlockDescText: unlockStatusDesc?.textContent && !/正在检测|Detecting/i.test(unlockStatusDesc.textContent) ? unlockStatusDesc.textContent : t('ns.unlock.desc'),
@@ -61475,21 +60398,6 @@ function createHostSettingsController(deps = {}) {
           renderAccountsOverviewSection();
           return;
         }
-        if (key === 'clientLanguage') {
-          selectedClientLanguage = value === 'zh-CN' ? 'zh-CN' : 'en';
-          clientLangExplicitlyPicked = true;
-          clientLangFeedbackState = { ok: null, text: '' };
-          syncClientLanguageButtons();
-          syncHostSettingsUi();
-          return;
-        }
-        if (key === 'brandTitle') {
-          selectedBrandTitle = value;
-          void applyBrandTitleSetting(value).then(() => {
-            showNativeSettingsToast(brandApplyFeedback?.textContent || t('enhance.brand.appliedName', { mode: getBrandDisplayValue(value) }));
-          });
-          return;
-        }
         if (key === 'enhancePromptTier') {
           const tier = Number(value);
           if ([0, 1, 2, 3, 4].includes(tier)) {
@@ -61617,9 +60525,6 @@ function createHostSettingsController(deps = {}) {
             }
             renderAccountsOverviewSection();
           })();
-        } else if (actionName === 'applyClientLang') {
-          const targetLang = selectedClientLanguage || (currentChineseEnabled ? 'en' : 'zh-CN');
-          void setClientLanguageTarget(targetLang, { triggerRestartIfSupported: true });
         } else if (actionName === 'rehydrateInstallPython') {
           void runRehydrateAction('installPython', null, 'rehydrate.btn.installPythonBusy', 'rehydrate.btn.installPython', (res) => () => t(res?.alreadyInstalled ? 'rehydrate.result.pythonAlreadyReady' : 'rehydrate.result.pythonInstalled', { ver: res?.python?.version || '3.12' }));
         } else if (actionName === 'rehydrateEnable') {
@@ -61647,11 +60552,8 @@ function createHostSettingsController(deps = {}) {
           if (nsEnhanceRestoreArmTimer) { clearTimeout(nsEnhanceRestoreArmTimer); nsEnhanceRestoreArmTimer = null; }
           void (async () => {
             await invokeEnhanceApi('restore', {});
-            await invokeModulesApi('toggle', 'chinese', false, { language: 'en', brandTitle: 'english' });
             await invokeUnlockApi('restore', {});
             await invokeRehydrateApi('restore', {});
-            currentBrandTitle = 'english';
-            selectedBrandTitle = 'english';
             await Promise.all([refreshEnhanceStatus(true, { forceSyncDrafts: true }), refreshModulesDisplay(), refreshUnlockStatus(), refreshRehydrateStatus()]);
             showNativeSettingsToast(t('enhance.result.restoredDone'));
           })();
@@ -74467,7 +73369,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     const openDrawers = [];
     for (const btnId of [
       'btn-toggle-details', 'btn-toggle-card-details', 'btn-toggle-unlock-details',
-      'btn-toggle-enhance-details', 'btn-toggle-proxy', 'btn-toggle-display-settings', 'btn-toggle-colors', 'btn-toggle-token-colors'
+      'btn-toggle-enhance-details', 'btn-toggle-proxy', 'btn-toggle-colors', 'btn-toggle-token-colors'
     ]) {
       if (el(btnId)?.getAttribute?.('aria-expanded') === 'true') {
         openDrawers.push(btnId);
@@ -74591,7 +73493,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '5f3a1c4d05e59063',
+    buildId: '698b20a3bd28438f',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -74757,7 +73659,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       currentRehydrateStatus: currentRehydrateStatus ? { ...currentRehydrateStatus } : null
     }),
     getEnhanceStateForTest: () => ({
-      currentBrandTitle,
       selectedEnhanceTier,
       enhanceTitleDraft,
       enhanceTierDirty,

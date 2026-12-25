@@ -833,11 +833,10 @@ test('meter-main.js 模块 IPC: 跨平台提示无 install.bat、代理校验与
 test('getPluginSettings & savePluginSettings: showCliButton defaults to false and preserves unknown uiPreferences across upgrades', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-cli-pref-'));
   try {
-    // 1. 全新配置默认关闭 CLI 按钮、默认开启 Sidecar 汉化
+    // 1. 全新配置默认关闭 CLI 按钮
     const initial = getPluginSettings({ agDir: tempDir });
     assert.equal(initial.ok, true);
     assert.equal(initial.showCliButton, false);
-    assert.equal(initial.sidecarChinese, true);
 
     // 2. 预先存在未来版本字段时保存开关不破坏既有扩展字段
     const settingsPath = path.join(tempDir, 'custom_plan_v1.json');
@@ -854,17 +853,7 @@ test('getPluginSettings & savePluginSettings: showCliButton defaults to false an
 
     const reloaded = getPluginSettings({ agDir: tempDir });
     assert.equal(reloaded.showCliButton, true);
-    assert.equal(reloaded.sidecarChinese, true);
     assert.deepEqual(reloaded.uiPreferences.futurePluginSetting, { nested: true });
-
-    // 3. 关闭 Sidecar 汉化可持久化为 false，同时保留未来扩展字段
-    const afterDisableChinese = savePluginSettings({ sidecarChinese: false }, { targetDir: tempDir });
-    assert.equal(afterDisableChinese.ok, true);
-    assert.equal(afterDisableChinese.uiPreferences.sidecarChinese, false);
-    const reloadedChineseOff = getPluginSettings({ agDir: tempDir });
-    assert.equal(reloadedChineseOff.sidecarChinese, false);
-    assert.equal(reloadedChineseOff.showCliButton, true);
-    assert.deepEqual(reloadedChineseOff.uiPreferences.futurePluginSetting, { nested: true });
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

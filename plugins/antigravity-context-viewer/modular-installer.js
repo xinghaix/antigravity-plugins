@@ -2,8 +2,8 @@
 /**
  * Antigravity 统一模块注入与清洗调度引擎 (modular-installer.js)
  * 职责：
- * 1. 统一管理 ContextMeter、Chinese、ProxyNoTun 的代码注入模板与成对标识；
- * 2. 安装与卸载共用同一套原位手术刀清洗逻辑，杜绝规则分叉；
+ * 1. 统一管理 ContextMeter 与 ProxyNoTun 的代码注入模板与成对标识；
+ * 2. 安装与卸载共用同一套原位手术刀清洗逻辑（含清理旧版遗留汉化块），杜绝规则分叉；
  * 3. 严格保护第三方修改与宿主固有配置，不猜测删除未确认归属的代码；
  * 4. 每次改写均通过 vm.Script 进行前置与后置 JavaScript 语法校验。
  */
@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-// 成对标记定义
+// 成对标记定义（CHINESE_* 仅保留用于原位清洗历史版本遗留注入）
 const TAGS = {
   PROXY_START: '// --- Antigravity Proxy NoTun Injection Start ---',
   PROXY_END: '// --- Antigravity Proxy NoTun Injection End ---',
@@ -294,95 +294,6 @@ ${TAGS.METER_PRELOAD_END}\n`;
 }
 
 /**
- * 生成桌面端汉化与品牌控制注入代码（仅对桌面端 DOM 进行处理，不篡改系统提示词与后端逻辑）
- */
-function generateChinesePreloadCode(dictContent, runtimeContent) {
-  return `\n${TAGS.CHINESE_START}
-(function() {
-  try {
-    // 默认 fail-closed：未确认明确开启时不执行汉化（PR #11 / PR #12）
-    var _i18nConfig = { enabled: false, language: 'en', brandTitle: 'english' };
-    var _resolved = false;
-    try {
-      if (typeof electron_1 !== 'undefined' && electron_1.ipcRenderer && typeof electron_1.ipcRenderer.sendSync === 'function') {
-        var _syncCfg = electron_1.ipcRenderer.sendSync('context-meter:get-chinese-config-sync');
-        if (_syncCfg && typeof _syncCfg === 'object' && _syncCfg.resolved !== false) {
-          _i18nConfig.enabled = _syncCfg.enabled === true && _syncCfg.language !== 'en';
-          _i18nConfig.language = _syncCfg.language || (_i18nConfig.enabled ? 'zh-CN' : 'en');
-          _i18nConfig.brandTitle = _syncCfg.brandTitle || 'english';
-          _resolved = true;
-        }
-      }
-    } catch(ipcErr) {}
-    try {
-      if (typeof electron_1 !== 'undefined' && electron_1.ipcRenderer && typeof electron_1.ipcRenderer.on === 'function') {
-        electron_1.ipcRenderer.on('context-meter:brand-title-changed', function(_e, newBrand) {
-          try {
-            _i18nConfig.brandTitle = newBrand || 'english';
-            if (typeof window !== 'undefined' && typeof window.__AGY_RUN_FULL_SCAN__ === 'function') {
-              window.__AGY_RUN_FULL_SCAN__();
-            }
-          } catch(e) {}
-        });
-      }
-    } catch(ipcErr2) {}
-    var _fs = typeof require === 'function' ? (function() { try { return require('fs'); } catch(e) { return null; } })() : null;
-    var _path = typeof require === 'function' ? (function() { try { return require('path'); } catch(e) { return null; } })() : null;
-    var _os = typeof require === 'function' ? (function() { try { return require('os'); } catch(e) { return null; } })() : null;
-    if (_fs && _path && _os) {
-      var _stateOverride = (typeof process !== 'undefined' && process && process.env && process.env.AG_METER_STATE_DIR)
-        ? String(process.env.AG_METER_STATE_DIR).trim()
-        : '';
-      var _localApp = process.platform === 'win32'
-        ? (process.env.LOCALAPPDATA || _path.join(_os.homedir(), 'AppData', 'Local'))
-        : (process.platform === 'darwin'
-          ? _path.join(_os.homedir(), 'Library', 'Application Support')
-          : (process.env.XDG_STATE_HOME || _path.join(_os.homedir(), '.local', 'state')));
-      var _cfgP = _stateOverride
-        ? _path.join(_path.resolve(_stateOverride), 'modules.json')
-        : _path.join(_localApp, 'AntigravityContextMeter', 'modules.json');
-      if (!_resolved && _fs.existsSync(_cfgP)) {
-        try {
-          var _c = JSON.parse(_fs.readFileSync(_cfgP, 'utf8'));
-          var _ch = _c && _c.modules && _c.modules.chinese ? _c.modules.chinese : null;
-          if (_ch) {
-            _i18nConfig.enabled = _ch.enabled === true && _ch.language !== 'en';
-            _i18nConfig.language = _ch.language || (_i18nConfig.enabled ? 'zh-CN' : 'en');
-            _i18nConfig.brandTitle = _ch.brandTitle || 'english';
-            _resolved = true;
-            if (((_c && _c.modules && _c.modules.chinese && _c.modules.chinese.enabled === false) || !_i18nConfig.enabled) && _i18nConfig.brandTitle === 'english') {
-              return;
-            }
-          }
-        } catch(e) {
-          _resolved = false;
-        }
-      }
-    }
-    if (!_resolved || (!_i18nConfig.enabled && _i18nConfig.brandTitle === 'english')) {
-      return;
-    }
-
-    var _dictData = ${dictContent.trim()};
-    if (typeof window !== 'undefined') {
-      window.__AGY_I18N_CONFIG__ = _i18nConfig;
-      window.__AGY_I18N_DATA__ = _dictData;
-    }
-    if (typeof globalThis !== 'undefined') {
-      globalThis.__AGY_I18N_CONFIG__ = _i18nConfig;
-      globalThis.__AGY_I18N_DATA__ = _dictData;
-    }
-    ${runtimeContent}
-  } catch(e) {
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn('[AGY-i18n] Runtime Injection Error:', e);
-    }
-  }
-})();
-${TAGS.CHINESE_END}\n`;
-}
-
-/**
  * 原位手术刀清洗 utils.js
  * 规则：
  * 1. 优先通过成对标记精准删除 Proxy 与 Meter 注入；
@@ -616,7 +527,6 @@ module.exports = {
   generateMeterUtilsCode,
   generateMainWorldDecoratorScript,
   generateMeterPreloadCode,
-  generateChinesePreloadCode,
   cleanUtilsSource,
   cleanPreloadSource,
   findWindowLoadHookTarget,

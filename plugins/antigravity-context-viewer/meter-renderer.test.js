@@ -1752,13 +1752,11 @@ test('3 分页布局、设置视图迁移、7.1 禁用词与查看模型选择�
   assert.equal(api.getContextPreferencesState().selectedProductKey, 'product:google:gemini-4-argon');
   assert.equal(h.elements.get('btn-ctx-back-current').hidden, true);
 
-  // 打开 ⚙ 设置视图，验证汉化、代理、外观 DOM ID 与事件仍在且 ‹ 返回有效
+  // 打开 ⚙ 设置视图，验证代理、外观 DOM ID 与事件仍在且 ‹ 返回有效
   h.elements.get('btn-ctx-settings').click();
   await h.flush();
   assert.equal(h.elements.get('pane-ctx-settings').hidden, false);
   assert.equal(h.elements.get('ctx-tabs-bar').hidden, false);
-  assert.ok(h.elements.get('btn-toggle-chinese'));
-  assert.ok(h.elements.get('btn-toggle-chinese-module'));
   assert.ok(h.elements.get('btn-toggle-proxy'));
   assert.ok(h.elements.get('input-proxy-url'));
   assert.ok(h.elements.get('input-proxy-bypass'));
@@ -1766,16 +1764,6 @@ test('3 分页布局、设置视图迁移、7.1 禁用词与查看模型选择�
   assert.ok(h.elements.get('btn-toggle-colors'));
   assert.ok(h.elements.get('color-panelBg'));
   assert.ok(h.elements.get('btn-panel-palette'));
-
-  // 验证汉化切换按钮事件仍然有效
-  let toggleCalled = false;
-  h.sandbox.window.contextMeterAPI.toggleModule = async (mod) => {
-    if (mod === 'chinese') toggleCalled = true;
-    return { ok: true, data: { modules: { chinese: { enabled: false }, proxy: { enabled: false } } } };
-  };
-  h.elements.get('btn-toggle-chinese-module').click();
-  await h.flush();
-  assert.equal(toggleCalled, true);
 
   h.elements.get('btn-ctx-settings-back').click();
   assert.equal(h.elements.get('pane-ctx-settings').hidden, true);
@@ -2108,17 +2096,15 @@ test('插件面板三语言切换、持久化、动态文案、模型名保留�
   assert.equal(api.translateForTest('tab.speed'), '速度对比');
   assert.equal(h.elements.get('status').textContent, '请求用量与会话累计分别统计；会话 token 数始终为本地估算。');
 
-  // 打开上下文面板与设置页，验证客户端语言选项仅提供简体中文和 English（无虚假繁體中文客户端按钮）
+  // 打开上下文面板与设置页，验证插件自身面板三语言按钮完整且已移除客户端语言按钮
   h.elements.get('badge').click();
   h.elements.get('btn-ctx-settings').click();
   await h.flush();
   assert.ok(h.elements.get('btn-panel-lang-zh-CN'), '面板应提供简体中文按钮');
   assert.ok(h.elements.get('btn-panel-lang-zh-TW'), '面板应提供繁體中文按钮');
   assert.ok(h.elements.get('btn-panel-lang-en'), '面板应提供 English 按钮');
-  assert.ok(h.elements.get('btn-client-lang-zh-CN'), '客户端语言应提供简体中文按钮');
-  assert.ok(h.elements.get('btn-client-lang-en'), '客户端语言应提供 English 按钮');
-  assert.equal(h.elements.get('btn-client-lang-zh-TW'), undefined, '客户端暂不交付繁體中文词典，不得出现无效选择项');
-  assert.match(api.translateForTest('settings.clientLang.licenseNote'), /qqxpee\/antigravity2-cn/, '应展示客户端词典授权说明');
+  assert.equal(h.elements.get('btn-client-lang-zh-CN'), undefined, '已移除客户端界面语言设置按钮');
+  assert.equal(h.elements.get('btn-client-lang-en'), undefined, '已移除客户端界面语言设置按钮');
 
   // 准备模型数据与最新请求数据（含官方模型名与准确 ID）
   api.setContextLatestForTest({
@@ -2258,8 +2244,8 @@ test('0.8.3 UI & restart & i18n regression: model selector moved into tab, detai
   api.dispose();
 });
 
-test('0.8.3 增强设置中心全流程：品牌三态、0~4档矩阵、推荐配置勾选确认与恢复官方默认', async () => {
-  const calls = { enhanceApply: [], enhanceRestore: 0, toggleMod: [], unlockApply: [], unlockRestore: 0, restartLs: 0 };
+test('0.8.3 增强设置中心全流程：0~4档矩阵、推荐配置勾选确认与恢复官方默认', async () => {
+  const calls = { enhanceApply: [], enhanceRestore: 0, unlockApply: [], unlockRestore: 0, restartLs: 0 };
   const h = harness();
   const api = h.sandbox.__AGContextMeter;
   h.sandbox.window.contextMeterAPI = {
@@ -2293,13 +2279,9 @@ test('0.8.3 增强设置中心全流程：品牌三态、0~4档矩阵、推荐�
     },
     getModulesStatus: async () => ({
       ok: true,
-      data: { modules: { chinese: { enabled: false, brandTitle: 'english' }, proxy: { enabled: false } } },
-      disk: { chinese: false, proxy: false }
+      data: { modules: { proxy: { enabled: false } } },
+      disk: { proxy: false }
     }),
-    toggleModule: async (name, enable, opts) => {
-      calls.toggleMod.push({ name, enable, opts });
-      return { ok: true };
-    },
     applyContextUnlock: async (p) => {
       calls.unlockApply.push(p);
       return { ok: true, needsRestart: true };
@@ -2314,20 +2296,13 @@ test('0.8.3 增强设置中心全流程：品牌三态、0~4档矩阵、推荐�
   await h.flush();
   assert.equal(h.elements.get('enhance-stat-backup').textContent, '无（未改写）');
 
-  // 1. 切换品牌展示为「隐藏」
-  h.elements.get('btn-brand-hidden').click();
-  await h.flush();
-  assert.equal(calls.toggleMod.length, 1);
-  assert.equal(calls.toggleMod[0].opts.brandTitle, 'hidden');
-
-  // 2. 选择 4 档，核对保留/清空/替换矩阵文案更新
+  // 1. 选择 4 档，核对保留/清空/替换矩阵文案更新
   h.elements.get('enhance-tier-4').click();
   assert.match(h.elements.get('enhance-tier-replaces').textContent, /证据准则|真实工具/);
 
-  // 3. 勾选推荐配置四项 -> 弹窗预览确认 -> 一键写入
+  // 2. 勾选推荐配置项 -> 弹窗预览确认 -> 一键写入
   h.elements.get('chk-rec-prompt').checked = true;
   h.elements.get('chk-rec-title').checked = true;
-  h.elements.get('chk-rec-lang').checked = true;
   h.elements.get('chk-rec-ctx').checked = true;
   h.elements.get('btn-enhance-preset-apply').click();
   assert.equal(h.elements.get('enhance-preset-confirm').hidden, false);
@@ -2336,18 +2311,16 @@ test('0.8.3 增强设置中心全流程：品牌三态、0~4档矩阵、推荐�
   await h.flush();
   assert.equal(calls.enhanceApply[0].promptTier, 4);
   assert.equal(calls.enhanceApply[0].chineseTitle, true);
-  assert.equal(calls.toggleMod.some(c => c.name === 'chinese' && c.enable === true), true);
   assert.equal(calls.unlockApply[0].mode, 'dynamic');
   assert.equal(h.elements.get('btn-enhance-restart-ls').hidden, false);
   assert.equal(h.elements.get('btn-enhance-restart-host').hidden, false);
 
-  // 4. 恢复全部官方默认
+  // 3. 恢复全部官方默认
   h.elements.get('btn-enhance-restore-all').click();
   h.elements.get('btn-enhance-confirm-go').click();
   await h.flush();
   assert.equal(calls.enhanceRestore, 1);
   assert.equal(calls.unlockRestore, 1);
-  assert.equal(calls.toggleMod.at(-1).enable, false);
   api.dispose();
 });
 
@@ -2413,10 +2386,9 @@ test('0.8.3 推荐配置按勾选隔离且部分失败准确分列成功/失败�
   h.elements.get('btn-ctx-settings').click();
   await h.flush();
 
-  // 1. 只勾选上下文一项：其余三项调用数必须为 0
+  // 1. 只勾选上下文一项：其余项调用数必须为 0
   h.elements.get('chk-rec-prompt').checked = false;
   h.elements.get('chk-rec-title').checked = false;
-  h.elements.get('chk-rec-lang').checked = false;
   h.elements.get('chk-rec-ctx').checked = true;
   h.elements.get('btn-enhance-preset-apply').click();
   h.elements.get('btn-enhance-confirm-go').click();
@@ -2425,14 +2397,13 @@ test('0.8.3 推荐配置按勾选隔离且部分失败准确分列成功/失败�
   assert.equal(calls.toggleMod, 0);
   assert.equal(calls.unlockApply, 1);
 
-  // 2. 恢复全部默认：提示词成功，但语言开关和上下文还原均返回失败 -> 绝不能整组报成功
+  // 2. 恢复全部默认：提示词成功，但上下文还原返回失败 -> 绝不能整组报成功
   h.elements.get('btn-enhance-restore-all').click();
   assert.match(h.elements.get('enhance-preset-confirm-text').textContent, /不会清除网络代理/);
   h.elements.get('btn-enhance-confirm-go').click();
   await h.flush();
   const resText = h.elements.get('enhance-global-result-text').textContent;
   assert.match(resText, /部分完成/);
-  assert.match(resText, /app\.asar 被占用/);
   assert.match(resText, /language_server\.exe 被锁定/);
   assert.match(h.elements.get('enhance-global-result').className, /result-error/);
   api.dispose();
@@ -2521,62 +2492,6 @@ test('0.8.3 UI 模式切换：所有模型统一设置与按模型分别设置�
   assert.equal(modelList.hidden, true);
 
   api.dispose();
-});
-
-test('0.8.3 设置页品牌选项与动态反馈单语言三态一致性', async () => {
-  const h = harness();
-  const api = h.sandbox.__AGContextMeter;
-  const nodePath = require('node:path');
-  const templateHtml = fs.readFileSync(nodePath.join(__dirname, 'src/renderer/template.html'), 'utf8');
-  const brandNodeSpecs = [
-    ['btn-brand-english', 'enhance.brand.english'],
-    ['btn-brand-hidden', 'enhance.brand.hidden'],
-    ['btn-brand-translated', 'enhance.brand.translated']
-  ];
-  // 校验 template.html 中的 data-i18n 与实际键绑定一致
-  for (const [id, key] of brandNodeSpecs) {
-    assert.match(templateHtml, new RegExp(`id="${id}"[\\s\\S]{0,160}data-i18n="${key}"`));
-  }
-  const brandNodes = brandNodeSpecs.map(([id, key]) => {
-    const node = h.elements.get(id);
-    node.getAttribute = (k) => (k === 'data-i18n' ? key : null);
-    return node;
-  });
-  const mockRoot = {
-    querySelectorAll: (sel) => (sel === '[data-i18n]' ? brandNodes : [])
-  };
-
-  try {
-    h.elements.get('btn-ctx-settings').click();
-    await h.flush();
-
-    h.elements.get('btn-top-lang-en').click();
-    await h.flush();
-    api.applyStaticTranslationsForTest(mockRoot);
-    assert.equal(h.elements.get('btn-brand-english').textContent, 'Antigravity');
-    assert.equal(h.elements.get('btn-brand-hidden').textContent, 'Hide');
-    assert.equal(h.elements.get('btn-brand-translated').textContent, 'Translated Name');
-    assert.equal(api.translateForTest('enhance.brand.appliedName', { mode: 'Antigravity' }), 'Header name updated to "Antigravity" (applied).');
-    assert.equal(api.translateForTest('enhance.brand.appliedHidden'), 'Header name hidden (applied).');
-
-    h.elements.get('btn-top-lang-zh-TW').click();
-    await h.flush();
-    api.applyStaticTranslationsForTest(mockRoot);
-    assert.equal(h.elements.get('btn-brand-english').textContent, 'Antigravity');
-    assert.equal(h.elements.get('btn-brand-hidden').textContent, '隱藏');
-    assert.equal(h.elements.get('btn-brand-translated').textContent, '反重力');
-    assert.equal(api.translateForTest('enhance.brand.appliedHidden'), '已儲存並套用：左上角品牌已隱藏。');
-
-    h.elements.get('btn-top-lang-zh-CN').click();
-    await h.flush();
-    api.applyStaticTranslationsForTest(mockRoot);
-    assert.equal(h.elements.get('btn-brand-english').textContent, 'Antigravity');
-    assert.equal(h.elements.get('btn-brand-hidden').textContent, '隐藏');
-    assert.equal(h.elements.get('btn-brand-translated').textContent, '反重力');
-    assert.equal(api.translateForTest('enhance.brand.appliedHidden'), '已保存并应用：左上角品牌已隐藏。');
-  } finally {
-    api.dispose();
-  }
 });
 
 // --- PR #9 实时同步与队列测试 ---
@@ -5079,61 +4994,6 @@ test('CLI toolbar button defaults to hidden, toggles via settings drawer in both
   h.sandbox.__AGContextMeter.dispose();
 });
 
-test('Sidecar/Live Chinese localization defaults to enabled, syncs drawer and settings checkboxes, and persists toggle via HTTP bridge', async () => {
-  const h = harness();
-  delete h.sandbox.window.contextMeterAPI;
-  h.sandbox.window.__AGContextMeterLive = { port: 45555, token: 'live-chinese-token' };
-
-  const chkDisplay = h.elements.get('check-live-chinese');
-  const chkTokens = h.elements.get('check-live-chinese-tokens');
-  const chineseBadge = h.elements.get('chinese-badge');
-  const proxyBadge = h.elements.get('proxy-badge');
-  const toggleBtn = h.elements.get('btn-toggle-chinese-module');
-
-  // 默认开启汉化
-  assert.equal(chkDisplay.checked, true);
-  assert.equal(chkTokens.checked, true);
-
-  // 模拟宿主已加载热注入汉化引擎后打开抽屉刷新状态
-  h.sandbox.window.__AGY_I18N_DATA__ = { exact: {} };
-  h.sandbox.window.__AGY_TRANSLATE_EL__ = () => {};
-  h.elements.get('btn-toggle-chinese').click();
-  await h.flush();
-
-  assert.equal(chineseBadge.textContent, '🟢 已翻译生效');
-  assert.equal(proxyBadge.textContent, '⚪ 免改盘未启用');
-  assert.equal(toggleBtn.textContent, '关闭客户端汉化');
-
-  // 点击关闭客户端汉化 -> 向 /sidecar-chinese-toggle 发送 enable: false 并更新两处复选框及状态提示
-  toggleBtn.click();
-  await h.flush();
-  const toggleReq = h.pending.find(p => String(p.url).endsWith('/sidecar-chinese-toggle'));
-  assert.ok(toggleReq, 'expected POST /sidecar-chinese-toggle');
-  assert.equal(JSON.parse(toggleReq.options.body).enable, false);
-  toggleReq.resolve({ ok: true, json: async () => ({ ok: true, enabled: false, restartRequired: true }) });
-  await h.flush();
-  assert.equal(chkDisplay.checked, false);
-  assert.equal(chkTokens.checked, false);
-  assert.equal(chineseBadge.textContent, '⏳ 需重启恢复英文');
-  assert.equal(toggleBtn.textContent, '开启客户端汉化');
-
-  // 移除当前窗口 i18n 运行时标记后通过设置复选框重新开启 -> 同步触发 POST /sidecar-chinese-toggle enable: true
-  delete h.sandbox.window.__AGY_I18N_DATA__;
-  delete h.sandbox.window.__AGY_TRANSLATE_EL__;
-  chkDisplay.checked = true;
-  chkDisplay.trigger('change', { target: chkDisplay });
-  await h.flush();
-  const reenableReqs = h.pending.filter(p => String(p.url).endsWith('/sidecar-chinese-toggle'));
-  assert.equal(reenableReqs.length, 2);
-  assert.equal(JSON.parse(reenableReqs[1].options.body).enable, true);
-  reenableReqs[1].resolve({ ok: true, json: async () => ({ ok: true, enabled: true, injected: true }) });
-  await h.flush();
-  assert.equal(chkTokens.checked, true);
-  assert.equal(chineseBadge.textContent, '⏳ 正在加载汉化…');
-
-  h.sandbox.__AGContextMeter.dispose();
-});
-
 test('Sidecar 免改盘模式识别运行中免 TUN 代理并支持从面板一键更新免改盘启动器', async () => {
   const h = harness();
   delete h.sandbox.window.contextMeterAPI;
@@ -5778,7 +5638,7 @@ test('当前权威版本展示与预发布更新比较隔离', async () => {
   const curDisplayVer = pkg.displayVersion || `v${curVer}`;
   const escapedVer = curVer.replace(/\./g, '\\.');
   const escapedDisplayVer = curDisplayVer.replace(/\./g, '\\.');
-  assert.equal(curVer, '0.9.16');
+  assert.equal(curVer, '0.9.17');
   assert.equal(curDisplayVer, `v${curVer}`);
 
   // 1. 默认构建模板中 #v 与 #up-pop-ver 均为权威展示版本，beta 通道开关默认未勾选

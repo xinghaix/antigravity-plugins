@@ -44,9 +44,9 @@ async function loadSidecarSdk() {
 function readPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'package.json'), 'utf8'));
-    return pkg.version || '0.9.16';
+    return pkg.version || '0.9.17';
   } catch {
-    return '0.9.16';
+    return '0.9.17';
   }
 }
 
@@ -135,7 +135,6 @@ function sanitizeSettingsPayload(settings) {
     sidecarAutoRefresh: settings.sidecarAutoRefresh !== false,
     showCliButton: settings.showCliButton === true,
     topbarItemsConfig: settings.topbarItemsConfig || { order: ['quota', 'context', 'speed', 'tokens', 'cli'], hidden: ['cli'] },
-    sidecarChinese: settings.sidecarChinese !== false,
     showComposerQuotaSummary: settings.showComposerQuotaSummary !== false,
     composerBarPosition: (settings.composerBarPosition === 'below' || settings.composerBarPosition === 'inline') ? settings.composerBarPosition : 'inline',
     composerBarFontSize: Number.isFinite(Number(settings.composerBarFontSize)) ? Math.round(Math.max(9, Math.min(16, Number(settings.composerBarFontSize))) * 2) / 2 : 12,
@@ -480,10 +479,7 @@ function createUiHandlers(options = {}) {
   }
 
   async function handleHotInject() {
-    const settings = deps.collector.getPluginSettings({ agDir: options.agDir });
-    const injectChinese = settings?.sidecarChinese !== false;
     const res = await deps.sidecarLive.tickSidecarLive({
-      injectChinese,
       forceInject: true
     });
     liveWindowCache.checkedAt = 0;
@@ -495,7 +491,6 @@ function createUiHandlers(options = {}) {
 
   function handleSaveSettings(data = {}) {
     const patch = {};
-    if (typeof data.sidecarChinese === 'boolean') patch.sidecarChinese = data.sidecarChinese;
     if (typeof data.topbarMode === 'string' && ['full', 'compact', 'hidden'].includes(data.topbarMode)) {
       patch.topbarMode = data.topbarMode;
       patch.hideTopbar = data.topbarMode === 'hidden';
@@ -544,16 +539,6 @@ function createUiHandlers(options = {}) {
     const res = deps.collector.savePluginSettings(patch, { agDir: options.agDir });
     if (res && res.ok === false) {
       throw new Error(res.error || '保存设置失败');
-    }
-    if (typeof patch.sidecarChinese === 'boolean' && typeof deps.modulesConfig?.mutateModulesConfig === 'function') {
-      try {
-        const modStateDir = options.stateDir || deps.asarEngine?.getStateDir?.();
-        deps.modulesConfig.mutateModulesConfig((cfg) => {
-          cfg.modules.chinese.enabled = patch.sidecarChinese;
-          cfg.modules.chinese.language = patch.sidecarChinese ? 'zh-CN' : 'en';
-          cfg.modules.chinese.lastUpdated = new Date().toISOString();
-        }, modStateDir ? { stateDir: modStateDir } : {});
-      } catch { }
     }
     return {
       ok: true,

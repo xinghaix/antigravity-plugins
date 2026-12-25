@@ -92,7 +92,7 @@ test('tickSidecarLive handles waiting, active, bridge refresh, ASAR noop, and co
   });
   assert.equal(res.action, 'injected');
   assert.equal(res.reason, 'asar_bundle_synced');
-  assert.deepEqual(lastInjectOpts, { skipLiveSession: true, bundleStamp: 'asar-v2', injectChinese: true });
+  assert.deepEqual(lastInjectOpts, { skipLiveSession: true, bundleStamp: 'asar-v2' });
   assert.equal(asarSaved, 'asar-v2');
   assert.equal(ensureCount, 0);
   assert.equal(injectCount, 1);
@@ -243,41 +243,6 @@ test('startSidecarDaemon polls cleanly, binds bridge lifecycle 1:1 with client, 
   const countAtStop = ticks;
   await new Promise(r => setTimeout(r, 30));
   assert.equal(ticks, countAtStop);
-});
-
-test('tickSidecarLive injects Chinese by default when i18nActive is false and respects disabled setting', async () => {
-  let injectCalls = [];
-  let chinesePref = true;
-
-  // 1. UI 已就绪且汉化默认开启但页面尚未加载词库 (i18nActive: false) -> 仅补注汉化
-  let res = await tickSidecarLive({
-    queryWindow: async () => ({ running: true, pageFound: true, active: true, hasIpcBridge: false, i18nActive: false, origin: 'https://127.0.0.1:9000' }),
-    isBridgeAlive: () => true,
-    ensureBridge: async () => { throw new Error('should not restart healthy bridge'); },
-    hotInject: async opts => { injectCalls.push(opts); return true; },
-    getBundleStamp: () => 'stamp-v1',
-    readInjectedBundleStamp: () => 'stamp-v1',
-    isChineseEnabled: () => chinesePref
-  });
-  assert.equal(res.action, 'injected');
-  assert.equal(res.reason, 'chinese_synced');
-  assert.deepEqual(injectCalls, [{ onlyChinese: true, injectChinese: true }]);
-
-  // 2. 在插件设置中关闭汉化后 (isChineseEnabled: false) -> 即使页面未汉化也不触发注入
-  chinesePref = false;
-  injectCalls = [];
-  res = await tickSidecarLive({
-    queryWindow: async () => ({ running: true, pageFound: true, active: true, hasIpcBridge: false, i18nActive: false, origin: 'https://127.0.0.1:9000' }),
-    isBridgeAlive: () => true,
-    ensureBridge: async () => {},
-    hotInject: async opts => { injectCalls.push(opts); return true; },
-    getBundleStamp: () => 'stamp-v1',
-    readInjectedBundleStamp: () => 'stamp-v1',
-    isChineseEnabled: () => chinesePref
-  });
-  assert.equal(res.action, 'noop');
-  assert.equal(res.reason, 'already_active');
-  assert.equal(injectCalls.length, 0);
 });
 
 test('getSidecarPluginStatus resolves relative sidecar args against sidecarDir (Antigravity plugin layout)', () => {
@@ -1070,7 +1035,7 @@ test('sidecar ui-server v0.9.3 defaults showTurnFooterStats=true, persists nextP
   const { startSidecarUiServer } = require('./sidecars/live-loader/ui-server');
   const liveHost = require('./live-host');
   assert.ok(liveHost.ALLOWED_ROUTES.includes('/predict-next-prompt'), 'live-host ALLOWED_ROUTES must include /predict-next-prompt');
-  assert.ok(liveHost.ALLOWED_ROUTES.includes('/sidecar-chinese-toggle'), 'live-host ALLOWED_ROUTES must include /sidecar-chinese-toggle');
+  assert.equal(liveHost.ALLOWED_ROUTES.includes('/sidecar-chinese-toggle'), false, 'live-host ALLOWED_ROUTES must no longer include /sidecar-chinese-toggle');
 
   const posts = new Map();
   class MockResponse {

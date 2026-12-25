@@ -47,8 +47,6 @@ const COMMON_FILES = [
   'asar-engine.js',
   'modules-config.js',
   'modular-installer.js',
-  'i18n/zh-CN.json',
-  'i18n/i18n-runtime.js',
   'rehydrate/README.md',
   'rehydrate/rehydrate_after_compact.py',
   'unlock/README.md',

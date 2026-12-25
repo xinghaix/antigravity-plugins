@@ -59,7 +59,6 @@ const testFiles = [
   'meter-rehydrate.test.js',
   'meter-v234-compat.test.js',
   'meter-v236-compat.test.js',
-  'meter-i18n-upstream.test.js',
   'meter-elv98-99.test.js',
   'meter-elv103-mixed-session.test.js',
   'meter-first-install-recovery.test.js',

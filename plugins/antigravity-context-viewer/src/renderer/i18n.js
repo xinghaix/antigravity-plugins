@@ -33,24 +33,6 @@ function resolveExplicitPanelLanguagePref() {
  */
 function resolveHostClientLanguageSignal() {
   try {
-    const i18nCfg = (typeof window !== 'undefined' && window.__AGY_I18N_CONFIG__)
-      || (typeof globalThis !== 'undefined' && globalThis.__AGY_I18N_CONFIG__);
-    if (i18nCfg && typeof i18nCfg === 'object' && (typeof i18nCfg.enabled === 'boolean' || typeof i18nCfg.language === 'string')) {
-      return (i18nCfg.enabled === true && String(i18nCfg.language || '').trim().toLowerCase() !== 'en')
-        ? 'zh-CN'
-        : 'en';
-    }
-  } catch { }
-  try {
-    const chCfg = (typeof window !== 'undefined' && window.__AGY_CHINESE_CONFIG__)
-      || (typeof globalThis !== 'undefined' && globalThis.__AGY_CHINESE_CONFIG__);
-    if (chCfg && typeof chCfg === 'object' && (typeof chCfg.enabled === 'boolean' || typeof chCfg.language === 'string')) {
-      return (chCfg.enabled === true && String(chCfg.language || '').trim().toLowerCase() !== 'en')
-        ? 'zh-CN'
-        : 'en';
-    }
-  } catch { }
-  try {
     const doc = typeof document !== 'undefined' ? document : null;
     const docEl = doc?.documentElement;
     const rawDocLang = String(
@@ -491,12 +473,6 @@ const PANEL_I18N = {
   'settings.panelLang.desc': { 'zh-CN': '控制 Context Meter 面板、按钮、图表与提示文字. 切换立即生效并保存，重启后保留；不改写上下文长度，不触发重启.', 'zh-TW': '控制 Context Meter 面板、按鈕、圖表與提示文字. 切換立即生效並儲存，重啟後保留；不改寫上下文長度，不觸發重啟.', en: 'Controls Context Meter UI, charts, and messages. Applies and saves immediately without changing context limits or restarting.' },
   'settings.panelLang.saved': { 'zh-CN': '已切换并保存', 'zh-TW': '已切換並儲存', en: 'Saved' },
   'settings.panelLang.saveLocal': { 'zh-CN': '已切换，仅本地生效', 'zh-TW': '已切換，僅本機生效', en: 'Applied locally' },
-  'settings.clientLang.title': { 'zh-CN': '🖥️ Antigravity 客户端界面语言', 'zh-TW': '🖥️ Antigravity 用戶端介面語言', en: '🖥️ Antigravity Client UI Language' },
-  'settings.clientLang.aria': { 'zh-CN': '客户端界面语言', 'zh-TW': '用戶端介面語言', en: 'Client UI language' },
-  'settings.clientLang.statusLabel': { 'zh-CN': '客户端当前语言与生效方式', 'zh-TW': '用戶端目前語言與生效方式', en: 'Client language status & apply behavior' },
-  'settings.clientLang.licenseNote': { 'zh-CN': '说明：此设置控制 Antigravity 客户端本身，与上方插件面板语言相互独立。切换客户端语言需重新安装/重启客户端后生效。由于上游客户端繁體中文词典（qqxpee/antigravity2-cn）未声明开源许可证，暂未内置客户端繁體中文选项。', 'zh-TW': '說明：此設定控制 Antigravity 用戶端本身，與上方外掛面板語言相互獨立。切換用戶端語言需重新安裝／重新啟動用戶端後生效。由於上游用戶端繁體中文詞典（qqxpee/antigravity2-cn）未聲明開源授權，暫未內建用戶端繁體中文選項。', en: 'Note: Controls Antigravity itself, independent from Panel Language. Changing client language requires reinstalling/restarting Antigravity. Traditional Chinese client dicts (upstream qqxpee/antigravity2-cn) have no declared license and are not bundled.' },
-  'settings.clientLang.sourceLabel': { 'zh-CN': '汉化方案来源：', 'zh-TW': '中文化方案來源：', en: 'Localization source:' },
-  'settings.clientLang.sourceValue': { 'zh-CN': 'AntigravityChinese (开源社区贡献)', 'zh-TW': 'AntigravityChinese（開源社群貢獻）', en: 'AntigravityChinese (Community)' },
   'settings.proxy.title': { 'zh-CN': '🌐 免 TUN 网络直连与本地代理', 'zh-TW': '🌐 免 TUN 網路直連與本機代理', en: '🌐 TUN-free Local Proxy' },
   'settings.proxy.statusLabel': { 'zh-CN': '代理直连配置与状态', 'zh-TW': '代理直連設定與狀態', en: 'Proxy configuration & status' },
   'settings.proxy.urlLabel': { 'zh-CN': '本地代理地址，如 http://127.0.0.1:7897：', 'zh-TW': '本機代理位址，如 http://127.0.0.1:7897：', en: 'Local proxy URL, e.g. http://127.0.0.1:7897:' },
@@ -1054,33 +1030,10 @@ const PANEL_I18N = {
   'cost.unpricedTip': { 'zh-CN': '模型：{model}（公开费率未收录）', 'zh-TW': '模型：{model}（公開費率未收錄）', en: 'Model: {model} (public rate unavailable)' },
   'cost.missingModel': { 'zh-CN': '缺少模型信息', 'zh-TW': '缺少模型資訊', en: 'Missing model info' },
 
-  // 模块状态（客户端语言 / 代理）
+  // 模块状态（代理）
   'mod.readFail': { 'zh-CN': '⚠️ 读取失败', 'zh-TW': '⚠️ 讀取失敗', en: '⚠️ Read Failed' },
   'mod.readErr': { 'zh-CN': '⚠️ 读取异常', 'zh-TW': '⚠️ 讀取異常', en: '⚠️ Read Error' },
   'mod.processing': { 'zh-CN': '正在处理…', 'zh-TW': '正在處理…', en: 'Processing…' },
-  'mod.zh.failDetect': { 'zh-CN': '检测汉化状态失败: {err}', 'zh-TW': '偵測中文化狀態失敗: {err}', en: 'Failed to detect client language status: {err}' },
-  'mod.zh.errDetect': { 'zh-CN': '检测汉化状态异常: {err}', 'zh-TW': '偵測中文化狀態異常: {err}', en: 'Error detecting client language status: {err}' },
-  'mod.zh.badgeRestartEn': { 'zh-CN': '⏳ 需重启恢复英文', 'zh-TW': '⏳ 需重啟恢復英文', en: '⏳ Restart for English' },
-  'mod.zh.badgeOffReady': { 'zh-CN': '⚪ 已关闭 (官方英文)', 'zh-TW': '⚪ 已關閉 (官方英文)', en: '⚪ English (Active)' },
-  'mod.zh.badgeNotInstalled': { 'zh-CN': '⚪ 官方英文 (未注入汉化)', 'zh-TW': '⚪ 官方英文 (未注入中文化)', en: '⚪ English (Default)' },
-  'mod.zh.badgeActive': { 'zh-CN': '🟢 已翻译生效', 'zh-TW': '🟢 已翻譯生效', en: '🟢 zh-CN Active' },
-  'mod.zh.badgeNotInjected': { 'zh-CN': '⚠️ 磁盘未注入', 'zh-TW': '⚠️ 磁碟未注入', en: '⚠️ Not Injected' },
-  'mod.zh.badgePendingRestart': { 'zh-CN': '⏳ 待重启客户端生效', 'zh-TW': '⏳ 待重啟用戶端生效', en: '⏳ Restart Required' },
-  'mod.zh.descRestartEn': { 'zh-CN': '已切换为官方英文；当前界面仍保留已加载的中文 DOM 缓存，需完全退出并重新打开 Antigravity 客户端后彻底生效。', 'zh-TW': '已切換為官方英文；目前介面仍保留已載入的中文 DOM 快取，需完全結束並重新開啟 Antigravity 用戶端後徹底生效。', en: 'Switched to English; current UI still retains loaded Chinese DOM cache. Fully quit and reopen Antigravity to apply.' },
-  'mod.zh.descOffReady': { 'zh-CN': '客户端当前保持官方原生英文（磁盘已具备简体中文资源与配置门禁，切换为简体中文并重启即可生效）。', 'zh-TW': '用戶端目前保持官方原生英文（磁碟已具備簡體中文資源與設定門禁，切換為簡體中文並重啟即可生效）。', en: 'Client is running native English (zh-CN resources are staged on disk; switch to zh-CN and restart to apply).' },
-  'mod.zh.descOffNotInstalled': { 'zh-CN': '客户端汉化处于未安装状态，保持官方原生英文界面。', 'zh-TW': '用戶端中文化處於未安裝狀態，保持官方原生英文介面。', en: 'Client localization is not installed; running native English.' },
-  'mod.zh.descActive': { 'zh-CN': '客户端简体中文运行中：DOM 监听器正常工作，左侧边栏与核心菜单已翻译。', 'zh-TW': '用戶端簡體中文執行中：DOM 監聽器正常運作，左側邊欄與核心選單已翻譯。', en: 'Client zh-CN localization is active.' },
-  'mod.zh.descNeedInject': { 'zh-CN': '配置已开启简体中文，但当前磁盘 ASAR 未注入汉化资源；需退出客户端后通过命令行运行 node cli.js chinese:enable 完成注入。', 'zh-TW': '設定已開啟簡體中文，但目前磁碟 ASAR 未注入中文化資源；需結束用戶端後執行 node cli.js chinese:enable 完成注入。', en: 'zh-CN is enabled in config, but ASAR lacks localization injection. Quit Antigravity and run: node cli.js chinese:enable' },
-  'mod.zh.descPendingRestart': { 'zh-CN': '简体中文代码已注入且配置已开启；需完全退出并重新打开 Antigravity 客户端加载生效。', 'zh-TW': '簡體中文程式碼已注入且設定已開啟；需完全結束並重新開啟 Antigravity 用戶端載入生效。', en: 'zh-CN localization is injected and enabled; quit and reopen Antigravity to take effect.' },
-  'mod.zh.descPartialInject': { 'zh-CN': '磁盘 ASAR 仅包含部分汉化代码但资源或门禁不完整（{reason}）；请彻底退出 Antigravity 后，在安装包目录运行 install.bat（macOS/Linux 执行 node cli.js chinese:enable）补装。', 'zh-TW': '磁碟 ASAR 僅包含部分漢化程式碼但資源或門禁不完整（{reason}）；請徹底結束 Antigravity 後，在安裝包目錄執行 install.bat（macOS/Linux 執行 node cli.js chinese:enable）補裝。', en: 'Localization module in app.asar is incomplete ({reason}). Fully quit Antigravity and run install.bat (or node cli.js chinese:enable on macOS/Linux) from the package directory.' },
-  'mod.zh.savedEnableRestart': { 'zh-CN': '✔ 已开启客户端简体中文并保存配置，完全退出并重启 Antigravity 后生效。', 'zh-TW': '✔ 已開啟用戶端簡體中文並儲存設定，完全結束並重啟 Antigravity 後生效。', en: '✔ Simplified Chinese saved; quit and restart Antigravity to apply.' },
-  'mod.zh.savedDisableRestart': { 'zh-CN': '✔ 已切换为官方英文并保存配置，完全退出并重启 Antigravity 后恢复英文。', 'zh-TW': '✔ 已切換為官方英文並儲存設定，完全結束並重啟 Antigravity 後恢復英文。', en: '✔ Native English saved; quit and restart Antigravity to restore English.' },
-  'mod.zh.btnDisable': { 'zh-CN': '应用并重启', 'zh-TW': '套用並重啟', en: 'Apply & Restart' },
-  'mod.zh.btnEnable': { 'zh-CN': '应用并重启', 'zh-TW': '套用並重啟', en: 'Apply & Restart' },
-  'settings.clientLang.applyRestart': { 'zh-CN': '应用并重启', 'zh-TW': '套用並重啟', en: 'Apply & Restart' },
-  'mod.zh.submitting': { 'zh-CN': '正在提交客户端语言配置…', 'zh-TW': '正在提交用戶端語言設定…', en: 'Saving client language…' },
-  'mod.zh.readbackMismatch': { 'zh-CN': '写入后读回语言与所选目标不一致，请重试', 'zh-TW': '寫入後讀回語言與所選目標不一致，請重試', en: 'Saved client language mismatch on readback; please retry' },
-  'mod.zh.toggleFail': { 'zh-CN': '切换客户端语言失败', 'zh-TW': '切換用戶端語言失敗', en: 'Failed to switch client language' },
   'mod.proxy.failDetect': { 'zh-CN': '检测免 TUN 代理状态失败: {err}', 'zh-TW': '偵測免 TUN 代理狀態失敗: {err}', en: 'Failed to detect proxy status: {err}' },
   'mod.proxy.errDetect': { 'zh-CN': '检测免 TUN 代理状态异常: {err}', 'zh-TW': '偵測免 TUN 代理狀態異常: {err}', en: 'Error detecting proxy status: {err}' },
   'mod.proxy.badgeOk': { 'zh-CN': '🟢 直连已配置', 'zh-TW': '🟢 直連已設定', en: '🟢 Configured' },
@@ -1776,8 +1729,6 @@ const PANEL_I18N = {
   'enhance.preset.itemPromptSub': { 'zh-CN': '保留原生任务工具规范，注入工具契约与事实校验准则（写入验证，非保证模型不出错）', 'zh-TW': '保留原生任務工具規範，注入工具契約與事實校驗準則（寫入驗證，非保證模型不出錯）', en: 'Keeps native tools, adds verification & tool discipline (template write only; does not guarantee zero errors)' },
   'enhance.preset.itemTitle': { 'zh-CN': '自动中文会话标题', 'zh-TW': '自動中文工作階段標題', en: 'Auto Chinese Chat Titles' },
   'enhance.preset.itemTitleSub': { 'zh-CN': '让客户端为新对话生成简短简体中文标题（可单独开关恢复）', 'zh-TW': '讓用戶端為新對話產生簡短簡體中文標題（可單獨開關恢復）', en: 'Instructs the client to generate concise Chinese titles for new chats' },
-  'enhance.preset.itemLang': { 'zh-CN': '客户端界面简体中文', 'zh-TW': '用戶端介面簡體中文', en: 'Client Simplified Chinese UI' },
-  'enhance.preset.itemLangSub': { 'zh-CN': '切换 Antigravity 宿主本身为简体中文（可随时切回官方英文）', 'zh-TW': '切換 Antigravity 宿主本身為簡體中文（可隨時切回官方英文）', en: 'Switches Antigravity host UI to zh-CN (reversible to English)' },
   'enhance.preset.itemCtx': { 'zh-CN': '上下文跟随模型 (推荐上限释放)', 'zh-TW': '上下文跟隨模型 (推薦上限釋放)', en: 'Follow Model Context Limit' },
   'enhance.preset.itemCtxSub': { 'zh-CN': '解除前端硬编码上限，按当前模型原生能力透传真实预算', 'zh-TW': '解除前端寫死上限，依目前模型原生能力透傳真實預算', en: 'Lifts hardcoded client cap so each model uses its native limit' },
   'enhance.preset.itemRehydrate': { 'zh-CN': '改善 AGY 有损压缩', 'zh-TW': '改善 AGY 有損壓縮', en: 'Mitigate AGY Lossy Compaction' },
@@ -1786,22 +1737,9 @@ const PANEL_I18N = {
   'enhance.restoreAll.btn': { 'zh-CN': '全部恢复官方默认…', 'zh-TW': '全部恢復官方預設…', en: 'Restore All to Stock…' },
   'enhance.confirm.go': { 'zh-CN': '确认执行', 'zh-TW': '確認執行', en: 'Confirm' },
   'enhance.confirm.presetSummary': { 'zh-CN': '即将执行以下已勾选项：{items}；未勾选项目保持不变。变更后可能需要重启语言服务或 Antigravity 客户端加载生效。', 'zh-TW': '即將執行以下已勾選項：{items}；未勾選項目維持不變。變更後可能需要重啟語言服務或 Antigravity 用戶端載入生效。', en: 'About to apply checked items: {items}; unchecked items stay untouched. A language server or client restart may be required.' },
-  'enhance.confirm.restoreSummary': { 'zh-CN': '「全部恢复官方默认」将还原以下 4 项：系统提示词(0档原版)、关闭中文会话标题、客户端英文界面及品牌(Antigravity)、宿主默认上下文行为。不会清除网络代理、面板语言及已保存的模型长度偏好。是否继续？', 'zh-TW': '「全部恢復官方預設」將還原以下 4 項：系統提示詞(0檔原版)、關閉中文工作階段標題、用戶端英文介面及品牌(Antigravity)、宿主預設上下文行為。不會清除網路代理、面板語言及已儲存的模型長度偏好。是否繼續？', en: '"Restore All to Stock" resets these 4 items: Tier 0 prompt, stock English titles, English host UI & brand (Antigravity), and native context behavior. Keeps proxy, panel language, and saved model preferences. Continue?' },
+  'enhance.confirm.restoreSummary': { 'zh-CN': '「全部恢复官方默认」将还原以下 4 项：系统提示词(0档原版)、关闭中文会话标题、宿主默认上下文行为、停用并清理压缩恢复 Hook。不会清除网络代理、面板语言及已保存的模型长度偏好。是否继续？', 'zh-TW': '「全部恢復官方預設」將還原以下 4 項：系統提示詞(0檔原版)、關閉中文工作階段標題、宿主預設上下文行為、停用並清理壓縮恢復 Hook。不會清除網路代理、面板語言及已儲存的模型長度偏好。是否繼續？', en: '"Restore All to Stock" resets these 4 items: Tier 0 prompt, stock English titles, native context behavior, and compaction rehydration hook. Keeps proxy, panel language, and saved model preferences. Continue?' },
   'enhance.confirm.noneSelected': { 'zh-CN': '请至少勾选一项要应用的配置。', 'zh-TW': '請至少勾選一項要套用的設定。', en: 'Select at least one option first.' },
   'enhance.btn.restartLs': { 'zh-CN': '重启语言服务', 'zh-TW': '重啟語言服務', en: 'Restart Language Server' },
-  'enhance.brand.label': { 'zh-CN': '左上角品牌文字显示（仅作用于左上角品牌位，不影响 Logo、菜单或代码）：', 'zh-TW': '左上角品牌文字顯示（僅作用於左上角品牌位，不影響 Logo、選單或程式碼）：', en: 'Header Brand Text (applies only to top-left brand slot; does not alter logo, menus, or code):' },
-  'enhance.brand.aria': { 'zh-CN': '品牌显示模式', 'zh-TW': '品牌顯示模式', en: 'Brand display mode' },
-  'enhance.brand.english': { 'zh-CN': 'Antigravity', 'zh-TW': 'Antigravity', en: 'Antigravity' },
-  'enhance.brand.hidden': { 'zh-CN': '隐藏', 'zh-TW': '隱藏', en: 'Hide' },
-  'enhance.brand.translated': { 'zh-CN': '反重力', 'zh-TW': '反重力', en: 'Translated Name' },
-  'enhance.brand.applyBtn': { 'zh-CN': '保存品牌选择并应用', 'zh-TW': '儲存品牌選擇並套用', en: 'Save & Apply Brand' },
-  'enhance.brand.hiddenValue': { 'zh-CN': '隐藏', 'zh-TW': '隱藏', en: 'Hide' },
-  'enhance.brand.switched': { 'zh-CN': '已保存并应用：左上角品牌已更新为「{mode}」。', 'zh-TW': '已儲存並套用：左上角品牌已更新為「{mode}」。', en: 'Header name updated to "{mode}" (applied).' },
-  'enhance.brand.appliedName': { 'zh-CN': '已保存并应用：左上角品牌已更新为「{mode}」。', 'zh-TW': '已儲存並套用：左上角品牌已更新為「{mode}」。', en: 'Header name updated to "{mode}" (applied).' },
-  'enhance.brand.appliedHidden': { 'zh-CN': '已保存并应用：左上角品牌已隐藏。', 'zh-TW': '已儲存並套用：左上角品牌已隱藏。', en: 'Header name hidden (applied).' },
-  'enhance.brand.savedNotFound': { 'zh-CN': '品牌设置已保存为「{mode}」，但当前窗口未检测到品牌元素，未能即时应用。', 'zh-TW': '品牌設定已儲存為「{mode}」，但目前視窗未偵測到品牌元素，未能即時套用。', en: 'Brand setting saved ({mode}), but header element was not found in this window (not applied live).' },
-  'enhance.brand.savedApplyFailed': { 'zh-CN': '品牌设置已保存为「{mode}」，但当前窗口实时更新未生效。', 'zh-TW': '品牌設定已儲存為「{mode}」，但目前視窗即時更新未生效。', en: 'Brand setting saved ({mode}), but live update did not take effect.' },
-  'enhance.brand.saveFailErr': { 'zh-CN': '保存品牌设置失败：{err}', 'zh-TW': '儲存品牌設定失敗：{err}', en: 'Failed to save brand setting: {err}' },
   'list.sep': { 'zh-CN': '、', 'zh-TW': '、', en: ', ' },
   'list.semiSep': { 'zh-CN': '；', 'zh-TW': '；', en: '; ' },
   'enhance.prompt.title': { 'zh-CN': '🧠 回答与工具使用规则', 'zh-TW': '🧠 回答與工具使用規則', en: '🧠 Response & Tool Usage Rules' },
@@ -2038,25 +1976,12 @@ const PANEL_I18N = {
   'settings.display.title': { 'zh-CN': '⚙️ 顶栏功能与显示设置', 'zh-TW': '⚙️ 頂欄功能與顯示設定', en: '⚙️ Toolbar & Display Settings' },
   'settings.display.cliVisible': { 'zh-CN': 'CLI 已显示', 'zh-TW': 'CLI 已顯示', en: 'CLI Visible' },
   'settings.display.cliHidden': { 'zh-CN': 'CLI 已隐藏', 'zh-TW': 'CLI 已隱藏', en: 'CLI Hidden' },
-  'settings.display.liveChineseLabel': { 'zh-CN': '启用客户端界面汉化（免改盘热注入，关闭后重载恢复英文）', 'zh-TW': '啟用用戶端介面中文化（免改磁碟熱注入，關閉後重載恢復英文）', en: 'Enable client zh-CN localization (patchless hot-inject; reload for English)' },
   'settings.display.defaultOn': { 'zh-CN': '默认开启', 'zh-TW': '預設開啟', en: 'Default On' },
   'settings.display.defaultOff': { 'zh-CN': '默认关闭', 'zh-TW': '預設關閉', en: 'Default Off' },
   'settings.display.showCliLabel': { 'zh-CN': '在顶栏显示 <code>&gt;_ CLI</code> 快捷启动按钮', 'zh-TW': '在頂欄顯示 <code>&gt;_ CLI</code> 快捷啟動按鈕', en: 'Show <code>&gt;_ CLI</code> quick launch button in toolbar' },
   'settings.display.footnote': { 'zh-CN': '配置保存于宿主独立设置文件（跨插件版本与客户端更新自动保留）。', 'zh-TW': '設定儲存於宿主獨立設定檔（跨外掛版本與用戶端更新自動保留）。', en: 'Saved to standalone host preferences (persists across plugin & client updates).' },
-  'settings.display.langTitle': { 'zh-CN': '界面汉化', 'zh-TW': '介面中文化', en: 'Client UI Language' },
-  'settings.display.liveChineseShort': { 'zh-CN': '启用客户端界面汉化（默认开启）', 'zh-TW': '啟用用戶端介面中文化（預設開啟）', en: 'Enable client zh-CN UI (default on)' },
   'settings.display.toolbarTitle': { 'zh-CN': '顶栏功能', 'zh-TW': '頂欄功能', en: 'Toolbar Features' },
   'settings.display.showCliShort': { 'zh-CN': '在顶栏显示 >_ CLI 按钮（默认关闭）', 'zh-TW': '在頂欄顯示 >_ CLI 按鈕（預設關閉）', en: 'Show >_ CLI button in toolbar (default off)' },
-  'mod.zh.liveBadgeOk': { 'zh-CN': '🟢 已翻译生效', 'zh-TW': '🟢 已翻譯生效', en: '🟢 Translation Active' },
-  'mod.zh.liveBadgeLoading': { 'zh-CN': '⏳ 正在加载汉化…', 'zh-TW': '⏳ 正在載入中文化…', en: '⏳ Loading Translation…' },
-  'mod.zh.liveBadgeRestartEn': { 'zh-CN': '⏳ 需重启恢复英文', 'zh-TW': '⏳ 需重啟恢復英文', en: '⏳ Restart for English' },
-  'mod.zh.liveBadgeOff': { 'zh-CN': '⚪ 已关闭', 'zh-TW': '⚪ 已關閉', en: '⚪ Disabled' },
-  'mod.zh.liveDescOk': { 'zh-CN': 'Sidecar 免改盘汉化运行中：DOM 实时翻译已生效（默认开启，不修改 app.asar）。', 'zh-TW': 'Sidecar 免改磁碟中文化執行中：DOM 即時翻譯已生效（預設開啟，不修改 app.asar）。', en: 'Sidecar patchless translation is active (app.asar untouched).' },
-  'mod.zh.liveDescLoading': { 'zh-CN': '已开启 Sidecar 免改盘汉化（默认开启），等待本地桥接注入词库…', 'zh-TW': '已開啟 Sidecar 免改磁碟中文化（預設開啟），等待本機橋接注入詞庫…', en: 'Sidecar patchless translation enabled; waiting for dictionary injection…' },
-  'mod.zh.liveDescRestartEn': { 'zh-CN': '已在插件设置中关闭客户端汉化；当前窗口仍保留中文 DOM 缓存，重载或重启 Antigravity 后恢复纯净原生英文。', 'zh-TW': '已在外掛設定中關閉用戶端中文化；目前視窗仍保留中文 DOM 快取，重載或重啟 Antigravity 後恢復原生英文。', en: 'Client translation disabled in settings; reload or restart Antigravity to restore native English.' },
-  'mod.zh.liveDescOff': { 'zh-CN': '客户端汉化已关闭，当前保持官方原生英文界面（开启后免重启即时生效）。', 'zh-TW': '用戶端中文化已關閉，目前保持官方原生英文介面（開啟後免重啟即時生效）。', en: 'Client translation disabled; native English UI is active.' },
-  'mod.zh.liveBtnOff': { 'zh-CN': '关闭客户端汉化', 'zh-TW': '關閉用戶端中文化', en: 'Disable Client zh-CN' },
-  'mod.zh.liveBtnOn': { 'zh-CN': '开启客户端汉化', 'zh-TW': '開啟用戶端中文化', en: 'Enable Client zh-CN' },
   'mod.proxy.liveBadgeOff': { 'zh-CN': '⚪ 免改盘未启用', 'zh-TW': '⚪ 免改磁碟未啟用', en: '⚪ Patchless Disabled' },
   'mod.proxy.liveBadgeActive': { 'zh-CN': '🟢 免改盘代理生效中', 'zh-TW': '🟢 免改磁碟代理生效中', en: '🟢 Patchless Proxy Active' },
   'mod.proxy.liveBadgePendingRestart': { 'zh-CN': '⏳ 启动器已更新 · 待重启', 'zh-TW': '⏳ 啟動器已更新 · 待重啟', en: '⏳ Launcher Updated · Restart Needed' },
@@ -2641,7 +2566,6 @@ const PANEL_I18N = {
   'ns.group.appearance': { 'zh-CN': '外观、停靠位置与顶栏偏好', 'zh-TW': '外觀、停靠位置與頂欄偏好', en: 'Appearance, Dock & Topbar' },
   'ns.group.interaction': { 'zh-CN': '交互与显示偏好', 'zh-TW': '互動與顯示偏好', en: 'Interaction & Display' },
   'ns.group.accounts': { 'zh-CN': '多账号与阈值自动切号', 'zh-TW': '多帳號與閾值自動切號', en: 'Accounts & Auto-Switch' },
-  'ns.group.i18n': { 'zh-CN': '客户端界面语言与品牌', 'zh-TW': '用戶端介面語言與品牌', en: 'Client Language & Brand' },
   'ns.group.enhance': { 'zh-CN': '压缩恢复与回答规则', 'zh-TW': '壓縮恢復與回答規則', en: 'Compaction Recovery & Rules' },
   'ns.group.proxy': { 'zh-CN': '免 TUN 代理与网络', 'zh-TW': '免 TUN 代理與網路', en: 'No-TUN Proxy & Network' },
   'ns.group.billing': { 'zh-CN': '订阅与费用估算', 'zh-TW': '訂閱與費用估算', en: 'Subscription & Cost Estimate' },
@@ -2746,9 +2670,6 @@ const PANEL_I18N = {
   'ns.autoSwitchTarget.desc': { 'zh-CN': '仅从 Gemini 或 Claude / GPT 的 5 小时与周额度中选择具体监控项', 'zh-TW': '僅從 Gemini 或 Claude / GPT 的 5 小時與週額度中選擇具體監控項', en: 'Choose a specific 5h or weekly quota target for Gemini or Claude / GPT' },
   'ns.autoSwitchRule.title': { 'zh-CN': '触发口径与阈值百分比', 'zh-TW': '觸發口徑與閾值百分比', en: 'Trigger Metric & Threshold' },
   'ns.autoSwitchRule.desc': { 'zh-CN': '修改规则后请点击保存切号规则，再拨动总开关', 'zh-TW': '修改規則後請點擊儲存切號規則，再撥動總開關', en: 'Save rule changes before toggling the master switch' },
-  'ns.clientLang.title': { 'zh-CN': 'Antigravity 客户端界面语言', 'zh-TW': 'Antigravity 用戶端介面語言', en: 'Antigravity Client Language' },
-  'ns.brand.title': { 'zh-CN': '左上角品牌文字显示', 'zh-TW': '左上角品牌文字顯示', en: 'Top-Left Brand Text' },
-  'ns.brand.desc': { 'zh-CN': '仅作用于宿主左上角品牌位，不影响插件面板语言', 'zh-TW': '僅作用於宿主左上角品牌位，不影響外掛面板語言', en: 'Applies only to host header brand slot without changing plugin panel language' },
   'ns.rehydrate.desc': { 'zh-CN': '压缩后自动从本地记录把最初要求、最近原话与刚改文件补回给 AI', 'zh-TW': '壓縮後自動從本機紀錄把最初要求、最近原話與剛改檔案補回給 AI', en: 'Restores initial request, recent turns, and edited files from local records after compaction' },
   'ns.enhance.desc': { 'zh-CN': '调整语言服务提示模板档位并支持恢复官方默认', 'zh-TW': '調整語言服務提示範本檔位並支援恢復官方預設', en: 'Tunes language-server prompt tiers with stock restore support' },
   'ns.enhanceTitle.desc': { 'zh-CN': '等长替换会话命名提示词，支持随时恢复英文', 'zh-TW': '等長替換工作階段命名提示詞，支援隨時恢復英文', en: 'Fixed-length slot replacement for chat naming prompt, reversible to English' },

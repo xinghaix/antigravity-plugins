@@ -1,3 +1,18 @@
+## v0.9.17
+
+鉴于最新版 **Antigravity** 客户端已原生支持中文界面，本版本全面精简并移除插件内置的客户端界面汉化相关代码、词典资源、注入逻辑与设置项（同步保留插件自身面板的简/繁/英三语言切换与「自动生成简体中文会话标题」提示词补丁）：
+
+- **彻底移除客户端汉化词典与运行时引擎**（删除 `i18n/{zh-CN.json,i18n-runtime.js}`、`src/i18n/*`、`meter-i18n-upstream.test.js`，约减少 ~1.9 MB 冗余体积）；
+- **移除客户端汉化 ASAR/CDP 注入与后台路由**（`install.js`、`modular-installer.js`、`sidecar-live.js`、`live-host.js`、`meter-main.js`、`modules-config.js`、`host-recovery.js`、`cli.js`、`meter-collector.js`、`scripts/package-release.js`、`sidecars/live-loader/ui-server.js`）：
+  - 移除 `generateChinesePreloadCode`、`getChineseLiveScript`、`/sidecar-chinese-toggle`、`context-meter:get-chinese-config-sync`、`chinese:enable` / `chinese:disable`、`--lang` / `--brand` 与 `sidecarChinese` / `modules.chinese`；
+  - 保留对历史版本遗留 `modules.json` 中 `modules.chinese` 字段的无报错兼容忽略，以及 `cleanPreloadSource` / `install.js` / `restore.js` 对旧版 ASAR 遗留汉化块与 `dist/i18n` 的自动原位清洗；
+- **精简设置页与 Sidecar UI**（`src/renderer/{context-settings-ui.js,template.html,main.js,i18n.js,styles.css}`、`sidecars/live-loader/app.js`）：
+  - 移除「Antigravity 客户端界面语言」「左上角品牌文字显示」「启用客户端界面汉化」及推荐配置中的「客户端简体中文界面」勾选；
+  - 将「插件面板语言（简/繁/英）」整合至原生设置页「外观、停靠位置与顶栏偏好」分组，未显式设置时自动跟随宿主原生 `html[lang]`；
+- **同步清理相关文档与第三方声明**（`THIRD_PARTY_NOTICES.md`、`README.md`、`README.en.md`、`skills/context-viewer/SKILL.md`、`plugin.json`、`package.json`）。
+
+---
+
 ## v0.9.16
 
 全面适配 **Antigravity 2.39.0–2.43.0** 客户端更新（同时保留本仓 `v0.9.12–v0.9.15` 精简统一单壳 UI、原生中性/钴蓝主题与输入栏状态条架构）：

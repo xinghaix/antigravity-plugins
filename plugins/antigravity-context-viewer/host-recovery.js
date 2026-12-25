@@ -5,7 +5,7 @@
  * 1. 检测宿主 ASAR 状态：healthy / overwritten_by_host_update / partial_or_corrupted / stale_host_version / not_installed / host_missing；
  * 2. 写入前预检：ASAR 结构、入口 dist/utils.js 骨架 (verifyCleanStructure) 与 macOS ElectronAsarIntegrity / 签名预检；
  * 3. 版本隔离备份：按宿主 version + targetKey 保存 app-<ver>-<key>-base.asar，不覆盖旧版本基线；
- * 4. 自动恢复已启用的 ContextMeter / Chinese / Proxy / Enhance 模块并保持用户开关配置。
+ * 4. 自动恢复已启用的 ContextMeter / Proxy / Enhance 模块并保持用户开关配置。
  */
 
 const fs = require('fs');
@@ -83,7 +83,7 @@ function loadManifestForTarget(stateDir, asarPath) {
 
 function checkHasPriorInstallHistory(stateDir, manifestInfo, disk) {
   if (manifestInfo && manifestInfo.manifest) return true;
-  if (disk && (disk.meter || disk.chinese || disk.proxy)) return true;
+  if (disk && (disk.meter || disk.proxy)) return true;
   const backupDir = path.join(stateDir, 'backups');
   if (fs.existsSync(backupDir)) {
     try {
@@ -275,7 +275,6 @@ function inspectHostRecoveryState(options = {}) {
   const hasPriorHistory = checkHasPriorInstallHistory(stateDir, manifestInfo, disk);
   const savedModules = {
     meter: cfg.modules?.meter?.enabled !== false,
-    chinese: cfg.modules?.chinese?.enabled === true,
     proxy: cfg.modules?.proxy?.enabled === true
   };
   const savedEnhanceIntent = {
@@ -285,7 +284,7 @@ function inspectHostRecoveryState(options = {}) {
 
   let state = 'healthy';
   let reason = 'ok';
-  const hasAnyPluginTrace = Boolean(disk.meter || disk.chinese || disk.proxy || preflight.hasPluginTraceInUtils);
+  const hasAnyPluginTrace = Boolean(disk.meter || disk.proxy || preflight.hasPluginTraceInUtils);
 
   if (!preflight.structureValid && preflight.reason === 'host_asar_corrupted_or_unreadable') {
     state = 'partial_or_corrupted';
@@ -300,11 +299,10 @@ function inspectHostRecoveryState(options = {}) {
     }
   } else if (
     !disk.meterReady
-    || (savedModules.chinese && !disk.chineseReady)
     || (savedModules.proxy && !disk.proxyReady)
   ) {
     state = 'partial_or_corrupted';
-    reason = disk.meterReason || disk.chineseReason || disk.proxyReason || 'incomplete_disk_modules';
+    reason = disk.meterReason || disk.proxyReason || 'incomplete_disk_modules';
   } else if (
     manifestInfo.manifest?.version
     && hostVersion

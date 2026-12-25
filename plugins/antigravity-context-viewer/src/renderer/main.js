@@ -48,7 +48,7 @@
         const openDrawers = [];
         for (const btnId of [
           'btn-toggle-details', 'btn-toggle-card-details', 'btn-toggle-unlock-details',
-          'btn-toggle-enhance-details', 'btn-toggle-rehydrate-details', 'btn-toggle-proxy', 'btn-toggle-display-settings', 'btn-toggle-colors', 'btn-toggle-token-colors'
+          'btn-toggle-enhance-details', 'btn-toggle-rehydrate-details', 'btn-toggle-proxy', 'btn-toggle-colors', 'btn-toggle-token-colors'
         ]) {
           if (prevRoot.getElementById(btnId)?.getAttribute?.('aria-expanded') === 'true') {
             openDrawers.push(btnId);
@@ -1410,17 +1410,9 @@
   // =========================================================================
   let resizeObserver = null;
   let hostDomObserver = null;
-  let brandObserver = null;
   let observedTitlebar = null;
   let layoutRaf = 0;
   const earlyDisposeHooks = [];
-  const disconnectBrandObserver = () => {
-    try { brandObserver?.disconnect?.(); } catch { }
-    if (brandObserver && globalThis.__AGContextMeterBrandObserver === brandObserver) {
-      globalThis.__AGContextMeterBrandObserver = null;
-    }
-    brandObserver = null;
-  };
   const earlyForceDispose = () => {
     state.disposed = true;
     for (const controller of state.controllers) {
@@ -1436,7 +1428,6 @@
     }
     try { resizeObserver?.disconnect?.(); } catch { }
     try { hostDomObserver?.disconnect?.(); } catch { }
-    disconnectBrandObserver();
     if (globalThis.__AGContextMeterActiveHost === host) {
       globalThis.__AGContextMeterActiveHost = null;
     }
@@ -16441,11 +16432,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     en: el('btn-top-lang-en')
   };
   const panelLangSaveBadge = el('panel-lang-save-badge');
-  const btnClientLangZhCn = el('btn-client-lang-zh-CN');
-  const btnClientLangEn = el('btn-client-lang-en');
-  let selectedClientLanguage = null;
-  let clientLangExplicitlyPicked = false;
-  let isClientLangBusy = false;
   let hasExplicitPanelLanguage = Boolean(resolveExplicitPanelLanguagePref());
 
   function syncPanelLanguageButtons(lang) {
@@ -16464,21 +16450,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       else removeClass(btn, 'active');
       btn.setAttribute?.('aria-pressed', String(active));
       btn.setAttribute?.('aria-selected', String(active));
-    }
-  }
-
-  function syncClientLanguageButtons() {
-    const activeClientLang = selectedClientLanguage || (currentChineseEnabled ? 'zh-CN' : 'en');
-    const isZh = activeClientLang === 'zh-CN';
-    if (btnClientLangZhCn) {
-      if (isZh) addClass(btnClientLangZhCn, 'active');
-      else removeClass(btnClientLangZhCn, 'active');
-      btnClientLangZhCn.setAttribute?.('aria-pressed', String(isZh));
-    }
-    if (btnClientLangEn) {
-      if (!isZh) addClass(btnClientLangEn, 'active');
-      else removeClass(btnClientLangEn, 'active');
-      btnClientLangEn.setAttribute?.('aria-pressed', String(!isZh));
     }
   }
 
@@ -16524,14 +16495,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (proxyDrawerArrow && proxyDrawerBody) {
         const open = proxyDrawerBody.style.display === 'block';
         proxyDrawerArrow.textContent = open ? t('drawer.shortCollapse') : t('drawer.shortExpand');
-      }
-      if (chineseDrawerArrow && chineseDrawerBody) {
-        const open = chineseDrawerBody.style.display === 'block';
-        chineseDrawerArrow.textContent = open ? t('drawer.collapse') : t('drawer.expand');
-      }
-      if (displaySettingsArrow && displaySettingsBody) {
-        const open = displaySettingsBody.style.display === 'block';
-        displaySettingsArrow.textContent = open ? t('drawer.collapse') : t('drawer.expand');
       }
       const cliStatusPill = el('cli-visibility-badge');
       if (cliStatusPill) {
@@ -16597,7 +16560,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       }
     } catch { }
     try {
-      if (isChineseExpanded || isProxyExpanded || isContextSettingsView) {
+      if (isProxyExpanded || isContextSettingsView) {
         void refreshModulesDisplay();
       }
       if (isContextSettingsView && typeof refreshEnhanceStatus === 'function') {
@@ -16653,51 +16616,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       void applyPanelLanguage(langCode, { persist: true });
     });
   }
-
-  // 模块 2: 客户端界面汉化 (AntigravityChinese)
-  // -------------------------------------------------------------
-  const btnToggleChinese = el('btn-toggle-chinese');
-  const chineseDrawerBody = el('chinese-drawer-body');
-  const chineseDrawerArrow = el('chinese-drawer-arrow');
-  const chineseBadge = el('chinese-badge');
-  const chineseStatusDesc = el('chinese-status-desc');
-  const btnToggleChineseModule = el('btn-toggle-chinese-module');
-
-  let isChineseExpanded = false;
-  let currentChineseEnabled = false;
-  let sidecarChineseEnabled = true;
-
-  function syncChineseCheckboxes(enabled) {
-    const val = enabled !== false;
-    const chk1 = el('check-live-chinese');
-    const chk2 = el('check-live-chinese-tokens');
-    if (chk1) chk1.checked = val;
-    if (chk2) chk2.checked = val;
-  }
-
-  try {
-    const preSettings = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
-    const preChinese = preSettings?.sidecarChinese !== undefined
-      ? preSettings.sidecarChinese
-      : preSettings?.uiPreferences?.sidecarChinese;
-    if (typeof preChinese === 'boolean') {
-      sidecarChineseEnabled = preChinese;
-    } else if (typeof localStorage !== 'undefined') {
-      const localChinese = localStorage.getItem('ag_ui_sidecar_chinese');
-      if (localChinese === '0' || localChinese === 'false') sidecarChineseEnabled = false;
-    }
-  } catch { }
-  syncChineseCheckboxes(sidecarChineseEnabled);
-
-  btnToggleChinese?.addEventListener('click', () => {
-    isChineseExpanded = !isChineseExpanded;
-    if (chineseDrawerBody) chineseDrawerBody.style.display = isChineseExpanded ? 'block' : 'none';
-    if (chineseDrawerArrow) chineseDrawerArrow.textContent = isChineseExpanded ? t('drawer.collapse') : t('drawer.expand');
-    btnToggleChinese?.setAttribute('aria-expanded', String(isChineseExpanded));
-    if (isChineseExpanded) {
-      void refreshModulesDisplay();
-    }
-  });
 
   // -------------------------------------------------------------
   // 模块 3: 免 TUN 网络直连 (AntigravityProxyNoTun)
@@ -16806,17 +16724,10 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
 
   const chkPresetPrompt = el('chk-rec-prompt');
   const chkPresetTitle = el('chk-rec-title');
-  const chkPresetLang = el('chk-rec-lang');
   const chkPresetCtx = el('chk-rec-ctx');
   const chkPresetRehydrate = el('chk-rec-rehydrate');
   if (chkPresetPrompt) chkPresetPrompt.checked = false;
   if (chkPresetTitle) chkPresetTitle.checked = false;
-
-  const brandTitleBtns = {
-    english: el('btn-brand-english'),
-    hidden: el('btn-brand-hidden'),
-    translated: el('btn-brand-translated')
-  };
 
   const enhancePromptBadge = el('enhance-prompt-badge');
   const enhanceStatPrompt = el('enhance-stat-prompt');
@@ -16833,8 +16744,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const enhanceTierClears = el('enhance-tier-clears');
   const enhanceTierReplaces = el('enhance-tier-replaces');
   const enhanceTierMeaning = el('enhance-tier-meaning');
-  const btnApplyBrandTitle = el('btn-apply-brand-title');
-  const brandApplyFeedback = el('brand-apply-feedback');
   const enhanceChineseTitleCheck = el('chk-enhance-chinese-title');
   const btnApplyEnhancePrompt = el('btn-enhance-apply-prompt');
   const btnRefreshEnhance = el('btn-enhance-refresh');
@@ -16845,13 +16754,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   const enhanceDetailsArrow = el('enhance-details-arrow');
   const enhanceBinaryList = el('enhance-binary-list');
 
-  let currentBrandTitle = (() => {
-    try {
-      const cand = (typeof window !== 'undefined' && (window.__AGY_CHINESE_CONFIG__?.brandTitle || window.__AGY_I18N_CONFIG__?.brandTitle)) || '';
-      if (cand === 'hidden' || cand === 'translated' || cand === 'english') return cand;
-    } catch { }
-    return 'english';
-  })();
   let currentEnhanceStatus = null;
   let selectedEnhanceTier = 0;
   let enhanceTitleDraft = false;
@@ -16864,7 +16766,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   let hasPendingLsReload = false;
   let enhanceGlobalResultState = null; // { ok, resolveMessage, opts }
   let enhancePromptResultState = null; // { ok, resolveMessage }
-  let brandFeedbackState = null;       // { mode, isSuccess, resolveMessage, isApplied }
   let lastProxyTestState = null;       // { pending, thrownErr, res }
 
   const rehydrateBadge = el('rehydrate-badge');
@@ -16938,7 +16839,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       copyUrlWithToast(targetUrl, showToastFn, true);
     }
   }
-  const recDirty = { prompt: false, title: false, lang: false, ctx: false, rehydrate: false };
+  const recDirty = { prompt: false, title: false, ctx: false, rehydrate: false };
 
   function recommendedPromptOn() {
     const s = currentEnhanceStatus?.summary || currentEnhanceStatus;
@@ -16947,9 +16848,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function recommendedTitleOn() {
     const s = currentEnhanceStatus?.summary || currentEnhanceStatus;
     return s?.chineseTitleMode === 'zh';
-  }
-  function recommendedLangOn() {
-    return Boolean(currentChineseEnabled);
   }
   function recommendedCtxOn() {
     return currentUnlockStatus?.configuredMode === 'dynamic';
@@ -16962,7 +16860,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const diff = [];
     if (Boolean(chkPresetPrompt?.checked) !== recommendedPromptOn()) diff.push({ key: 'prompt', enable: Boolean(chkPresetPrompt?.checked) });
     if (Boolean(chkPresetTitle?.checked) !== recommendedTitleOn()) diff.push({ key: 'title', enable: Boolean(chkPresetTitle?.checked) });
-    if (Boolean(chkPresetLang?.checked) !== recommendedLangOn()) diff.push({ key: 'lang', enable: Boolean(chkPresetLang?.checked) });
     if (Boolean(chkPresetCtx?.checked) !== recommendedCtxOn()) diff.push({ key: 'ctx', enable: Boolean(chkPresetCtx?.checked) });
     if (Boolean(chkPresetRehydrate?.checked) !== recommendedRehydrateOn()) diff.push({ key: 'rehydrate', enable: Boolean(chkPresetRehydrate?.checked) });
     return diff;
@@ -16983,10 +16880,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       chkPresetTitle.checked = !unsupported && recommendedTitleOn();
       if (force) recDirty.title = false;
     }
-    if (chkPresetLang && (force || !recDirty.lang)) {
-      chkPresetLang.checked = recommendedLangOn();
-      if (force) recDirty.lang = false;
-    }
     if (chkPresetCtx && (force || !recDirty.ctx)) {
       chkPresetCtx.checked = !ctxUnsupported && recommendedCtxOn();
       if (force) recDirty.ctx = false;
@@ -16994,16 +16887,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     if (chkPresetRehydrate && (force || !recDirty.rehydrate)) {
       chkPresetRehydrate.checked = recommendedRehydrateOn();
       if (force) recDirty.rehydrate = false;
-    }
-  }
-
-  function syncBrandTitleButtons(mode = currentBrandTitle) {
-    for (const [k, btn] of Object.entries(brandTitleBtns)) {
-      if (!btn) continue;
-      const active = k === mode;
-      if (active) addClass(btn, 'active');
-      else removeClass(btn, 'active');
-      btn.setAttribute?.('aria-pressed', String(active));
     }
   }
 
@@ -17061,7 +16944,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   }
 
   function renderEnhanceSectionUI() {
-    syncBrandTitleButtons(currentBrandTitle);
     renderEnhancePromptMatrix(selectedEnhanceTier);
     syncEnhanceInteractiveDisabledState();
 
@@ -17176,13 +17058,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     syncHostSettingsUi();
   }
 
-  /** 获取用于操作反馈插值的品牌名称展示值 */
-  function getBrandDisplayValue(modeKey) {
-    if (modeKey === 'translated') return '反重力';
-    if (modeKey === 'hidden') return t('enhance.brand.hiddenValue');
-    return 'Antigravity';
-  }
-
   /** 解析后端或增强桥接返回错误，兼容 errorKey 与后端原文翻译 */
   function resolveSettingsErrorText(rawOrRes, fallbackKey = 'msg.unknownErr') {
     if (rawOrRes && typeof rawOrRes === 'object') {
@@ -17225,7 +17100,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const labels = {
       prompt: () => t('enhance.preset.itemPrompt'),
       title: () => t('enhance.preset.itemTitle'),
-      lang: () => t('enhance.preset.itemLang'),
       ctx: () => t('enhance.preset.itemCtx'),
       rehydrate: () => t('enhance.preset.itemRehydrate')
     };
@@ -17275,9 +17149,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
     if (enhancePromptResultState && enhancePromptResult && enhancePromptResult.style.display && enhancePromptResult.style.display !== 'none') {
       showEnhancePromptResult(enhancePromptResultState.ok, enhancePromptResultState.resolveMessage);
-    }
-    if (brandFeedbackState && brandApplyFeedback && !brandApplyFeedback.hidden && brandApplyFeedback.style.display && brandApplyFeedback.style.display !== 'none') {
-      showBrandFeedback(brandFeedbackState.mode, brandFeedbackState.isSuccess, brandFeedbackState.resolveMessage, brandFeedbackState.isApplied);
     }
     if (lastProxyTestState && proxyTestResult && proxyTestResult.style.display && proxyTestResult.style.display !== 'none') {
       renderProxyTestResultView();
@@ -17452,7 +17323,7 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     }
   });
 
-  [['prompt', chkPresetPrompt], ['title', chkPresetTitle], ['lang', chkPresetLang], ['ctx', chkPresetCtx], ['rehydrate', chkPresetRehydrate]].forEach(([key, box]) => {
+  [['prompt', chkPresetPrompt], ['title', chkPresetTitle], ['ctx', chkPresetCtx], ['rehydrate', chkPresetRehydrate]].forEach(([key, box]) => {
     box?.addEventListener('change', () => {
       recDirty[key] = true;
     });
@@ -17491,7 +17362,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     const presetDiff = mode === 'preset' ? getRecommendedDiff() : [];
     const wantPrompt = presetDiff.find((item) => item.key === 'prompt');
     const wantTitle = presetDiff.find((item) => item.key === 'title');
-    const wantLang = presetDiff.find((item) => item.key === 'lang');
     const wantCtx = presetDiff.find((item) => item.key === 'ctx');
     const wantRehydrate = presetDiff.find((item) => item.key === 'rehydrate');
 
@@ -17531,26 +17401,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           } catch (stepErr) {
             const rawErr = stepErr?.message;
             failedResolvers.push(() => `${resolveItemLabel()}: ${translateBackendText(rawErr) || t('msg.unknownErr')}`);
-          }
-        }
-
-        if (wantLang) {
-          try {
-            const lRes = await invokeModulesApi('toggle', 'chinese', Boolean(wantLang.enable), {
-              language: wantLang.enable ? 'zh-CN' : 'en',
-              brandTitle: wantLang.enable ? currentBrandTitle : 'english'
-            });
-            if (!lRes || !lRes.ok) {
-              const errPayload = lRes;
-              failedResolvers.push(() => `${t('enhance.preset.itemLang')}: ${resolveSettingsErrorText(errPayload, 'mod.zh.toggleFail')}`);
-            } else {
-              doneResolvers.push(() => t('enhance.preset.itemLang'));
-              anyChanged = true;
-              if (lRes.restartRequired !== false) needsHostRestart = true;
-            }
-          } catch (stepErr) {
-            const rawErr = stepErr?.message;
-            failedResolvers.push(() => `${t('enhance.preset.itemLang')}: ${translateBackendText(rawErr) || t('mod.zh.toggleFail')}`);
           }
         }
 
@@ -17607,21 +17457,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         } catch (stepErr) {
           const rawErr = stepErr?.message;
           failedResolvers.push(() => `${resolvePromptTitleLabel()}: ${translateBackendText(rawErr) || t('msg.restoreFail')}`);
-        }
-
-        try {
-          const lRes = await invokeModulesApi('toggle', 'chinese', false, { language: 'en', brandTitle: 'english' });
-          if (!lRes || !lRes.ok) {
-            const errPayload = lRes;
-            failedResolvers.push(() => `${t('enhance.preset.itemLang')}: ${resolveSettingsErrorText(errPayload, 'mod.zh.toggleFail')}`);
-          } else {
-            currentBrandTitle = 'english';
-            doneResolvers.push(() => t('enhance.preset.itemLang'));
-            if (lRes.restartRequired !== false) needsHostRestart = true;
-          }
-        } catch (stepErr) {
-          const rawErr = stepErr?.message;
-          failedResolvers.push(() => `${t('enhance.preset.itemLang')}: ${translateBackendText(rawErr) || t('mod.zh.toggleFail')}`);
         }
 
         try {
@@ -17987,316 +17822,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     copyUrlWithToast(REHYDRATE_AUTHOR_URL, showRehydrateToast, false);
   });
 
-  let selectedBrandTitle = currentBrandTitle;
-
-  /**
-   * 定位品牌按钮内的目标文本节点，避免直接覆写 textContent 破坏 React 子元素结构
-   */
-  function findBrandTextNode(el) {
-    if (!el) return null;
-    const nodes = el.childNodes ? Array.from(el.childNodes) : (el.children || []);
-    for (const node of nodes) {
-      if (node && node.nodeType === 3) {
-        return node;
-      }
-    }
-    let cur = el;
-    let depth = 0;
-    while (cur && depth < 6) {
-      const children = cur.childNodes ? Array.from(cur.childNodes) : [];
-      if (children.length === 1) {
-        const only = children[0];
-        if (only && only.nodeType === 3) return only;
-        if (only && only.nodeType === 1) {
-          cur = only;
-          depth++;
-          continue;
-        }
-      }
-      break;
-    }
-    return null;
-  }
-
-  /**
-   * 仅更新品牌节点的纯文本内容，保持 DOM 结构与 i18n 运行时状态同步
-   */
-  function writeBrandButtonText(btn, expectedText) {
-    if (!btn) return;
-    const textNode = findBrandTextNode(btn);
-    if (textNode) {
-      if (textNode.nodeValue !== expectedText) {
-        textNode.nodeValue = expectedText;
-      }
-      textNode._agyOriginal = expectedText;
-      return;
-    }
-    if ((btn.textContent || '') !== expectedText) {
-      btn.textContent = expectedText;
-    }
-  }
-
-  /**
-   * 在修改品牌 DOM 之前先同步运行时配置，防止 i18n 扫描器与品牌设置互相冲突
-   */
-  function syncRuntimeBrandConfig(modeKey) {
-    try {
-      if (typeof window !== 'undefined' && window.__AGY_I18N_CONFIG__) {
-        window.__AGY_I18N_CONFIG__.brandTitle = modeKey;
-      }
-    } catch { }
-  }
-
-  function ensureBrandObserver(modeKey, targetBtn) {
-    disconnectBrandObserver();
-    try {
-      if (globalThis.__AGContextMeterBrandObserver && typeof globalThis.__AGContextMeterBrandObserver.disconnect === 'function') {
-        globalThis.__AGContextMeterBrandObserver.disconnect();
-        globalThis.__AGContextMeterBrandObserver = null;
-      }
-    } catch { }
-    if (state.disposed || !targetBtn || modeKey === 'english') return;
-    try {
-      const container = targetBtn.parentElement || targetBtn;
-      const expectedText = modeKey === 'hidden' ? '' : '反重力';
-      let burstWindowStart = 0;
-      let burstCount = 0;
-      const obs = new MutationObserver(() => {
-        if (state.disposed || brandObserver !== obs || globalThis.__AGContextMeterBrandObserver !== obs) {
-          try { obs.disconnect(); } catch { }
-          return;
-        }
-        const btn = document.querySelector('button[data-agy-brand-item="true"]') || targetBtn;
-        if (!btn) return;
-        const txt = btn.textContent?.trim() || '';
-        if (txt === expectedText) return;
-        const now = Date.now();
-        if (now - burstWindowStart > 250) {
-          burstWindowStart = now;
-          burstCount = 0;
-        }
-        burstCount++;
-        if (burstCount > 8) {
-          // 熔断保护：检测到高频互搏变更时主动停止监听，防止渲染进程主线程卡死
-          disconnectBrandObserver();
-          return;
-        }
-        try {
-          obs.disconnect();
-          writeBrandButtonText(btn, expectedText);
-        } finally {
-          if (!state.disposed && brandObserver === obs && globalThis.__AGContextMeterBrandObserver === obs) {
-            try { obs.observe(container, { childList: true, subtree: true, characterData: true }); } catch { }
-          }
-        }
-      });
-      brandObserver = obs;
-      globalThis.__AGContextMeterBrandObserver = obs;
-      obs.observe(container, { childList: true, subtree: true, characterData: true });
-    } catch { }
-  }
-
-  function applyBrandTitleToDom(modeKey) {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') {
-      return { found: false, applied: false, nodeText: null };
-    }
-    disconnectBrandObserver();
-    // 1. 优先通过持久化标记锁定曾确认过的品牌节点（确保隐藏清空文字后仍可精准识别与无损恢复）
-    let targetBtn = document.querySelector('button[data-agy-brand-item="true"]');
-
-    // 2. 若尚未标记，遍历所有 title-menu-bar-item 菜单按钮，精准仅匹配原文本为 Antigravity 的节点
-    if (!targetBtn && typeof document.querySelectorAll === 'function') {
-      const menuItems = document.querySelectorAll('button[data-testid="title-menu-bar-item"]');
-      for (const btn of menuItems) {
-        const txt = btn.textContent?.trim();
-        if (txt === 'Antigravity' || txt === '反重力' || btn._agyBrandManaged) {
-          targetBtn = btn;
-          break;
-        }
-      }
-    }
-
-    // 3. 备选：极左上角区域（top <= 70 && left <= 300）候选定位
-    if (!targetBtn && typeof document.querySelectorAll === 'function') {
-      const candidateBtns = document.querySelectorAll('button.agy-button, button[class*="agy-button"]');
-      for (const btn of candidateBtns) {
-        const rect = btn.getBoundingClientRect ? btn.getBoundingClientRect() : { top: 0, left: 0 };
-        if (rect.top <= 70 && rect.left <= 300) {
-          const txt = btn.textContent?.trim();
-          if (txt === 'Antigravity' || txt === '反重力' || btn._agyBrandManaged) {
-            targetBtn = btn;
-            break;
-          }
-        }
-      }
-    }
-
-    if (!targetBtn) {
-      return { found: false, applied: false, nodeText: null };
-    }
-
-    // 永久保留节点引用与原始身份标记，不顺带修改 document.title 或任务栏标题
-    targetBtn.setAttribute('data-agy-brand-item', 'true');
-    targetBtn._agyBrandManaged = true;
-    if (!targetBtn._agyOriginalText) {
-      targetBtn._agyOriginalText = 'Antigravity';
-    }
-
-    const expectedText = modeKey === 'translated' ? '反重力' : (modeKey === 'hidden' ? '' : 'Antigravity');
-
-    // 保留菜单入口可用（不设置 display: none，隐藏模式仅清空文字），确保菜单功能随时可点击
-    targetBtn.style.display = '';
-    writeBrandButtonText(targetBtn, expectedText);
-    targetBtn.setAttribute('data-agy-brand-mode', modeKey);
-
-    ensureBrandObserver(modeKey, targetBtn);
-
-    const currentText = targetBtn.textContent?.trim() || '';
-    const isApplied = (modeKey === 'hidden' ? currentText === '' : currentText === expectedText);
-
-    return {
-      found: true,
-      applied: isApplied,
-      nodeText: currentText
-    };
-  }
-
-  function showBrandFeedback(mode, isSuccess = true, customMsgOrResolver = '', isApplied = false) {
-    if (!brandApplyFeedback) return;
-    const resolveMessage = typeof customMsgOrResolver === 'function'
-      ? customMsgOrResolver
-      : (customMsgOrResolver
-        ? () => String(customMsgOrResolver)
-        : () => {
-          if (!isSuccess) return t('msg.saveFail');
-          const brandVal = getBrandDisplayValue(mode);
-          if (!isApplied) return t('enhance.brand.savedNotFound', { mode: brandVal });
-          return mode === 'hidden'
-            ? t('enhance.brand.appliedHidden')
-            : t('enhance.brand.appliedName', { mode: brandVal });
-        });
-    brandFeedbackState = { mode, isSuccess, resolveMessage, isApplied };
-    brandApplyFeedback.style.display = 'block';
-    brandApplyFeedback.hidden = false;
-    if (!isSuccess) {
-      brandApplyFeedback.textContent = resolveMessage();
-      brandApplyFeedback.style.color = '#ef4444';
-      return;
-    }
-    brandApplyFeedback.textContent = resolveMessage();
-    if (!isApplied) {
-      const rBtn = document.createElement('button');
-      rBtn.textContent = t('models.btnRestartHost');
-      rBtn.addEventListener('click', () => openClientRestartConfirmFlow());
-      brandApplyFeedback.appendChild(rBtn);
-    }
-    brandApplyFeedback.style.color = isApplied ? '#10b981' : 'var(--ag-text-primary)';
-  }
-
-  async function applyBrandTitleSetting(modeKey) {
-    if (btnApplyBrandTitle) btnApplyBrandTitle.disabled = true;
-    try {
-      await yieldForSettingsPaint();
-      const res = await invokeModulesApi('toggle', 'chinese', currentChineseEnabled, {
-        language: currentChineseEnabled ? 'zh-CN' : 'en',
-        brandTitle: modeKey,
-        brandTitleOnly: true
-      });
-      if (!res || !res.ok) {
-        selectedBrandTitle = currentBrandTitle;
-        syncBrandTitleButtons(currentBrandTitle);
-        syncHostSettingsUi();
-        const errPayload = res;
-        const resolveErr = () => t('enhance.brand.saveFailErr', { err: resolveSettingsErrorText(errPayload, 'msg.saveFail') });
-        showBrandFeedback(modeKey, false, resolveErr, false);
-        showEnhanceResultBox(false, resolveErr);
-        return { ok: false, error: resolveSettingsErrorText(errPayload, 'msg.saveFail') };
-      }
-      currentBrandTitle = modeKey;
-      selectedBrandTitle = modeKey;
-      syncBrandTitleButtons(modeKey);
-
-      // 实时真实 DOM 应用（先同步运行时配置再更新 DOM，防止 i18n 扫描器与品牌设置互相冲突）
-      syncRuntimeBrandConfig(modeKey);
-      const domResult = applyBrandTitleToDom(modeKey);
-
-      // 实时热同步（若已注入运行时环境）
-      try {
-        if (typeof window !== 'undefined' && typeof window.__AGY_RUN_FULL_SCAN__ === 'function') {
-          window.__AGY_RUN_FULL_SCAN__();
-        }
-      } catch { }
-
-      if (domResult.applied) {
-        const resolveApplied = modeKey === 'hidden'
-          ? () => t('enhance.brand.appliedHidden')
-          : () => t('enhance.brand.appliedName', { mode: getBrandDisplayValue(modeKey) });
-        showBrandFeedback(modeKey, true, resolveApplied, true);
-        showEnhanceResultBox(true, resolveApplied, { needsHostRestart: false });
-      } else {
-        const resolveNotApplied = !domResult.found
-          ? () => t('enhance.brand.savedNotFound', { mode: getBrandDisplayValue(modeKey) })
-          : () => t('enhance.brand.savedApplyFailed', { mode: getBrandDisplayValue(modeKey) });
-        showBrandFeedback(modeKey, true, resolveNotApplied, false);
-        showEnhanceResultBox(false, resolveNotApplied, { needsHostRestart: true });
-      }
-    } catch (e) {
-      const rawErr = e?.message;
-      const resolveErr = () => t('enhance.brand.saveFailErr', { err: translateBackendText(rawErr) || t('msg.saveFail') });
-      showBrandFeedback(modeKey, false, resolveErr, false);
-      showEnhanceResultBox(false, resolveErr);
-    } finally {
-      if (btnApplyBrandTitle) btnApplyBrandTitle.disabled = false;
-    }
-  }
-
-  for (const [modeKey, btn] of Object.entries(brandTitleBtns)) {
-    btn?.addEventListener('click', () => {
-      selectedBrandTitle = modeKey;
-      syncBrandTitleButtons(modeKey);
-      void applyBrandTitleSetting(modeKey);
-    });
-  }
-
-  btnApplyBrandTitle?.addEventListener('click', () => {
-    void applyBrandTitleSetting(selectedBrandTitle || currentBrandTitle);
-  });
-
-  function detectHostDomTranslated(runtimeMeta = null) {
-    const cfgSnap = typeof window !== 'undefined' && typeof window.__AGY_I18N_CONFIG__ === 'object' && window.__AGY_I18N_CONFIG__
-      ? window.__AGY_I18N_CONFIG__
-      : null;
-    if (cfgSnap) {
-      return Boolean(cfgSnap.enabled === true && cfgSnap.language !== 'en');
-    }
-    if (runtimeMeta && typeof runtimeMeta.chineseActive === 'boolean') {
-      return Boolean(runtimeMeta.chineseActive);
-    }
-    if (typeof window !== 'undefined' && (typeof window.__AGY_I18N_DATA__ !== 'undefined' || typeof window.__AGY_TRANSLATE_EL__ !== 'undefined')) {
-      return true;
-    }
-    try {
-      const fixedSelectors = [
-        "[data-testid='new-conversation-button']",
-        "[data-testid='automations-button']",
-        "[data-testid='settings-button']",
-        "[data-testid='open-editor-single']",
-        "[data-testid='title-menu-bar-item']"
-      ];
-      const exactSystemLabels = new Set([
-        '新建对话', '新建会话', '自动化', '设置', '打开 IDE', '工作区', '视图', '窗口', '自定义扩展'
-      ]);
-      for (let i = 0; i < fixedSelectors.length; i++) {
-        const nodes = document.querySelectorAll ? document.querySelectorAll(fixedSelectors[i]) : [];
-        for (let j = 0; j < nodes.length; j++) {
-          const txt = (nodes[j].textContent || '').replace(/^\+\s*/, '').trim();
-          if (txt && exactSystemLabels.has(txt)) return true;
-        }
-      }
-    } catch { }
-    return false;
-  }
-
   function applyPatchlessProxyStatusUI(cfg, runtimeMeta, { forceProxySync = false } = {}) {
     isPatchlessProxyMode = true;
     hasLoadedLiveProxyStatus = true;
@@ -18382,44 +17907,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     try {
       const hasIpcModulesApi = Boolean(typeof window !== 'undefined' && typeof window.contextMeterAPI?.getModulesStatus === 'function');
       if (!hasIpcModulesApi) {
-        currentChineseEnabled = sidecarChineseEnabled;
-        if (!isClientLangBusy && !clientLangExplicitlyPicked) {
-          selectedClientLanguage = currentChineseEnabled ? 'zh-CN' : 'en';
-        }
-        const isDomTranslated = detectHostDomTranslated(null);
-        if (chineseBadge) {
-          if (currentChineseEnabled && isDomTranslated) {
-            chineseBadge.textContent = t('mod.zh.liveBadgeOk');
-            chineseBadge.className = 'key-pill pill-ok';
-          } else if (currentChineseEnabled) {
-            chineseBadge.textContent = t('mod.zh.liveBadgeLoading');
-            chineseBadge.className = 'key-pill pill-warn';
-          } else if (isDomTranslated) {
-            chineseBadge.textContent = t('mod.zh.liveBadgeRestartEn');
-            chineseBadge.className = 'key-pill pill-warn';
-          } else {
-            chineseBadge.textContent = t('mod.zh.liveBadgeOff');
-            chineseBadge.className = 'key-pill pill-muted';
-          }
-        }
-        if (chineseStatusDesc) {
-          if (currentChineseEnabled && isDomTranslated) {
-            chineseStatusDesc.textContent = t('mod.zh.liveDescOk');
-          } else if (currentChineseEnabled) {
-            chineseStatusDesc.textContent = t('mod.zh.liveDescLoading');
-          } else if (isDomTranslated) {
-            chineseStatusDesc.textContent = t('mod.zh.liveDescRestartEn');
-          } else {
-            chineseStatusDesc.textContent = t('mod.zh.liveDescOff');
-          }
-        }
-        if (btnToggleChineseModule) {
-          btnToggleChineseModule.disabled = false;
-          btnToggleChineseModule.textContent = currentChineseEnabled ? t('mod.zh.liveBtnOff') : t('mod.zh.liveBtnOn');
-        }
-        syncChineseCheckboxes(currentChineseEnabled);
-        syncClientLanguageButtons();
-
         const liveBridgeAvailable = hasLiveHttpBridge();
         if (!hasLoadedLiveProxyStatus) {
           isPatchlessProxyMode = true;
@@ -18449,13 +17936,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         const liveCfg = liveModRes.data;
         const liveDisk = liveModRes.disk || {};
         const liveRuntimeMeta = liveModRes.runtime && typeof liveModRes.runtime === 'object' ? liveModRes.runtime : null;
-        if (liveCfg?.modules?.chinese?.brandTitle) {
-          currentBrandTitle = liveCfg.modules.chinese.brandTitle;
-          selectedBrandTitle = currentBrandTitle;
-          syncBrandTitleButtons(currentBrandTitle);
-          syncRuntimeBrandConfig(currentBrandTitle);
-          applyBrandTitleToDom(currentBrandTitle);
-        }
         const liveProxyDiskReady = liveDisk.proxyReady !== undefined ? Boolean(liveDisk.proxyReady) : Boolean(liveDisk.proxy);
         if (!liveProxyDiskReady) {
           applyPatchlessProxyStatusUI(liveCfg, liveRuntimeMeta, { forceProxySync });
@@ -18526,13 +18006,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (seq !== modulesStatusReqSeq) return;
       if (!res || !res.ok || !res.data) {
         const errMsg = (res && res.error) ? translateBackendText(res.error) : t('msg.unknownErr');
-        if (chineseBadge) {
-          chineseBadge.textContent = t('mod.readFail');
-          chineseBadge.className = 'key-pill pill-danger';
-        }
-        if (chineseStatusDesc) {
-          chineseStatusDesc.textContent = t('mod.zh.failDetect', { err: errMsg });
-        }
         if (proxyBadge) {
           proxyBadge.textContent = t('mod.readFail');
           proxyBadge.className = 'key-pill pill-danger';
@@ -18547,83 +18020,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
         showEnhanceResultBox(false, () => translateBackendText(res.configError));
       }
 
-      const cfgLangNorm = String(cfg.modules?.chinese?.language || '').trim().toLowerCase();
-      currentChineseEnabled = cfgLangNorm ? (cfgLangNorm === 'zh-cn') : Boolean(cfg.modules?.chinese?.enabled);
-      if (!isClientLangBusy && !clientLangExplicitlyPicked) {
-        selectedClientLanguage = currentChineseEnabled ? 'zh-CN' : 'en';
-      }
       syncRecommendedCheckboxes();
-      currentBrandTitle = cfg.modules?.chinese?.brandTitle || 'english';
-      selectedBrandTitle = currentBrandTitle;
-      syncBrandTitleButtons(currentBrandTitle);
-      syncRuntimeBrandConfig(currentBrandTitle);
-      applyBrandTitleToDom(currentBrandTitle);
       const runtimeMeta = res.runtime && typeof res.runtime === 'object' ? res.runtime : null;
-      const isDomTranslated = detectHostDomTranslated(runtimeMeta);
       if (!hasExplicitPanelLanguage && !resolveExplicitPanelLanguagePref()) {
-        const hasExplicitRuntimeSignal = Boolean(
-          (typeof window.__AGY_I18N_CONFIG__ === 'object' && window.__AGY_I18N_CONFIG__)
-          || (typeof window.__AGY_CHINESE_CONFIG__ === 'object' && window.__AGY_CHINESE_CONFIG__)
-          || (runtimeMeta && typeof runtimeMeta.chineseActive === 'boolean')
-          || resolveHostClientLanguageSignal()
-        );
-        if (hasExplicitRuntimeSignal) {
-          const followLang = isDomTranslated ? 'zh-CN' : 'en';
-          if (followLang !== currentPanelLanguage) {
-            void applyPanelLanguage(followLang, { persist: false });
-          }
+        const hostLangSignal = resolveHostClientLanguageSignal();
+        if (hostLangSignal && hostLangSignal !== currentPanelLanguage) {
+          void applyPanelLanguage(hostLangSignal, { persist: false });
         }
       }
       const disk = res.disk || {};
-      const isChineseDiskReady = disk.chineseReady !== undefined ? Boolean(disk.chineseReady) : Boolean(disk.chinese);
-      const isChinesePartial = Boolean(disk.chinese && disk.chineseReady === false);
       const isProxyDiskReady = disk.proxyReady !== undefined ? Boolean(disk.proxyReady) : Boolean(disk.proxy);
       const isProxyPartial = Boolean(disk.proxy && disk.proxyReady === false);
-
-      if (chineseBadge) {
-        if (!currentChineseEnabled) {
-          if (isDomTranslated) {
-            chineseBadge.textContent = t('mod.zh.badgeRestartEn');
-            chineseBadge.className = 'key-pill pill-warn';
-          } else {
-            chineseBadge.textContent = isChineseDiskReady ? t('mod.zh.badgeOffReady') : t('mod.zh.badgeNotInstalled');
-            chineseBadge.className = 'key-pill pill-muted';
-          }
-        } else if (isDomTranslated) {
-          chineseBadge.textContent = t('mod.zh.badgeActive');
-          chineseBadge.className = 'key-pill pill-ok';
-        } else if (!isChineseDiskReady) {
-          chineseBadge.textContent = t('mod.zh.badgeNotInjected');
-          chineseBadge.className = 'key-pill pill-danger';
-        } else {
-          chineseBadge.textContent = t('mod.zh.badgePendingRestart');
-          chineseBadge.className = 'key-pill pill-warn';
-        }
-      }
-      if (chineseStatusDesc) {
-        if (!currentChineseEnabled) {
-          if (isDomTranslated) {
-            chineseStatusDesc.textContent = t('mod.zh.descRestartEn');
-          } else {
-            chineseStatusDesc.textContent = isChineseDiskReady
-              ? t('mod.zh.descOffReady')
-              : t('mod.zh.descOffNotInstalled');
-          }
-        } else if (isDomTranslated) {
-          chineseStatusDesc.textContent = t('mod.zh.descActive');
-        } else if (!isChineseDiskReady) {
-          chineseStatusDesc.textContent = isChinesePartial && disk.chineseReason
-            ? t('mod.zh.descPartialInject', { reason: translateBackendText(disk.chineseReason) })
-            : t('mod.zh.descNeedInject');
-        } else {
-          chineseStatusDesc.textContent = t('mod.zh.descPendingRestart');
-        }
-      }
-      if (btnToggleChineseModule) {
-        btnToggleChineseModule.textContent = t('settings.clientLang.applyRestart');
-      }
-      syncChineseCheckboxes(currentChineseEnabled);
-      syncClientLanguageButtons();
 
       isPatchlessProxyMode = false;
       runtimeProxyActive = Boolean(runtimeMeta?.proxyActive);
@@ -18641,12 +18048,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (inputProxyBypass && (forceProxySync || (!proxyInputDirty && document?.activeElement !== inputProxyBypass))) {
         inputProxyBypass.value = diskProxyBypass;
       }
-      if (runtimeMeta) {
-        if (typeof runtimeMeta.chineseNeedsRestart === 'boolean') {
-          needsRestartAfterApply = Boolean(runtimeMeta.proxyNeedsRestart || runtimeMeta.chineseNeedsRestart);
-        } else if (runtimeMeta.proxyNeedsRestart) {
-          needsRestartAfterApply = true;
-        }
+      if (runtimeMeta && runtimeMeta.proxyNeedsRestart) {
+        needsRestartAfterApply = true;
         renderClientStatusBar();
       }
 
@@ -18700,13 +18103,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     } catch (err) {
       if (seq !== modulesStatusReqSeq) return;
       const errMsg = err?.message || String(err);
-      if (chineseBadge) {
-        chineseBadge.textContent = t('mod.readErr');
-        chineseBadge.className = 'key-pill pill-danger';
-      }
-      if (chineseStatusDesc) {
-        chineseStatusDesc.textContent = t('mod.zh.errDetect', { err: errMsg });
-      }
       if (proxyBadge) {
         proxyBadge.textContent = t('mod.readErr');
         proxyBadge.className = 'key-pill pill-danger';
@@ -18717,187 +18113,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       syncHostSettingsUi();
     }
   }
-
-  let clientLangFeedbackState = { ok: null, text: '' };
-
-  async function setClientLanguageTarget(targetLangOrBool, opts = {}) {
-    if (isClientLangBusy) return null;
-    const targetLang = typeof targetLangOrBool === 'string'
-      ? (targetLangOrBool.toLowerCase() === 'zh-cn' ? 'zh-CN' : 'en')
-      : (targetLangOrBool ? 'zh-CN' : 'en');
-    const wantChinese = targetLang === 'zh-CN';
-    const hasIpcToggle = Boolean(typeof window !== 'undefined' && typeof window.contextMeterAPI?.toggleModule === 'function');
-
-    if (hasIpcToggle) {
-      selectedClientLanguage = targetLang;
-      syncClientLanguageButtons();
-      isClientLangBusy = true;
-      clientLangFeedbackState = { ok: true, text: t('mod.zh.submitting') };
-      if (btnToggleChineseModule) {
-        btnToggleChineseModule.disabled = true;
-        btnToggleChineseModule.textContent = t('mod.zh.submitting');
-      }
-      showEnhanceResultBox(true, () => t('mod.zh.submitting'), { needsHostRestart: false });
-      syncHostSettingsUi();
-      try {
-        await yieldForSettingsPaint();
-        const res = await invokeModulesApi('toggle', 'chinese', wantChinese, {
-          language: targetLang,
-          brandTitle: currentBrandTitle
-        });
-        if (!res || !res.ok) {
-          const errPayload = res;
-          const msg = resolveSettingsErrorText(errPayload, 'mod.zh.toggleFail');
-          clientLangFeedbackState = { ok: false, text: msg };
-          showEnhanceResultBox(false, () => msg);
-          return res || { ok: false, error: msg };
-        }
-        const returnedCh = res.data?.modules?.chinese;
-        if (returnedCh) {
-          const readbackLang = String(returnedCh.language || (returnedCh.enabled ? 'zh-CN' : 'en')).toLowerCase() === 'zh-cn' ? 'zh-CN' : 'en';
-          if (readbackLang !== targetLang) {
-            const mismatchMsg = t('mod.zh.readbackMismatch');
-            clientLangFeedbackState = { ok: false, text: mismatchMsg };
-            showEnhanceResultBox(false, () => mismatchMsg);
-            return { ok: false, error: mismatchMsg };
-          }
-        }
-        needsRestartAfterApply = Boolean(res.restartRequired);
-        renderClientStatusBar();
-        if (res.restartRequired) {
-          const savedMsg = t(wantChinese ? 'mod.zh.savedEnableRestart' : 'mod.zh.savedDisableRestart');
-          clientLangFeedbackState = {
-            ok: true,
-            text: hostSupportsRestart ? savedMsg : `${savedMsg} ${t('client.restart.hostNotSupported')}`
-          };
-          showEnhanceResultBox(true, () => savedMsg, { needsHostRestart: true });
-        } else {
-          const syncedMsg = translateBackendText(res.message || '已同步回当前运行状态，无需重启');
-          clientLangFeedbackState = { ok: true, text: syncedMsg };
-          showEnhanceResultBox(true, () => syncedMsg, { needsHostRestart: false });
-        }
-        await refreshModulesDisplay();
-        if (res.restartRequired && opts.triggerRestartIfSupported && hostSupportsRestart && globalRestartModal) {
-          openClientRestartConfirmFlow();
-        }
-        clientLangExplicitlyPicked = false;
-        return res;
-      } catch (e) {
-        const failMsg = `${t('mod.zh.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
-        clientLangFeedbackState = { ok: false, text: failMsg };
-        showEnhanceResultBox(false, () => failMsg);
-        return { ok: false, error: e?.message || t('mod.zh.toggleFail') };
-      } finally {
-        isClientLangBusy = false;
-        if (btnToggleChineseModule) {
-          btnToggleChineseModule.disabled = false;
-          btnToggleChineseModule.textContent = t('settings.clientLang.applyRestart');
-        }
-        syncHostSettingsUi();
-      }
-    }
-
-    const prevSidecarChinese = sidecarChineseEnabled;
-    const prevCurrentChinese = currentChineseEnabled;
-    const prevSelectedClientLang = selectedClientLanguage;
-    ++userActionSeq;
-    sidecarChineseEnabled = wantChinese;
-    currentChineseEnabled = sidecarChineseEnabled;
-    selectedClientLanguage = targetLang;
-    syncChineseCheckboxes(sidecarChineseEnabled);
-    syncClientLanguageButtons();
-    try {
-      localStorage?.setItem('ag_ui_sidecar_chinese', sidecarChineseEnabled ? '1' : '0');
-    } catch { }
-    isClientLangBusy = true;
-    clientLangFeedbackState = { ok: true, text: t('mod.zh.submitting') };
-    if (btnToggleChineseModule) {
-      btnToggleChineseModule.disabled = true;
-      btnToggleChineseModule.textContent = t('mod.zh.submitting');
-    }
-    showEnhanceResultBox(true, () => t('mod.zh.submitting'), { needsHostRestart: false });
-    syncHostSettingsUi();
-    const revertLiveChineseState = () => {
-      sidecarChineseEnabled = prevSidecarChinese;
-      currentChineseEnabled = prevCurrentChinese;
-      selectedClientLanguage = prevSelectedClientLang;
-      syncChineseCheckboxes(sidecarChineseEnabled);
-      syncClientLanguageButtons();
-      try {
-        localStorage?.setItem('ag_ui_sidecar_chinese', sidecarChineseEnabled ? '1' : '0');
-      } catch { }
-    };
-    try {
-      const email = ANTIGRAVITY_TOKEN_DATA.planStatus?.email || 'default';
-      let saveResp = null;
-      if (hasLiveHttpBridge()) {
-        saveResp = await postLiveHttpEndpoint('/sidecar-chinese-toggle', { enable: sidecarChineseEnabled, email });
-        if (saveResp && saveResp.ok !== false) {
-          const prev = (window.__AGContextMeterSettings && typeof window.__AGContextMeterSettings === 'object')
-            ? window.__AGContextMeterSettings
-            : { ok: true };
-          const prevUi = (prev.uiPreferences && typeof prev.uiPreferences === 'object') ? prev.uiPreferences : {};
-          window.__AGContextMeterSettings = {
-            ...prev,
-            ok: true,
-            sidecarChinese: sidecarChineseEnabled,
-            uiPreferences: { ...prevUi, sidecarChinese: sidecarChineseEnabled }
-          };
-        }
-      } else {
-        saveResp = await persistUiSettings({ sidecarChinese: sidecarChineseEnabled });
-      }
-      if (!saveResp || saveResp.ok === false) {
-        revertLiveChineseState();
-        const errText = resolveSettingsErrorText(saveResp, 'mod.zh.toggleFail');
-        const failMsg = `${t('mod.zh.toggleFail')}: ${errText}`;
-        clientLangFeedbackState = { ok: false, text: failMsg };
-        showEnhanceResultBox(false, () => failMsg);
-        return { ok: false, error: errText };
-      }
-      clientLangFeedbackState = { ok: true, text: t(sidecarChineseEnabled ? 'mod.zh.liveBtnOn' : 'mod.zh.liveBtnOff') };
-      clientLangExplicitlyPicked = false;
-      return { ok: true, sidecarChinese: sidecarChineseEnabled };
-    } catch (e) {
-      revertLiveChineseState();
-      const failMsg = `${t('mod.zh.toggleFail')}: ${resolveSettingsErrorText(e, 'msg.unknownErr')}`;
-      clientLangFeedbackState = { ok: false, text: failMsg };
-      showEnhanceResultBox(false, () => failMsg);
-      return { ok: false, error: e?.message || t('mod.zh.toggleFail') };
-    } finally {
-      isClientLangBusy = false;
-      if (btnToggleChineseModule) {
-        btnToggleChineseModule.disabled = false;
-        btnToggleChineseModule.textContent = currentChineseEnabled ? t('mod.zh.liveBtnOff') : t('mod.zh.liveBtnOn');
-      }
-      syncHostSettingsUi();
-      void refreshModulesDisplay();
-      if (sidecarChineseEnabled) {
-        setTimeout(() => void refreshModulesDisplay(), 300);
-      }
-    }
-  }
-
-  btnClientLangZhCn?.addEventListener('click', () => {
-    selectedClientLanguage = 'zh-CN';
-    clientLangExplicitlyPicked = true;
-    syncClientLanguageButtons();
-  });
-  btnClientLangEn?.addEventListener('click', () => {
-    selectedClientLanguage = 'en';
-    clientLangExplicitlyPicked = true;
-    syncClientLanguageButtons();
-  });
-
-  btnToggleChineseModule?.addEventListener('click', () => {
-    const curLang = currentChineseEnabled ? 'zh-CN' : 'en';
-    const nextLang = clientLangExplicitlyPicked && selectedClientLanguage
-      ? selectedClientLanguage
-      : (selectedClientLanguage && selectedClientLanguage !== curLang
-        ? selectedClientLanguage
-        : (selectedClientLanguage && needsRestartAfterApply ? selectedClientLanguage : (currentChineseEnabled ? 'en' : 'zh-CN')));
-    void setClientLanguageTarget(nextLang, { triggerRestartIfSupported: true });
-  });
 
   async function applyProxyModuleUpdate(enableTarget) {
     if (isProxyBusy) return { ok: false, busy: true };
@@ -19038,30 +18253,9 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     void refreshUnlockStatus();
     void refreshModulesDisplay();
   }, 500);
-  const initDetectTimer2 = setTimeout(() => {
-    if (state.disposed) return;
-    if (currentChineseEnabled) {
-      void refreshModulesDisplay();
-    }
-  }, 2000);
   earlyDisposeHooks.push(() => {
     clearTimeout(initDetectTimer1);
-    clearTimeout(initDetectTimer2);
   });
-
-  // 二级抽屉 0（面板 B 内）: 顶栏功能与显示设置开关折叠展开
-  const btnDisplaySettings = el('btn-toggle-display-settings');
-  const displaySettingsBody = el('display-settings-drawer-body');
-  const displaySettingsArrow = el('display-settings-drawer-arrow');
-  function toggleDisplaySettingsDrawer(forceOpen) {
-    if (!displaySettingsBody) return;
-    const isHidden = displaySettingsBody.style.display === 'none' || !displaySettingsBody.style.display;
-    const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
-    displaySettingsBody.style.display = nextOpen ? 'block' : 'none';
-    if (displaySettingsArrow) displaySettingsArrow.textContent = nextOpen ? t('drawer.collapse') : t('drawer.expand');
-    btnDisplaySettings?.setAttribute('aria-expanded', String(nextOpen));
-  }
-  btnDisplaySettings?.addEventListener('click', () => toggleDisplaySettingsDrawer());
 
   // 二级抽屉 1（面板 B 内）: 指标与背景颜色自定义抽屉折叠展开
   const btnColors = el('btn-toggle-colors');
@@ -19766,11 +18960,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
       if (colorDrawer && colorDrawer.style.display !== 'none') {
         toggleColorsDrawer(false);
         if (isFocusInsidePlugin()) btnColors?.focus?.();
-        return;
-      }
-      if (displaySettingsBody && displaySettingsBody.style.display !== 'none') {
-        toggleDisplaySettingsDrawer(false);
-        if (isFocusInsidePlugin()) btnDisplaySettings?.focus?.();
         return;
       }
       if (IS_SIDECAR_EMBED) return;
@@ -20953,14 +20142,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           setComposerBarItemsConfig(savedComposerItems, { persist: false, syncHostSettings: false });
         }
         syncBarEditorsUi();
-        const savedSidecarChinese = settingsRes.sidecarChinese !== undefined
-          ? settingsRes.sidecarChinese
-          : settingsRes.uiPreferences?.sidecarChinese;
-        sidecarChineseEnabled = savedSidecarChinese !== false;
-        syncChineseCheckboxes(sidecarChineseEnabled);
-        try {
-          localStorage?.setItem('ag_ui_sidecar_chinese', sidecarChineseEnabled ? '1' : '0');
-        } catch { }
         void refreshModulesDisplay();
         hasCompletedStartupRestore = true;
       } else {
@@ -21615,12 +20796,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
     });
   }
 
-  function handleSidecarChineseCheckboxChange(e) {
-    void setClientLanguageTarget(Boolean(e?.target?.checked));
-  }
-  el('check-live-chinese')?.addEventListener('change', handleSidecarChineseCheckboxChange);
-  el('check-live-chinese-tokens')?.addEventListener('change', handleSidecarChineseCheckboxChange);
-
   function handleShowCliCheckboxChange(e) {
     const prev = showCliButton;
     const visible = Boolean(e?.target?.checked);
@@ -21820,8 +20995,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             autoSwitchTarget: encodeAutoSwitchTargetKey(asCfg.poolKey, asCfg.windowKey),
             autoSwitchMetric: asCfg.metricMode || 'remaining_pct',
             autoSwitchThreshold: Number.isFinite(Number(asCfg.thresholdPct)) ? Number(asCfg.thresholdPct) : 10,
-            clientLanguage: selectedClientLanguage || (currentChineseEnabled ? 'zh-CN' : 'en'),
-            brandTitle: selectedBrandTitle || currentBrandTitle || 'english',
             panelLanguage: currentPanelLanguage,
             enhancePromptTier: String(enhTierNum),
             enhanceChineseTitle: Boolean(enhanceTitleDraft),
@@ -21862,13 +21035,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             autoSwitchLiveSummaryTone: (typeof buildAutoSwitchRuleSummary === 'function' ? buildAutoSwitchRuleSummary(asCfg, ov).tone : 'idle'),
             autoSwitchCandidates,
             autoSwitchEmptyCandidatesText: t('ns.autoSwitch.emptyCands'),
-            clientLangBadgeText: chineseBadge?.textContent || (currentChineseEnabled ? '简体中文' : 'English'),
-            clientLangBadgeClass: currentChineseEnabled && !needsRestartAfterApply ? 'is-accent' : (needsRestartAfterApply ? 'is-warn' : ''),
-            clientLangDescText: chineseStatusDesc?.textContent || t('settings.clientLang.detecting'),
-            clientLangBusy: Boolean(isClientLangBusy),
-            clientLangBtnText: isClientLangBusy ? t('mod.zh.submitting') : t('settings.clientLang.applyRestart'),
-            clientLangFeedback: clientLangFeedbackState.text || '',
-            clientLangFeedbackOk: clientLangFeedbackState.ok,
             unlockBadgeText: unlockBadge?.textContent || (currentUnlockStatus?.status === 'patched_loaded' ? t('status.badge.loaded') : (currentUnlockStatus?.status === 'patched_pending_restart' ? t('status.badge.pendingRestart') : t('status.badge.notPatched'))),
             unlockBadgeClass: currentUnlockStatus?.status === 'patched_loaded' ? 'is-accent' : (currentUnlockStatus?.status === 'patched_pending_restart' || currentUnlockStatus?.status === 'partial_match' ? 'is-warn' : ''),
             unlockDescText: unlockStatusDesc?.textContent && !/正在检测|Detecting/i.test(unlockStatusDesc.textContent) ? unlockStatusDesc.textContent : t('ns.unlock.desc'),
@@ -22023,21 +21189,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           renderAccountsOverviewSection();
           return;
         }
-        if (key === 'clientLanguage') {
-          selectedClientLanguage = value === 'zh-CN' ? 'zh-CN' : 'en';
-          clientLangExplicitlyPicked = true;
-          clientLangFeedbackState = { ok: null, text: '' };
-          syncClientLanguageButtons();
-          syncHostSettingsUi();
-          return;
-        }
-        if (key === 'brandTitle') {
-          selectedBrandTitle = value;
-          void applyBrandTitleSetting(value).then(() => {
-            showNativeSettingsToast(brandApplyFeedback?.textContent || t('enhance.brand.appliedName', { mode: getBrandDisplayValue(value) }));
-          });
-          return;
-        }
         if (key === 'enhancePromptTier') {
           const tier = Number(value);
           if ([0, 1, 2, 3, 4].includes(tier)) {
@@ -22165,9 +21316,6 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
             }
             renderAccountsOverviewSection();
           })();
-        } else if (actionName === 'applyClientLang') {
-          const targetLang = selectedClientLanguage || (currentChineseEnabled ? 'en' : 'zh-CN');
-          void setClientLanguageTarget(targetLang, { triggerRestartIfSupported: true });
         } else if (actionName === 'rehydrateInstallPython') {
           void runRehydrateAction('installPython', null, 'rehydrate.btn.installPythonBusy', 'rehydrate.btn.installPython', (res) => () => t(res?.alreadyInstalled ? 'rehydrate.result.pythonAlreadyReady' : 'rehydrate.result.pythonInstalled', { ver: res?.python?.version || '3.12' }));
         } else if (actionName === 'rehydrateEnable') {
@@ -22195,11 +21343,8 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           if (nsEnhanceRestoreArmTimer) { clearTimeout(nsEnhanceRestoreArmTimer); nsEnhanceRestoreArmTimer = null; }
           void (async () => {
             await invokeEnhanceApi('restore', {});
-            await invokeModulesApi('toggle', 'chinese', false, { language: 'en', brandTitle: 'english' });
             await invokeUnlockApi('restore', {});
             await invokeRehydrateApi('restore', {});
-            currentBrandTitle = 'english';
-            selectedBrandTitle = 'english';
             await Promise.all([refreshEnhanceStatus(true, { forceSyncDrafts: true }), refreshModulesDisplay(), refreshUnlockStatus(), refreshRehydrateStatus()]);
             showNativeSettingsToast(t('enhance.result.restoredDone'));
           })();
@@ -32542,7 +31687,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     const openDrawers = [];
     for (const btnId of [
       'btn-toggle-details', 'btn-toggle-card-details', 'btn-toggle-unlock-details',
-      'btn-toggle-enhance-details', 'btn-toggle-proxy', 'btn-toggle-display-settings', 'btn-toggle-colors', 'btn-toggle-token-colors'
+      'btn-toggle-enhance-details', 'btn-toggle-proxy', 'btn-toggle-colors', 'btn-toggle-token-colors'
     ]) {
       if (el(btnId)?.getAttribute?.('aria-expanded') === 'true') {
         openDrawers.push(btnId);
@@ -32832,7 +31977,6 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
       currentRehydrateStatus: currentRehydrateStatus ? { ...currentRehydrateStatus } : null
     }),
     getEnhanceStateForTest: () => ({
-      currentBrandTitle,
       selectedEnhanceTier,
       enhanceTitleDraft,
       enhanceTierDirty,

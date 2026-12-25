@@ -1,11 +1,11 @@
 ---
 name: context-viewer
-description: "Inspect and manage the modified Antigravity Context Viewer & Token Dashboard plugin (v0.9.16: Antigravity 2.43.0 compatible unified single-shell 5-tab workbench across Popover and Aux Sidecar with ARM64/x64 Gate 3B context unlock fix, Gemini Helium model & shared quota pool support, v2.43.0 zh-CN dictionary with lowercase path-segment & active-editor guards, 2.42/2.43 Settings/composer adaptation, dynamic 2.43.0 client UA, unified anti-fake-100% cache hit rate formatting, strict cross-session isolation, default-on composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence)."
+description: "Inspect and manage the modified Antigravity Context Viewer & Token Dashboard plugin (v0.9.17: Antigravity 2.43.0+ compatible unified single-shell 5-tab workbench across Popover and Aux Sidecar with ARM64/x64 Gate 3B context unlock fix, Gemini Helium model & shared quota pool support, 2.42/2.43 Settings/composer adaptation, dynamic 2.43.0 client UA, unified anti-fake-100% cache hit rate formatting, strict cross-session isolation, default-on composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence)."
 ---
 
 # Antigravity Context Viewer (`antigravity-context-viewer`)
 
-This plugin is a modified edition (`v0.9.16`, keeping our clean unified single-shell UI baseline while porting Antigravity `2.39–2.43.0` compatibility, ARM64/x64 Gate 3B unlock fixes, Gemini Helium support, and `Antigravity-Chinese-Localization` `v2.43.0`) of upstream [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer), packaged as a native Antigravity plugin with the `live-loader` background Sidecar.
+This plugin is a modified edition (`v0.9.17`, keeping our clean unified single-shell UI baseline while porting Antigravity `2.39–2.43.0+` compatibility, ARM64/x64 Gate 3B unlock fixes, and Gemini Helium support; legacy client UI zh-CN injection has been removed now that Antigravity natively supports Chinese) of upstream [`elviscjn-cjn/antigravity-context-viewer`](https://github.com/elviscjn-cjn/antigravity-context-viewer), packaged as a native Antigravity plugin with the `live-loader` background Sidecar.
 
 ## How It Works
 

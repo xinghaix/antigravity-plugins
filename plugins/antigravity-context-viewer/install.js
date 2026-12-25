@@ -22,7 +22,6 @@ const {
   generateProxyUtilsCode,
   generateMeterUtilsCode,
   generateMeterPreloadCode,
-  generateChinesePreloadCode,
   cleanUtilsSource,
   cleanPreloadSource,
   injectWindowLoadHook,
@@ -126,86 +125,6 @@ async function shutdownLiveHostGracefully(liveInfo) {
   }
 }
 
-let cachedChineseLive = { key: null, script: null };
-
-function resolveChineseAssetPaths() {
-  const homeDir = os.homedir();
-  const localAppDir = process.platform === 'win32'
-    ? (process.env.LOCALAPPDATA || path.join(homeDir, 'AppData', 'Local'))
-    : (process.platform === 'darwin'
-      ? path.join(homeDir, 'Library', 'Application Support')
-      : path.join(homeDir, '.local', 'state'));
-  const dictCandidates = [
-    path.join(__dirname, 'i18n', 'zh-CN.json'),
-    path.join(__dirname, 'src', 'i18n', 'zh-CN.json'),
-    path.join(__dirname, 'dist', 'i18n', 'zh-CN.json'),
-    path.join(__dirname, '..', 'i18n', 'zh-CN.json'),
-    path.join(localAppDir, 'AntigravityContextMeter', 'i18n', 'zh-CN.json')
-  ];
-  const runtimeCandidates = [
-    path.join(__dirname, 'i18n', 'i18n-runtime.js'),
-    path.join(__dirname, 'src', 'i18n', 'i18n-runtime.js'),
-    path.join(__dirname, 'dist', 'i18n', 'i18n-runtime.js'),
-    path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'),
-    path.join(localAppDir, 'AntigravityContextMeter', 'i18n', 'i18n-runtime.js')
-  ];
-  const dictPath = dictCandidates.find(p => fs.existsSync(p));
-  const runtimePath = runtimeCandidates.find(p => fs.existsSync(p));
-  if (!dictPath || !runtimePath) return null;
-  return { dictPath, runtimePath };
-}
-
-function getChineseLiveScript(opts = {}) {
-  const assets = resolveChineseAssetPaths();
-  if (!assets) return null;
-  try {
-    const dictStat = fs.statSync(assets.dictPath);
-    const rtStat = fs.statSync(assets.runtimePath);
-    const enabled = opts.enabled !== false;
-    let brandTitle = typeof opts.brandTitle === 'string' && opts.brandTitle ? opts.brandTitle : 'english';
-    if (!opts.brandTitle) {
-      try {
-        brandTitle = loadModulesConfig(opts.stateDir ? { stateDir: opts.stateDir } : {})?.modules?.chinese?.brandTitle || 'english';
-      } catch {}
-    }
-    const key = `${assets.dictPath}:${dictStat.size}:${Math.trunc(dictStat.mtimeMs)}|${assets.runtimePath}:${rtStat.size}:${Math.trunc(rtStat.mtimeMs)}|${enabled ? '1' : '0'}|${brandTitle}`;
-    if (cachedChineseLive.key === key && cachedChineseLive.script) {
-      return cachedChineseLive.script;
-    }
-    const dictContent = fs.readFileSync(assets.dictPath, 'utf8');
-    const runtimeContent = fs.readFileSync(assets.runtimePath, 'utf8');
-    const cfgObj = { enabled, language: enabled ? 'zh-CN' : 'en', brandTitle };
-    const script = `(function() {
-  try {
-    var _cfg = ${JSON.stringify(cfgObj)};
-    var _prevCfg = (typeof window !== 'undefined' && window.__AGY_I18N_CONFIG__) || null;
-    var _wasEnabled = Boolean(_prevCfg && _prevCfg.enabled !== false && _prevCfg.language !== 'en');
-    var _nextEnabled = Boolean(_cfg.enabled !== false && _cfg.language !== 'en');
-    if (typeof window !== 'undefined') window.__AGY_I18N_CONFIG__ = _cfg;
-    if (typeof globalThis !== 'undefined') globalThis.__AGY_I18N_CONFIG__ = _cfg;
-    if (typeof window !== 'undefined' && window.__AGY_TRANSLATE_EL__ && window.__AGY_I18N_DATA__ && _wasEnabled === _nextEnabled) {
-      if (typeof window.__AGY_RUN_FULL_SCAN__ === 'function') window.__AGY_RUN_FULL_SCAN__();
-      return true;
-    }
-    if (typeof window !== 'undefined' && _nextEnabled && !_wasEnabled) {
-      window.__AGY_I18N_INITIALIZED__ = false;
-    }
-    var _dictData = ${dictContent.trim()};
-    if (typeof window !== 'undefined') window.__AGY_I18N_DATA__ = _dictData;
-    if (typeof globalThis !== 'undefined') globalThis.__AGY_I18N_DATA__ = _dictData;
-    ${runtimeContent}
-    return true;
-  } catch (e) {
-    return false;
-  }
-})();`;
-    cachedChineseLive = { key, script };
-    return script;
-  } catch {
-    return null;
-  }
-}
-
 async function tryHotInjectDetailed(options = {}) {
   const report = {
     ok: false,
@@ -250,23 +169,6 @@ async function tryHotInjectDetailed(options = {}) {
     }
 
     const stateDir = options.stateDir || getStateDir();
-    let cachedChineseConfig = null;
-    try {
-      const modCfg = loadModulesConfig({ stateDir });
-      if (modCfg?.modules?.chinese) cachedChineseConfig = modCfg.modules.chinese;
-    } catch { }
-    const savedBrandTitle = cachedChineseConfig?.brandTitle || 'english';
-
-    const onlyChinese = options.onlyChinese === true;
-    const wantChinese = onlyChinese || options.injectChinese === true;
-    const wantBrandScript = !onlyChinese && !wantChinese && savedBrandTitle !== 'english';
-    const chineseScript = (wantChinese || wantBrandScript)
-      ? getChineseLiveScript({ enabled: wantChinese, stateDir, brandTitle: savedBrandTitle })
-      : null;
-    if (onlyChinese && !chineseScript) {
-      report.reason = 'chinese_assets_missing';
-      return report;
-    }
 
     let pkgVersion = null;
     try {
@@ -275,9 +177,9 @@ async function tryHotInjectDetailed(options = {}) {
     const livePath = fs.existsSync(path.join(stateDir, '.live-session.json'))
       ? path.join(stateDir, '.live-session.json')
       : path.join(__dirname, '.live-session.json');
-    let liveInfo = onlyChinese ? null : (options.liveInfo || (fs.existsSync(livePath) ? JSON.parse(fs.readFileSync(livePath, 'utf8')) : null));
+    let liveInfo = options.liveInfo || (fs.existsSync(livePath) ? JSON.parse(fs.readFileSync(livePath, 'utf8')) : null);
     let liveProbeOk = Boolean(options.liveVerified);
-    if (!onlyChinese && liveInfo && !liveProbeOk) {
+    if (liveInfo && !liveProbeOk) {
       const probe = await probeLiveHostRuntimeInfo(liveInfo, new URL(targets[0].url).origin);
       if (probe && probe.ok && probe.backendVersion) {
         liveProbeOk = !pkgVersion || probe.backendVersion === pkgVersion;
@@ -291,33 +193,29 @@ async function tryHotInjectDetailed(options = {}) {
       }
     }
 
-    const bundle = onlyChinese
-      ? null
-      : ['meter-core.js', 'meter-renderer.js']
-        .map(f => fs.readFileSync(path.join(__dirname, f), 'utf8'))
-        .join('\n');
+    const bundle = ['meter-core.js', 'meter-renderer.js']
+      .map(f => fs.readFileSync(path.join(__dirname, f), 'utf8'))
+      .join('\n');
 
     let cachedSettings = null;
     let cachedHistory = null;
     const hasUsableLiveHost = Boolean(!options.skipLiveSession && liveInfo && liveInfo.port && liveInfo.token);
     const shouldPreloadHistory = options.preloadHistory === true || (!hasUsableLiveHost && options.fastInject !== true);
-    if (!onlyChinese) {
-      try {
-        const { collectTokenHistoryAsync, getPluginSettings } = require('./meter-collector');
-        const settingsOpts = options.agDir
-          ? { agDir: options.agDir }
-          : (options.stateDir && (isIsolatedTestPath(options.stateDir) || fs.existsSync(path.join(options.stateDir, 'custom_plan_v1.json')))
-            ? { agDir: options.stateDir }
-            : {});
-        const settingsSnap = getPluginSettings(settingsOpts);
-        if (settingsSnap && settingsSnap.ok) cachedSettings = settingsSnap;
-        // live-host 就绪时渲染器挂载后会异步走 /token-history，无需在 CDP 注入前阻塞 700ms+ 扫描并灌入数 MB JSON
-        if (shouldPreloadHistory) {
-          const historyData = await collectTokenHistoryAsync({ force: true });
-          if (historyData && !historyData.loading) cachedHistory = historyData;
-        }
-      } catch { }
-    }
+    try {
+      const { collectTokenHistoryAsync, getPluginSettings } = require('./meter-collector');
+      const settingsOpts = options.agDir
+        ? { agDir: options.agDir }
+        : (options.stateDir && (isIsolatedTestPath(options.stateDir) || fs.existsSync(path.join(options.stateDir, 'custom_plan_v1.json')))
+          ? { agDir: options.stateDir }
+          : {});
+      const settingsSnap = getPluginSettings(settingsOpts);
+      if (settingsSnap && settingsSnap.ok) cachedSettings = settingsSnap;
+      // live-host 就绪时渲染器挂载后会异步走 /token-history，无需在 CDP 注入前阻塞 700ms+ 扫描并灌入数 MB JSON
+      if (shouldPreloadHistory) {
+        const historyData = await collectTokenHistoryAsync({ force: true });
+        if (historyData && !historyData.loading) cachedHistory = historyData;
+      }
+    } catch { }
 
     for (const target of targets) {
       const targetOrigin = new URL(target.url).origin;
@@ -327,73 +225,57 @@ async function tryHotInjectDetailed(options = {}) {
         cdpClient = await createCdpClient(target.webSocketDebuggerUrl, { timeoutMs: 5000 });
         const evalExpr = (expression, evalTimeoutMs = 6000) => cdpClient.evaluate(expression, { timeoutMs: evalTimeoutMs });
 
-        if (onlyChinese) {
-          const chineseRes = await evalExpr(chineseScript);
-          if (chineseRes && !chineseRes.error && !chineseRes.result?.exceptionDetails) {
-            winEntry.injected = true;
-            report.injectedCount++;
-          } else {
-            winEntry.error = chineseRes?.result?.exceptionDetails?.text || chineseRes?.error?.message || 'chinese_eval_failed';
+        const liveCoversOrigin = Boolean(
+          liveInfo &&
+          liveInfo.port &&
+          liveInfo.token &&
+          (liveInfo.origin === targetOrigin || (Array.isArray(liveInfo.origins) && liveInfo.origins.includes(targetOrigin)))
+        );
+        const preambleParts = [];
+        if (!options.skipLiveSession) {
+          if (options.clearStaleLiveBridge) {
+            preambleParts.push('window.__AGContextMeterLive = null;');
+          } else if (liveCoversOrigin) {
+            preambleParts.push('window.__AGContextMeterLive=' + JSON.stringify({
+              port: liveInfo.port,
+              token: liveInfo.token,
+              origin: targetOrigin,
+              origins: liveInfo.origins || [liveInfo.origin],
+              version: liveInfo.version || pkgVersion || null,
+              backendSource: liveInfo.backendSource || 'live-host',
+              capabilities: liveInfo.capabilities || null,
+              verified: liveProbeOk
+            }) + ';');
           }
-        } else {
-          const liveCoversOrigin = Boolean(
-            liveInfo &&
-            liveInfo.port &&
-            liveInfo.token &&
-            (liveInfo.origin === targetOrigin || (Array.isArray(liveInfo.origins) && liveInfo.origins.includes(targetOrigin)))
-          );
-          const preambleParts = [];
-          if (!options.skipLiveSession) {
-            if (options.clearStaleLiveBridge) {
-              preambleParts.push('window.__AGContextMeterLive = null;');
-            } else if (liveCoversOrigin) {
-              preambleParts.push('window.__AGContextMeterLive=' + JSON.stringify({
-                port: liveInfo.port,
-                token: liveInfo.token,
-                origin: targetOrigin,
-                origins: liveInfo.origins || [liveInfo.origin],
-                version: liveInfo.version || pkgVersion || null,
-                backendSource: liveInfo.backendSource || 'live-host',
-                capabilities: liveInfo.capabilities || null,
-                verified: liveProbeOk
-              }) + ';');
-            }
-          }
-          preambleParts.push('window.__AGContextMeterHotReloadContext=' + JSON.stringify({
-            expectedVersion: pkgVersion,
-            source: options.source || 'cli',
-            hotInjectedAt: Date.now(),
-            preferLiveHost: Boolean(!options.skipLiveSession && liveCoversOrigin && (options.preferLiveHost || liveProbeOk))
-          }) + ';');
+        }
+        preambleParts.push('window.__AGContextMeterHotReloadContext=' + JSON.stringify({
+          expectedVersion: pkgVersion,
+          source: options.source || 'cli',
+          hotInjectedAt: Date.now(),
+          preferLiveHost: Boolean(!options.skipLiveSession && liveCoversOrigin && (options.preferLiveHost || liveProbeOk))
+        }) + ';');
 
-          if (cachedSettings) {
-            preambleParts.push('window.__AGContextMeterSettings=' + JSON.stringify(cachedSettings) + ';');
-          }
-          if (cachedChineseConfig) {
-            preambleParts.push('window.__AGY_CHINESE_CONFIG__=' + JSON.stringify(cachedChineseConfig) + ';');
-          }
-          if (options.bundleStamp) {
-            preambleParts.push('window.__AGContextMeterPendingStamp=' + JSON.stringify(options.bundleStamp) + ';');
-          }
-          if (preambleParts.length > 0) {
-            await evalExpr(preambleParts.join('\n'));
-          }
-          if (cachedHistory) {
-            await evalExpr('window.__AGContextMeterHistory=' + JSON.stringify(cachedHistory));
-          }
+        if (cachedSettings) {
+          preambleParts.push('window.__AGContextMeterSettings=' + JSON.stringify(cachedSettings) + ';');
+        }
+        if (options.bundleStamp) {
+          preambleParts.push('window.__AGContextMeterPendingStamp=' + JSON.stringify(options.bundleStamp) + ';');
+        }
+        if (preambleParts.length > 0) {
+          await evalExpr(preambleParts.join('\n'));
+        }
+        if (cachedHistory) {
+          await evalExpr('window.__AGContextMeterHistory=' + JSON.stringify(cachedHistory));
+        }
 
-          const evalRes = await evalExpr(bundle, 8000);
-          if (evalRes && !evalRes.error && !evalRes.exceptionDetails && !evalRes.result?.exceptionDetails) {
-            winEntry.injected = true;
-            report.injectedCount++;
-            // 先执行轻量汉化/品牌标题注入，避免被后端配额网络探活阻塞首屏显示
-            if ((wantChinese || wantBrandScript) && chineseScript) {
-              try { await evalExpr(chineseScript); } catch {}
-            }
-            try {
-              const fastMode = options.fastInject === true;
-              const verifyExpr = fastMode
-                ? `(() => {
+        const evalRes = await evalExpr(bundle, 8000);
+        if (evalRes && !evalRes.error && !evalRes.exceptionDetails && !evalRes.result?.exceptionDetails) {
+          winEntry.injected = true;
+          report.injectedCount++;
+          try {
+            const fastMode = options.fastInject === true;
+            const verifyExpr = fastMode
+              ? `(() => {
                   const api = window.__AGContextMeter;
                   if (!api) return null;
                   return {
@@ -401,7 +283,7 @@ async function tryHotInjectDetailed(options = {}) {
                     backendStatus: typeof api.getBackendStatusForTest === 'function' ? api.getBackendStatusForTest() : null
                   };
                 })()`
-                : `(async () => {
+              : `(async () => {
                   const api = window.__AGContextMeter;
                   if (!api) return null;
                   if (typeof api.verifyHotReloadAndRefreshQuota === 'function') {
@@ -412,23 +294,22 @@ async function tryHotInjectDetailed(options = {}) {
                     backendStatus: typeof api.getBackendStatusForTest === 'function' ? api.getBackendStatusForTest() : null
                   };
                 })()`;
-              const verifyRes = await evalExpr(verifyExpr, fastMode ? 2000 : 6500);
-              const val = verifyRes?.result?.value;
-              if (val && typeof val === 'object') {
-                winEntry.rendererVersion = val.rendererVersion || pkgVersion;
-                winEntry.backendSource = val.backendSource || val.backendStatus?.backendSource || (liveCoversOrigin ? (liveInfo.backendSource || 'live-host') : null);
-                winEntry.backendVersion = val.backendVersion || val.backendStatus?.backendVersion || (liveCoversOrigin && liveProbeOk ? liveInfo.version : null);
-                winEntry.quotaRefreshed = Boolean(val.quotaOk || val.quotaAttempted);
-                if (winEntry.backendVersion && (!pkgVersion || winEntry.backendVersion === pkgVersion)) {
-                  report.backendVerified = true;
-                  report.backendSource = winEntry.backendSource;
-                  report.backendVersion = winEntry.backendVersion;
-                }
+            const verifyRes = await evalExpr(verifyExpr, fastMode ? 2000 : 6500);
+            const val = verifyRes?.result?.value;
+            if (val && typeof val === 'object') {
+              winEntry.rendererVersion = val.rendererVersion || pkgVersion;
+              winEntry.backendSource = val.backendSource || val.backendStatus?.backendSource || (liveCoversOrigin ? (liveInfo.backendSource || 'live-host') : null);
+              winEntry.backendVersion = val.backendVersion || val.backendStatus?.backendVersion || (liveCoversOrigin && liveProbeOk ? liveInfo.version : null);
+              winEntry.quotaRefreshed = Boolean(val.quotaOk || val.quotaAttempted);
+              if (winEntry.backendVersion && (!pkgVersion || winEntry.backendVersion === pkgVersion)) {
+                report.backendVerified = true;
+                report.backendSource = winEntry.backendSource;
+                report.backendVersion = winEntry.backendVersion;
               }
-            } catch { }
-          } else {
-            winEntry.error = evalRes?.exceptionDetails?.text || evalRes?.result?.exceptionDetails?.text || evalRes?.error?.message || 'eval_failed';
-          }
+            }
+          } catch { }
+        } else {
+          winEntry.error = evalRes?.exceptionDetails?.text || evalRes?.result?.exceptionDetails?.text || evalRes?.error?.message || 'eval_failed';
         }
       } catch (e) {
         winEntry.error = e.message;
@@ -636,21 +517,7 @@ async function install(options = {}) {
     const modulesConfig = loadModulesConfig({ stateDir });
     if (options.modules) {
       if (options.modules.meter) Object.assign(modulesConfig.modules.meter, options.modules.meter);
-      if (options.modules.chinese) {
-        Object.assign(modulesConfig.modules.chinese, options.modules.chinese);
-        if (options.modules.chinese.language === undefined && typeof options.modules.chinese.enabled === 'boolean') {
-          modulesConfig.modules.chinese.language = options.modules.chinese.enabled ? 'zh-CN' : 'en';
-        }
-      }
       if (options.modules.proxy) Object.assign(modulesConfig.modules.proxy, options.modules.proxy);
-    }
-    if (process.argv.includes('--enable-chinese')) {
-      modulesConfig.modules.chinese.enabled = true;
-      modulesConfig.modules.chinese.language = 'zh-CN';
-    }
-    if (process.argv.includes('--disable-chinese')) {
-      modulesConfig.modules.chinese.enabled = false;
-      modulesConfig.modules.chinese.language = 'en';
     }
     if (process.argv.includes('--enable-proxy')) modulesConfig.modules.proxy.enabled = true;
     if (process.argv.includes('--disable-proxy')) modulesConfig.modules.proxy.enabled = false;
@@ -746,40 +613,8 @@ async function install(options = {}) {
         finalPreload += generateMeterPreloadCode();
       }
 
-      // 模块 C: Chinese (桌面端界面汉化组件注入)
-      const shouldInjectChinese = !isPureMeterOnly && (modulesConfig.modules.chinese.enabled ||
-        modulesConfig.modules.chinese.brandTitle !== 'english' || options.injectChinese === true);
-      if (shouldInjectChinese) {
-        const homeDir = os.homedir();
-        const localAppDir = process.platform === 'win32'
-          ? (process.env.LOCALAPPDATA || path.join(homeDir, 'AppData', 'Local'))
-          : (process.platform === 'darwin'
-            ? path.join(homeDir, 'Library', 'Application Support')
-            : path.join(homeDir, '.local', 'state'));
-        const dictCandidates = [
-          path.join(__dirname, 'i18n', 'zh-CN.json'),
-          path.join(__dirname, 'src', 'i18n', 'zh-CN.json'),
-          path.join(__dirname, 'dist', 'i18n', 'zh-CN.json'),
-          path.join(__dirname, '..', 'i18n', 'zh-CN.json'),
-          path.join(localAppDir, 'AntigravityContextMeter', 'i18n', 'zh-CN.json')
-        ];
-        const runtimeCandidates = [
-          path.join(__dirname, 'i18n', 'i18n-runtime.js'),
-          path.join(__dirname, 'src', 'i18n', 'i18n-runtime.js'),
-          path.join(__dirname, 'dist', 'i18n', 'i18n-runtime.js'),
-          path.join(__dirname, '..', 'i18n', 'i18n-runtime.js'),
-          path.join(localAppDir, 'AntigravityContextMeter', 'i18n', 'i18n-runtime.js')
-        ];
-        const dictP = dictCandidates.find(p => fs.existsSync(p));
-        const rtP = runtimeCandidates.find(p => fs.existsSync(p));
-        if (dictP && rtP) {
-          const dictContent = fs.readFileSync(dictP, 'utf8');
-          const runtimeContent = fs.readFileSync(rtP, 'utf8');
-          finalPreload += generateChinesePreloadCode(dictContent, runtimeContent);
-        } else {
-          throw new Error('未找到客户端汉化字典 (zh-CN.json) 或运行时脚本 (i18n-runtime.js)，拒绝在缺少必要资源时完成安装。');
-        }
-      }
+      // 清理历史版本遗留的客户端汉化目录（Antigravity 客户端已原生支持中文）
+      try { fs.rmSync(path.join(staging, 'dist', 'i18n'), { recursive: true, force: true }); } catch {}
 
       // 7. 写回前对最终 JavaScript 语法做严格校验断言
       if (!validateSyntax(finalUtils, 'dist/utils.js')) {
@@ -844,17 +679,6 @@ async function install(options = {}) {
         }
       }
 
-      // 拷贝 i18n 资源文件至 ASAR 内部，确保运行中客户端可离线切换汉化
-      const i18nSrcDir = path.join(__dirname, 'i18n');
-      if (fs.existsSync(i18nSrcDir)) {
-        const i18nDstDir = path.join(staging, 'dist', 'i18n');
-        fs.mkdirSync(i18nDstDir, { recursive: true });
-        for (const item of ['zh-CN.json', 'i18n-runtime.js']) {
-          const itemP = path.join(i18nSrcDir, item);
-          if (fs.existsSync(itemP)) fs.copyFileSync(itemP, path.join(i18nDstDir, item));
-        }
-      }
-
       // 拷贝 Post-Compact Rehydration 恢复 Hook 脚本至 ASAR 内部，确保客户端面板可直接离线部署与校验
       const rehydrateSrcCandidates = [
         path.join(__dirname, 'rehydrate', 'rehydrate_after_compact.py'),
@@ -887,8 +711,6 @@ async function install(options = {}) {
         'dist/utils.js',
         'dist/preload.js',
         'dist/meter-manifest.json',
-        'dist/i18n/zh-CN.json',
-        'dist/i18n/i18n-runtime.js',
         'dist/rehydrate/rehydrate_after_compact.py',
         ...additions.map(f => 'dist/' + f)
       ].map(p => path.normalize(p));
@@ -899,7 +721,10 @@ async function install(options = {}) {
         try { before = asar.statFile(sourceArchive, name); } catch {}
         try { after = asar.statFile(packed, name); } catch {}
         if (!before || before.files || before.link) continue;
-        if (!after) throw new Error(`Target missing file after pack: ${name}`);
+        if (!after) {
+          if (name.startsWith('dist' + path.sep + 'i18n' + path.sep)) continue;
+          throw new Error(`Target missing file after pack: ${name}`);
+        }
         if (!!before.unpacked !== !!after.unpacked) throw new Error(`Unpack flag changed: ${name}`);
         const isAllowed =
           allowedChanges.includes(name) ||
@@ -1167,7 +992,6 @@ if (require.main === module) {
 module.exports = {
   install,
   findAsarPath,
-  getChineseLiveScript,
   tryHotInject,
   tryHotInjectDetailed,
   probeLiveHostRuntimeInfo,

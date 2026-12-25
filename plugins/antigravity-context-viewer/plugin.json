@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "antigravity-context-viewer",
   "displayName": "Context Viewer",
-  "description": "Modified edition of antigravity-context-viewer (v0.9.16, Antigravity 2.43.0 compatible: unified single-shell 5-tab workbench across Popover & Aux Sidecar with ARM64/x64 Gate 3B unlock polarity fix, Gemini Helium model & shared quota pool support, Antigravity-Chinese-Localization v2.43.0 dictionary + lowercase path-segment & active-editor guards, 2.42/2.43 composer/Settings adaptation, dynamic 2.43.0 UA, strict cross-session isolation, unified anti-fake-100% cache hit rate, default-on composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence).",
-  "version": "0.9.16",
+  "description": "Modified edition of antigravity-context-viewer (v0.9.17, Antigravity 2.43.0+ compatible: unified single-shell 5-tab workbench across Popover & Aux Sidecar with ARM64/x64 Gate 3B unlock polarity fix, Gemini Helium model & shared quota pool support, 2.42/2.43 composer/Settings adaptation, dynamic 2.43.0 UA, strict cross-session isolation, unified anti-fake-100% cache hit rate, default-on composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence; legacy client zh-CN DOM injection removed now that Antigravity natively supports Chinese).",
+  "version": "0.9.17",
   "logo": "assets/logo.svg",
   "author": {
     "name": "xinghaix (upstream: elviscjn-cjn)",

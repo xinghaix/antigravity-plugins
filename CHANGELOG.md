@@ -5,6 +5,11 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to **`v0.9.17`** — removed legacy client UI Chinese localization, injection, and related docs now that Antigravity natively supports Chinese:
+  - Deleted `i18n/{zh-CN.json,i18n-runtime.js}`, `src/i18n/*`, and `meter-i18n-upstream.test.js` (~1.9 MB of obsolete client translation dictionaries & DOM MutationObserver runtime).
+  - Removed ASAR/CDP client localization injection, `/sidecar-chinese-toggle`, `context-meter:get-chinese-config-sync`, `chinese:enable`/`chinese:disable`, `--lang`/`--brand`, `sidecarChinese`, and `modules.chinese` across `install.js`, `modular-installer.js`, `sidecar-live.js`, `live-host.js`, `meter-main.js`, `modules-config.js`, `host-recovery.js`, `cli.js`, `meter-collector.js`, `scripts/package-release.js`, and `sidecars/live-loader/ui-server.js` (while retaining backward-compatible ignoring of legacy `modules.chinese` in existing `modules.json` and in-place cleanup of legacy `TAGS.CHINESE_START..END` / `dist/i18n` on upgrade or restore).
+  - Removed client language & brand title controls from Native Settings, Popover Settings, and Sidecar Settings (`src/renderer/*`, `sidecars/live-loader/app.js`), moving the plugin's own trilingual `panelLanguage` (`zh-CN` / `zh-TW` / `en`, auto-following native `html[lang]`) into the Appearance section while preserving `meter-enhance.js` auto Chinese chat titles.
+  - Cleaned up client localization notices & references in `THIRD_PARTY_NOTICES.md`, `README.md`, `README.en.md`, `SKILL.md`, `plugin.json`, `registry.json`, and root READMEs.
 - Bumped `antigravity-context-viewer` to **`v0.9.16`** for **Antigravity `2.39.0–2.43.0` compatibility** (preserving the unified single-shell 5-tab UI baseline):
   - Fixed ARM64 (`tbz`/`cbz` → unconditional `b`) and x86-64 (`jz` → `jmp`) Gate 3B polarity inversion in `meter-context-unlock.js` with `config.applyCheckpointExperimentOverride` fallback (verified live on macOS ARM64 Antigravity `2.43.0`).
   - Added full **Gemini Helium** (`M556`–`M559`, `gemini-helium-{low,medium,high,xhigh}`) model recognition & `shared_gemini_main` shared quota pool mapping across `meter-core.js` and `src/renderer/main.js`.

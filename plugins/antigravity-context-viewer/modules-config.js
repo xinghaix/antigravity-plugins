@@ -2,8 +2,8 @@
 /**
  * Antigravity 统一模块管理与配置中心 (modules-config.js)
  * 职责：
- * 1. 统一管理 ContextMeter、Chinese (汉化)、ProxyNoTun (免 TUN 代理) 三大独立子模块的配置与状态；
- * 2. 提供旧独立版 (AntigravityProxyNoTun, AntigravityChinese) 的平滑识别与迁移合并；
+ * 1. 统一管理 ContextMeter 与 ProxyNoTun (免 TUN 代理) 等子模块的配置与状态；
+ * 2. 提供旧独立版 (AntigravityProxyNoTun) 的平滑识别与迁移合并；
  * 3. 提供跨模块分层网络连通性探测 (配置合法性、本地代理可达、实际外网可用、模型请求通过)；
  * 4. 提供基于文件锁的安装/改写并发互斥机制。
  */
@@ -19,8 +19,8 @@ const { safeWriteJsonSync, withFileLockSync } = require('./meter-storage');
 const { parseAndValidateProxyUrl } = require('./meter-proxy');
 
 const SCHEMA_VERSION = '0.9.0';
-const FALLBACK_PROJECT_VERSION = '0.9.16';
-const FALLBACK_DISPLAY_VERSION = 'v0.9.16';
+const FALLBACK_PROJECT_VERSION = '0.9.17';
+const FALLBACK_DISPLAY_VERSION = 'v0.9.17';
 
 function resolveProjectVersion() {
   for (const pkgPath of [
@@ -70,13 +70,6 @@ const DEFAULT_CONFIG = {
     meter: {
       enabled: true
     },
-    chinese: {
-      enabled: false,
-      language: 'en', // 'zh-CN' | 'en'（zh-TW 因上游词典缺少开源授权暂不内置）
-      brandTitle: 'english', // 'english' | 'hidden' | 'translated'
-      desktopOnly: true,
-      lastUpdated: null
-    },
     proxy: {
       enabled: false,
       proxyUrl: 'http://127.0.0.1:7897',
@@ -102,21 +95,6 @@ const DEFAULT_CONFIG = {
   }
 };
 
-function normalizeBrandTitle(val) {
-  const s = String(val || '').trim().toLowerCase();
-  if (s === 'hidden' || s === 'hide' || s === 'off' || s === 'none') return 'hidden';
-  if (s === 'translated' || s === 'zh' || s === 'cn' || s === 'fanzhongli' || s === 'anti-gravity') return 'translated';
-  return 'english';
-}
-
-function normalizeClientLanguage(val, enabledHint) {
-  const s = String(val || '').trim().toLowerCase();
-  if (s === 'zh-cn' || s === 'zh' || s === 'zh-hans' || s === 'cn') return 'zh-CN';
-  if (s === 'en' || s === 'english' || s === 'en-us') return 'en';
-  if (enabledHint === true) return 'zh-CN';
-  return 'en';
-}
-
 function resolveModulesStateDir(options = {}) {
   if (options && typeof options.stateDir === 'string' && options.stateDir.trim()) {
     return path.resolve(options.stateDir.trim());
@@ -133,7 +111,7 @@ function getModulesConfigPath(options = {}) {
  */
 function detectAndMigrateLegacyConfigs(options = {}) {
   if (options && options.allowLegacyMigration === false) {
-    return { proxy: null, chinese: null };
+    return { proxy: null };
   }
   const home = options.homeDir || os.homedir();
   const platform = options.platform || process.platform;
@@ -154,10 +132,10 @@ function detectAndMigrateLegacyConfigs(options = {}) {
     isIsolatedTestPath(options.stateDir) &&
     !isIsolatedTestPath(localApp)
   ) {
-    return { proxy: null, chinese: null };
+    return { proxy: null };
   }
 
-  // 1. 检查独立版 AntigravityProxyNoTun 配置
+  // 检查独立版 AntigravityProxyNoTun 配置
   const legacyProxyPaths = [
     path.join(localApp, 'AntigravityProxyNoTun', 'config.json'),
     path.join(resolveModulesStateDir(options), 'proxy.json')
@@ -180,37 +158,8 @@ function detectAndMigrateLegacyConfigs(options = {}) {
     }
   }
 
-  // 2. 检查独立版 AntigravityChinese 配置与明确开启状态（仅残留目录或 enabled!==true 绝不默认开启）
-  const legacyZhConfigPath = path.join(localApp, 'AntigravityChinese', 'config.json');
-  const legacyZhInstallPath = path.join(localApp, 'AntigravityChinese', 'installation.json');
-  let legacyChineseFound = null;
-  if (fs.existsSync(legacyZhConfigPath)) {
-    try {
-      const rawZh = JSON.parse(fs.readFileSync(legacyZhConfigPath, 'utf8'));
-      const langLower = String(rawZh?.language || '').trim().toLowerCase();
-      if (rawZh && rawZh.enabled === true && langLower !== 'en') {
-        legacyChineseFound = {
-          detected: true,
-          source: legacyZhConfigPath
-        };
-      }
-    } catch { }
-  } else if (fs.existsSync(legacyZhInstallPath)) {
-    try {
-      const rawInst = JSON.parse(fs.readFileSync(legacyZhInstallPath, 'utf8'));
-      const langLower = String(rawInst?.language || '').trim().toLowerCase();
-      if (rawInst && rawInst.enabled === true && langLower !== 'en') {
-        legacyChineseFound = {
-          detected: true,
-          source: legacyZhInstallPath
-        };
-      }
-    } catch { }
-  }
-
   return {
-    proxy: legacyProxyFound,
-    chinese: legacyChineseFound
+    proxy: legacyProxyFound
   };
 }
 
@@ -238,14 +187,6 @@ function validateModulesSchema(parsed) {
     }
     if (mods.proxy.proxyUrl !== undefined && mods.proxy.proxyUrl !== null && typeof mods.proxy.proxyUrl !== 'string') {
       return { ok: false, error: '配置文件中 modules.proxy.proxyUrl 必须为字符串' };
-    }
-  }
-  if (mods.chinese) {
-    if (mods.chinese.enabled !== undefined && typeof mods.chinese.enabled !== 'boolean') {
-      return { ok: false, error: '配置文件中 modules.chinese.enabled 必须为布尔值' };
-    }
-    if (mods.chinese.language !== undefined && mods.chinese.language !== null && typeof mods.chinese.language !== 'string') {
-      return { ok: false, error: '配置文件中 modules.chinese.language 必须为字符串' };
     }
   }
   return { ok: true };
@@ -284,19 +225,6 @@ function loadModulesConfig(options = {}) {
       }
 
       current.modules.meter = Object.assign({}, DEFAULT_CONFIG.modules.meter, parsed.modules.meter || {});
-      const rawZh = isPlainObject(parsed.modules.chinese) ? parsed.modules.chinese : {};
-      current.modules.chinese = Object.assign({}, DEFAULT_CONFIG.modules.chinese, rawZh);
-      if (rawZh.enabled === false) {
-        current.modules.chinese.enabled = false;
-        current.modules.chinese.language = 'en';
-      } else {
-        const explicitEnabled = rawZh.enabled === true;
-        current.modules.chinese.language = explicitEnabled
-          ? normalizeClientLanguage(rawZh.language, true)
-          : 'en';
-        current.modules.chinese.enabled = explicitEnabled && current.modules.chinese.language === 'zh-CN';
-      }
-      current.modules.chinese.brandTitle = normalizeBrandTitle(rawZh.brandTitle);
       current.modules.proxy = Object.assign({}, DEFAULT_CONFIG.modules.proxy, parsed.modules.proxy || {});
       current.modules.enhance = Object.assign(
         {},
@@ -327,9 +255,6 @@ function loadModulesConfig(options = {}) {
     current.modules.proxy.proxyUrl = legacy.proxy.proxyUrl;
     current.modules.proxy.bypassList = legacy.proxy.bypassList;
     current.modules.proxy.migratedFrom = legacy.proxy.source;
-  }
-  if (legacy.chinese && legacy.chinese.detected) {
-    current.modules.chinese.migratedFrom = legacy.chinese.source;
   }
 
   saveModulesConfig(current, options);
@@ -655,10 +580,6 @@ function inspectDiskModules(customPath = null, options = {}) {
       asarPath: null,
       meter: false,
       meterReady: false,
-      chinese: false,
-      chineseReady: false,
-      chineseStatus: 'unknown',
-      chineseReason: '未找到 Antigravity 宿主 app.asar',
       proxy: false,
       proxyReady: false,
       proxyStatus: 'unknown',
@@ -707,10 +628,6 @@ function inspectDiskModules(customPath = null, options = {}) {
       asarPath,
       meter: false,
       meterReady: false,
-      chinese: false,
-      chineseReady: false,
-      chineseStatus: 'unknown',
-      chineseReason: '读取或解构 ASAR 归档异常: ' + e.message,
       proxy: false,
       proxyReady: false,
       proxyStatus: 'unknown',
@@ -732,61 +649,7 @@ function inspectDiskModules(customPath = null, options = {}) {
   const meterFilesOk = normalizedEntries.has('/dist/meter-main.js') && normalizedEntries.has('/dist/meter-core.js');
   const meterReady = meterInjected && meterPreload && meterFilesOk;
 
-  // 2. 汉化模块深度判定
-  const chineseHasTags = preloadStr.includes(TAGS.CHINESE_START) && preloadStr.includes(TAGS.CHINESE_END);
-  let chineseStatus = 'not_injected';
-  let chineseReady = false;
-  let chineseReason = null;
-
-  if (!chineseHasTags) {
-    chineseStatus = 'not_injected';
-    chineseReady = false;
-    chineseReason = '磁盘尚未注入汉化脚本代码';
-  } else {
-    // 检查字典与运行时代码完整性
-    const hasDictData = preloadStr.includes('__AGY_I18N_DATA__') && preloadStr.includes('_dictData');
-    const hasRuntimeEngine = preloadStr.includes('createI18nEngine') || preloadStr.includes('translateSingleUnit') || preloadStr.includes('MutationObserver');
-    const hasGateLogic = (
-      preloadStr.includes('chinese.enabled === false')
-      || (preloadStr.includes('_ch.enabled === true') && preloadStr.includes('!_i18nConfig.enabled'))
-    ) && preloadStr.includes('modules.json');
-
-    // 检查字典是否包含有效条目（防止被值内的 `};` 提前截断而误判空字典）
-    const dictStartIdx = preloadStr.indexOf('_dictData');
-    let dictNonEmpty = false;
-    if (dictStartIdx >= 0) {
-      const afterDict = preloadStr.slice(dictStartIdx, dictStartIdx + 500000);
-      const eqIdx = afterDict.indexOf('{');
-      const endWinIdx = afterDict.indexOf('window.__AGY_I18N_CONFIG__');
-      const sliceLen = endWinIdx > eqIdx ? (endWinIdx - eqIdx) : (eqIdx >= 0 ? afterDict.length - eqIdx : 0);
-      if (eqIdx >= 0 && sliceLen > 500 && afterDict.slice(eqIdx, eqIdx + Math.min(sliceLen, 2000)).includes('"')) {
-        dictNonEmpty = true;
-      }
-    }
-    if (!dictNonEmpty && normalizedEntries.has('/dist/i18n/zh-CN.json')) {
-      dictNonEmpty = true;
-    }
-
-    if (!hasDictData || !dictNonEmpty) {
-      chineseStatus = 'missing_resources';
-      chineseReady = false;
-      chineseReason = '磁盘已注入汉化标记，但汉化词库字典数据缺失或为空，无法实际生效';
-    } else if (!hasRuntimeEngine) {
-      chineseStatus = 'missing_resources';
-      chineseReady = false;
-      chineseReason = '磁盘已注入汉化标记，但汉化运行时引擎核心执行逻辑缺失';
-    } else if (!hasGateLogic) {
-      chineseStatus = 'missing_gate';
-      chineseReady = false;
-      chineseReason = '磁盘汉化代码缺少运行时配置门禁或有效配置路径，无法通过配置中心安全动态切换';
-    } else {
-      chineseStatus = 'ready';
-      chineseReady = true;
-      chineseReason = null;
-    }
-  }
-
-  // 3. 免 TUN 代理模块判定
+  // 2. 免 TUN 代理模块判定
   const proxyHasTags = utilsStr.includes(TAGS.PROXY_START) && utilsStr.includes(TAGS.PROXY_END);
   let proxyStatus = 'not_injected';
   let proxyReady = false;
@@ -815,11 +678,6 @@ function inspectDiskModules(customPath = null, options = {}) {
     asarPath,
     meter: meterInjected,
     meterReady,
-    chinese: chineseHasTags,
-    chineseReady,
-    chineseGate: chineseStatus === 'ready',
-    chineseStatus,
-    chineseReason,
     proxy: proxyHasTags,
     proxyReady,
     proxyStatus,
@@ -853,8 +711,6 @@ module.exports = {
   PROJECT_VERSION,
   DISPLAY_VERSION,
   DEFAULT_CONFIG,
-  normalizeBrandTitle,
-  normalizeClientLanguage,
   parseAndValidateProxyUrl,
   getModulesConfigPath,
   loadModulesConfig,

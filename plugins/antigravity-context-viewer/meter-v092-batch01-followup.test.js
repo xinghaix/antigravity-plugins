@@ -1459,44 +1459,13 @@ test('第 3 项：自动切号总开关直提与校验、双维度状态反馈�
     }
   });
 
-  test('第 5 项：窗口拖动防吞区域、双向客户端语言切换保留品牌、与宿主强调色开关绑定', async () => {
+  test('第 5 项：窗口拖动防吞区域与宿主强调色开关绑定', async () => {
     const CSS_SOURCE = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'styles.css'), 'utf8');
     // 1. 验证径向浮层已彻底移除且顶栏拖动选择器安全隔离
     assert.doesNotMatch(RENDERER_SOURCE, /#ag-context-meter-radial-host[^}]*-webkit-app-region:\s*no-drag/i, 'radialHost 外壳禁止带 no-drag');
     assert.doesNotMatch(CSS_SOURCE, /\.ctx-radial-orb/, '悬浮球样式应随径向功能一并移除');
     assert.match(RENDERER_SOURCE, /#ag-context-meter\[hidden\][\s\S]*?pointer-events:\s*none\s*!important/);
     assert.match(CSS_SOURCE, /--ag-host-accent,\s*#7748CF/);
-
-    // 2. 双向客户端语言切换 zh-CN <-> en（保留品牌且不改面板语言）
-    const modConfigMod = require('./modules-config');
-    const tmpCfg = path.join(os.tmpdir(), `agcm-lang-cfg-${Date.now()}.json`);
-    try {
-      const baseCfg = JSON.parse(JSON.stringify(modConfigMod.DEFAULT_CONFIG));
-      baseCfg.modules.chinese = { enabled: false, language: 'en', brandTitle: 'translated' };
-      modConfigMod.saveModulesConfig(baseCfg, { configPath: tmpCfg });
-
-      const c1 = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
-      c1.modules.chinese.enabled = true;
-      c1.modules.chinese.language = 'zh-CN';
-      modConfigMod.saveModulesConfig(c1, { configPath: tmpCfg });
-      const readZh = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
-      assert.equal(readZh.modules.chinese.enabled, true);
-      assert.equal(readZh.modules.chinese.language, 'zh-CN');
-      assert.equal(readZh.modules.chinese.brandTitle, 'translated');
-
-      readZh.modules.chinese.enabled = false;
-      readZh.modules.chinese.language = 'en';
-      modConfigMod.saveModulesConfig(readZh, { configPath: tmpCfg });
-      const backToEn = modConfigMod.loadModulesConfig({ configPath: tmpCfg });
-      assert.equal(backToEn.modules.chinese.enabled, false);
-      assert.equal(backToEn.modules.chinese.language, 'en');
-      assert.equal(backToEn.modules.chinese.brandTitle, 'translated', '切回原生英文必须保留品牌偏好');
-
-      const meterMainSrc = fs.readFileSync(path.join(__dirname, 'meter-main.js'), 'utf8');
-      assert.doesNotMatch(meterMainSrc, /!targetEnable[\s\S]{0,160}brandTitle\s*=\s*['"]english['"]/, 'meter-main 切回英文不得重置 brandTitle');
-    } finally {
-      fs.rmSync(tmpCfg, { force: true });
-    }
   });
 
   test('零括号校验：本次新增与修改的所有三语 i18n 文案及新增 HTML 文本不得出现中英文括号', () => {
@@ -1513,7 +1482,6 @@ test('第 3 项：自动切号总开关直提与校验、双维度状态反馈�
       'accountsTab.openPoolsBtn', 'accountsTab.openQuotaBoardBtn', 'accountsTab.noPermissionBanner',
       'settings.fallback.title', 'settings.fallback.defaultReason', 'settings.fallback.retryHost',
       'settings.fallback.noHostModal', 'settings.fallback.standaloneBrowser',
-      'settings.clientLang.applyRestart', 'mod.zh.submitting', 'mod.zh.readbackMismatch',
       'prefs.saving', 'prefs.stateOn', 'prefs.stateOff', 'prefs.toggleFailed'
     ];
     for (const key of newKeys) {

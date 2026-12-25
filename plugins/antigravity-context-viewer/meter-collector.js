@@ -4711,7 +4711,6 @@ function getPluginSettings(options = {}) {
     panelLanguageExplicit: hasExplicitPanelLanguage,
     showCliButton: !topbarItemsConfig.hidden.includes('cli'),
     topbarItemsConfig,
-    sidecarChinese: uiPrefs.sidecarChinese !== false,
     showTurnFooterStats: uiPrefs.showTurnFooterStats !== false,
     showComposerQuotaSummary: uiPrefs.showComposerQuotaSummary !== false,
     composerBarPosition: validComposerBarPositions.has(uiPrefs.composerBarPosition) ? uiPrefs.composerBarPosition : 'inline',
@@ -5046,9 +5045,6 @@ function savePluginSettings(payload = {}, options = {}) {
           topLevelUiPrefs.showCliButton = !cleanTopbarCfg.hidden.includes('cli');
         }
       }
-      if (typeof payload.sidecarChinese === 'boolean') {
-        topLevelUiPrefs.sidecarChinese = payload.sidecarChinese;
-      }
       if (typeof payload.showTurnFooterStats === 'boolean') {
         topLevelUiPrefs.showTurnFooterStats = payload.showTurnFooterStats;
       }
@@ -5123,9 +5119,6 @@ function savePluginSettings(payload = {}, options = {}) {
         : null;
       if (rawObjUiPrefs && 'showCliButton' in rawObjUiPrefs) {
         rawObjUiPrefs.showCliButton = rawObjUiPrefs.showCliButton === true;
-      }
-      if (rawObjUiPrefs && 'sidecarChinese' in rawObjUiPrefs) {
-        rawObjUiPrefs.sidecarChinese = rawObjUiPrefs.sidecarChinese !== false;
       }
       const incomingUiPrefs = rawObjUiPrefs
         ? { ...rawObjUiPrefs, ...topLevelUiPrefs }
@@ -11537,9 +11530,7 @@ const LIVE_RUNTIME_FILES = [
   'asar-engine.js',
   'modules-config.js',
   'modular-installer.js',
-  'rehydrate/rehydrate_after_compact.py',
-  'i18n/zh-CN.json',
-  'i18n/i18n-runtime.js'
+  'rehydrate/rehydrate_after_compact.py'
 ];
 
 const OPTIONAL_SIDECAR_RUNTIME_FILES = [
