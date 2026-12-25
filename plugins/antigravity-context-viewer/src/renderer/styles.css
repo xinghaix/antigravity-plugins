@@ -527,7 +527,11 @@
 
     .ring-fill {
       stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
-      transition: stroke-dasharray .22s ease, opacity .15s ease;
+      transition: stroke-dasharray .22s ease, stroke .18s ease, opacity .15s ease;
+    }
+
+    :host([data-progress-semantics="remaining"]:not([data-occupancy="warn"]):not([data-occupancy="danger"])) .ring-fill {
+      stroke: var(--ag-custom-ring-used, #22c55e);
     }
 
     :host([data-occupancy="warn"]) .ring-fill {
@@ -644,6 +648,20 @@
 
     #badge-quota[data-quota-state="low"][data-quota-pace-tier="2"] .quota-ring-fill {
       stroke: var(--ag-pace-2, #34d399);
+    }
+
+    :host([data-progress-semantics="used"]) #badge-quota[data-quota-state="low"][data-quota-pace-tier="1"] .quota-ring-fill,
+    :host([data-progress-semantics="used"]) #badge-quota[data-quota-state="low"][data-quota-pace-tier="2"] .quota-ring-fill {
+      stroke: var(--ag-ring-warn);
+    }
+
+    :host([data-progress-semantics="remaining"]) #badge-quota[data-quota-state="available"] .quota-ring-fill,
+    :host([data-progress-semantics="remaining"]) #badge-quota[data-quota-state="available"][data-quota-pace-tier="1"] .quota-ring-fill {
+      stroke: var(--ag-custom-ring-used, var(--ag-pace-1, #22c55e));
+    }
+
+    :host([data-progress-semantics="remaining"]) #badge-quota[data-quota-state="available"][data-quota-pace-tier="2"] .quota-ring-fill {
+      stroke: var(--ag-custom-ring-used, var(--ag-pace-2, #34d399));
     }
 
     #badge-quota[data-quota-state="available"][data-quota-pace-tier="3"] .quota-ring-fill,
@@ -3691,6 +3709,37 @@
       stroke: var(--ag-pace-4)
     }
 
+    /* 已使用语义下（负载仪表模式）：常态 20 格分段条与迷你圆环采用中性灰白，与上下文圆环统一，仅偏高/危急亮琥珀/红 */
+    :host([data-progress-semantics="used"]) .quota-seg-fill {
+      --quota-seg-color: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+    }
+
+    :host([data-progress-semantics="used"]) .quota-mini-ring-fill {
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+    }
+
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="1"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="1"] .quota-mini-ring-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="2"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="2"] .quota-mini-ring-fill {
+      --quota-seg-color: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+    }
+
+    :host([data-progress-semantics="used"]) .quota-bar-segments[data-status="low"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="3"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="3"] .quota-mini-ring-fill {
+      --quota-seg-color: var(--ag-pace-3, #f59e0b);
+      stroke: var(--ag-pace-3, #f59e0b);
+    }
+
+    :host([data-progress-semantics="used"]) .quota-bar-segments[data-status="exhausted"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="4"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="4"] .quota-mini-ring-fill {
+      --quota-seg-color: var(--ag-pace-4, #ef4444);
+      stroke: var(--ag-pace-4, #ef4444);
+    }
+
     .quota-pace-wrap {
       display: flex;
       flex-direction: column;
@@ -4192,6 +4241,22 @@
 
     .quota-pool-compact-row[data-pace-tier="4"] .quota-compact-fill {
       background: var(--ag-pace-4)
+    }
+
+    :host([data-progress-semantics="used"]) .quota-compact-fill,
+    :host([data-progress-semantics="used"]) .quota-pool-compact-row[data-pace-tier="1"] .quota-compact-fill,
+    :host([data-progress-semantics="used"]) .quota-pool-compact-row[data-pace-tier="2"] .quota-compact-fill {
+      background: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+    }
+
+    :host([data-progress-semantics="used"]) .quota-compact-fill[data-status="low"],
+    :host([data-progress-semantics="used"]) .quota-pool-compact-row[data-pace-tier="3"] .quota-compact-fill {
+      background: var(--ag-pace-3, #f59e0b);
+    }
+
+    :host([data-progress-semantics="used"]) .quota-compact-fill[data-status="exhausted"],
+    :host([data-progress-semantics="used"]) .quota-pool-compact-row[data-pace-tier="4"] .quota-compact-fill {
+      background: var(--ag-pace-4, #ef4444);
     }
 
     .quota-compact-gap {
@@ -7347,6 +7412,16 @@
 
     .ctx-model-quota-chip[data-quota-state="available"] .ctx-quota-ring-fill {
       stroke: #22c55e
+    }
+
+    :host([data-progress-semantics="used"]) .ctx-model-quota-chip[data-quota-state="available"] {
+      background: rgba(148, 163, 184, 0.10);
+      border-color: rgba(148, 163, 184, 0.24);
+      color: var(--ag-text-primary);
+    }
+
+    :host([data-progress-semantics="used"]) .ctx-model-quota-chip[data-quota-state="available"] .ctx-quota-ring-fill {
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
     }
 
     .ctx-model-quota-chip[data-quota-state="low"] {
@@ -12263,32 +12338,43 @@
     }
 
     .csb-quota-ring {
-      stroke: #22c55e;
-      transition: stroke-dashoffset .22s ease, stroke .18s ease;
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+      opacity: 0.82;
+      transition: stroke-dashoffset .22s ease, stroke .18s ease, opacity .18s ease;
     }
 
-    .csb-quota-win[data-pace-tier="1"] .csb-quota-ring {
-      stroke: #22c55e;
-    }
-
+    .csb-quota-win[data-pace-tier="1"] .csb-quota-ring,
     .csb-quota-win[data-pace-tier="2"] .csb-quota-ring {
-      stroke: #34d399;
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+      opacity: 0.82;
     }
 
+    .composer-status-bar[data-progress-semantics="remaining"] .csb-quota-ring,
+    .composer-status-bar[data-progress-semantics="remaining"] .csb-quota-win[data-pace-tier="1"] .csb-quota-ring {
+      stroke: #22c55e;
+      opacity: 1;
+    }
+
+    .composer-status-bar[data-progress-semantics="remaining"] .csb-quota-win[data-pace-tier="2"] .csb-quota-ring {
+      stroke: #34d399;
+      opacity: 1;
+    }
+
+    .csb-quota-win[data-quota-state="low"] .csb-quota-ring,
     .csb-quota-win[data-pace-tier="3"] .csb-quota-ring {
       stroke: #f59e0b;
+      opacity: 1;
     }
 
+    .csb-quota-win[data-quota-state="exhausted"] .csb-quota-ring,
     .csb-quota-win[data-pace-tier="4"] .csb-quota-ring {
       stroke: #ef4444;
-    }
-
-    .csb-quota-win[data-quota-state="exhausted"] .csb-quota-ring {
-      stroke: #ef4444;
+      opacity: 1;
     }
 
     .csb-quota-win[data-quota-state="no_permission"] .csb-quota-ring {
       stroke: #a855f7;
+      opacity: 1;
     }
 
     .csb-quota-win[data-quota-state="unknown"] .csb-quota-ring {

@@ -1090,7 +1090,11 @@
 
     .ring-fill {
       stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
-      transition: stroke-dasharray .22s ease, opacity .15s ease;
+      transition: stroke-dasharray .22s ease, stroke .18s ease, opacity .15s ease;
+    }
+
+    :host([data-progress-semantics="remaining"]:not([data-occupancy="warn"]):not([data-occupancy="danger"])) .ring-fill {
+      stroke: var(--ag-custom-ring-used, #22c55e);
     }
 
     :host([data-occupancy="warn"]) .ring-fill {
@@ -1207,6 +1211,20 @@
 
     #badge-quota[data-quota-state="low"][data-quota-pace-tier="2"] .quota-ring-fill {
       stroke: var(--ag-pace-2, #34d399);
+    }
+
+    :host([data-progress-semantics="used"]) #badge-quota[data-quota-state="low"][data-quota-pace-tier="1"] .quota-ring-fill,
+    :host([data-progress-semantics="used"]) #badge-quota[data-quota-state="low"][data-quota-pace-tier="2"] .quota-ring-fill {
+      stroke: var(--ag-ring-warn);
+    }
+
+    :host([data-progress-semantics="remaining"]) #badge-quota[data-quota-state="available"] .quota-ring-fill,
+    :host([data-progress-semantics="remaining"]) #badge-quota[data-quota-state="available"][data-quota-pace-tier="1"] .quota-ring-fill {
+      stroke: var(--ag-custom-ring-used, var(--ag-pace-1, #22c55e));
+    }
+
+    :host([data-progress-semantics="remaining"]) #badge-quota[data-quota-state="available"][data-quota-pace-tier="2"] .quota-ring-fill {
+      stroke: var(--ag-custom-ring-used, var(--ag-pace-2, #34d399));
     }
 
     #badge-quota[data-quota-state="available"][data-quota-pace-tier="3"] .quota-ring-fill,
@@ -4254,6 +4272,37 @@
       stroke: var(--ag-pace-4)
     }
 
+    /* 已使用语义下（负载仪表模式）：常态 20 格分段条与迷你圆环采用中性灰白，与上下文圆环统一，仅偏高/危急亮琥珀/红 */
+    :host([data-progress-semantics="used"]) .quota-seg-fill {
+      --quota-seg-color: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+    }
+
+    :host([data-progress-semantics="used"]) .quota-mini-ring-fill {
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+    }
+
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="1"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="1"] .quota-mini-ring-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="2"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="2"] .quota-mini-ring-fill {
+      --quota-seg-color: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+    }
+
+    :host([data-progress-semantics="used"]) .quota-bar-segments[data-status="low"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="3"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="3"] .quota-mini-ring-fill {
+      --quota-seg-color: var(--ag-pace-3, #f59e0b);
+      stroke: var(--ag-pace-3, #f59e0b);
+    }
+
+    :host([data-progress-semantics="used"]) .quota-bar-segments[data-status="exhausted"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="4"] .quota-seg-fill,
+    :host([data-progress-semantics="used"]) .quota-bucket-row[data-pace-tier="4"] .quota-mini-ring-fill {
+      --quota-seg-color: var(--ag-pace-4, #ef4444);
+      stroke: var(--ag-pace-4, #ef4444);
+    }
+
     .quota-pace-wrap {
       display: flex;
       flex-direction: column;
@@ -4755,6 +4804,22 @@
 
     .quota-pool-compact-row[data-pace-tier="4"] .quota-compact-fill {
       background: var(--ag-pace-4)
+    }
+
+    :host([data-progress-semantics="used"]) .quota-compact-fill,
+    :host([data-progress-semantics="used"]) .quota-pool-compact-row[data-pace-tier="1"] .quota-compact-fill,
+    :host([data-progress-semantics="used"]) .quota-pool-compact-row[data-pace-tier="2"] .quota-compact-fill {
+      background: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+    }
+
+    :host([data-progress-semantics="used"]) .quota-compact-fill[data-status="low"],
+    :host([data-progress-semantics="used"]) .quota-pool-compact-row[data-pace-tier="3"] .quota-compact-fill {
+      background: var(--ag-pace-3, #f59e0b);
+    }
+
+    :host([data-progress-semantics="used"]) .quota-compact-fill[data-status="exhausted"],
+    :host([data-progress-semantics="used"]) .quota-pool-compact-row[data-pace-tier="4"] .quota-compact-fill {
+      background: var(--ag-pace-4, #ef4444);
     }
 
     .quota-compact-gap {
@@ -7910,6 +7975,16 @@
 
     .ctx-model-quota-chip[data-quota-state="available"] .ctx-quota-ring-fill {
       stroke: #22c55e
+    }
+
+    :host([data-progress-semantics="used"]) .ctx-model-quota-chip[data-quota-state="available"] {
+      background: rgba(148, 163, 184, 0.10);
+      border-color: rgba(148, 163, 184, 0.24);
+      color: var(--ag-text-primary);
+    }
+
+    :host([data-progress-semantics="used"]) .ctx-model-quota-chip[data-quota-state="available"] .ctx-quota-ring-fill {
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
     }
 
     .ctx-model-quota-chip[data-quota-state="low"] {
@@ -12826,32 +12901,43 @@
     }
 
     .csb-quota-ring {
-      stroke: #22c55e;
-      transition: stroke-dashoffset .22s ease, stroke .18s ease;
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+      opacity: 0.82;
+      transition: stroke-dashoffset .22s ease, stroke .18s ease, opacity .18s ease;
     }
 
-    .csb-quota-win[data-pace-tier="1"] .csb-quota-ring {
-      stroke: #22c55e;
-    }
-
+    .csb-quota-win[data-pace-tier="1"] .csb-quota-ring,
     .csb-quota-win[data-pace-tier="2"] .csb-quota-ring {
-      stroke: #34d399;
+      stroke: var(--ag-custom-ring-used, var(--ag-ring-used-default));
+      opacity: 0.82;
     }
 
+    .composer-status-bar[data-progress-semantics="remaining"] .csb-quota-ring,
+    .composer-status-bar[data-progress-semantics="remaining"] .csb-quota-win[data-pace-tier="1"] .csb-quota-ring {
+      stroke: #22c55e;
+      opacity: 1;
+    }
+
+    .composer-status-bar[data-progress-semantics="remaining"] .csb-quota-win[data-pace-tier="2"] .csb-quota-ring {
+      stroke: #34d399;
+      opacity: 1;
+    }
+
+    .csb-quota-win[data-quota-state="low"] .csb-quota-ring,
     .csb-quota-win[data-pace-tier="3"] .csb-quota-ring {
       stroke: #f59e0b;
+      opacity: 1;
     }
 
+    .csb-quota-win[data-quota-state="exhausted"] .csb-quota-ring,
     .csb-quota-win[data-pace-tier="4"] .csb-quota-ring {
       stroke: #ef4444;
-    }
-
-    .csb-quota-win[data-quota-state="exhausted"] .csb-quota-ring {
-      stroke: #ef4444;
+      opacity: 1;
     }
 
     .csb-quota-win[data-quota-state="no_permission"] .csb-quota-ring {
       stroke: #a855f7;
+      opacity: 1;
     }
 
     .csb-quota-win[data-quota-state="unknown"] .csb-quota-ring {
@@ -31233,7 +31319,7 @@ try {
     }
   }
 
-  const CSB_HOST_STYLE_REV = 'csb-inline-v7';
+  const CSB_HOST_STYLE_REV = 'csb-inline-v8';
   function ensureComposerStatusBarStyles() {
     try {
       if (typeof document === 'undefined' || !document.head) return;
@@ -31567,13 +31653,55 @@ try {
           overflow: visible !important;
         }
         #composer-status-bar .csb-quota-track { stroke: rgba(148, 163, 184, 0.28) !important; }
-        #composer-status-bar .csb-quota-ring { stroke: #22c55e !important; transition: stroke-dashoffset .22s ease, stroke .18s ease !important; }
-        #composer-status-bar .csb-quota-win[data-pace-tier="1"] .csb-quota-ring { stroke: #22c55e !important; }
-        #composer-status-bar .csb-quota-win[data-pace-tier="2"] .csb-quota-ring { stroke: #34d399 !important; }
-        #composer-status-bar .csb-quota-win[data-pace-tier="3"] .csb-quota-ring { stroke: #f59e0b !important; }
-        #composer-status-bar .csb-quota-win[data-pace-tier="4"] .csb-quota-ring { stroke: #ef4444 !important; }
-        #composer-status-bar .csb-quota-win[data-quota-state="exhausted"] .csb-quota-ring { stroke: #ef4444 !important; }
-        #composer-status-bar .csb-quota-win[data-quota-state="no_permission"] .csb-quota-ring { stroke: #a855f7 !important; }
+        #composer-status-bar #csb-context-circle {
+          stroke: var(--foreground, #d4d4d8) !important;
+          opacity: 0.8 !important;
+          transition: stroke-dashoffset .22s ease, stroke .18s ease, opacity .18s ease !important;
+        }
+        #composer-status-bar[data-progress-semantics="remaining"] #csb-group-context[data-occupancy="normal"] #csb-context-circle {
+          stroke: #22c55e !important;
+          opacity: 1 !important;
+        }
+        #composer-status-bar #csb-group-context[data-occupancy="warn"] #csb-context-circle {
+          stroke: #f59e0b !important;
+          opacity: 1 !important;
+        }
+        #composer-status-bar #csb-group-context[data-occupancy="danger"] #csb-context-circle {
+          stroke: #ef4444 !important;
+          opacity: 1 !important;
+        }
+        /* 已使用模式（默认）：负载中性灰白 → 琥珀 → 红，与上下文圆环完全同色系 */
+        #composer-status-bar .csb-quota-ring {
+          stroke: var(--foreground, #d4d4d8) !important;
+          opacity: 0.8 !important;
+          transition: stroke-dashoffset .22s ease, stroke .18s ease, opacity .18s ease !important;
+        }
+        #composer-status-bar .csb-quota-win[data-pace-tier="1"] .csb-quota-ring,
+        #composer-status-bar .csb-quota-win[data-pace-tier="2"] .csb-quota-ring {
+          stroke: var(--foreground, #d4d4d8) !important;
+          opacity: 0.8 !important;
+        }
+        /* 剩余模式：电量/健康绿 → 琥珀 → 红 */
+        #composer-status-bar[data-progress-semantics="remaining"] .csb-quota-ring,
+        #composer-status-bar[data-progress-semantics="remaining"] .csb-quota-win[data-pace-tier="1"] .csb-quota-ring {
+          stroke: #22c55e !important;
+          opacity: 1 !important;
+        }
+        #composer-status-bar[data-progress-semantics="remaining"] .csb-quota-win[data-pace-tier="2"] .csb-quota-ring {
+          stroke: #34d399 !important;
+          opacity: 1 !important;
+        }
+        #composer-status-bar .csb-quota-win[data-quota-state="low"] .csb-quota-ring,
+        #composer-status-bar .csb-quota-win[data-pace-tier="3"] .csb-quota-ring {
+          stroke: #f59e0b !important;
+          opacity: 1 !important;
+        }
+        #composer-status-bar .csb-quota-win[data-quota-state="exhausted"] .csb-quota-ring,
+        #composer-status-bar .csb-quota-win[data-pace-tier="4"] .csb-quota-ring {
+          stroke: #ef4444 !important;
+          opacity: 1 !important;
+        }
+        #composer-status-bar .csb-quota-win[data-quota-state="no_permission"] .csb-quota-ring { stroke: #a855f7 !important; opacity: 1 !important; }
         #composer-status-bar .csb-quota-win[data-quota-state="unknown"] .csb-quota-ring { stroke: #94a3b8 !important; opacity: 0.65 !important; }
         #composer-status-bar .csb-quota-dot {
           fill: #ffffff !important;
@@ -31763,6 +31891,7 @@ try {
       composerBarInlineFallback = nextFallback;
       csbBar.setAttribute?.('data-csb-placement', effectivePlacement);
       csbBar.setAttribute?.('data-csb-pref', composerBarPosition);
+      csbBar.setAttribute?.('data-progress-semantics', progressBarSemantics);
       applyComposerBarFontSize();
       if (nextFallback) csbBar.setAttribute?.('data-csb-fallback', 'narrow');
       else csbBar.removeAttribute?.('data-csb-fallback');
@@ -34170,6 +34299,8 @@ try {
 
   function syncProgressSemanticsUi() {
     if (host?.setAttribute) host.setAttribute('data-progress-semantics', progressBarSemantics);
+    const csbBar = el('composer-status-bar');
+    if (csbBar?.setAttribute) csbBar.setAttribute('data-progress-semantics', progressBarSemantics);
     const seg = el('progress-semantics-segmented');
     if (seg) {
       for (const btn of Array.from(seg.children || [])) {
@@ -38531,7 +38662,11 @@ let activeCnyTimerId = null;
     const limitSource = state.customContextLimit ? '用户设置' : (limitTok !== null ? '设置' : '—');
     const pct = usedTok !== null && limitTok !== null ? Math.min(100, Math.max(0, Math.round((usedTok / limitTok) * 100))) : null;
     const dispCtxPct = resolveContextProgressPct(pct);
+    const ctxOcc = pct != null && pct >= 90 ? 'danger' : (pct != null && pct >= 75 ? 'warn' : 'normal');
 
+    if (ctxBtn) {
+      ctxBtn.setAttribute('data-occupancy', ctxOcc);
+    }
     if (ctxTextEl) {
       ctxTextEl.textContent = dispCtxPct !== null ? `${Math.round(dispCtxPct)}%` : '--%';
     }
@@ -39888,8 +40023,22 @@ let activeCnyTimerId = null;
       const limitTok = rawLimit !== null && rawLimit !== undefined && Number.isFinite(Number(rawLimit)) && Number(rawLimit) > 0 ? Number(rawLimit) : null;
       const usageEl = el('csb-card-context-usage');
       const remainEl = el('csb-card-context-remain');
-      if (usageEl) usageEl.textContent = `${usedTok !== null ? formatReqCompactTokens(usedTok) : '—'} / ${limitTok !== null ? formatReqCompactTokens(limitTok) : '—'}`;
-      if (remainEl) remainEl.textContent = (usedTok !== null && limitTok !== null) ? `${formatReqCompactTokens(Math.max(0, limitTok - usedTok))}` : '—';
+      const usedPctVal = (usedTok !== null && limitTok !== null) ? Math.min(100, Math.max(0, Math.round((usedTok / limitTok) * 100))) : null;
+      const remPctVal = usedPctVal !== null ? Math.max(0, 100 - usedPctVal) : null;
+      const usedLbl = currentPanelLanguage === 'en' ? 'used' : '已用';
+      const remLbl = currentPanelLanguage === 'en' ? 'left' : (currentPanelLanguage === 'zh-TW' ? '餘' : '余');
+      if (usageEl) {
+        const baseUsage = `${usedTok !== null ? formatReqCompactTokens(usedTok) : '—'} / ${limitTok !== null ? formatReqCompactTokens(limitTok) : '—'}`;
+        usageEl.textContent = usedPctVal !== null
+          ? (currentPanelLanguage === 'en' ? `${baseUsage} · ${usedPctVal}% ${usedLbl}` : `${baseUsage} · ${usedLbl} ${usedPctVal}%`)
+          : baseUsage;
+      }
+      if (remainEl) {
+        const baseRem = (usedTok !== null && limitTok !== null) ? `${formatReqCompactTokens(Math.max(0, limitTok - usedTok))}` : '—';
+        remainEl.textContent = remPctVal !== null
+          ? (currentPanelLanguage === 'en' ? `${baseRem} · ${remPctVal}% ${remLbl}` : `${baseRem} · ${remLbl} ${remPctVal}%`)
+          : baseRem;
+      }
       positionCsbMiniCard(card, anchor);
       anchor.setAttribute?.('aria-expanded', 'true');
     } else if (type === 'quota') {
@@ -39900,6 +40049,17 @@ let activeCnyTimerId = null;
       const view = lastComputedQuotaView;
       const coreLib = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : (globalThis.__AGContextMeterCore || null);
       const fmtPct = f => formatQuotaSemanticPercentText(f, coreLib);
+      const fmtRemPct = f => (coreLib?.formatQuotaPercentText ? coreLib.formatQuotaPercentText(f) : `${Math.round(Math.max(0, Math.min(1, Number(f))) * 100)}%`);
+      const fmtUsedPct = f => {
+        const rem = Math.max(0, Math.min(1, Number(f)));
+        if (rem === 0) return '100%';
+        if (rem === 1) return '0%';
+        const up = (1 - rem) * 100;
+        if (up < 0.1) return '<0.1%';
+        if (up < 1) return `${up.toFixed(1)}%`;
+        if (up > 99.9 || Math.round(up) >= 100) return '99.9%';
+        return `${Math.round(up)}%`;
+      };
       const pairFn = typeof resolveQuotaWindowBucketPair === 'function' ? resolveQuotaWindowBucketPair : coreLib?.resolveQuotaWindowBucketPair;
       const pools = Array.isArray(view?.pools) ? view.pools : [];
       // 与底栏 #csb-group-quota 完全复用同一套已解析池与窗口配对，杜绝取数分裂
@@ -39910,9 +40070,19 @@ let activeCnyTimerId = null;
       const describeBucket = (label, bucket) => {
         if (!bucket) return '';
         const frac = Number(bucket.remainingFraction);
-        const pctText = Number.isFinite(frac) ? fmtPct(frac) : '';
+        let pctPart = '';
+        if (Number.isFinite(frac)) {
+          const uStr = fmtUsedPct(frac);
+          const rStr = fmtRemPct(frac);
+          if (currentPanelLanguage === 'en') {
+            pctPart = progressBarSemantics === 'remaining' ? `${rStr} left · ${uStr} used` : `${uStr} used · ${rStr} left`;
+          } else {
+            const remWord = currentPanelLanguage === 'zh-TW' ? '餘' : '余';
+            pctPart = progressBarSemantics === 'remaining' ? `剩 ${rStr} · 已用 ${uStr}` : `已用 ${uStr} · ${remWord} ${rStr}`;
+          }
+        }
         const countdown = Number.isFinite(bucket.resetAtMs) ? formatCountdownMsCompact(bucket.resetAtMs - nowMs) : '';
-        return [label, pctText, countdown].filter(Boolean).join(' ');
+        return [label, pctPart, countdown].filter(Boolean).join(' ');
       };
       if (qMainEl) {
         if (!mainPool) {
@@ -67551,7 +67721,8 @@ function initCrossSessionInsightsControls() {
       limitValid: pct != null
     });
     const barColor = (topbarTier === 'full' || topbarTier === 'danger') ? '#ff4d4f'
-      : (topbarTier === 'warn' || stale || incomplete) ? '#faad14' : '#69c0ff';
+      : (topbarTier === 'warn' || stale || incomplete) ? '#faad14'
+        : (progressBarSemantics === 'remaining' ? '#22c55e' : '#69c0ff');
     const tone = danger ? '#ff9292' : stale || incomplete || (d?.estimated && !d?.compacted) ? '#f2c46d' : '#b7c1ff';
     host.style.setProperty('--tone', tone);
     host.style.setProperty('--bar-color', barColor);
@@ -74337,7 +74508,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '58687ad3a2708680',
+    buildId: '88469c21ec90a2b8',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {

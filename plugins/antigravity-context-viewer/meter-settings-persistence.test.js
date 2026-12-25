@@ -2039,7 +2039,7 @@ test('v0.9.17 UI 修正: 输入栏状态条严格靠右且防 React 重排漂移
   const mainSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'main.js'), 'utf8');
 
   // 1. Composer status bar CSS & order repair (Issue 1)
-  assert.match(mainSrc, /CSB_HOST_STYLE_REV = 'csb-inline-v7'/);
+  assert.match(mainSrc, /CSB_HOST_STYLE_REV = 'csb-inline-v8'/);
   assert.match(mainSrc, /#composer-status-bar\[data-csb-placement="inline"\][\s\S]*?margin:\s*0 4px 0 auto !important;/);
 
   const h = createRendererHarness({
@@ -2471,15 +2471,20 @@ test('统一进度条显示语义（已使用/剩余）：默认统一为已使�
     assert.equal(csbRem.win5hText, '5h 74%');
     assert.equal(csbRem.win7dText, '7d 93%');
 
-    // 再切回「已使用」语义，即时恢复 26% / 7%
+    // 再切回「已使用」语义，即时恢复 26% / 7% 并校验语义联动配色属性同步
     semSeg.trigger('click', {
       target: {
         closest: (sel) => (sel === '[data-progress-semantics]' ? { getAttribute: (k) => (k === 'data-progress-semantics' ? 'used' : null) } : null)
       }
     });
     assert.equal(api.getProgressBarSemanticsForTest(), 'used');
+    assert.equal(h.elements.get('composer-status-bar').getAttribute('data-progress-semantics'), 'used');
     assert.equal(h.elements.get('quota-badge-dual').children[0].textContent, '5h 26%');
     assert.equal(h.elements.get('quota-badge-dual').children[1].textContent, '7d 7%');
+    // 校验方案一语义联动配色规则存在（已使用中性负载色系 + 剩余电量绿系）
+    const stylesSrc = fs.readFileSync(path.join(__dirname, 'src', 'renderer', 'styles.css'), 'utf8');
+    assert.match(stylesSrc, /:host\(\[data-progress-semantics="used"\]\)\s+\.quota-seg-fill/);
+    assert.match(stylesSrc, /:host\(\[data-progress-semantics="remaining"\]\)\s+#badge-quota\[data-quota-state="available"\]/);
   } finally {
     api.dispose();
   }
