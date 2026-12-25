@@ -1,3 +1,14 @@
+## v0.9.19
+
+全系插件升级为与 Antigravity 内置 Swarm 同风格的彩色像素风图标，并恢复左侧侧边栏原生彩色图标展示：
+
+- **像素风蓝晶金框配额沙漏图标（`assets/logo.svg`）**：
+  - 将 `assets/logo.svg` 重绘为 `20×20` 透明底 `shape-rendering="crispEdges"` 彩色像素风 **Token Hourglass（蓝晶金框配额沙漏）**，在深浅主题下兼具 Token 流速与 5h/7d 配额重置周期双意象，在插件列表页（44px）与左侧边栏（16px）均清晰醒目。
+- **侧边栏原色直出（`src/renderer/main.js`、`meter-renderer.js`、`lsb-v5`）**：
+  - 升级左侧边栏注入样式版本至 `lsb-v5`，移除此前针对三款插件侧边栏 `<img>` 的 `filter: brightness(var(--ag-sidebar-icon-brightness))` 单色亮度覆盖，并自动清理旧版残留 CSS 变量，确保插件页与左侧边栏统一展示原生彩色像素图标。
+
+---
+
 ## v0.9.18
 
 统一上下文与模型额度进度条语义及配色体系，并全面适配 Antigravity 2.43+ 原生主题与高对比度模式：

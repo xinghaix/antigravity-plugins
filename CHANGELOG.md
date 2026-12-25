@@ -5,6 +5,9 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to **`v0.9.19`**, `mattpocock-skills` to **`v1.4.3`**, and `mcp-manager` to **`v1.4.3`**:
+  - Redesigned all three plugin icons (`assets/logo.svg`) as cohesive `20×20` transparent-background `shape-rendering="crispEdges"` pixel-art color SVGs matching Antigravity's built-in Swarm aesthetic across both light and dark themes: **Token Hourglass** (`antigravity-context-viewer`), **Royal Amethyst & Gold Skill Tome (`>_`)** (`mattpocock-skills`), and **Emerald-Teal & Brass Power Plug (`⚡`)** (`mcp-manager`), plus a matching pixel crystal gem default logo in `scripts/new-plugin.mjs`.
+  - Upgraded `antigravity-context-viewer` sidebar style injection to `lsb-v5`, removing the legacy `--ag-sidebar-icon-brightness` filter override so all three color pixel icons render natively in both the Plugins page and the left sidebar.
 - Bumped `antigravity-context-viewer` to **`v0.9.18`**:
   - Added unified `progressBarSemantics` (`used` default / `remaining`) switch across Native Settings, Sidecar Settings, and Popover Settings, synchronizing context and quota rings, 20-cell bars, pace markers, hover cards (with dual `used`/`remaining` percentages), and semantics-aware color palettes (`used`: neutral load gray-white → amber → red; `remaining`: emerald green → amber → red; `csb-inline-v8`).
   - Calibrated `assets/logo.svg` to pure neutral `#888888` (`1.65` stroke, matching native sidebar icon proportions) with live native sidebar icon luminance sampling (`--ag-sidebar-icon-brightness`, `lsb-v4`, `data-agy-theme` observer), and fixed the self-referential `--border: var(--border, ...)` cycle in `sidecars/live-loader/styles.css` for full custom-theme and Strong Contrast inheritance (`hc-black`/`hc-light`, `prefers-contrast: more`).

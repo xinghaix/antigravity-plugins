@@ -2286,18 +2286,19 @@ test('v0.9.17 UI 修正: 输入栏状态条严格靠右且防 React 重排漂移
     assert.equal(nativeMcpRow.getAttribute('data-ag-sidebar-hidden'), null);
     assert.equal(nativeMpRow.getAttribute('data-ag-sidebar-hidden'), 'true', '已关闭插件开关的原生项应连同外层 sortable 行整行隐藏');
 
-    // 验证三个插件的 logo.svg 均采用无底框纯中性基色 #888888（跨深浅主题可见，且按原生图标实测亮度映射）
+    // 验证三个插件的 logo.svg 均采用与内置 Swarm 同系列的 20x20 彩色像素风 crispEdges SVG，且侧栏不施加破坏色彩的亮度滤镜
     for (const logoRel of [
       'assets/logo.svg',
       '../mcp-manager/assets/logo.svg',
       '../mattpocock-skills/assets/logo.svg'
     ]) {
       const svgText = fs.readFileSync(path.resolve(__dirname, logoRel), 'utf8');
-      assert.match(svgText, /#888888/i, `${logoRel} 必须使用纯中性无偏色基色 #888888`);
-      assert.equal(svgText.includes('<rect'), false, `${logoRel} 不得包含固定深色背景方框`);
+      assert.match(svgText, /shape-rendering="crispEdges"/, `${logoRel} 必须采用像素风 crispEdges 渲染`);
+      assert.match(svgText, /viewBox="0 0 20 20"/, `${logoRel} 必须使用 20x20 像素网格`);
+      assert.equal(/#888888/i.test(svgText), false, `${logoRel} 不得退回灰色单色线框`);
     }
-    assert.match(mainSrc, /LEFT_SIDEBAR_STYLE_REV = 'lsb-v4'/);
-    assert.match(mainSrc, /--ag-sidebar-icon-brightness/);
+    assert.match(mainSrc, /LEFT_SIDEBAR_STYLE_REV = 'lsb-v5'/);
+    assert.equal(mainSrc.includes('filter: brightness(var(--ag-sidebar-icon-brightness'), false, '彩色像素图标不得在侧栏被强行施加亮度滤镜');
     const scCss = fs.readFileSync(path.join(__dirname, 'sidecars', 'live-loader', 'styles.css'), 'utf8');
     assert.equal(scCss.includes('--border: var(--border'), false, 'Sidecar styles.css 不得存在自引用 --border 循环');
     assert.match(scCss, /--border-col:\s*var\(--border,/);

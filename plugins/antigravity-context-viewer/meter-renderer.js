@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.18';
-  const METER_DISPLAY_VERSION = 'v0.9.18';
+  const METER_VERSION = '0.9.19';
+  const METER_DISPLAY_VERSION = 'v0.9.19';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -17500,7 +17500,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.18</span>
+        data-i18n-title="header.versionBtn.title">v0.9.19</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -20014,7 +20014,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.18</span>
+        data-i18n-title="header.versionBtn.title">v0.9.19</span>
     </div>
     <div class="panel-header-actions">
       <button id="btn-palette-toggle-tokens" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
@@ -21276,7 +21276,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.18</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.19</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -30136,46 +30136,21 @@ try {
   // ============================================================================
   const LEFT_SIDEBAR_NAV_CONTAINER_ID = 'ag-plugin-sidebar-nav-items';
   const LEFT_SIDEBAR_STYLE_ID = 'ag-left-sidebar-plugins-style';
-  const LEFT_SIDEBAR_STYLE_REV = 'lsb-v4';
+  const LEFT_SIDEBAR_STYLE_REV = 'lsb-v5';
   const LEFT_SIDEBAR_FALLBACK_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.28 18.92a9.5 9.5 0 1 1 13.44 0"/><path d="M12 13.5l4-4"/><circle cx="12" cy="13.5" r="1.25" fill="currentColor" stroke="none"/></svg>';
   let leftSidebarPluginsLoaded = false;
   let leftSidebarPluginsCache = [];
   let leftSidebarLastFetchMs = 0;
   let leftSidebarLastRenderSig = '';
 
-  function sampleNativeSidebarIconBrightness(hostDark) {
-    const fallback = hostDark ? 1.44 : 0.24;
-    if (typeof document === 'undefined' || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
-      return fallback;
-    }
-    try {
-      const sampleEl = document.querySelector?.(
-        '[data-testid="automations-button"] svg, [data-testid="automations-button"] .google-symbols, [data-testid="plugins-button"] svg, [data-testid="plugins-button"] .google-symbols, [data-testid="automations-button"], [data-testid="plugins-button"]'
-      );
-      if (!sampleEl) return fallback;
-      const col = String(window.getComputedStyle(sampleEl)?.color || '').trim();
-      if (!col) return fallback;
-      const nums = (col.match(/[\d.]+/g) || []).map(Number);
-      if (nums.length < 3) return fallback;
-      const scale = col.startsWith('color(') ? 255 : 1;
-      const [r, g, b] = nums.slice(0, 3).map((v) => v * scale);
-      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      if (!Number.isFinite(lum)) return fallback;
-      // #888888 基准亮度 136；按实测原生图标亮度精确缩放（适配深/浅/自定义主题与高对比度）
-      return Math.max(0.05, Math.min(1.92, lum / 136));
-    } catch {
-      return fallback;
-    }
-  }
-
   function syncNativeSidebarPluginIconTheme() {
     if (IS_SIDECAR_EMBED || typeof document === 'undefined' || !document.documentElement) return;
     try {
       ensureLeftSidebarPluginStyles();
       const hostDark = (typeof getSystemTheme === 'function' ? getSystemTheme() : 'dark') === 'dark';
-      const factor = sampleNativeSidebarIconBrightness(hostDark);
       document.documentElement.setAttribute('data-ag-host-theme', hostDark ? 'dark' : 'light');
-      document.documentElement.style?.setProperty?.('--ag-sidebar-icon-brightness', factor.toFixed(3));
+      // 彩色像素图标原生直出（与 Swarm 一致），清除历史版本的单色亮度/反色属性残留
+      document.documentElement.style?.removeProperty?.('--ag-sidebar-icon-brightness');
       document.documentElement.removeAttribute('data-ag-sidebar-icon-invert');
     } catch { }
   }
@@ -30190,16 +30165,6 @@ try {
       st.setAttribute?.('data-lsb-rev', LEFT_SIDEBAR_STYLE_REV);
       st.textContent = `
         [data-ag-sidebar-hidden="true"] { display: none !important; }
-        /* 纯中性基色 #888888 按实测原生侧栏图标亮度等比映射，完美贴合深浅、自定义与高对比度主题 */
-        html[data-ag-host-theme] #sidebar-plugin-nav-items [data-sidecar-id*="antigravity-context-viewer"] img,
-        html[data-ag-host-theme] #sidebar-plugin-nav-items [data-sidecar-id*="mcp-manager"] img,
-        html[data-ag-host-theme] #sidebar-plugin-nav-items [data-sidecar-id*="mattpocock-skills"] img,
-        html[data-ag-host-theme] [data-side-panel-strip] [data-sidecar-id*="antigravity-context-viewer"] img,
-        html[data-ag-host-theme] [data-side-panel-strip] [data-sidecar-id*="mcp-manager"] img,
-        html[data-ag-host-theme] [data-side-panel-strip] [data-sidecar-id*="mattpocock-skills"] img,
-        html[data-ag-host-theme] #${LEFT_SIDEBAR_NAV_CONTAINER_ID} .ag-sidebar-plugin-icon img {
-          filter: brightness(var(--ag-sidebar-icon-brightness, 1.44)) !important;
-        }
         #${LEFT_SIDEBAR_NAV_CONTAINER_ID} {
           display: flex;
           flex-direction: column;
@@ -74530,7 +74495,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'e9e81322366fc01c',
+    buildId: '5b29eb6305961126',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
