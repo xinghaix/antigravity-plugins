@@ -3,7 +3,7 @@
   "name": "mcp-manager",
   "displayName": "MCP Manager",
   "description": "Visual MCP server manager for Antigravity 2.43+: inspect & launch MCP Apps (ui://), live-toggle & reload host servers, configure timeoutSeconds/tools/OAuth/ADC across global/workspace/plugin scopes, and auto-inject per-MCP prompts via hooks.",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "logo": "assets/logo.svg",
   "author": {
     "name": "xinghaix",

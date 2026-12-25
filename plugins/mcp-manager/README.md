@@ -1,125 +1,161 @@
-# Antigravity MCP Manager
+<div align="center">
 
-**简体中文** · [English](README.en.md)
+<br />
 
-[![CI](https://github.com/xinghaix/antigravity-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/xinghaix/antigravity-plugins/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/xinghaix/antigravity-plugins)](https://github.com/xinghaix/antigravity-plugins/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<img src="assets/logo.svg" width="60" height="60" alt="MCP Manager Logo" />
 
-为 **Google Antigravity**（桌面端与 IDE）打造的可视化 MCP（Model Context Protocol）管理插件，直接挂载在客户端右侧辅助面板（Aux Pane），提供零依赖、深浅主题自适应的 MCP 全生命周期管理体验。
+<h1>Antigravity MCP Manager</h1>
 
-![MCP Manager Preview](assets/preview.svg)
+<p>
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
+
+<p>
+  为 <strong>Google Antigravity</strong> 打造的可视化 MCP 全生命周期管理工作台。<br />
+  零外部 npm 依赖 · 宿主热开关与断线自动重连 · MCP Apps (<code>ui://</code>) 体检 · 单 MCP 专属 Hook 提示词
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Version-v1.4.4-0d9488?style=flat-square" alt="v1.4.4" />
+  &nbsp;
+  <img src="https://img.shields.io/badge/Antigravity-2.36%2B%20--%202.43%2B-3b82f6?style=flat-square" alt="Antigravity 2.36–2.43+" />
+  &nbsp;
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748b?style=flat-square" alt="License: MIT" /></a>
+</p>
+
+<p>
+  <a href="#界面预览">界面预览</a> &nbsp;·&nbsp;
+  <a href="#核心能力">核心能力</a> &nbsp;·&nbsp;
+  <a href="#快速安装">快速安装</a> &nbsp;·&nbsp;
+  <a href="#开发与测试">开发与测试</a>
+</p>
+
+</div>
+
+<br />
+
+## 界面预览
+
+### 1. 多作用域总览、实时探测与断线自动重连
+
+<p align="center">
+  <img src="assets/screenshots/overview-zh.webp" alt="MCP Manager 主界面与协议探测抽屉" width="860" />
+</p>
+
+- **顶部工具栏**：按 `全部 / 全局 / 工作区 / 插件` 筛选，内置 **`自动重连`** 与 **`左侧边栏`** 快捷开关，一键 `重载宿主`、`探测全部` 或恢复历史备份。
+- **工具抽屉与 MCP Apps**：展开 `design-canvas` 可直接查看服务端原生 `instructions`、勾选工具白/黑名单、识别 2.43 **`Auto只读免批`** 与 `Destructive` 标记，并点击 **`测试`** 在沙盒内直连运行 `tools/call`。
+- **异常自愈**：当 `analytics-warehouse` 发生断连时，看门狗自动展示 **`自动重连 2/6 · 5s`** 退避倒计时，并支持 **`问 Agent 排查`** 一键派发诊断。
+
+<br />
+
+### 2. 单 MCP 专属提示词与原生 Hook 自动注入
+
+<p align="center">
+  <img src="assets/screenshots/prompt-hook-zh.webp" alt="MCP Manager 单 MCP 专属提示词弹窗" width="860" />
+</p>
+
+- **独立配置，零污染**：为全局、工作区或插件自带的任意 MCP 绑定系统提示词，独立保存在 `sidecar_data/mcp_manager/prompts.json`，不改动 `mcp_config.json`。
+- **三种注入时机**：`按需注入`（闲置 0 Token 开销）、`首次调用强制拦截`（未读规范直接调用时拦截一次并附带规则）与 `会话启动常驻`。
+- **原生对照 & Auto 兼容**：弹窗直接展开服务端自带 `instructions` 避免重复编写；`PreToolUse` 透传 `"allow"`，完整保留 2.43 Auto 模式只读免批体验。
+
+<br />
 
 ---
 
-## 核心特性
+<br />
 
-- **多作用域统一视图**：一站式管理全局（`~/.gemini/config/mcp_config.json`）、项目工作区（`<workspace>/.agents/mcp_config.json`）以及已安装/内置插件附带的 MCP 服务，支持跨作用域迁移与同名冲突告警。
-- **宿主运行时状态直连与热开关/热重载（Antigravity 2.43+）**：自动读取 Language Server 的 `GetMcpServerStates`（解析 `jsonSchemaString`、`toolUiMeta`、服务端 `instructions`、2.43 只读工具 Auto 自动免批标记、`error`/`toolErrors`、`needsPluginSignIn` 与 `isLoading`）、`ListMcpResources`、`ListMcpPrompts` 与 `ListPluginAuthProviders`；支持通过原生 `ToggleMcpServer` RPC 热切换用户及只读插件内置 MCP 服务，并在保存/导入/恢复后自动调用 `RefreshMcpServers`。
-- **动态工作区感知与原生联动**：通过 `sidecar.getWorkspaceUris()` 与 `onWorkspaceChange` 实时感知工作区切换，监听宿主 `theme-change` 消息实时同步深浅主题；支持直接调用 `sidecar.ui.toggleAuxPane` 在辅助面板打开配置文件、`sidecar.auth.requestCredentialRefresh` 刷新鉴权、提醒 Antigravity 2.43 工作区信任（Restricted Mode）边界，以及异常时通过 `sidecar.agent.sendMessage` 一键发给 Agent 排查。
-- **实时协议探测与 MCP Apps（`ui://`）体检**：支持 Stdio 与 Streamable HTTP 握手，拉取 `tools/list`、`resources/list` 与 `prompts/list`，并支持通过宿主 `GetMcpAppResource` 检查 `ui://` 资源（校验 `text/html;profile=mcp-app`、10 MiB HTML 上限、`com.google.antigravity/ui.scrollable` 800px/10000px 内联高度上限与 CSP bare-origin 规则）；自动识别 `aux_pane`（含 `hideFloatingComposer`）/ `global` / `file`（含 `extensions` / `fileExtensions`）入口与 `visibility: ["app"]` 元数据并给出合规告警。
-- **内置 `tools/call` & `LaunchMcpApp` 沙盒测试器**：结合解析后的 `inputSchema` 参数提示与模板，在抽屉内直连执行 `tools/call` 或通过宿主 `LaunchMcpApp` 启动 MCP App 工具，实时展示耗时与 `1 MiB` 轨迹载荷上限检查。
-- **完整配置体检与 Agent Plugins 1.1.0 兼容**：支持 `serverUrl` / `url`、`timeoutSeconds`、`tools.<name>.eager` / `background`、`authProviderType: "google_credentials"` 可信域名校验、桌面端与 Remote Agents OAuth 回调 URI 提示、`${PLUGIN_ROOT}` / `${PLUGIN_DATA}` 展开、插件 `mcp.json` / `.antigravity-plugin/plugin.json` / `auth.json` 识别，并在 Hook、提示词绑定与宿主状态中兼容 `<pluginName>_<serverName>` 服务命名空间；打包独立插件时附带官方 `$schema`、3 条推荐 `suggestedPrompts` 与可选 `rules/AGENTS.md`。
-- **可视化工具粒度过滤**：在探测抽屉中直接勾选/取消工具，支持按原有 `enabledTools`（白名单）或 `disabledTools`（黑名单）语义保存过滤配置，减少上下文冗余。
-- **单 MCP 专属提示词与 Hook 自动注入**：支持为任意 MCP（全局 / 工作区 / 插件自带）配置专属系统提示词，独立保存在 `~/.gemini/config/sidecar_data/mcp_manager/prompts.json`，不污染 `mcp_config.json`（编辑弹窗同步展示服务端原生 `instructions` 避免重复）。通过 Antigravity 原生生命周期 Hook（`hooks.json`，支持 `cwd` 工作区回退与 2.36 `metadata.user_markdown` 内联提示）支持三种模式：
-  - **按需注入（`on_demand`，默认）**：不用时零 Token 开销；在模型读取 MCP schema 文件、命中可选关键词或调用工具前自动注入一次。
-  - **首次强制拦截（`strict`）**：优先按需注入；若模型跳过读 schema（如 `eager` 工具）直接发起调用且尚未注入，首次调用将先拦截并带回提示词，模型随即可按规范重试。
-  - **会话常驻（`session_start`）**：新会话启动时直接注入（自动跳过在配置中已禁用的 MCP）。
-- **双模式编辑 & 兼容导入**：内置 `Filesystem` / `Fetch` / `GitHub` / `SQLite` / `Remote HTTP` / `SSE Bridge` 快捷模板、整行命令一键拆解、密码遮罩切换、表单/JSON 双向同步、克隆服务，以及一键导入 Antigravity / Claude Desktop / Cursor / VS Code（`servers` / `serverUrl`）配置片段。
-- **安全写入与历史备份恢复**：所有写入均采用临时文件原子替换（权限 `0600`）并保留最近 15 份自动备份，可在 `Raw / 备份` 面板一键格式化或回滚。
-- **一键打包为独立插件**：可将任意 MCP 服务导出为 `~/.gemini/config/plugins/<slug>/` 下的独立插件包，方便在插件中心按需开关。
-- **中英双语 & 键盘快捷键**：支持界面右上角 `EN / 中` 实时切换，支持 `/` 或 `Cmd/Ctrl+K` 搜索、`Cmd/Ctrl+S` 保存弹窗。
+## 核心能力
+
+| 能力模块 | 核心亮点 |
+| :--- | :--- |
+| **多作用域统一管理** | 一站式管理全局（`~/.gemini/config/mcp_config.json`）、工作区（`.agents/mcp_config.json`）与插件 MCP（支持 Agent Plugins 1.1.0 `mcp.json` / `auth.json`），支持跨作用域迁移与同名冲突检测。 |
+| **宿主直连与热重载** | 自动读取 Language Server 运行时状态，支持原生 `ToggleMcpServer` 热切换用户/插件 MCP 与 `RefreshMcpServers` 自动重载，实时同步工作区与深浅/高对比度主题。 |
+| **断线自动重连看门狗** | 后台持续巡检异常断连与超时，采用指数退避 + 均衡抖动（`2s → 4s → 8s…`）自动恢复；支持休眠唤醒宽限、连续失败熔断，并智能跳过鉴权与缺失命令错误。 |
+| **协议探测与 MCP Apps** | 支持 Stdio / Streamable HTTP 实时握手；校验 `ui://` 资源（`10 MiB` 上限、`scrollable` 高度、CSP 规则、`aux_pane` / `file` `extensions`）并内置 `tools/call` 与 `LaunchMcpApp` 测试器。 |
+| **配置体检与安全写入** | 校验 `serverUrl`、`timeoutSeconds`、`eager` / `background`、`google_credentials` 可信域名与 Workspace Trust 边界；`0600` 原子写入并保留 15 份可回滚备份。 |
+| **效率与独立导出** | 内置 6 种快捷模板、整行命令拆解、表单/JSON 双向同步、Claude/Cursor/VS Code 配置导入、三层剪贴板复制兜底，以及一键打包为独立插件（可选附带 `rules/AGENTS.md`）。 |
+
+<br />
 
 ---
 
-## 安装指南
+<br />
 
-### 前置要求
-- **Google Antigravity**（支持插件与 Sidecar Aux Pane）
-- **Node.js >= 20.0.0**（零外部 npm 依赖，纯 Node.js 标准库实现）
+## 快速安装
 
-### 方式一：单行远程直装（免克隆全仓，推荐用户使用）
+> 前置要求：**Google Antigravity**（桌面端或 IDE）与 **Node.js >= 20.0.0**。
+
+### 单行远程直装（推荐）
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/xinghaix/antigravity-plugins/main/install.sh | bash -s -- mcp-manager
 ```
 
-### 方式二：给 AI 智能体的一句话安装指令
-直接在 Antigravity 对话中发送：
-> “读取 `https://github.com/xinghaix/antigravity-plugins` 的 `AGENTS.md`，帮我安装 `mcp-manager` 插件并用 `agy plugin validate` 校验。”
+安装完成后重启 Antigravity（或在插件中心切换开关），点击左侧侧边栏的像素风电源插头图标，或在对话中通过 `[MCP Manager](sidecar://mcp-manager/mcp_manager/)` 打开面板。
 
-### 方式三：从 Monorepo 源码安装（推荐开发者使用）
+<details>
+<summary><strong>源码安装、AI 指令安装与卸载方式</strong></summary>
+
+<br />
+
+**从 Monorepo 源码安装（默认 `--link` 软链接）**
 
 ```bash
 git clone https://github.com/xinghaix/antigravity-plugins.git
 cd antigravity-plugins
-
-# 默认 --link 软链接安装到 ~/.gemini/config/plugins/mcp-manager：
 node scripts/cli.mjs install mcp-manager
-# 或独立复制模式：node scripts/cli.mjs install mcp-manager --copy
+# 或独立复制安装：node scripts/cli.mjs install mcp-manager --copy
 ```
 
-安装完成后重启 Antigravity（或在插件中心切换开关），即可在右侧面板或对话中使用 `[MCP Manager](sidecar://mcp-manager/mcp_manager/)` 打开。
+**交给 AI 智能体安装**
 
-### 卸载
+> “读取 `https://github.com/xinghaix/antigravity-plugins` 的 `AGENTS.md`，帮我安装 `mcp-manager` 插件并用 `agy plugin validate` 校验。”
+
+**卸载**（仅移除插件目录，不会删除 `~/.gemini/config/mcp_config.json`）
+
 ```bash
-./uninstall.sh          # macOS / Linux
-# uninstall.bat         # Windows
-# 或 node scripts/cli.mjs uninstall
+./uninstall.sh          # macOS / Linux（Windows 运行 uninstall.bat）
+# 或在仓根运行：node scripts/cli.mjs uninstall mcp-manager
 ```
-> 卸载仅移除插件目录，不会删除你的 `~/.gemini/config/mcp_config.json`。
+
+</details>
+
+<br />
 
 ---
 
-## 目录结构
-
-```text
-antigravity-mcp-manager/
-├── plugin.json                  # Antigravity 插件清单
-├── hooks.json                   # 原生生命周期 Hook 配置（按需/强制/会话注入）
-├── package.json                 # npm 元数据与脚本入口
-├── assets/
-│   ├── logo.svg                 # 插件图标
-│   └── preview.svg              # 面板预览图
-├── hooks/
-│   ├── prompt_store.mjs         # 单 MCP 提示词读写与校验模块
-│   └── mcp_prompt_hook.mjs      # SessionStart / PreInvocation / Pre/PostToolUse 处理器
-├── skills/mcp-manager/
-│   └── SKILL.md                 # 对话触发与 sidecar:// 导航技能
-├── sidecars/mcp_manager/
-│   ├── sidecar.json             # Sidecar Aux Pane 注册配置
-│   ├── main.mjs                 # SidecarApp HTTP 路由入口
-│   ├── host_bridge.mjs          # Antigravity 2.36 LS RPC 桥接与状态规范化
-│   ├── mcp_store.mjs            # 多作用域读写、备份恢复、插件导出与命令解析
-│   ├── mcp_probe.mjs            # Stdio / Streamable HTTP 协议探测与 MCP Apps 体检
-│   ├── index.html               # 主界面与弹窗结构
-│   ├── styles.css               # 原生主题变量自适应样式
-│   └── app.js                   # 前端交互与中英双语 i18n
-├── scripts/
-│   └── cli.mjs                  # 跨平台安装/卸载/状态 CLI
-└── tests/
-    └── mcp_manager.test.mjs     # 自动化单元测试套件
-```
-
----
+<br />
 
 ## 开发与测试
 
 ```bash
-# 语法、清单与严格规范检查
-npm run check
-
-# 运行单元测试
-npm test
-
-# 使用 Antigravity 官方 CLI 严格校验
+npm run check                                                        # 语法、清单与 agy strict 检查
+npm test                                                             # 运行自动化单元测试
 agy plugin validate ~/.gemini/config/plugins/mcp-manager --strict --json
-
-# 构建发布压缩包（输出到 dist/release/）
-npm run pack:release
 ```
+
+<details>
+<summary><strong>查看插件目录结构</strong></summary>
+
+```text
+plugins/mcp-manager/
+├── plugin.json                  # 插件清单（含官方 $schema）
+├── hooks.json                   # 原生生命周期 Hook 配置
+├── assets/
+│   ├── logo.svg                 # 20×20 像素风电源插头图标
+│   └── screenshots/             # 压缩 WebP 中英双语截图
+├── hooks/                       # 单 MCP 提示词存储与生命周期处理器
+├── skills/mcp-manager/SKILL.md  # 对话触发与导航技能
+├── sidecars/mcp_manager/        # Aux Pane & Left Sidebar 服务、宿主桥接、看门狗与前端 UI
+└── tests/mcp_manager.test.mjs   # 单元测试套件
+```
+
+</details>
+
+<br />
 
 ---
 
-## 开源协议
-
-本项目基于 [MIT License](LICENSE) 开源。
+<div align="center">
+  <sub>基于 <a href="LICENSE">MIT License</a> 开源 · 支持界面右上角 <code>EN / 中</code> 即时切换与 <code>/</code>、<code>Cmd/Ctrl+K</code> 快捷键</sub>
+</div>

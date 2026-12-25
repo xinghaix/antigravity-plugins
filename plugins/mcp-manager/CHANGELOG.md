@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.4] - 2026-12-25
+
+### Changed
+- **Documentation & Bilingual Visual Showcase (`README.md`, `README.en.md`, `assets/screenshots/*.webp`)**: Rewrote bilingual docs with refreshed layout, embedded the pixel-art power plug logo, replaced the legacy wireframe `preview.svg` with privacy-sanitized, compressed HiDPI WebP screenshots (Dashboard + Probe/Auto-Reconnect Watchdog drawer and Per-MCP Prompt Hook modal in both Chinese and English), and documented all recent v1.4.x capabilities.
+
 ## [1.4.3] - 2026-12-25
 
 ### Changed
