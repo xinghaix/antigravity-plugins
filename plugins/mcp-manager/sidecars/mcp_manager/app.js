@@ -18,6 +18,17 @@
       sidebarToggleTip: '在 Antigravity 左侧侧边栏显示 MCP Manager 入口（默认开启）',
       sidebarToggleOnToast: '已开启左侧侧边栏入口',
       sidebarToggleOffToast: '已隐藏左侧侧边栏入口',
+      watchdogToggleLabel: '自动重连',
+      watchdogToggleTip: 'MCP 异常中断时自动指数退避重连（2s→4s→8s…含抖动，连续 6 次失败后熔断，跳过鉴权/配置错误）',
+      watchdogOnToast: '已开启 MCP 断线自动重连（指数退避）',
+      watchdogOffToast: '已暂停 MCP 断线自动重连',
+      watchdogScheduledBadge: '自动重连 {next}/{max} · {sec}s',
+      watchdogReconnectingBadge: '重连中 {n}/{max}…',
+      watchdogTrippedBadge: '重连熔断 {n}/{max}',
+      watchdogPausedAuthBadge: '跳过重连(需鉴权)',
+      watchdogPausedConfigBadge: '跳过重连(配置错)',
+      watchdogResetBtn: '重置重连',
+      watchdogResetToast: '已重置 {name} 重连计数并重新检测',
       openedInPaneToast: '已在侧栏打开 {path}',
       probeAll: '探测全部',
       probingProgress: '探测中 {done}/{total}…',
@@ -261,6 +272,17 @@
       sidebarToggleTip: 'Show MCP Manager entry in the Antigravity left sidebar (enabled by default)',
       sidebarToggleOnToast: 'Left sidebar entry enabled',
       sidebarToggleOffToast: 'Left sidebar entry hidden',
+      watchdogToggleLabel: 'Auto-Reconnect',
+      watchdogToggleTip: 'Automatically reconnect faulted MCP servers with exponential backoff + jitter (circuit breaker after 6 failures; skips auth/config errors)',
+      watchdogOnToast: 'MCP auto-reconnect enabled (exponential backoff)',
+      watchdogOffToast: 'MCP auto-reconnect paused',
+      watchdogScheduledBadge: 'Retry {next}/{max} · {sec}s',
+      watchdogReconnectingBadge: 'Reconnecting {n}/{max}…',
+      watchdogTrippedBadge: 'Circuit Open {n}/{max}',
+      watchdogPausedAuthBadge: 'Paused (Auth)',
+      watchdogPausedConfigBadge: 'Paused (Config)',
+      watchdogResetBtn: 'Reset Retry',
+      watchdogResetToast: 'Reset reconnect backoff for {name}',
       openedInPaneToast: 'Opened {path} in Aux Pane',
       probeAll: 'Probe All',
       probingProgress: 'Probing {done}/{total}…',
@@ -733,6 +755,63 @@
     }
   }
 
+  function execCommandCopy(str) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return false;
+    }
+    const host = document.body || document.documentElement;
+    if (!host) return false;
+    const prevActive = document.activeElement;
+    const ta = document.createElement('textarea');
+    ta.value = str;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;outline:0;opacity:0;pointer-events:none;';
+    host.appendChild(ta);
+    let ok = false;
+    try {
+      try { ta.focus({ preventScroll: true }); } catch { try { ta.focus(); } catch { /* ignore */ } }
+      ta.select();
+      if (typeof ta.setSelectionRange === 'function') {
+        ta.setSelectionRange(0, str.length);
+      }
+      ok = typeof document.execCommand === 'function' && Boolean(document.execCommand('copy'));
+    } catch {
+      ok = false;
+    } finally {
+      ta.remove();
+      if (prevActive && typeof prevActive.focus === 'function' && prevActive !== document.body) {
+        try { prevActive.focus({ preventScroll: true }); } catch { /* ignore */ }
+      }
+    }
+    return ok;
+  }
+
+  async function copyTextToClipboard(text) {
+    const str = String(text ?? '');
+    if (!str) return false;
+    if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(str);
+        return true;
+      } catch {
+        // Async Clipboard API is often blocked in cross-origin/sandboxed sidecar iframes.
+      }
+    }
+    if (execCommandCopy(str)) {
+      return true;
+    }
+    const isRemoteHost = Boolean(window.__ANTIGRAVITY_SIDECAR_CONFIG__?.remoteHost);
+    if (!isRemoteHost) {
+      try {
+        const res = await api('/api/clipboard', { text: str });
+        if (res?.ok !== false) return true;
+      } catch {
+        // Local system clipboard unavailable
+      }
+    }
+    return false;
+  }
+
   async function openPathInAuxPane(filePath) {
     if (!filePath) return;
     if (window.sidecar?.ui?.toggleAuxPane) {
@@ -743,9 +822,7 @@
         return;
       } catch { /* fallback below */ }
     }
-    try {
-      await navigator.clipboard.writeText(filePath);
-    } catch { /* ignore */ }
+    await copyTextToClipboard(filePath);
     toast(t('noFileUriToast', { path: filePath }));
   }
 
@@ -756,9 +833,7 @@
         return;
       } catch { /* fallback */ }
     }
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch { /* ignore */ }
+    await copyTextToClipboard(text);
     toast(t('askAgentUnavailable'));
   }
 
@@ -805,6 +880,11 @@
     if (sidebarChk && state.data?.sidebarSetting) {
       sidebarChk.checked = state.data.sidebarSetting.showInLeftSidebar !== false;
     }
+    const wdChk = $('chk-watchdog-enabled');
+    if (wdChk && state.data?.watchdog?.config) {
+      wdChk.checked = state.data.watchdog.config.enabled !== false;
+    }
+    syncWatchdogUiPoll();
     if (state.promptTarget && !$('modal-prompt').classList.contains('hidden')) {
       $('prompt-modal-title').textContent = t('promptModalTitle', { name: state.promptTarget.name });
       syncPromptEnabledLabel();
@@ -911,6 +991,49 @@
 
     root.innerHTML = list.map((srv) => renderCardHtml(srv)).join('');
     bindCardEvents();
+  }
+
+  let watchdogPollTimer = null;
+  function syncWatchdogUiPoll() {
+    const active = (state.data?.watchdog?.activeCount || 0) > 0;
+    if (active && !watchdogPollTimer) {
+      watchdogPollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          void refresh();
+        }
+      }, 3000);
+    } else if (!active && watchdogPollTimer) {
+      clearInterval(watchdogPollTimer);
+      watchdogPollTimer = null;
+    }
+  }
+
+  function getWatchdogEntry(srv) {
+    const map = state.data?.watchdog?.servers;
+    if (!map) return null;
+    return map[srv.namespacedName] || map[srv.name] || null;
+  }
+
+  function renderWatchdogBadge(srv) {
+    const wd = getWatchdogEntry(srv);
+    if (!wd || wd.state === 'healthy') return '';
+    if (wd.state === 'scheduled') {
+      const sec = Math.max(1, Math.ceil((wd.retryInMs || 0) / 1000));
+      return `<span class="badge badge-warn" title="${esc(wd.lastError || '')}">${esc(t('watchdogScheduledBadge', { next: wd.attempts + 1, max: wd.maxAttempts, sec }))}</span>`;
+    }
+    if (wd.state === 'reconnecting') {
+      return `<span class="badge badge-accent" title="${esc(wd.lastError || '')}">${esc(t('watchdogReconnectingBadge', { n: wd.attempts, max: wd.maxAttempts }))}</span>`;
+    }
+    if (wd.state === 'circuit_open') {
+      return `<span class="badge badge-danger" title="${esc(wd.lastError || '')}">${esc(t('watchdogTrippedBadge', { n: wd.attempts, max: wd.maxAttempts }))}</span>`;
+    }
+    if (wd.state === 'paused_auth') {
+      return `<span class="badge badge-warn" title="${esc(wd.lastError || '')}">${esc(t('watchdogPausedAuthBadge'))}</span>`;
+    }
+    if (wd.state === 'paused_config') {
+      return `<span class="badge badge-danger" title="${esc(wd.lastError || '')}">${esc(t('watchdogPausedConfigBadge'))}</span>`;
+    }
+    return '';
   }
 
   function renderHostBadge(srv, key) {
@@ -1025,6 +1148,7 @@
               <span class="badge">${esc(transportLabel)}</span>
               ${mcpAppTotal > 0 ? `<span class="badge badge-app">${esc(t('mcpAppBadge', { n: mcpAppTotal }))}</span>` : ''}
               ${renderHostBadge(srv, key)}
+              ${renderWatchdogBadge(srv)}
               ${renderPromptBadge(srv, key)}
               ${hasConflict ? `<span class="badge badge-warn">${esc(t('conflictBadge'))}</span>` : ''}
               ${srv.pluginDisabled ? `<span class="badge badge-warn">${esc(t('pluginDisabledBadge'))}</span>` : ''}
@@ -1048,6 +1172,7 @@
           </button>
           <button type="button" class="btn btn-secondary btn-xs" data-action="prompt" data-key="${esc(key)}">${esc(t('promptBtn'))}</button>
           ${!isOff && (srv.hostStatus || state.data?.hostSummary?.connected) ? `<button type="button" class="btn btn-ghost btn-xs" data-action="host-refresh" data-key="${esc(key)}">${esc(t('cardReloadBtn'))}</button>` : ''}
+          ${(() => { const wd = getWatchdogEntry(srv); return wd && (wd.state === 'circuit_open' || wd.state === 'paused_config') ? `<button type="button" class="btn btn-secondary btn-xs" data-action="watchdog-reset" data-key="${esc(key)}">${esc(t('watchdogResetBtn'))}</button>` : ''; })()}
           ${hasAuthProblem || srv.config?.authProviderType || srv.config?.oauth ? `<button type="button" class="btn btn-ghost btn-xs" data-action="refresh-auth" data-key="${esc(key)}">${esc(t('refreshAuthBtn'))}</button>` : ''}
           ${!isPlugin ? `<button type="button" class="btn btn-secondary btn-xs" data-action="edit" data-key="${esc(key)}">${esc(t('editBtn'))}</button>` : ''}
           ${!isPlugin ? `<button type="button" class="btn btn-ghost btn-xs" data-action="clone" data-key="${esc(key)}">${esc(t('cloneBtn'))}</button>` : ''}
@@ -1367,12 +1492,8 @@
           openEditorModal(srv, true);
         } else if (action === 'copy' && srv) {
           const snippet = JSON.stringify({ mcpServers: { [srv.name]: srv.config } }, null, 2);
-          try {
-            await navigator.clipboard.writeText(snippet);
-            toast(t('copiedToast'), 'success');
-          } catch {
-            toast(t('copyFailedToast'), 'error');
-          }
+          const copied = await copyTextToClipboard(snippet);
+          toast(t(copied ? 'copiedToast' : 'copyFailedToast'), copied ? 'success' : 'error');
         } else if (action === 'host-tools' && srv?.hostStatus?.ready) {
           if (state.probes.has(key)) {
             state.probes.delete(key);
@@ -1431,6 +1552,15 @@
           render();
         } else if (action === 'host-refresh' && srv) {
           await triggerHostRefresh(srv.namespacedName || srv.name);
+        } else if (action === 'watchdog-reset' && srv) {
+          const targetName = srv.namespacedName || srv.name;
+          try {
+            await api('/api/watchdog/reset', { serverName: targetName });
+            toast(t('watchdogResetToast', { name: srv.name }), 'success');
+            await refresh();
+          } catch (err) {
+            toast(err.message, 'error');
+          }
         } else if (action === 'open-file' && srv?.filePath) {
           await openPathInAuxPane(srv.filePath);
         } else if (action === 'refresh-auth') {
@@ -2298,6 +2428,20 @@
   $('pr-text').addEventListener('input', syncPromptCharCount);
   $('btn-prompt-save').addEventListener('click', savePromptModal);
   $('btn-prompt-delete').addEventListener('click', deletePromptModal);
+
+  $('chk-watchdog-enabled')?.addEventListener('change', async (ev) => {
+    const enabled = Boolean(ev.target.checked);
+    try {
+      const res = await api('/api/watchdog/config', { enabled });
+      if (state.data) state.data.watchdog = res.watchdog;
+      syncWatchdogUiPoll();
+      toast(t(enabled ? 'watchdogOnToast' : 'watchdogOffToast'), 'success');
+      render();
+    } catch (err) {
+      ev.target.checked = !enabled;
+      toast(err.message, 'error');
+    }
+  });
 
   $('chk-show-in-sidebar')?.addEventListener('change', async (ev) => {
     const enabled = Boolean(ev.target.checked);

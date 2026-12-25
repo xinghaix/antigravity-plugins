@@ -36,27 +36,65 @@ const DIRECT_MCP_TOOL_NAMES = new Set([
 const READ_LIST_TOOL_NAMES = new Set([
   'view_file',
   'read_file',
-  'list_dir',
-  'find_by_name',
-  'grep_search',
-  'view_file_outline',
-  'view_code_item',
 ]);
 
 const PATH_ARG_KEYS = [
   'Path',
   'AbsolutePath',
-  'DirectoryPath',
-  'SearchDirectory',
   'path',
   'file_path',
   'filePath',
   'absolutePath',
-  'directoryPath',
-  'searchDirectory',
 ];
 
-const MCP_SCHEMA_PATH_RE = /(?:^|[\\/])mcp[\\/]([^\\/]+)(?:[\\/]|$)/i;
+const MCP_SCHEMA_PATH_RE = /(?:^|[\\/])\.gemini[\\/](?:antigravity|antigravity-cli|antigravity-ide)[\\/]mcp[\\/]([^\\/]+)[\\/](?:[^\\/]+\.json|instructions\.md)$/i;
+const ASCII_WORD_CHAR_RE = /[a-z0-9_]/i;
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Word-boundary-aware keyword matching: prevents short ASCII tokens (e.g. "ck", "sql")
+ * from falsely matching inside unrelated English words ("check", "sqlite"), while
+ * supporting CJK substrings and mixed phrases seamlessly.
+ */
+export function matchesKeyword(userInput, keyword) {
+  const text = typeof userInput === 'string' ? userInput : '';
+  const kw = typeof keyword === 'string' ? keyword.trim() : '';
+  if (!text || !kw) return false;
+  const startsAsciiWord = ASCII_WORD_CHAR_RE.test(kw[0]);
+  const endsAsciiWord = ASCII_WORD_CHAR_RE.test(kw[kw.length - 1]);
+  if (!startsAsciiWord && !endsAsciiWord) {
+    return text.toLowerCase().includes(kw.toLowerCase());
+  }
+  const prefix = startsAsciiWord ? '(?<![a-zA-Z0-9_])' : '';
+  const suffix = endsAsciiWord ? '(?![a-zA-Z0-9_])' : '';
+  return new RegExp(`${prefix}${escapeRegex(kw)}${suffix}`, 'i').test(text);
+}
+
+/**
+ * Zero-IO pre-filter for PostToolUse: immediately skips unrelated read_file/view_file calls
+ * (e.g. normal workspace source files) before touching prompts.json or session state files.
+ */
+export function isPotentialMcpToolCall(toolCall) {
+  if (!isPlainObject(toolCall)) return false;
+  const toolName = String(toolCall.name || '').trim();
+  if (!toolName) return false;
+  if (DIRECT_MCP_TOOL_NAMES.has(toolName) || toolName.startsWith('mcp_')) {
+    return true;
+  }
+  if (READ_LIST_TOOL_NAMES.has(toolName)) {
+    const args = isPlainObject(toolCall.args) ? toolCall.args : {};
+    for (const key of PATH_ARG_KEYS) {
+      const candidate = stripWrappingQuotes(args[key]);
+      if (candidate && MCP_SCHEMA_PATH_RE.test(candidate)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -164,10 +202,21 @@ export function buildPluginServerAliasMap({ homeDir = homedir(), configRoot, wor
   return map;
 }
 
-function resolveAliasedServer(candidate, nameSet, aliasMap) {
+function resolveAliasMap(aliasMapOrFn) {
+  if (!aliasMapOrFn) return null;
+  if (aliasMapOrFn instanceof Map) return aliasMapOrFn;
+  if (typeof aliasMapOrFn === 'function') {
+    const resolved = aliasMapOrFn();
+    return resolved instanceof Map ? resolved : null;
+  }
+  return null;
+}
+
+function resolveAliasedServer(candidate, nameSet, aliasMapOrFn) {
   if (!candidate) return '';
   if (nameSet.has(candidate)) return candidate;
-  if (aliasMap instanceof Map && aliasMap.has(candidate)) {
+  const aliasMap = resolveAliasMap(aliasMapOrFn);
+  if (aliasMap && aliasMap.has(candidate)) {
     const raw = aliasMap.get(candidate);
     if (nameSet.has(raw)) return raw;
   }
@@ -176,6 +225,7 @@ function resolveAliasedServer(candidate, nameSet, aliasMap) {
 
 /**
  * Extract matching configured MCP server names referenced by a single toolCall object.
+ * Resolves plugin aliasMap lazily so global-only servers avoid scanning plugin directories.
  */
 export function extractServersFromToolCall(
   toolCall,
@@ -210,12 +260,15 @@ export function extractServersFromToolCall(
         bestResolved = srv;
       }
     }
-    if (aliasMap instanceof Map) {
-      for (const [namespaced, rawSrv] of aliasMap.entries()) {
-        if (!nameSet.has(rawSrv)) continue;
-        if (toolName.startsWith(`mcp_${namespaced}_`) && namespaced.length > bestPrefixLen) {
-          bestPrefixLen = namespaced.length;
-          bestResolved = rawSrv;
+    if (!bestResolved) {
+      const resolvedAliases = resolveAliasMap(aliasMap);
+      if (resolvedAliases) {
+        for (const [namespaced, rawSrv] of resolvedAliases.entries()) {
+          if (!nameSet.has(rawSrv)) continue;
+          if (toolName.startsWith(`mcp_${namespaced}_`) && namespaced.length > bestPrefixLen) {
+            bestPrefixLen = namespaced.length;
+            bestResolved = rawSrv;
+          }
         }
       }
     }
@@ -538,6 +591,11 @@ export function handleHookEvent(payload, opts = {}) {
   // and Auto-mode read-only MCP auto-approval remain intact.
   const passthrough = () => (event === 'PreToolUse' ? { decision: 'allow' } : {});
 
+  // Zero-IO fast exit for unrelated PostToolUse calls (e.g. reading ordinary source files).
+  if (event === 'PostToolUse' && !isPotentialMcpToolCall(payload?.toolCall)) {
+    return {};
+  }
+
   const homeDir = opts.homeDir || homedir();
   const configRoot = resolveConfigRoot({ homeDir, configRoot: opts.configRoot });
   const stateDir = resolveHookStateDir({ homeDir, configRoot, stateDir: opts.stateDir });
@@ -559,25 +617,41 @@ export function handleHookEvent(payload, opts = {}) {
     return passthrough();
   }
 
-  const activeNames = new Set(activeMap.keys());
   const effectiveWorkspaces = resolveEffectiveWorkspacePaths(payload);
-  const aliasMap = buildPluginServerAliasMap({
-    homeDir,
-    configRoot,
-    workspacePaths: effectiveWorkspaces,
-  });
+  const aliasBuilder = typeof opts.buildAliasMapImpl === 'function'
+    ? opts.buildAliasMapImpl
+    : buildPluginServerAliasMap;
+  let cachedAliasMap = null;
+  const getAliasMap = () => {
+    if (cachedAliasMap === null) {
+      cachedAliasMap = aliasBuilder({
+        homeDir,
+        configRoot,
+        workspacePaths: effectiveWorkspaces,
+      });
+    }
+    return cachedAliasMap;
+  };
+
   const convId = payload?.conversationId || 'default';
   const rootConvId = typeof payload?.rootConversationId === 'string' ? payload.rootConversationId.trim() : '';
   const sPath = sessionFilePath(stateDir, convId);
   const sessionState = loadSessionState(sPath, convId, rootConvId);
   let stateDirty = false;
 
+  const undeliveredNames = new Set();
+  for (const [serverName, entry] of activeMap.entries()) {
+    if (!isDelivered(sessionState, serverName, entry)) {
+      undeliveredNames.add(serverName);
+    }
+  }
+
   if (event === 'SessionStart') {
     pruneOldSessionFiles(stateDir, nowMs);
     const toInject = [];
-    for (const [serverName, entry] of activeMap.entries()) {
+    for (const serverName of undeliveredNames) {
+      const entry = activeMap.get(serverName);
       if (entry.mode !== 'session_start') continue;
-      if (isDelivered(sessionState, serverName, entry)) continue;
       if (isServerDisabledInConfigs(serverName, {
         homeDir,
         configRoot,
@@ -608,14 +682,20 @@ export function handleHookEvent(payload, opts = {}) {
     };
   }
 
+  // All-Delivered Fast Path: skip alias scanning, transcript reads, and disk writes once done.
+  if (undeliveredNames.size === 0 && sessionState.pending.length === 0) {
+    return passthrough();
+  }
+
   if (event === 'PostToolUse') {
-    const matched = extractServersFromToolCall(payload?.toolCall, activeNames, {
+    if (undeliveredNames.size === 0) {
+      return {};
+    }
+    const matched = extractServersFromToolCall(payload?.toolCall, undeliveredNames, {
       includeSchemaReads: true,
-      aliasMap,
+      aliasMap: getAliasMap,
     });
     for (const srv of matched) {
-      const entry = activeMap.get(srv);
-      if (!entry || isDelivered(sessionState, srv, entry)) continue;
       if (!sessionState.pending.includes(srv)) {
         sessionState.pending.push(srv);
         stateDirty = true;
@@ -635,8 +715,7 @@ export function handleHookEvent(payload, opts = {}) {
 
     const nextPending = [];
     for (const srv of sessionState.pending) {
-      const entry = activeMap.get(srv);
-      if (!entry || isDelivered(sessionState, srv, entry)) {
+      if (!undeliveredNames.has(srv)) {
         stateDirty = true;
         continue;
       }
@@ -647,41 +726,40 @@ export function handleHookEvent(payload, opts = {}) {
       sessionState.pending = nextPending;
     }
 
-    if (payload?.transcriptPath) {
+    if (undeliveredNames.size > 0 && payload?.transcriptPath) {
       const { servers: transcriptServers, nextOffset } = extractServersFromTranscript(
         payload.transcriptPath,
         sessionState.transcriptOffset,
-        activeNames,
-        { aliasMap },
+        undeliveredNames,
+        { aliasMap: getAliasMap },
       );
       if (nextOffset !== sessionState.transcriptOffset) {
         sessionState.transcriptOffset = nextOffset;
         stateDirty = true;
       }
       for (const srv of transcriptServers) {
+        if (undeliveredNames.has(srv)) {
+          addCandidate(srv);
+        }
+      }
+    }
+
+    // Only scan lastUserInput keywords on turn entry (invocationNum === 0) or when omitted.
+    const shouldScanKeywords = payload?.invocationNum === undefined || payload.invocationNum === 0;
+    const userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
+    if (shouldScanKeywords && userInput && undeliveredNames.size > 0) {
+      for (const srv of undeliveredNames) {
         const entry = activeMap.get(srv);
-        if (entry && !isDelivered(sessionState, srv, entry)) {
+        if (!Array.isArray(entry?.keywords) || entry.keywords.length === 0) continue;
+        if (entry.keywords.some((kw) => matchesKeyword(userInput, kw))) {
           addCandidate(srv);
         }
       }
     }
 
-    const userInput = typeof payload?.lastUserInput === 'string'
-      ? payload.lastUserInput.toLowerCase()
-      : '';
-    if (userInput) {
-      for (const [srv, entry] of activeMap.entries()) {
-        if (isDelivered(sessionState, srv, entry)) continue;
-        if (!Array.isArray(entry.keywords) || entry.keywords.length === 0) continue;
-        if (entry.keywords.some((kw) => userInput.includes(kw.toLowerCase()))) {
-          addCandidate(srv);
-        }
-      }
-    }
-
-    for (const [srv, entry] of activeMap.entries()) {
+    for (const srv of undeliveredNames) {
+      const entry = activeMap.get(srv);
       if (entry.mode !== 'session_start') continue;
-      if (isDelivered(sessionState, srv, entry)) continue;
       if (isServerDisabledInConfigs(srv, {
         homeDir,
         configRoot,
@@ -693,8 +771,8 @@ export function handleHookEvent(payload, opts = {}) {
     }
 
     const toInject = candidates
-      .map((srv) => ({ serverName: srv, entry: activeMap.get(srv) }))
-      .filter(({ serverName, entry }) => Boolean(entry) && !isDelivered(sessionState, serverName, entry));
+      .filter((srv) => undeliveredNames.has(srv))
+      .map((srv) => ({ serverName: srv, entry: activeMap.get(srv) }));
 
     if (toInject.length > 0) {
       for (const item of toInject) {
@@ -722,13 +800,16 @@ export function handleHookEvent(payload, opts = {}) {
   }
 
   if (event === 'PreToolUse') {
-    const matched = extractServersFromToolCall(payload?.toolCall, activeNames, {
+    if (undeliveredNames.size === 0) {
+      return { decision: 'allow' };
+    }
+    const matched = extractServersFromToolCall(payload?.toolCall, undeliveredNames, {
       includeSchemaReads: false,
-      aliasMap,
+      aliasMap: getAliasMap,
     });
     for (const srv of matched) {
       const entry = activeMap.get(srv);
-      if (!entry || isDelivered(sessionState, srv, entry)) continue;
+      if (!entry) continue;
 
       if (entry.mode === 'strict') {
         markDelivered(sessionState, srv, entry);

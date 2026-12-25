@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Response, SidecarApp } from 'sidecar_sdk';
+import { writeSystemClipboard } from './clipboard.mjs';
 import {
   fetchHostMcpAppResource,
   fetchHostMcpExtras,
@@ -12,10 +13,12 @@ import {
 } from './host_bridge.mjs';
 import { callServerTool, probeServer } from './mcp_probe.mjs';
 import { createStore } from './mcp_store.mjs';
+import { createReconnectWatchdog } from './reconnect_watchdog.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const store = createStore();
 const app = new SidecarApp();
+const watchdog = createReconnectWatchdog();
 
 const STATIC = {
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
@@ -82,7 +85,11 @@ async function buildFullState(data) {
         isLoading: Boolean(hostStatesRes.isLoading),
       }
     : null;
-  return { ok: true, ...store.getState(hostWs, hostStatesRes.states, { hostExtra: mergedHostExtra }) };
+  return {
+    ok: true,
+    ...store.getState(hostWs, hostStatesRes.states, { hostExtra: mergedHostExtra }),
+    watchdog: watchdog.getSnapshot(),
+  };
 }
 
 app.page('/', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
@@ -98,8 +105,20 @@ app.api('/api/state/query', handle(async (data) => buildFullState(data)));
 
 app.api('/api/sidebar-setting', handle(() => ({ ok: true, ...store.getSidebarSetting() })), 'GET');
 app.api('/api/sidebar-setting', handle((data) => store.setSidebarSetting(data)), 'POST');
+app.api('/api/clipboard', handle((data) => writeSystemClipboard(data?.text)), 'POST');
+app.api('/api/watchdog', handle(() => ({ ok: true, watchdog: watchdog.getSnapshot() })), 'GET');
+app.api('/api/watchdog/config', handle((data) => {
+  watchdog.updateConfig(data);
+  return { ok: true, watchdog: watchdog.getSnapshot() };
+}), 'POST');
+app.api('/api/watchdog/reset', handle(async (data) => {
+  watchdog.resetServer(data?.serverName || '');
+  await watchdog.tick();
+  return { ok: true, watchdog: watchdog.getSnapshot() };
+}), 'POST');
 
 app.api('/api/host/refresh', handle(async (data) => {
+  watchdog.onManualAction(data?.serverName || '');
   const refresh = await refreshHostMcpServers(data?.serverName || '');
   const [hostStatesRes, hostExtra] = await Promise.all([
     fetchHostMcpStates(),
@@ -112,7 +131,7 @@ app.api('/api/host/refresh', handle(async (data) => {
         isLoading: Boolean(hostStatesRes.isLoading),
       }
     : null;
-  return { ok: true, refresh, hostStates: hostStatesRes.states, hostSummary };
+  return { ok: true, refresh, hostStates: hostStatesRes.states, hostSummary, watchdog: watchdog.getSnapshot() };
 }));
 
 app.api('/api/host/toggle', handle(async (data) => {
@@ -161,11 +180,13 @@ app.api('/api/workspaces/remove', handle((data) => {
 
 app.api('/api/server/save', handle((data) => {
   const res = store.saveServer(data);
+  watchdog.onManualAction(data?.name || '');
   void refreshHostMcpServers();
   return res;
 }));
 
 app.api('/api/server/toggle', handle(async (data) => {
+  watchdog.onManualAction(data?.namespacedName || data?.serverName || data?.name || '');
   if (data?.scope === 'plugin') {
     const targetName = data?.namespacedName || data?.serverName || data?.name || '';
     const toggle = await toggleHostMcpServer(targetName, !data?.disabled);
@@ -229,4 +250,5 @@ app.api('/api/probe/call-tool', handle(async (data) => {
   return { ok: true, call: result };
 }));
 
+watchdog.start();
 app.run();

@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getClipboardCommands, writeSystemClipboard } from '../sidecars/mcp_manager/clipboard.mjs';
 import {
   analyzeServer,
   createStore,
@@ -37,6 +38,11 @@ import {
   parseToolSchema,
   toggleHostMcpServer,
 } from '../sidecars/mcp_manager/host_bridge.mjs';
+import {
+  classifyServerHealth,
+  computeBackoffDelayMs,
+  createReconnectWatchdog,
+} from '../sidecars/mcp_manager/reconnect_watchdog.mjs';
 import { getStatus, installPlugin, uninstallPlugin } from '../scripts/cli.mjs';
 import {
   deleteServerPrompt,
@@ -51,7 +57,9 @@ import {
   extractServersFromToolCall,
   extractServersFromTranscript,
   handleHookEvent,
+  isPotentialMcpToolCall,
   isServerDisabledInConfigs,
+  matchesKeyword,
   resolveEffectiveWorkspacePaths,
   stripWrappingQuotes,
 } from '../hooks/mcp_prompt_hook.mjs';
@@ -1312,6 +1320,217 @@ try {
   const persistedSb = JSON.parse(readFileSync(sidebarPrefsFile, 'utf-8'));
   assert.equal(persistedSb.plugins['mcp-manager'].showInLeftSidebar, false);
   assert.equal(persistedSb.plugins['other-plugin'].showInLeftSidebar, false, 'must preserve other plugins preferences');
+
+  // Multi-layer clipboard fallback (browser execCommand + local backend /api/clipboard)
+  const macCmds = getClipboardCommands('darwin', { LC_ALL: 'C', LANG: '' });
+  assert.equal(macCmds[0].cmd, 'pbcopy');
+  assert.equal(macCmds[0].env.LC_ALL, undefined, 'must drop non-UTF-8 LC_ALL so pbcopy preserves UTF-8');
+  assert.equal(macCmds[0].env.LC_CTYPE, 'UTF-8');
+  assert.equal(macCmds[0].env.LANG, 'en_US.UTF-8');
+
+  const winCmds = getClipboardCommands('win32', {});
+  assert.deepEqual(winCmds.map((c) => c.cmd), ['powershell.exe', 'clip.exe']);
+  const waylandCmds = getClipboardCommands('linux', { WAYLAND_DISPLAY: 'wayland-0' });
+  assert.equal(waylandCmds[0].cmd, 'wl-copy');
+  const x11Cmds = getClipboardCommands('linux', {});
+  assert.deepEqual(x11Cmds.map((c) => c.cmd), ['xclip', 'xsel', 'wl-copy']);
+
+  const spawnCalls = [];
+  const clipRes = writeSystemClipboard('{"mcpServers":{"clickhouse":{"command":"test"}}}', {
+    platform: 'linux',
+    env: {},
+    spawnSyncImpl: (cmd, args, opts) => {
+      spawnCalls.push({ cmd, args, opts });
+      if (cmd === 'xclip') return { error: Object.assign(new Error('ENOENT'), { code: 'ENOENT' }), status: null };
+      return { status: 0, error: null };
+    },
+  });
+  assert.deepEqual(clipRes, { ok: true, method: 'xsel' });
+  assert.equal(spawnCalls.length, 2);
+  assert.equal(spawnCalls[1].opts.input, '{"mcpServers":{"clickhouse":{"command":"test"}}}');
+  assert.deepEqual(spawnCalls[1].opts.stdio, ['pipe', 'ignore', 'ignore']);
+  assert.deepEqual(writeSystemClipboard('', { spawnSyncImpl: () => { throw new Error('should not run'); } }), { ok: true, method: 'noop' });
+  assert.throws(() => writeSystemClipboard(123), /must be a string/);
+  assert.throws(() => writeSystemClipboard('x'.repeat(2 * 1024 * 1024 + 1)), /2 MiB/);
+  assert.throws(() => writeSystemClipboard('hi', {
+    platform: 'darwin',
+    spawnSyncImpl: () => ({ status: 1, error: null }),
+  }), /exited with status 1/);
+
+  assert.ok(mainMjsSrc.includes("'/api/clipboard'"), 'main.mjs must expose /api/clipboard fallback');
+  const clipAppJsSrc = readFileSync(resolve(__dirname, '..', 'sidecars', 'mcp_manager', 'app.js'), 'utf-8');
+  assert.ok(clipAppJsSrc.includes("document.execCommand('copy')"), 'app.js must fall back to execCommand copy');
+  assert.ok(clipAppJsSrc.includes("api('/api/clipboard'"), 'app.js must fall back to /api/clipboard');
+  assert.ok(clipAppJsSrc.includes('__ANTIGRAVITY_SIDECAR_CONFIG__?.remoteHost'), 'app.js must skip backend clipboard on remote hosts');
+
+  // Hook optimizations: tightened schema regex, word-boundary keywords, zero-IO pre-filter, lazy aliasMap, all-delivered fast path, invocationNum gating
+  const hooksJson = JSON.parse(readFileSync(resolve(__dirname, '..', 'hooks.json'), 'utf-8'));
+  const postMatcher = hooksJson['mcp-prompt-injector'].PostToolUse[0].matcher;
+  assert.equal(postMatcher.includes('grep_search'), false, 'PostToolUse matcher must not trigger on grep_search');
+  assert.equal(postMatcher.includes('find_by_name'), false, 'PostToolUse matcher must not trigger on find_by_name');
+  assert.equal(postMatcher.includes('read_file'), true);
+
+  assert.equal(
+    extractServersFromToolCall(
+      { name: 'read_file', args: { Path: '/Users/xing/Projects/app/src/mcp/clickhouse/index.ts' } },
+      new Set(['clickhouse']),
+    ).length,
+    0,
+    'workspace source files under src/mcp/<server> must NOT falsely trigger MCP schema hook',
+  );
+  assert.deepEqual(
+    extractServersFromToolCall(
+      { name: 'read_file', args: { Path: '/Users/xing/.gemini/antigravity/mcp/clickhouse/run_query.json' } },
+      new Set(['clickhouse']),
+    ),
+    ['clickhouse'],
+  );
+  assert.equal(isPotentialMcpToolCall({ name: 'read_file', args: { Path: '/Users/xing/Projects/app/README.md' } }), false);
+  assert.equal(isPotentialMcpToolCall({ name: 'read_file', args: { Path: '/Users/xing/.gemini/antigravity/mcp/trino/execute_query.json' } }), true);
+  assert.equal(isPotentialMcpToolCall({ name: 'call_mcp_tool', args: { ServerName: 'trino' } }), true);
+
+  // Word-boundary keyword matching
+  assert.equal(matchesKeyword('check package.json', 'ck'), false, 'short ASCII keyword "ck" must not match "check"');
+  assert.equal(matchesKeyword('查一下ck表的数据', 'ck'), true, 'short ASCII keyword "ck" must match adjacent to CJK');
+  assert.equal(matchesKeyword('查一下 CK 表', 'ck'), true);
+  assert.equal(matchesKeyword('帮我记录工作内容', '记录工作'), true);
+  assert.equal(matchesKeyword('open Project Tasks', 'project tasks'), true);
+  assert.equal(matchesKeyword('myproject tasks', 'project tasks'), false);
+
+  // Lazy aliasMap + All-Delivered fast path + invocationNum > 0 skip
+  const optPromptsFile = join(tempRoot, 'opt-prompts.json');
+  const optStateDir = join(tempRoot, 'opt-hook-sessions');
+  saveServerPrompt({ serverName: 'ck', prompt: 'Read-only CK.', mode: 'on_demand', keywords: ['ck'] }, { promptsFile: optPromptsFile });
+  let aliasBuildCount = 0;
+  const optHookOpts = {
+    homeDir: hookHome,
+    configRoot: hookConfigRoot,
+    promptsFile: optPromptsFile,
+    stateDir: optStateDir,
+    buildAliasMapImpl: () => {
+      aliasBuildCount += 1;
+      return new Map();
+    },
+  };
+  // invocationNum: 1 skips keyword scan
+  assert.deepEqual(
+    handleHookEvent({ hookEventName: 'PreInvocation', conversationId: 'conv-opt', invocationNum: 1, lastUserInput: '查一下 ck' }, optHookOpts),
+    {},
+  );
+  // invocationNum: 0 triggers keyword scan without touching buildAliasMapImpl
+  const optHit = handleHookEvent({ hookEventName: 'PreInvocation', conversationId: 'conv-opt', invocationNum: 0, lastUserInput: '查一下 ck' }, optHookOpts);
+  assert.equal(optHit.injectSteps.length, 1);
+  assert.equal(aliasBuildCount, 0, 'global server keyword/direct match must not scan plugin dirs');
+  // Once all prompts are delivered, PreInvocation returns early without reading transcript or scanning plugins
+  const optTranscript = join(tempRoot, 'opt-transcript.jsonl');
+  writeFileSync(optTranscript, `${JSON.stringify({ type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'call_mcp_tool', args: { ServerName: 'ck' } }] })}\n`);
+  const prevStateRaw = readFileSync(join(optStateDir, 'conv-opt.json'), 'utf-8');
+  assert.deepEqual(
+    handleHookEvent({ hookEventName: 'PreInvocation', conversationId: 'conv-opt', invocationNum: 0, transcriptPath: optTranscript, lastUserInput: '查一下 ck' }, optHookOpts),
+    {},
+  );
+  assert.equal(readFileSync(join(optStateDir, 'conv-opt.json'), 'utf-8'), prevStateRaw, 'all-delivered fast path must not rewrite session file');
+  assert.equal(aliasBuildCount, 0);
+
+  // MCP Auto-Reconnect Watchdog (exponential backoff + jitter + health classification + circuit breaker + stability window + sleep wake)
+  const fixedRand = () => 0.5; // zero jitter offset -> exact exponential curve
+  assert.equal(computeBackoffDelayMs(1, { baseDelayMs: 2000, maxDelayMs: 60000, backoffFactor: 2, jitterRatio: 0.25 }, { randomFn: fixedRand }), 2000);
+  assert.equal(computeBackoffDelayMs(2, { baseDelayMs: 2000, maxDelayMs: 60000, backoffFactor: 2, jitterRatio: 0.25 }, { randomFn: fixedRand }), 4000);
+  assert.equal(computeBackoffDelayMs(3, { baseDelayMs: 2000, maxDelayMs: 60000, backoffFactor: 2, jitterRatio: 0.25 }, { randomFn: fixedRand }), 8000);
+  assert.equal(computeBackoffDelayMs(10, { baseDelayMs: 2000, maxDelayMs: 60000, backoffFactor: 2, jitterRatio: 0.25 }, { randomFn: fixedRand }), 60000);
+  const lowJitter = computeBackoffDelayMs(2, { baseDelayMs: 2000, maxDelayMs: 60000, backoffFactor: 2, jitterRatio: 0.25 }, { randomFn: () => 0 });
+  const highJitter = computeBackoffDelayMs(2, { baseDelayMs: 2000, maxDelayMs: 60000, backoffFactor: 2, jitterRatio: 0.25 }, { randomFn: () => 1 });
+  assert.equal(lowJitter, 3000);
+  assert.equal(highJitter, 5000);
+
+  assert.equal(classifyServerHealth({ ready: true, error: '' }).kind, 'healthy');
+  assert.equal(classifyServerHealth({ ready: false, disabled: true, error: 'stopped' }).kind, 'disabled');
+  assert.equal(classifyServerHealth({ ready: false, pending: true, status: 'MCP_SERVER_STATUS_PENDING' }).kind, 'loading');
+  assert.equal(classifyServerHealth({ ready: false, needsPluginSignIn: true, error: 'sign in' }).kind, 'paused_auth');
+  assert.equal(classifyServerHealth({ ready: false, error: 'HTTP 401 Unauthorized' }).kind, 'paused_auth');
+  assert.equal(classifyServerHealth({ ready: false, error: 'spawn /bad/bin ENOENT' }).kind, 'paused_config');
+  assert.equal(classifyServerHealth({ ready: false, status: 'MCP_SERVER_STATUS_ERROR', error: 'EOF: tunnel closed' }).kind, 'retryable_fault');
+
+  let wdNow = 1_000_000;
+  const refreshedServers = [];
+  let simulatedStates = {
+    clickhouse: { ready: false, status: 'MCP_SERVER_STATUS_ERROR', error: 'EOF: SSH tunnel closed' },
+    oauthSrv: { ready: false, status: 'MCP_SERVER_STATUS_ERROR', needsPluginSignIn: true, error: 'OAuth expired' },
+    missingBin: { ready: false, status: 'MCP_SERVER_STATUS_ERROR', error: 'spawn nope ENOENT' },
+  };
+  const wdConfigFile = join(tempRoot, 'watchdog.json');
+  const wd = createReconnectWatchdog({
+    configFile: wdConfigFile,
+    initialConfig: { enabled: true, pollIntervalMs: 5000, baseDelayMs: 2000, maxDelayMs: 30000, backoffFactor: 2, jitterRatio: 0, maxAttempts: 3, stableResetMs: 10000 },
+    fetchStates: async () => ({ connected: true, isLoading: false, states: simulatedStates }),
+    refreshServer: async (srvName) => {
+      refreshedServers.push({ srvName, at: wdNow });
+      return { refreshed: true, serverName: srvName };
+    },
+    nowFn: () => wdNow,
+    randomFn: () => 0.5,
+  });
+
+  // Tick 1: schedules clickhouse (attempt 1 in 2s); skips auth & config faults
+  await wd.tick();
+  let snap = wd.getSnapshot();
+  assert.equal(snap.servers.clickhouse.state, 'scheduled');
+  assert.equal(snap.servers.clickhouse.retryInMs, 2000);
+  assert.equal(snap.servers.oauthSrv.state, 'paused_auth');
+  assert.equal(snap.servers.missingBin.state, 'paused_config');
+  assert.equal(refreshedServers.length, 0);
+
+  // Tick 2 at +2s: executes attempt 1, schedules attempt 2 (+4s)
+  wdNow += 2000;
+  await wd.tick();
+  assert.equal(refreshedServers.length, 1);
+  assert.equal(refreshedServers[0].srvName, 'clickhouse');
+  snap = wd.getSnapshot();
+  assert.equal(snap.servers.clickhouse.attempts, 1);
+  assert.equal(snap.servers.clickhouse.retryInMs, 4000);
+
+  // Tick 3 at +4s: executes attempt 2
+  wdNow += 4000;
+  await wd.tick();
+  assert.equal(refreshedServers.length, 2);
+
+  // Tick 4 at +8s: executes attempt 3 (maxAttempts reached)
+  wdNow += 8000;
+  await wd.tick();
+  assert.equal(refreshedServers.length, 3);
+
+  // Tick 5 at +5s: still faulty -> circuit breaker opens, no 4th attempt
+  wdNow += 5000;
+  await wd.tick();
+  snap = wd.getSnapshot();
+  assert.equal(snap.servers.clickhouse.state, 'circuit_open');
+  assert.equal(snap.trippedCount, 1);
+  assert.equal(refreshedServers.length, 3, 'circuit breaker must stop retries at maxAttempts');
+
+  // Manual reset clears breaker; recovery increments totalRecoveries and resets attempts after stableResetMs
+  wd.resetServer('clickhouse');
+  await wd.tick(); // scheduled again
+  wdNow += 2000;
+  await wd.tick(); // attempt 1 runs
+  assert.equal(refreshedServers.length, 4);
+  simulatedStates.clickhouse = { ready: true, status: 'MCP_SERVER_STATUS_READY', error: '' };
+  wdNow += 1000;
+  await wd.tick(); // transitions to healthy, totalRecoveries=1, attempts still 1 until stableResetMs
+  snap = wd.getSnapshot();
+  assert.equal(snap.servers.clickhouse.state, 'healthy');
+  assert.equal(snap.servers.clickhouse.totalRecoveries, 1);
+  assert.equal(snap.servers.clickhouse.attempts, 1, 'must retain attempt count during flap stability window');
+  wdNow += 10000;
+  await wd.tick(); // past stableResetMs -> attempts resets to 0
+  assert.equal(wd.getSnapshot().servers.clickhouse.attempts, 0);
+
+  // Config persistence
+  const updatedWdCfg = wd.updateConfig({ enabled: false, maxAttempts: 8 });
+  assert.equal(updatedWdCfg.enabled, false);
+  assert.equal(updatedWdCfg.maxAttempts, 8);
+  assert.equal(JSON.parse(readFileSync(wdConfigFile, 'utf-8')).maxAttempts, 8);
+  assert.ok(mainMjsSrc.includes("'/api/watchdog/config'"));
+  assert.ok(mainMjsSrc.includes("'/api/watchdog/reset'"));
 
   console.log('ALL MCP MANAGER TESTS PASSED');
 } finally {

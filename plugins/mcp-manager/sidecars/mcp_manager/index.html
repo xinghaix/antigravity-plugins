@@ -62,6 +62,11 @@
             <button type="button" class="scope-tab" role="tab" aria-selected="false" data-scope="plugin"><span data-i18n="scopePlugin">插件</span> <span class="count" id="cnt-plugin">0</span></button>
           </div>
           <div class="scope-tools">
+            <label class="sidebar-toggle-pill" id="watchdog-toggle-wrap" data-i18n-title="watchdogToggleTip" title="MCP 异常中断时自动指数退避重连（含抖动与熔断保护）">
+              <input id="chk-watchdog-enabled" type="checkbox" checked>
+              <span class="switch-track switch-track-sm"></span>
+              <span class="sidebar-toggle-text" data-i18n="watchdogToggleLabel">自动重连</span>
+            </label>
             <label class="sidebar-toggle-pill" id="sidebar-toggle-wrap" data-i18n-title="sidebarToggleTip" title="在 Antigravity 左侧侧边栏显示 MCP Manager 入口">
               <input id="chk-show-in-sidebar" type="checkbox" checked>
               <span class="switch-track switch-track-sm"></span>
