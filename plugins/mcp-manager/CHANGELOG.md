@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.3] - 2026-12-25
+
+### Changed
+- **Pixel-Art Color Logo (`assets/logo.svg`)**: Redesigned `assets/logo.svg` as a crisp `20×20` transparent-background emerald-teal & brass pixel-art power plug with a golden lightning bolt and spark (`shape-rendering="crispEdges"`), matching Antigravity's built-in Swarm pixel-art aesthetic across both the Plugins page and left sidebar on light and dark themes.
+
 ## [1.4.2] - 2026-12-25
 
 ### Fixed & Improved
