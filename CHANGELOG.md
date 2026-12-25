@@ -5,6 +5,12 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `antigravity-context-viewer` to **`v0.9.18`**:
+  - Added unified `progressBarSemantics` (`used` default / `remaining`) switch across Native Settings, Sidecar Settings, and Popover Settings, synchronizing context and quota rings, 20-cell bars, pace markers, hover cards (with dual `used`/`remaining` percentages), and semantics-aware color palettes (`used`: neutral load gray-white → amber → red; `remaining`: emerald green → amber → red; `csb-inline-v8`).
+  - Calibrated `assets/logo.svg` to pure neutral `#888888` (`1.65` stroke, matching native sidebar icon proportions) with live native sidebar icon luminance sampling (`--ag-sidebar-icon-brightness`, `lsb-v4`, `data-agy-theme` observer), and fixed the self-referential `--border: var(--border, ...)` cycle in `sidecars/live-loader/styles.css` for full custom-theme and Strong Contrast inheritance (`hc-black`/`hc-light`, `prefers-contrast: more`).
+- Upgraded `mcp-manager` to **`v1.4.2`** and `mattpocock-skills` to **`v1.4.2`**:
+  - Calibrated monochrome `assets/logo.svg` (`#888888`, native `~80%` optical fill & `1.65` stroke) and updated `scripts/new-plugin.mjs` scaffold template to match.
+  - Hardened Antigravity custom theme & Strong Contrast support across Sidecar UIs (`mp_studio` dynamic `--elevated-bg` & `hc-black`/`hc-light` detection, plus `@media (prefers-contrast: more)` border contrast across both plugins).
 - Upgraded `mcp-manager` to **`v1.4.1`**:
   - Added native `SIDECAR_UI_ENTRYPOINT_SIDEBAR` (`/sidebar`) view, default-ON left-sidebar toggle pill (`#chk-show-in-sidebar`, `/api/sidebar-setting`, persisted in `~/.gemini/antigravity/antigravity-plugins-sidebar.json`), and borderless monochrome light/dark adaptive `assets/logo.svg`.
 - Upgraded `mattpocock-skills` to **`v1.4.1`**:

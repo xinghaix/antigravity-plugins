@@ -1,13 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128" fill="none">
-  <style>
-    .s { stroke: #1F2328; }
-    .f { fill: #1F2328; }
-    @media (prefers-color-scheme: dark) {
-      .s { stroke: #E5E7EB; }
-      .f { fill: #E5E7EB; }
-    }
-  </style>
-  <path class="s" d="M4.8 18a8.5 8.5 0 1 1 14.4 0" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-  <path class="s" d="M12 14.2l3.3-3.3" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle class="f" cx="12" cy="14.2" r="1.15"/>
+  <path d="M5.28 18.92a9.5 9.5 0 1 1 13.44 0" stroke="#888888" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 13.5l4-4" stroke="#888888" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="12" cy="13.5" r="1.25" fill="#888888"/>
 </svg>

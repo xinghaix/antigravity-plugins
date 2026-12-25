@@ -946,10 +946,11 @@ try {
       syncHostAccentCssVar();
       if (currentThemeMode === 'auto') applyTheme();
       else syncNativeOverlayTheme();
+      if (typeof syncNativeSidebarPluginIconTheme === 'function') syncNativeSidebarPluginIconTheme();
     });
-    themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+    themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-agy-theme'] });
     if (document.documentElement) {
-      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-agy-theme'] });
     }
   }
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {

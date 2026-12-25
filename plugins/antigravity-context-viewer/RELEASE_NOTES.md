@@ -1,3 +1,17 @@
+## v0.9.18
+
+统一上下文与模型额度进度条语义及配色体系，并全面适配 Antigravity 2.43+ 原生主题与高对比度模式：
+
+- **统一进度条显示语义（`已使用` / `剩余`，默认 `已使用`）**（`meter-collector.js`、`sidecars/live-loader/{ui-server.js,app.js}`、`src/renderer/{main.js,styles.css,context-settings-ui.js,template.html,i18n.js}`）：
+  - 在原生设置页、Sidecar 设置页与悬浮窗设置页新增单一全局分段开关 `progressBarSemantics`，统一驱动输入栏状态条、顶栏入口、额度看板 20 格分段条/迷你圆环/紧凑池条、时间刻点、模型列表芯片与账号共享池摘要；
+  - **语义联动配色**（`csb-inline-v8`）：`已使用` 模式下上下文与 `5h`/`7d` 额度统一采用中性负载色系（常态中性灰白 → 琥珀预警 → 红色危急），消除“低已用亮绿弧像快没电”的视觉反直觉；`剩余` 模式下同步切换为健康绿 → 琥珀 → 红电量色系；
+  - 悬停微卡显式展示双口径百分比（如 `已用 30% · 余 70%`），且已用模式下存在非零余量时严格封顶 `99.9%` 防假 `100%`。
+- **侧栏插件图标比例与原生亮度实时校准 + Sidecar 主题/高对比度修复**（`assets/logo.svg`、`src/renderer/{main.js,colors.js}`、`sidecars/live-loader/{styles.css,app.js}`）：
+  - 将 `assets/logo.svg` 重绘为与原生 `自动化`/`插件` 图标比例与线宽一致的纯中性 `#888888` 线性图标，并通过实时采样原生侧栏图标亮度（`--ag-sidebar-icon-brightness`，`lsb-v4`）与监听 `data-agy-theme` 动态对齐任意深浅/自定义/高对比度主题；
+  - 修复 Sidecar `styles.css` 中 `--border: var(--border, ...)` 自引用循环（改名 `--border-col`），完整继承宿主 `--border`/`--card-border`/`--primary`/`--link`/`--success`/`--warning`/`--error`，并支持 `hc-black`/`hc-light` 与 `prefers-contrast: more`。
+
+---
+
 ## v0.9.17
 
 鉴于最新版 **Antigravity** 客户端已原生支持中文界面，本版本全面精简并移除插件内置的客户端界面汉化相关代码、词典资源、注入逻辑与设置项（同步保留插件自身面板的简/繁/英三语言切换与「自动生成简体中文会话标题」提示词补丁）：
