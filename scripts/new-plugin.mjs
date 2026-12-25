@@ -83,10 +83,17 @@ export function scaffoldPlugin({
 
   writeFileSync(
     join(pluginDir, 'assets', 'logo.svg'),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
-  <rect x="14" y="14" width="100" height="100" rx="24" fill="#181B21" stroke="#3B82F6" stroke-width="4"/>
-  <circle cx="64" cy="64" r="22" stroke="#60A5FA" stroke-width="6"/>
-  <circle cx="64" cy="64" r="7" fill="#34D399"/>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128" fill="none">
+  <style>
+    .s { stroke: #1F2328; }
+    .f { fill: #1F2328; }
+    @media (prefers-color-scheme: dark) {
+      .s { stroke: #E5E7EB; }
+      .f { fill: #E5E7EB; }
+    }
+  </style>
+  <circle class="s" cx="12" cy="12" r="7.5" stroke-width="1.65"/>
+  <circle class="f" cx="12" cy="12" r="2"/>
 </svg>
 `,
     'utf-8',
@@ -139,7 +146,10 @@ export function scaffoldPlugin({
         has_web_ui: true,
         ui_config: {
           display_name: title,
-          views: [{ path: '/', entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE', title }],
+          views: [
+            { path: '/', entrypoint: 'SIDECAR_UI_ENTRYPOINT_AUX_PANE', title },
+            { path: '/sidebar', entrypoint: 'SIDECAR_UI_ENTRYPOINT_SIDEBAR', title },
+          ],
         },
       }, null, 2)}\n`,
       'utf-8',
@@ -155,6 +165,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = new SidecarApp();
 
 app.page('/', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
+app.page('/sidebar', () => readFileSync(join(__dirname, 'index.html'), 'utf-8'));
 app.api('/styles.css', () => new Response(readFileSync(join(__dirname, 'styles.css'), 'utf-8'), { contentType: 'text/css; charset=utf-8' }), 'GET');
 app.api('/app.js', () => new Response(readFileSync(join(__dirname, 'app.js'), 'utf-8'), { contentType: 'application/javascript; charset=utf-8' }), 'GET');
 app.api('/api/health', () => ({ ok: true, plugin: '${pluginId}' }), 'GET');
