@@ -360,6 +360,11 @@ const PANEL_I18N = {
   'msg.restoredRestart': { 'zh-CN': '客户端已恢复原始设置，重启客户端后生效。', 'zh-TW': '用戶端已恢復原始設定，重新啟動用戶端後生效。', en: 'Client restored to original default. Restart to take effect.' },
   'msg.restoreFail': { 'zh-CN': '恢复原始设置失败', 'zh-TW': '恢復原始設定失敗', en: 'Failed to restore client default' },
   'msg.writeBusy': { 'zh-CN': '客户端正在占用文件，写入失败。请关闭客户端后再试。', 'zh-TW': '用戶端正在佔用檔案，寫入失敗。請關閉用戶端後再試。', en: 'File is in use by the client. Close the client and try again.' },
+  'msg.writeMacAppManagement': {
+    'zh-CN': 'macOS「应用程序管理」权限拦截了写入 .app 内核文件。请前往「系统设置 → 隐私与安全性 → 应用程序管理」为 Antigravity（或当前终端）开启权限后重试；若仍被拦截，可在终端执行 xattr -dr com.apple.quarantine "/Applications/Antigravity.app" 后重试。',
+    'zh-TW': 'macOS「App 管理」權限攔截了寫入 .app 核心檔案。請前往「系統設定 → 隱私權與安全性 → App 管理」為 Antigravity（或目前終端機）開啟權限後重試；若仍被攔截，可在終端機執行 xattr -dr com.apple.quarantine "/Applications/Antigravity.app" 後重試。',
+    en: 'Blocked by macOS App Management when modifying the .app bundle. Enable Antigravity (or your terminal) under System Settings → Privacy & Security → App Management and retry; if still blocked, run xattr -dr com.apple.quarantine "/Applications/Antigravity.app" in Terminal and retry.'
+  },
   'msg.writeFail': { 'zh-CN': '写入失败：{err}', 'zh-TW': '寫入失敗：{err}', en: 'Write failed: {err}' },
   'msg.unknownErr': { 'zh-CN': '未知错误', 'zh-TW': '未知錯誤', en: 'Unknown error' },
 
@@ -2816,7 +2821,9 @@ const BACKEND_EXACT_TRANSLATIONS = {
   '无效的提示词档位参数': { 'zh-TW': '無效的提示詞檔位參數', en: 'Invalid prompt tier parameter' },
   '无效的中文标题补丁参数': { 'zh-TW': '無效的中文標題修補參數', en: 'Invalid Chinese title patch parameter' },
   '无效的上下文模式参数': { 'zh-TW': '無效的上下文模式參數', en: 'Invalid context mode parameter' },
-  '指定的目标文件不存在': { 'zh-TW': '指定的目標檔案不存在', en: 'Target file does not exist' }
+  '指定的目标文件不存在': { 'zh-TW': '指定的目標檔案不存在', en: 'Target file does not exist' },
+  'Antigravity 桌面端内核 (language_server)': { 'zh-TW': 'Antigravity 桌面端核心 (language_server)', en: 'Antigravity desktop core (language_server)' },
+  'Antigravity 独立 CLI 内核 (agy)': { 'zh-TW': 'Antigravity 獨立 CLI 核心 (agy)', en: 'Antigravity CLI core (agy)' }
 };
 
 function localizeBillingCycleLabel(cycle) {
@@ -2898,6 +2905,23 @@ function translateBackendText(text) {
     return currentPanelLanguage === 'en'
       ? `Local proxy port (${proxyUnreachMatch[1]}) is unreachable; ensure your proxy client is running`
       : `本機代理連接埠 (${proxyUnreachMatch[1]}) 無法連線，請確認代理軟體已啟動`;
+  }
+
+  // 模式化翻译：macOS「应用程序管理」TCC 拦截写入 .app 包
+  if (/macOS「应用程序管理」拦截了|MACOS_APP_MANAGEMENT_EPERM/i.test(trimmed)) {
+    const colonIdx = trimmed.indexOf('：');
+    const asciiColonIdx = trimmed.indexOf(': ');
+    const splitIdx = (asciiColonIdx > 0 && asciiColonIdx < 60 && !trimmed.slice(0, asciiColonIdx).includes('macOS'))
+      ? asciiColonIdx
+      : ((colonIdx > 0 && colonIdx < 60 && !trimmed.slice(0, colonIdx).includes('macOS')) ? colonIdx : -1);
+    if (splitIdx > 0) {
+      const prefix = trimmed.slice(0, splitIdx).trim();
+      const prefixHit = BACKEND_EXACT_TRANSLATIONS[prefix];
+      const prefixOut = (prefixHit && prefixHit[currentPanelLanguage]) ? prefixHit[currentPanelLanguage] : prefix;
+      const sep = currentPanelLanguage === 'en' ? ': ' : '：';
+      return `${prefixOut}${sep}${t('msg.writeMacAppManagement')}`;
+    }
+    return t('msg.writeMacAppManagement');
   }
 
   // 模式化翻译：文件被运行中后台服务锁定

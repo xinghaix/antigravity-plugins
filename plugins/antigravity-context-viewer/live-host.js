@@ -1208,6 +1208,8 @@ async function startLiveHost() {
       origins: currentOrigins,
       version: PROJECT_VERSION,
       hostBuildId: LIVE_HOST_BUILD_ID,
+      managedBySidecar: false,
+      isElectronHelper: Boolean(process.versions && process.versions.electron),
       backendSource: 'live-host',
       hasQuota: true,
       hasRuntimeInfo: true,
@@ -1261,7 +1263,14 @@ async function startLiveHost() {
 
 async function startLiveHostServer(options = {}) {
   const api = options.api || await connect(options.origin ? { origin: options.origin } : undefined);
-  const currentOrigins = Array.isArray(api.origins) && api.origins.length ? api.origins : [api.origin];
+  const explicitOrigins = Array.isArray(options.origins)
+    ? options.origins.map(o => normalizeLoopbackOrigin(o)).filter(Boolean)
+    : [];
+  const currentOrigins = Array.from(new Set([
+    ...(Array.isArray(api.origins) ? api.origins : []),
+    api.origin,
+    ...explicitOrigins
+  ].filter(Boolean)));
   const secret = crypto.randomBytes(32).toString('hex');
   const stamp = options.stampPath || path.join(getStateDir(), '.live-session.json');
   let server = null;
@@ -1314,9 +1323,13 @@ async function startLiveHostServer(options = {}) {
     origin: api.origin,
     origins: currentOrigins,
     version: PROJECT_VERSION,
+    hostBuildId: LIVE_HOST_BUILD_ID,
+    managedBySidecar: Boolean(options.managed),
+    isElectronHelper: Boolean(process.versions && process.versions.electron),
     backendSource: 'live-host',
     hasQuota: true,
     hasRuntimeInfo: true,
+    hasTurnState: true,
     capabilities: Object.keys(LIVE_CAPABILITIES).filter(k => LIVE_CAPABILITIES[k]),
     startedAt: LIVE_HOST_STARTED_AT
   };

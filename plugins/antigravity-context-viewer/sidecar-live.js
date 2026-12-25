@@ -181,7 +181,7 @@ function getSidecarPluginStatus(options = {}) {
 
 function getBundleStamp(repoDir = __dirname) {
   try {
-    return ['meter-core.js', 'meter-renderer.js', 'meter-collector.js', 'live-host.js'].map(file => {
+    return ['meter-core.js', 'meter-renderer.js', 'meter-collector.js', 'live-host.js', 'macos-binary-utils.js', 'meter-enhance.js', 'meter-context-unlock.js'].map(file => {
       const st = fs.statSync(path.join(repoDir, file));
       return `${file}:${st.size}:${Math.trunc(st.mtimeMs)}`;
     }).join('|');
@@ -219,39 +219,129 @@ function writeInjectedBundleStamp(origin, stamp, stateDirOverride) {
   } catch {}
 }
 
+function readLiveSessionInfo(stateDirOverride = null) {
+  try {
+    const stateDir = stateDirOverride || require('./asar-engine').getStateDir();
+    const statePath = path.join(stateDir, '.live-session.json');
+    const legacyPath = path.join(__dirname, '.live-session.json');
+    const liveSessionPath = fs.existsSync(statePath) ? statePath : legacyPath;
+    if (!fs.existsSync(liveSessionPath)) return null;
+    const info = JSON.parse(fs.readFileSync(liveSessionPath, 'utf8'));
+    return info && typeof info === 'object' ? info : null;
+  } catch {
+    return null;
+  }
+}
+
+function shouldTakeOverExternalBridge(existingInfo, options = {}) {
+  if (!existingInfo || !existingInfo.pid) return false;
+  const selfPid = options.selfPid !== undefined ? options.selfPid : process.pid;
+  if (Number(existingInfo.pid) === Number(selfPid)) return false;
+
+  const currentVersion = options.currentVersion !== undefined ? options.currentVersion : readPackageVersion();
+  if (currentVersion && existingInfo.version && existingInfo.version !== currentVersion) {
+    return true;
+  }
+
+  let expectedHostBuildId = options.expectedHostBuildId;
+  if (expectedHostBuildId === undefined) {
+    try {
+      expectedHostBuildId = require('./modules-config').getHostCoreBuildId(__dirname);
+    } catch {
+      expectedHostBuildId = null;
+    }
+  }
+  if (expectedHostBuildId && (!existingInfo.hostBuildId || existingInfo.hostBuildId !== expectedHostBuildId)) {
+    return true;
+  }
+
+  const platform = options.platform || process.platform;
+  const isCurrentElectronHelper = options.isElectronHelper !== undefined
+    ? Boolean(options.isElectronHelper)
+    : Boolean(process.versions && process.versions.electron);
+  // macOS: Antigravity 内置 Sidecar 运行于 Antigravity Helper (与 Antigravity.app 同 TeamIdentifier)，
+  // 主动接管外部独立 node 进程可避免 macOS「应用程序管理」TCC 拦截修改 .app 内核文件。
+  if (platform === 'darwin' && isCurrentElectronHelper && !existingInfo.managedBySidecar && !existingInfo.isElectronHelper) {
+    return true;
+  }
+
+  return false;
+}
+
+const HOT_RELOAD_MODULES = [
+  './live-host',
+  './meter-collector',
+  './meter-core',
+  './modules-config',
+  './macos-binary-utils',
+  './meter-enhance',
+  './meter-context-unlock',
+  './meter-rehydrate'
+];
+
 function createManagedBridgeController(deps = {}) {
   let activeBridge = null;
   const checkExternalAlive = deps.isBridgeAlive || (origin => require('./cli').isLiveBridgeAlive(origin));
-  const startServer = deps.startManagedBridge || (() => require('./live-host').startLiveHostServer({ managed: true, quiet: true }));
+  const useCustomBridgeCheck = typeof deps.isBridgeAlive === 'function' && typeof deps.readLiveSessionInfo !== 'function';
+  const readSession = deps.readLiveSessionInfo || (() => (deps.startManagedBridge ? null : readLiveSessionInfo(deps.stateDir)));
+  const checkPidAlive = deps.isPidAlive || isPidAlive;
+  const takeoverOpts = deps.takeoverOptions || {};
+  const startServer = deps.startManagedBridge || (({ origin, origins } = {}) => require('./live-host').startLiveHostServer({ origin, origins, managed: true, quiet: true }));
+
+  const clearBackendRequireCache = () => {
+    if (deps.startManagedBridge) return;
+    for (const modName of HOT_RELOAD_MODULES) {
+      try {
+        delete require.cache[require.resolve(modName)];
+      } catch {}
+    }
+  };
+
+  const isManagedAlive = (origin) => {
+    if (!activeBridge) return false;
+    if (!origin) return true;
+    return activeBridge.origin === origin || (Array.isArray(activeBridge.origins) && activeBridge.origins.includes(origin));
+  };
+
+  const isExternalBridgeReusable = (origin) => {
+    if (!checkExternalAlive(origin)) return false;
+    if (useCustomBridgeCheck) return true;
+    const existing = readSession();
+    if (existing && shouldTakeOverExternalBridge(existing, takeoverOpts)) {
+      return false;
+    }
+    return true;
+  };
 
   return {
-    isManagedAlive(origin) {
-      return Boolean(activeBridge && (!origin || activeBridge.origin === origin));
-    },
-    async ensure(origin, opts = {}) {
+    isManagedAlive,
+    isExternalBridgeReusable,
+    async ensure(origin, opts = {}, liveSnap = null) {
       if (opts?.reload && activeBridge) {
         try { await activeBridge.close(); } catch {}
         activeBridge = null;
-        if (!deps.startManagedBridge) {
-          for (const modName of ['./live-host', './meter-collector', './meter-core', './modules-config']) {
-            try {
-              delete require.cache[require.resolve(modName)];
-            } catch {}
-          }
-        }
+        clearBackendRequireCache();
       }
-      if (activeBridge && (!origin || activeBridge.origin === origin)) {
+      if (activeBridge && isManagedAlive(origin)) {
         return activeBridge;
       }
       if (activeBridge) {
         try { await activeBridge.close(); } catch {}
         activeBridge = null;
       }
-      if (checkExternalAlive(origin)) {
+      if (!opts?.reload && isExternalBridgeReusable(origin)) {
         return null;
       }
-      activeBridge = await startServer({ origin });
-      return activeBridge;
+      if (opts?.reload) {
+        clearBackendRequireCache();
+      }
+      const prevRaw = readSession();
+      const selfPid = takeoverOpts.selfPid !== undefined ? takeoverOpts.selfPid : process.pid;
+      const previousLiveInfo = (prevRaw && prevRaw.pid && Number(prevRaw.pid) !== Number(selfPid) && checkPidAlive(prevRaw.pid))
+        ? prevRaw
+        : null;
+      activeBridge = await startServer({ origin, origins: liveSnap?.origins });
+      return previousLiveInfo ? { ...activeBridge, previousLiveInfo } : activeBridge;
     },
     async close() {
       if (!activeBridge) return;
@@ -480,8 +570,8 @@ function startSidecarDaemon(options = {}) {
   const bridgeCtrl = useManagedBridge ? createManagedBridgeController(customDeps) : null;
   const daemonDeps = bridgeCtrl ? {
     ...customDeps,
-    isBridgeAlive: origin => bridgeCtrl.isManagedAlive(origin) || (customDeps.isBridgeAlive ? customDeps.isBridgeAlive(origin) : require('./cli').isLiveBridgeAlive(origin)),
-    ensureBridge: (origin, opts) => bridgeCtrl.ensure(origin, opts),
+    isBridgeAlive: origin => bridgeCtrl.isManagedAlive(origin) || bridgeCtrl.isExternalBridgeReusable(origin),
+    ensureBridge: (origin, opts, liveSnap) => bridgeCtrl.ensure(origin, opts, liveSnap),
     onInactive: () => bridgeCtrl.close()
   } : customDeps;
 
@@ -586,6 +676,8 @@ module.exports = {
   installSidecarPlugin,
   uninstallSidecarPlugin,
   getSidecarPluginStatus,
+  readLiveSessionInfo,
+  shouldTakeOverExternalBridge,
   tryAcquireHotInjectLock,
   createManagedBridgeController,
   tickSidecarLive,

@@ -491,3 +491,77 @@ test('macOS Apple Silicon (darwin/arm64) 放行内核增强校验，Intel Mac �
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('macOS App Management EPERM on .app bundle maps to MACOS_APP_MANAGEMENT_EPERM with localized guidance', async () => {
+  const macUtils = require('./macos-binary-utils');
+  const mockBuf = buildMockEnhanceMachOArm64();
+  const appTarget = '/Applications/Antigravity.app/Contents/Resources/bin/language_server';
+  const nonAppTarget = '/Users/xing/.local/bin/agy';
+
+  const makeEperm = (p) => {
+    const e = new Error(`EPERM: operation not permitted, open '${p}'`);
+    e.code = 'EPERM';
+    return e;
+  };
+
+  // 1. Sync atomic write inside .app bundle -> MACOS_APP_MANAGEMENT_EPERM (external node vs Electron Helper)
+  assert.throws(
+    () => macUtils.atomicWriteMachOBinarySync(appTarget, mockBuf, {
+      _platform: 'darwin',
+      _isElectronHelper: false,
+      _fs: {
+        writeFileSync(p) { throw makeEperm(p); },
+        existsSync() { return false; },
+        unlinkSync() {}
+      }
+    }),
+    (err) => {
+      assert.equal(err.code, 'MACOS_APP_MANAGEMENT_EPERM');
+      assert.equal(err.originalCode, 'EPERM');
+      assert.equal(err.appBundlePath, '/Applications/Antigravity.app');
+      assert.match(err.message, /应用程序管理/);
+      assert.match(err.message, /外部 Node 进程/);
+      return true;
+    }
+  );
+
+  // 2. Async atomic write inside .app bundle under Electron Helper -> MACOS_APP_MANAGEMENT_EPERM with xattr/Settings hint
+  await assert.rejects(
+    () => macUtils.atomicWriteMachOBinaryAsync(appTarget, mockBuf, {
+      _platform: 'darwin',
+      _isElectronHelper: true,
+      _fsPromises: {
+        async writeFile(p) { throw makeEperm(p); },
+        async unlink() {}
+      }
+    }),
+    (err) => {
+      assert.equal(err.code, 'MACOS_APP_MANAGEMENT_EPERM');
+      assert.match(err.message, /应用程序管理/);
+      assert.match(err.message, /xattr -dr com\.apple\.quarantine/);
+      return true;
+    }
+  );
+
+  // 3. Non-.app path EPERM stays raw EPERM (not misclassified as App Management)
+  await assert.rejects(
+    () => macUtils.atomicWriteMachOBinaryAsync(nonAppTarget, mockBuf, {
+      _platform: 'darwin',
+      _isElectronHelper: false,
+      _fsPromises: {
+        async writeFile(p) { throw makeEperm(p); },
+        async unlink() {}
+      }
+    }),
+    (err) => {
+      assert.equal(err.code, 'EPERM');
+      return true;
+    }
+  );
+
+  // 4. Built renderer bundle includes macOS App Management localization and never swallows .app EPERM as writeBusy
+  const rendererSrc = fs.readFileSync(path.join(__dirname, 'meter-renderer.js'), 'utf8');
+  assert.ok(rendererSrc.includes("'msg.writeMacAppManagement'"), 'meter-renderer.js must define msg.writeMacAppManagement');
+  assert.ok(rendererSrc.includes('isMacAppBundleWritePermissionMsg'), 'meter-renderer.js must guard .app EPERM before writeBusy');
+  assert.ok(rendererSrc.includes('MACOS_APP_MANAGEMENT_EPERM'), 'meter-renderer.js must recognize MACOS_APP_MANAGEMENT_EPERM');
+});

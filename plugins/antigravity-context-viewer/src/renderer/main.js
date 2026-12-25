@@ -12639,8 +12639,19 @@
     return { badge: t('status.badge.failed'), pillClass: 'pill-danger', effectiveLoaded: false };
   }
 
+  function isMacAppBundleWritePermissionMsg(msg) {
+    const str = String(msg || '');
+    if (/MACOS_APP_MANAGEMENT_EPERM|应用程序管理|應用程式管理|App Management/i.test(str)) {
+      return true;
+    }
+    return /\.app\/Contents\//i.test(str) && /\b(?:EPERM|EACCES)\b|operation not permitted|permission denied/i.test(str);
+  }
+
   function buildFriendlyWriteError(rawErr) {
     const msg = String(rawErr || '');
+    if (isMacAppBundleWritePermissionMsg(msg)) {
+      return t('msg.writeMacAppManagement');
+    }
     if (/EBUSY|EPERM|EACCES|占用|lock|locked|in use/i.test(msg)) {
       return t('msg.writeBusy');
     }
@@ -17732,7 +17743,17 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
   function resolveSettingsErrorText(rawOrRes, fallbackKey = 'msg.unknownErr') {
     if (rawOrRes && typeof rawOrRes === 'object') {
       if (rawOrRes.errorKey) return t(rawOrRes.errorKey);
-      return translateBackendText(rawOrRes.error ?? rawOrRes.message) || t(fallbackKey);
+      const rawMsg = rawOrRes.error ?? rawOrRes.message;
+      if (rawOrRes.code === 'MACOS_APP_MANAGEMENT_EPERM') {
+        return translateBackendText(rawMsg) || t('msg.writeMacAppManagement');
+      }
+      if (isMacAppBundleWritePermissionMsg(rawMsg) && !/应用程序管理|App Management/i.test(String(rawMsg || ''))) {
+        return t('msg.writeMacAppManagement');
+      }
+      return translateBackendText(rawMsg) || t(fallbackKey);
+    }
+    if (isMacAppBundleWritePermissionMsg(rawOrRes) && !/应用程序管理|App Management/i.test(String(rawOrRes || ''))) {
+      return t('msg.writeMacAppManagement');
     }
     return translateBackendText(rawOrRes) || t(fallbackKey);
   }

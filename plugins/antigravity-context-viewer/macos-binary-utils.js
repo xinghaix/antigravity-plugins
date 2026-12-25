@@ -276,6 +276,44 @@ function shouldResignMachO(buf, options = {}) {
   return Boolean(info.hasLinkedit);
 }
 
+const MACOS_APP_MANAGEMENT_EPERM_CODE = 'MACOS_APP_MANAGEMENT_EPERM';
+
+function extractMacAppBundlePath(targetPath) {
+  if (!targetPath || typeof targetPath !== 'string') return null;
+  const norm = targetPath.replace(/\\/g, '/');
+  const m = norm.match(/^(.*?\.app)\/Contents\//i);
+  return m ? m[1] : null;
+}
+
+function isMacAppBundlePermissionError(err, targetPath, options = {}) {
+  const platform = options._platform || process.platform;
+  if (platform !== 'darwin' || !err) return false;
+  if (!extractMacAppBundlePath(targetPath)) return false;
+  const code = String(err.code || '').toUpperCase();
+  if (code === 'EPERM' || code === 'EACCES') return true;
+  const msg = String(err.message || '');
+  return /\b(?:EPERM|EACCES)\b|operation not permitted|permission denied/i.test(msg);
+}
+
+function formatMacAppManagementWriteError(err, targetPath, options = {}) {
+  const appBundlePath = extractMacAppBundlePath(targetPath) || String(targetPath || '/Applications/Antigravity.app');
+  const appName = path.basename(appBundlePath).replace(/\.app$/i, '') || 'Antigravity';
+  const rawCode = (err && err.code) ? String(err.code) : 'EPERM';
+  const isElectronHelper = options._isElectronHelper !== undefined
+    ? Boolean(options._isElectronHelper)
+    : Boolean(process.versions && process.versions.electron);
+  const msg = isElectronHelper
+    ? `macOS「应用程序管理」拦截了写入 ${appName} (${appBundlePath})。请前往「系统设置 → 隐私与安全性 → 应用程序管理」为 ${appName} 开启权限后重试；若仍被拦截，也可在终端执行 xattr -dr com.apple.quarantine "${appBundlePath}" 后重试 (${rawCode})`
+    : `macOS「应用程序管理」拦截了外部 Node 进程写入 ${appName} (${appBundlePath})。请前往「系统设置 → 隐私与安全性 → 应用程序管理」为当前终端或 ${appName} 开启权限，或重启后由 Antigravity 内置 Sidecar 接管桥接再重试 (${rawCode})`;
+  const wrapped = new Error(msg);
+  wrapped.code = MACOS_APP_MANAGEMENT_EPERM_CODE;
+  wrapped.originalCode = rawCode;
+  wrapped.appBundlePath = appBundlePath;
+  wrapped.targetPath = targetPath;
+  wrapped.cause = err;
+  return wrapped;
+}
+
 /**
  * macOS 安全原子写盘（写入临时文件 -> 重签名并校验 -> chmod 0755 -> rename 原子切换 inode；失败则删临时文件保留原文件）
  */
@@ -284,19 +322,23 @@ function atomicWriteMachOBinarySync(targetPath, buf, options = {}) {
   if (!info) {
     throw new Error('目标 Mach-O 二进制格式损坏或结构异常，拒绝写入');
   }
+  const fsImpl = options._fs || fs;
   const dir = path.dirname(targetPath);
   const tmpPath = path.join(dir, `${path.basename(targetPath)}.tmp_${process.pid}_${Date.now()}`);
   let signResult = { entitlementsPreserved: false, signatureMode: 'unchanged' };
   try {
-    fs.writeFileSync(tmpPath, buf);
-    try { fs.chmodSync(tmpPath, 0o755); } catch {}
+    fsImpl.writeFileSync(tmpPath, buf);
+    try { fsImpl.chmodSync(tmpPath, 0o755); } catch {}
     if (shouldResignMachO(buf, options)) {
       signResult = resignMachOFileSync(tmpPath, options.entitlementsSourcePath || targetPath, options);
     }
-    fs.renameSync(tmpPath, targetPath);
+    fsImpl.renameSync(tmpPath, targetPath);
     return signResult;
   } catch (err) {
-    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
+    try { if (fsImpl.existsSync(tmpPath)) fsImpl.unlinkSync(tmpPath); } catch {}
+    if (isMacAppBundlePermissionError(err, targetPath, options)) {
+      throw formatMacAppManagementWriteError(err, targetPath, options);
+    }
     throw err;
   }
 }
@@ -306,19 +348,23 @@ async function atomicWriteMachOBinaryAsync(targetPath, buf, options = {}) {
   if (!info) {
     throw new Error('目标 Mach-O 二进制格式损坏或结构异常，拒绝写入');
   }
+  const fsPromises = options._fsPromises || fs.promises;
   const dir = path.dirname(targetPath);
   const tmpPath = path.join(dir, `${path.basename(targetPath)}.tmp_${process.pid}_${Date.now()}`);
   let signResult = { entitlementsPreserved: false, signatureMode: 'unchanged' };
   try {
-    await fs.promises.writeFile(tmpPath, buf);
-    try { await fs.promises.chmod(tmpPath, 0o755); } catch {}
+    await fsPromises.writeFile(tmpPath, buf);
+    try { await fsPromises.chmod(tmpPath, 0o755); } catch {}
     if (shouldResignMachO(buf, options)) {
       signResult = await resignMachOFileAsync(tmpPath, options.entitlementsSourcePath || targetPath, options);
     }
-    await fs.promises.rename(tmpPath, targetPath);
+    await fsPromises.rename(tmpPath, targetPath);
     return signResult;
   } catch (err) {
-    try { await fs.promises.unlink(tmpPath); } catch {}
+    try { await fsPromises.unlink(tmpPath); } catch {}
+    if (isMacAppBundlePermissionError(err, targetPath, options)) {
+      throw formatMacAppManagementWriteError(err, targetPath, options);
+    }
     throw err;
   }
 }
@@ -527,6 +573,10 @@ module.exports = {
   extractMachOEntitlementsXmlAsync,
   resignMachOFileSync,
   resignMachOFileAsync,
+  MACOS_APP_MANAGEMENT_EPERM_CODE,
+  extractMacAppBundlePath,
+  isMacAppBundlePermissionError,
+  formatMacAppManagementWriteError,
   atomicWriteMachOBinarySync,
   atomicWriteMachOBinaryAsync,
   parsePsOutput,

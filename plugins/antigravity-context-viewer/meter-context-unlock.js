@@ -2338,6 +2338,13 @@ function atomicWriteBinary(targetPath, buf, tempTag = 'new', writeOpts = {}) {
         entitlementsPreserved: Boolean(signRes?.entitlementsPreserved)
       };
     } catch (e) {
+      if (e && e.code === 'MACOS_APP_MANAGEMENT_EPERM') {
+        return {
+          ok: false,
+          code: 'MACOS_APP_MANAGEMENT_EPERM',
+          error: e.message
+        };
+      }
       return {
         ok: false,
         code: 'MACOS_CODESIGN_OR_WRITE_FAILED',
@@ -2420,6 +2427,13 @@ async function atomicWriteBinaryAsync(targetPath, buf, tempTag = 'new', writeOpt
         entitlementsPreserved: Boolean(signRes?.entitlementsPreserved)
       };
     } catch (e) {
+      if (e && e.code === 'MACOS_APP_MANAGEMENT_EPERM') {
+        return {
+          ok: false,
+          code: 'MACOS_APP_MANAGEMENT_EPERM',
+          error: e.message
+        };
+      }
       return {
         ok: false,
         code: 'MACOS_CODESIGN_OR_WRITE_FAILED',

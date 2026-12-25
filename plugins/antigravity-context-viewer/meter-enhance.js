@@ -2196,6 +2196,7 @@ function applyEnhancePatch(payload = {}, options = {}) {
             ok: false,
             method: 'error',
             changed: false,
+            ...(tErr && tErr.code ? { code: tErr.code } : {}),
             error: tErr.message || String(tErr)
           });
         }
@@ -2205,8 +2206,10 @@ function applyEnhancePatch(payload = {}, options = {}) {
       if (failedList.length > 0) {
         const succeededCount = targetResults.filter((r) => r.ok).length;
         const detail = failedList.map((f) => `${f.label}: ${f.error}`).join('；');
+        const firstCode = failedList.find((f) => f.code)?.code;
         return {
           ok: false,
+          ...(firstCode ? { code: firstCode } : {}),
           partialOk: succeededCount > 0,
           targetResults,
           error: detail,
@@ -2539,7 +2542,9 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
               outcome = await applySingleEnhanceTargetCoreAsync(target, promptTier, chineseTitle, options);
             }
             if (!outcome || !outcome.ok) {
-              throw new Error(outcome?.error || '目标应用失败');
+              const failErr = new Error(outcome?.error || '目标应用失败');
+              if (outcome?.code) failErr.code = outcome.code;
+              throw failErr;
             }
 
             invalidateBinaryCache(target.path);
@@ -2572,6 +2577,7 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
               ok: false,
               method: 'error',
               changed: false,
+              ...(tErr && tErr.code ? { code: tErr.code } : {}),
               error: tErr.message || String(tErr)
             });
           }
@@ -2582,8 +2588,10 @@ async function applyEnhancePatchAsync(payload = {}, options = {}) {
       if (failedList.length > 0) {
         const succeededCount = targetResults.filter((r) => r.ok).length;
         const detail = failedList.map((f) => `${f.label}: ${f.error}`).join('；');
+        const firstCode = failedList.find((f) => f.code)?.code;
         return {
           ok: false,
+          ...(firstCode ? { code: firstCode } : {}),
           partialOk: succeededCount > 0,
           targetResults,
           error: detail,
@@ -2785,7 +2793,7 @@ function getOrStartEnhanceWorker() {
     enhanceWorkerPending.delete(msg.id);
     scheduleEnhanceWorkerIdleCleanup();
     if (msg.ok) entry.resolve({ _workerHandled: true, result: msg.result });
-    else entry.resolve({ _workerHandled: true, result: { ok: false, error: msg.error || 'Worker 执行失败' } });
+    else entry.resolve({ _workerHandled: true, result: { ok: false, ...(msg.code ? { code: msg.code } : {}), error: msg.error || 'Worker 执行失败' } });
   });
   w.on('error', () => {
     enhanceWorkerDisabled = true;
@@ -2865,7 +2873,12 @@ if (!isMainThread && workerData && workerData.agEnhanceWorker && parentPort) {
       }
       parentPort.postMessage({ id, ok: true, result });
     } catch (err) {
-      parentPort.postMessage({ id, ok: false, error: err && err.message ? err.message : String(err) });
+      parentPort.postMessage({
+        id,
+        ok: false,
+        ...(err && err.code ? { code: err.code } : {}),
+        error: err && err.message ? err.message : String(err)
+      });
     } finally {
       if (env && typeof env === 'object') {
         for (const [k, v] of Object.entries(prevEnv)) {

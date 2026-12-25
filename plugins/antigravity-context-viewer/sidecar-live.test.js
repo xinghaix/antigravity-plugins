@@ -1492,3 +1492,111 @@ test('sidecar ui-server exposes /api/clipboard fallback and live-loader/renderer
     fs.rmSync(tmpAg, { recursive: true, force: true });
   }
 });
+
+test('shouldTakeOverExternalBridge & createManagedBridgeController supersede stale or external macOS Node bridges', async () => {
+  const { shouldTakeOverExternalBridge, createManagedBridgeController } = require('./sidecar-live');
+
+  // 1. Stale version triggers takeover
+  assert.equal(
+    shouldTakeOverExternalBridge(
+      { pid: 17336, version: '0.9.17', hostBuildId: 'abc123', managedBySidecar: false, isElectronHelper: false },
+      { selfPid: 43945, currentVersion: '0.9.19', expectedHostBuildId: 'abc123', platform: 'win32', isElectronHelper: false }
+    ),
+    true
+  );
+
+  // 2. Stale or missing hostBuildId triggers takeover
+  assert.equal(
+    shouldTakeOverExternalBridge(
+      { pid: 17336, version: '0.9.19', hostBuildId: 'oldbuild', managedBySidecar: false, isElectronHelper: false },
+      { selfPid: 43945, currentVersion: '0.9.19', expectedHostBuildId: 'newbuild', platform: 'linux', isElectronHelper: false }
+    ),
+    true
+  );
+
+  // 3. macOS Antigravity Helper supersedes unmanaged third-party Node bridge even when version & build match
+  assert.equal(
+    shouldTakeOverExternalBridge(
+      { pid: 17336, version: '0.9.19', hostBuildId: 'same123', managedBySidecar: false, isElectronHelper: false },
+      { selfPid: 43945, currentVersion: '0.9.19', expectedHostBuildId: 'same123', platform: 'darwin', isElectronHelper: true }
+    ),
+    true
+  );
+
+  // 4. Matching Helper-managed bridge is reused cleanly
+  assert.equal(
+    shouldTakeOverExternalBridge(
+      { pid: 43944, version: '0.9.19', hostBuildId: 'same123', managedBySidecar: true, isElectronHelper: true },
+      { selfPid: 43945, currentVersion: '0.9.19', expectedHostBuildId: 'same123', platform: 'darwin', isElectronHelper: true }
+    ),
+    false
+  );
+
+  // 5. Full tickSidecarLive + createManagedBridgeController takeover flow shuts down superseded external Node bridge
+  const staleSession = {
+    pid: 17336,
+    port: 56326,
+    token: 'old-token',
+    origin: 'http://127.0.0.1:56301',
+    origins: ['http://127.0.0.1:56301'],
+    version: '0.9.17',
+    hostBuildId: 'stale-build',
+    managedBySidecar: false,
+    isElectronHelper: false
+  };
+  let startedCount = 0;
+  const shutdownTargets = [];
+  const bridgeCtrl = createManagedBridgeController({
+    isBridgeAlive: () => true,
+    readLiveSessionInfo: () => staleSession,
+    isPidAlive: (pid) => pid === 17336,
+    takeoverOptions: {
+      selfPid: 43945,
+      currentVersion: '0.9.19',
+      expectedHostBuildId: 'fresh-build',
+      platform: 'darwin',
+      isElectronHelper: true
+    },
+    startManagedBridge: async ({ origin, origins }) => {
+      startedCount++;
+      return {
+        pid: 43945,
+        port: 59999,
+        token: 'new-helper-token',
+        origin,
+        origins: origins || [origin],
+        async close() {}
+      };
+    }
+  });
+
+  // External stale Node bridge must NOT be treated as reusable
+  assert.equal(bridgeCtrl.isExternalBridgeReusable('http://127.0.0.1:56301'), false);
+
+  const tickRes = await tickSidecarLive({
+    queryWindow: async () => ({
+      running: true,
+      pageFound: true,
+      active: true,
+      hasIpcBridge: false,
+      origin: 'http://127.0.0.1:56301',
+      origins: ['http://127.0.0.1:56301']
+    }),
+    isBridgeAlive: (origin) => bridgeCtrl.isManagedAlive(origin) || bridgeCtrl.isExternalBridgeReusable(origin),
+    ensureBridge: (origin, opts, liveSnap) => bridgeCtrl.ensure(origin, opts, liveSnap),
+    shutdownBridge: async (prev) => { shutdownTargets.push(prev); },
+    hotInject: async () => true,
+    getBundleStamp: () => 'stamp-same',
+    readInjectedBundleStamp: () => 'stamp-same',
+    writeInjectedBundleStamp: () => {},
+    useInjectLock: false
+  });
+
+  assert.equal(tickRes.action, 'injected');
+  assert.equal(tickRes.reason, 'bridge_refreshed');
+  assert.equal(startedCount, 1);
+  assert.equal(shutdownTargets.length, 1);
+  assert.equal(shutdownTargets[0].pid, 17336);
+  assert.equal(bridgeCtrl.isManagedAlive('http://127.0.0.1:56301'), true);
+  await bridgeCtrl.close();
+});
