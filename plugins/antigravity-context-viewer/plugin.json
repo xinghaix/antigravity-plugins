@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "antigravity-context-viewer",
   "displayName": "Context Viewer",
-  "description": "Modified edition of antigravity-context-viewer (v0.9.19, Antigravity 2.43.0+ compatible: unified single-shell 5-tab workbench across Popover & Aux Sidecar with unified Used/Remaining progress-bar semantics & palette, live host theme/Strong Contrast adaptation, crisp pixel-art Token Hourglass icon, ARM64/x64 Gate 3B unlock polarity fix, Gemini Helium model & shared quota pool support, 2.42/2.43 composer/Settings adaptation, dynamic 2.43.0 UA, strict cross-session isolation, unified anti-fake-100% cache hit rate, default-on composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence).",
-  "version": "0.9.19",
+  "description": "Modified edition of antigravity-context-viewer (v0.9.20, Antigravity 2.43.0+ compatible: unified single-shell 5-tab workbench across Popover & Aux Sidecar with unified Used/Remaining progress-bar semantics & palette, live host theme/Strong Contrast adaptation, crisp pixel-art Token Hourglass icon, ARM64/x64 Gate 3B unlock polarity fix, Gemini Helium model & shared quota pool support, 2.42/2.43 composer/Settings adaptation, dynamic 2.43.0 UA, strict cross-session isolation, unified anti-fake-100% cache hit rate, default-on composer status bar, fast non-blocking CDP hot-injection & write-locked settings persistence).",
+  "version": "0.9.20",
   "logo": "assets/logo.svg",
   "author": {
     "name": "xinghaix (upstream: elviscjn-cjn)",

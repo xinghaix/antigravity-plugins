@@ -1,6 +1,6 @@
 (function () {
-  const METER_VERSION = '0.9.19';
-  const METER_DISPLAY_VERSION = 'v0.9.19';
+  const METER_VERSION = '0.9.20';
+  const METER_DISPLAY_VERSION = 'v0.9.20';
 
   'use strict';
   const isSidecarEmbedBoot = Boolean(typeof globalThis !== 'undefined' && globalThis.__AGContextMeterSidecarEmbed);
@@ -17500,7 +17500,7 @@
         data-i18n="panel.ctx.title" title="Antigravity Context Meter" data-i18n-title="panel.ctx.fullName"
         aria-label="Antigravity Context Meter" data-i18n-aria="panel.ctx.fullName">当前会话上下文</span>
       <span id="v" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.19</span>
+        data-i18n-title="header.versionBtn.title">v0.9.20</span>
     </div>
     <div class="panel-header-actions ctx-header-actions">
       <!-- 插件面板三语言快速切换分段按钮 -->
@@ -20014,7 +20014,7 @@
         style="font-size:13px;font-weight:600;color:var(--ag-custom-token-accent,var(--ag-token-accent-default))"
         data-i18n="tokens.title">本机已记录用量</span>
       <span id="v-tokens" class="version-pill-btn" role="button" tabindex="0" title="点击跳转到版本更新与关于设置"
-        data-i18n-title="header.versionBtn.title">v0.9.19</span>
+        data-i18n-title="header.versionBtn.title">v0.9.20</span>
     </div>
     <div class="panel-header-actions">
       <button id="btn-palette-toggle-tokens" class="panel-icon-btn" type="button" data-v1-palette-toggle="true" aria-label="切换原生中性与钴蓝配色" data-i18n-aria="v1.palette.toggleAria" data-i18n-title="v1.palette.toggleAria" title="切换原生中性与钴蓝配色">
@@ -21276,7 +21276,7 @@
     <div style="display:flex;align-items:center;gap:6px">
       <span id="up-pop-title" style="font-weight:600;font-size:12px;color:var(--ag-text-primary)"
         data-i18n="update.title">检查更新</span>
-      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.19</span>
+      <span id="up-pop-ver" class="key-pill pill-good" style="font-size:10px">v0.9.20</span>
     </div>
     <button id="btn-close-update-pop" class="panel-icon-btn" type="button"
       style="padding:1px 5px;font-size:13px">×</button>
@@ -74540,7 +74540,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: 'e7d8437e1dcf698e',
+    buildId: '034ffbf66b75ba8a',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {

@@ -5,6 +5,9 @@ All notable changes to the `antigravity-plugins` monorepo will be documented in 
 ## [Unreleased]
 
 ### Changed
+- Bumped `mcp-manager` to **`v1.4.4`**, `mattpocock-skills` to **`v1.4.4`**, and `antigravity-context-viewer` to **`v0.9.20`**:
+  - Redesigned all 8 bilingual (`zh-CN` / `en`) READMEs across the monorepo root and all three plugins with cleaner visual hierarchy, inline pixel-art plugin icons, structured capability tables, and collapsible reference sections.
+  - Replaced legacy wireframe `preview.svg` files and 11 outdated `v2.7` PNG/JPG screenshots (~1.59 MB) with 18 privacy-sanitized, `cwebp`-compressed HiDPI bilingual UI screenshots (avg ~75 KB each, ~1.32 MB total across all three plugins).
 - Bumped `antigravity-context-viewer` to **`v0.9.19`**, `mattpocock-skills` to **`v1.4.3`**, and `mcp-manager` to **`v1.4.3`**:
   - Redesigned all three plugin icons (`assets/logo.svg`) as cohesive `20×20` transparent-background `shape-rendering="crispEdges"` pixel-art color SVGs matching Antigravity's built-in Swarm aesthetic across both light and dark themes: **Token Hourglass** (`antigravity-context-viewer`), **Royal Amethyst & Gold Skill Tome (`>_`)** (`mattpocock-skills`), and **Emerald-Teal & Brass Power Plug (`⚡`)** (`mcp-manager`), plus a matching pixel crystal gem default logo in `scripts/new-plugin.mjs`.
   - Upgraded `antigravity-context-viewer` sidebar style injection to `lsb-v5`, removing the legacy `--ag-sidebar-icon-brightness` filter override so all three color pixel icons render natively in both the Plugins page and the left sidebar.
