@@ -1,6 +1,6 @@
 {
   "name": "antigravity-mattpocock-skills",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Native Google Antigravity 2.43+ plugin for Matt Pocock's skills with budgeted stateful run_workflow/swarm orchestration, ConversationService tracking, .agents/skills.json manifests, rules budget checks, and a Sidecar Aux Pane Studio.",
   "type": "module",
   "bin": {

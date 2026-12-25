@@ -1,104 +1,147 @@
-# Antigravity Mattpocock Skills
+<div align="center">
 
-**简体中文** · [English](README.en.md)
+<br />
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/xinghaix/antigravity-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/xinghaix/antigravity-plugins/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/xinghaix/antigravity-plugins)](https://github.com/xinghaix/antigravity-plugins/releases)
+<img src="assets/logo.svg" width="60" height="60" alt="Mattpocock Skills Logo" />
 
-将 [mattpocock/skills](https://github.com/mattpocock/skills)（Matt Pocock 的工程与生产力技能集）**原生迁移**至 **Google Antigravity**（桌面端与 IDE），并配备挂在客户端右侧辅助面板（Aux Pane）的 **Mattpocock Skills** 可视化工作台。
+<h1>Antigravity Mattpocock Skills</h1>
 
-- **指令保留英文，UI 全中文/双语导读**：给模型阅读的 `SKILL.md` 保留原版英文语义精度并完成 Antigravity 原生原语编译；右侧 Studio 面板提供中英双语切换、分桶开关、二级场景多选、源码对照预览与一键投递。
-- **零外部 npm 依赖**：纯 Node.js >= 20 标准库 + `sidecar_sdk` 实现。
-- **MIT 开源协议**：沿用上游 MIT 协议并在 [NOTICE](NOTICE) 保留 Matt Pocock 署名。
+<p>
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
 
-![Mattpocock Skills Preview](assets/preview.svg)
+<p>
+  <a href="https://github.com/mattpocock/skills">mattpocock/skills</a> 的 <strong>Google Antigravity</strong> 原生编译版与双语 Studio 控制台。<br />
+  39 项精选技能 · 4 个专用叶子子代理 · 2.43+ 多智能体波次编排 · 零外部 npm 依赖
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Version-v1.4.4-6d4ce0?style=flat-square" alt="v1.4.4" />
+  &nbsp;
+  <img src="https://img.shields.io/badge/Skills-39%20%C2%B7%204%20Subagents-3b82f6?style=flat-square" alt="39 Skills" />
+  &nbsp;
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748b?style=flat-square" alt="License: MIT" /></a>
+</p>
+
+<p>
+  <a href="#界面预览">界面预览</a> &nbsp;·&nbsp;
+  <a href="#原生化改造亮点">原生改造</a> &nbsp;·&nbsp;
+  <a href="#快速安装">快速安装</a> &nbsp;·&nbsp;
+  <a href="#常用命令">开发命令</a>
+</p>
+
+</div>
+
+<br />
+
+## 界面预览
+
+### 1. 技能编排台与源码对照预览 (`Skills`)
+
+<p align="center">
+  <img src="assets/screenshots/skills-studio-zh.webp" alt="Mattpocock Skills 技能编排与指令预览" width="860" />
+</p>
+
+- **2×2 分桶开关**：将 39 项技能划分为 `Engineering (20)`、`Productivity (7)`、`In-Progress (9)` 与 `Misc (3)`，一键切换「标准 27 / 精简主干 / 全量 39」预设或投递到项目。
+- **原生对照预览**：按触发方式与 7 大二级场景组合筛选；展开技能即可查看绑定的**叶子子代理**与适配标记，同屏对比 **Antigravity 原生指令** 与 **上游原版 `SKILL.md`**。
+
+<br />
+
+### 2. 主干研发流程领航 (`Workflow`)
+
+<p align="center">
+  <img src="assets/screenshots/workflow-orchestration-zh.webp" alt="Mattpocock Skills 流程领航" width="860" />
+</p>
+
+- **Idea → Ship 八步主干**：完整串联 `Setup` → `Grill with Docs` → `Prototype` → `To-Spec` → `To-Tickets` → `Implement (TDD)` → `Code Review & PR` → `Retro`，随时查看上下文阶段边界建议。
+- **快捷入口与编排蓝图**：内置 `Triage`、`Diagnosing-Bugs`、`Wayfinder` 非标入口，支持一键 `发送到对话` 或 `新会话执行`，下方附带 2.43+ `run_workflow` / Swarm / `schedule` 蓝图。
+
+<br />
+
+### 3. 项目工作台：`.scratch` 拓扑波次前沿看板 (`Workspace Hub`)
+
+<p align="center">
+  <img src="assets/screenshots/workspace-hub-zh.webp" alt="Mattpocock Skills 项目工作台前沿看板" width="860" />
+</p>
+
+- **自动并发波次与 2.43 编排**：自动解析 `.scratch/*/issues/*.md` 中的 `Blocked by` 依赖边与环路，划分 **`Wave 1 → Wave 2 → Wave 3`** 并发前沿；点击 **`⚡ 2.43 编排执行`** 直接生成带预算护栏的 `run_workflow` 脚本或 Swarm 方案。
+- **领域文档、零复制清单与规则预算**：底部内置 `GLOSSARY.md` 编辑器与 ADR 侧栏直达；工作台上方同时提供 `.agents/skills.json` 零复制声明、`24 KB / 20K Tokens` 规则预算审计与 `ConversationService` 原生会话追踪。
+
+<br />
 
 ---
 
-## 相比直接搬运，做了哪些 Antigravity 原生化改造？
+<br />
 
-1. **目录展平与清单对齐**：将上游二级分桶 `skills/<bucket>/<name>` 自动编译展平为 Antigravity 单层 `skills/<name>/SKILL.md`，剔除 Codex 专属 `agents/openai.yaml`，并保持插件根目录无 `AGENTS.md` 冲突（通过 `agy plugin validate --strict` 零告警）。
-2. **消除 `Skill tool` 幻觉**：将所有 `Call the Skill tool with "..."` 编译替换为 Antigravity 原生的相对路径 `read_file` 指针（`../<skill>/SKILL.md`），并在 UI 开关切换时自动联动启用依赖技能。
-3. **专用叶子子代理（防断网、防递归）**：新增 4 个受限原生子代理（`agents/mp-standards-reviewer.md`、`agents/mp-spec-reviewer.md`、`agents/mp-researcher.md`、`agents/mp-explorer.md`），修复内置 `research` 子代理无网只读问题，并从工具权限层面杜绝 `/code-review` 子代理递归重入。
-4. **Antigravity 2.43+ 原生多智能体编排引擎（`run_workflow` + `swarm` + `schedule`/`automation`）**：
-   - `implement-spec` 新增三模式调度：3 张以上票据推荐 `run_workflow`（Python 拓扑波次 + `with_budget`/`tokens_used` 成本与时长护栏 + `workspace="share"` + `inherit/flash_lite/flash/pro` 模型档位 + 有状态双轴复审 `del` 释放），跨智能体协作推荐原生 `swarm`（Channels `@#channel`、`fork`、`tasks` 分片、`swarm{action:"model"}` 配额切换、`[done]/#seq` 点对点交接、`Screenshot:` 时间线与 `.system_generated/swarm/plan.json` 实时看板，无需额外 `narrator`），1-2 票据沿用轻量 `invoke_subagent`（2.43+ 支持指定具体 Gemini 模型如 Helium/Neon/Carbon）。
-   - `code-review`、`wayfinder`、`codebase-design`、`triage`、`diagnosing-bugs`（`await trajectory()` 线索挖掘）与 `loop-me` 适配 `run_workflow`；`ea`（原 `chief-of-staff`）与 `software-factory` 映射 Antigravity `schedule` / `automation`（`"builtin": "schedule"` + `CRON_TZ`，支持 2.38+ 同一对话持续续跑）与插件根目录 `hooks.json`；`prototype`/`handoff` 集成 2.39+ **会话派生（Conversation Forking / Git Worktree）**。
-   - **Studio 在线编排与会话直连**：支持动态感知主题切换（`theme-change` `themeType`）与工作区切换（`sidecar.getWorkspaceUris()` / `onWorkspaceChange`），自动为 `.scratch` 票据计算拓扑波次与环检测并生成带 `with_budget`/`tokens_used` 护栏的 `run_workflow` Python 脚本 / `Swarm` 看板；同时集成完整 `ConversationService`（支持 `flash_lite`/`flash`/`pro` 创建、标星、置顶、归档/取消归档与永久删除）以及在 **Aux Pane 打开票据 / `spec.md` / `GLOSSARY.md` / ADR**。
-5. **Antigravity 2.43+ 零复制层级声明清单与规则预算巡检（`.agents/skills.json` + 24KB/20K 规则预算）**：
-   - 在项目工作台自动沿父目录至仓库根扫描 `.agents/skills.json` / `rules.json` / `plugins.json`（含 `inherits`、`include_only`、`exclude` 与 `~/` 展开），支持一键零复制生成 `.agents/skills.json`，并实时校验 `AGENTS.md` / `GEMINI.md` / `.agents/rules/*.md` 是否逼近或超出单文件 `24,000` 字节上限与汇总 `20,000` Tokens 预算（提示 2.43 工作区信任与 2.41.1 内置技能不计入自定义预算边界）。
+## 原生化改造亮点
 
----
+> 英文原版提示词精准留存，Sidecar 控制台提供完整中英双语导读与主题自适应。
 
-## Sidecar 可视化控制台（`sidecar://mattpocock-skills/mp_studio/`）
+| 改造维度 | 具体优化 |
+| :--- | :--- |
+| **零告警单层展平** | 将上游二级分桶编译展平为 `skills/<name>/SKILL.md`，剔除 Codex 专属 `openai.yaml`，根目录无 `AGENTS.md` 冲突，通过 `agy plugin validate --strict` 零告警校验。 |
+| **原生跨技能指针** | 将所有 `Call the Skill tool` 编译为 Antigravity 原生相对路径 `read_file`（`../<skill>/SKILL.md`），开关技能时自动联动启用依赖。 |
+| **4 个专用叶子子代理** | 内置 `mp-standards-reviewer`、`mp-spec-reviewer`、`mp-researcher`、`mp-explorer`，解决默认研究子代理无网受限问题并杜绝 `/code-review` 递归（同步上游 `6634aff`，移除 400 词审查上限）。 |
+| **2.43+ 多智能体编排** | `implement-spec` 升级支持带 `with_budget`/`tokens_used` 成本护栏的 `run_workflow`、`Swarm Channels` 与指定 Gemini 模型子代理；`ea`（原 `chief-of-staff`）适配持续续跑 `automation`，`prototype`/`handoff` 集成会话派生（Fork）。 |
+| **零复制清单与双入口** | 支持零复制写入 `.agents/skills.json` 与 `24 KB / 20K` 规则预算体检；配备像素风技能典籍图标、默认开启的左侧边栏入口、高对比度主题适配与三层剪贴板兜底。 |
 
-1. **技能编排 (`Skills`)**：
-   - **2x2 分桶卡片开关**：`Engineering (20)`、`Productivity (7)`、`In-Progress (9)`、`Misc (4)` 一键启停，支持「标准 27 / 精简主干 / 全量」预设包。
-   - **多维筛选与内联预览**：按分桶、触发方式（用户命令 / 自动加载）、启用状态、7 大二级场景（采访与建模、架构与原型、规格与领航、TDD 与实施、审查与门禁、交接与自动化、教学与写作）筛选；点击「预览」同屏对比 **Antigravity 原生指令** 与 **上游原版** 及附属文档。
-2. **流程领航 (`Workflow`)**：可视化 Idea → Ship 主干流、三大入口（`Triage` / `Diagnosing-Bugs` / `Wayfinder`）及上下文阶段边界速查。
-3. **项目工作台 (`Workspace Hub`)**：
-   - **一键投递到 `.agents/skills/`**：支持将全局已启用技能或单个技能复制/软链接到指定项目，团队克隆即可使用。
-   - **可视化仓库初始化**：图形化替代 `/setup-matt-pocock-skills` 多轮对话，一键生成 `docs/agents/*.md`、写入 `AGENTS.md` 或 `.agents/rules/mattpocock-skills.md`（写入前自动创建快照备份，支持随时回滚）。
-   - **`.scratch` 票据前沿看板**：自动解析 `.scratch/*/issues/*.md` 的 `Blocked by` 依赖边，分列展示 Ready Frontier / Blocked / Done。
-4. **同步与设置 (`Sync & Settings`)**：在线检查并同步上游 `mattpocock/skills` 最新提交与版本、切换 `--link` / `--copy` 安装模式、恢复配置备份。
+<br />
 
 ---
 
-## 安装与使用
+<br />
 
-### 前置要求
-- **Google Antigravity**（支持插件与 Sidecar Aux Pane）
-- **Node.js >= 20.0.0**
+## 快速安装
 
-### 单行远程直装（免克隆全仓）
+> 前置要求：**Google Antigravity**（桌面端或 IDE）与 **Node.js >= 20.0.0**。
+
+### 单行远程直装（推荐）
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/xinghaix/antigravity-plugins/main/install.sh | bash -s -- mattpocock-skills
 ```
 
-### 从 Monorepo 源码安装（默认 `--link` 软链接模式）
+安装完成后重启 Antigravity（或在插件中心启用 `mattpocock-skills`），点击左侧侧边栏的像素风技能典籍图标、打开 `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)`，或直接在对话中调用 `/ask-matt`、`/grill-with-docs`。
+
+> [!TIP]
+> **关于 `--link` 与 `--copy` 安装模式**：
+> - **`--link`（默认）**：软链接跟随源码更新；需要给项目共享时可用面板内的 **「投递到项目」** 零复制写入 `.agents/skills.json`。
+> - **`--copy`**：在控制台「同步与设置」一键切换，支持完全不改动仓库 Git 的全局无痕动态开关。
+
+<details>
+<summary><strong>源码安装与卸载方式</strong></summary>
+
+<br />
 
 ```bash
 git clone https://github.com/xinghaix/antigravity-plugins.git
 cd antigravity-plugins
 
-# 默认以 --link 软链接模式安装到 ~/.gemini/config/plugins/mattpocock-skills
-node scripts/cli.mjs install mattpocock-skills
-# 或复制模式：node scripts/cli.mjs install mattpocock-skills --copy
+node scripts/cli.mjs install mattpocock-skills          # 默认 --link 软链接
+# node scripts/cli.mjs install mattpocock-skills --copy # 独立复制模式
+# node scripts/cli.mjs uninstall mattpocock-skills      # 卸载（或运行 ./uninstall.sh）
 ```
 
-> **关于 `--link` 与 `--copy` 两种模式**：
-> - **`--link`（默认）**：适合跟随源码/上游同步，直接软链接仓库到 `~/.gemini/config/plugins/mattpocock-skills`。在 UI 中切换全局技能开关会实时同步到仓库 `skills/` 目录；如不想改动仓库工作区，可通过 UI 的 **「投递到项目」** 功能按需投递到具体项目的 `.agents/skills/`。
-> - **`--copy`**：使用 `node scripts/cli.mjs install --copy`（或在 UI「同步与设置」一键切换），将插件独立复制到 `~/.gemini/config/plugins/mattpocock-skills`，支持完全不污染仓库 Git 的**全局无痕动态技能开关**。
+</details>
 
-安装完成后，在 Antigravity 插件中心确认启用 `mattpocock-skills`（或重启客户端），即可在对话中通过 `[Mattpocock Skills](sidecar://mattpocock-skills/mp_studio/)` 打开面板，或直接使用 `/ask-matt`、`/grill-with-docs` 等技能。
-
-### 卸载
-```bash
-./uninstall.sh   # 或 node scripts/cli.mjs uninstall
-```
+<br />
 
 ---
 
-## 常用开发命令
+<br />
+
+## 常用命令
 
 ```bash
-# 从 GitHub 同步最新 mattpocock/skills 并重新编译适配
-npm run sync:upstream
-
-# 语法、清单、死链与 agy plugin validate --strict 检查
-npm run check
-
-# 运行自动化测试
-npm test
-
-# 构建 Release 压缩包 (dist/release/)
-npm run pack:release
+npm run sync:upstream   # 从 GitHub 同步最新 mattpocock/skills 并重新编译适配
+npm run check           # 语法、清单、死链与 agy plugin validate --strict 检查
+npm test                # 运行自动化单元测试
 ```
+
+<br />
 
 ---
 
-## 致谢与协议
-
-- 上游技能来源：[mattpocock/skills](https://github.com/mattpocock/skills)（MIT License，作者 Matt Pocock）。
-- 本项目基于 [MIT License](LICENSE) 开源。
+<div align="center">
+  <sub>基于 <a href="LICENSE">MIT License</a> 开源 · 上游技能源自 <a href="https://github.com/mattpocock/skills">mattpocock/skills</a>（Matt Pocock，详见 <a href="NOTICE">NOTICE</a>）</sub>
+</div>

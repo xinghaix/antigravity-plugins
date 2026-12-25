@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.4] - 2026-12-25
+
+### Changed
+- **Documentation & Bilingual Visual Showcase (`README.md`, `README.en.md`, `assets/screenshots/*.webp`)**: Rewrote bilingual docs with cleaner typography, embedded the pixel-art skill tome logo, replaced the legacy wireframe `preview.svg` with privacy-sanitized, compressed HiDPI WebP screenshots (Skills Studio, Workflow Spine & On-Ramps, and Workspace Hub `.scratch` DAG Frontier Board in both Chinese and English), and highlighted all Antigravity 2.43+ multi-agent features.
+
 ## [1.4.3] - 2026-12-25
 
 ### Changed
