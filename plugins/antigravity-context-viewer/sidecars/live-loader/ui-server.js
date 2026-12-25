@@ -136,6 +136,7 @@ function sanitizeSettingsPayload(settings) {
     showCliButton: settings.showCliButton === true,
     topbarItemsConfig: settings.topbarItemsConfig || { order: ['quota', 'context', 'speed', 'tokens', 'cli'], hidden: ['cli'] },
     showComposerQuotaSummary: settings.showComposerQuotaSummary !== false,
+    progressBarSemantics: settings.progressBarSemantics === 'remaining' ? 'remaining' : 'used',
     showInLeftSidebar: settings.showInLeftSidebar !== false,
     composerBarPosition: (settings.composerBarPosition === 'below' || settings.composerBarPosition === 'inline') ? settings.composerBarPosition : 'inline',
     composerBarFontSize: Number.isFinite(Number(settings.composerBarFontSize)) ? Math.round(Math.max(9, Math.min(16, Number(settings.composerBarFontSize))) * 2) / 2 : 12,
@@ -504,6 +505,9 @@ function createUiHandlers(options = {}) {
     if (typeof data.showInLeftSidebar === 'boolean') patch.showInLeftSidebar = data.showInLeftSidebar;
     if (typeof data.composerBarPosition === 'string' && ['inline', 'below'].includes(data.composerBarPosition)) {
       patch.composerBarPosition = data.composerBarPosition;
+    }
+    if (typeof data.progressBarSemantics === 'string' && ['used', 'remaining'].includes(data.progressBarSemantics)) {
+      patch.progressBarSemantics = data.progressBarSemantics;
     }
     if (data.composerBarFontSize !== undefined && Number.isFinite(Number(data.composerBarFontSize))) {
       patch.composerBarFontSize = Math.round(Math.max(9, Math.min(16, Number(data.composerBarFontSize))) * 2) / 2;

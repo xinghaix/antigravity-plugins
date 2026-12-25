@@ -955,8 +955,8 @@ test('第 2 项：看板第 4 标签账号与共享池、双脱敏切号、展�
     const curBucketsText = collectText(curBucketsEl);
     assert.equal(curBucketsEl.querySelectorAll('.quota-bar-track').length, 0, '账号页当前池摘要不得渲染重复 20 格额度进度条');
     assert.equal(curBucketsEl.querySelectorAll('.quota-bucket-row').length, 0, '账号页当前池摘要不得渲染完整进度行');
-    assert.match(curBucketsText, /68%/);
-    assert.match(curBucketsText, /84%/);
+    assert.match(curBucketsText, /32%/);
+    assert.match(curBucketsText, /16%/);
     assert.match(curBucketsText, /2h 15m/);
     assert.match(curBucketsText, /5d 04h/);
     assert.equal(h.elements.get('ctx-pools-others-list').querySelectorAll('.quota-bar-track').length, 0, '其他共享池列表亦不得重复渲染完整进度条');

@@ -4898,6 +4898,7 @@ function getPluginSettings(options = {}) {
     topbarItemsConfig,
     showTurnFooterStats: uiPrefs.showTurnFooterStats !== false,
     showComposerQuotaSummary: uiPrefs.showComposerQuotaSummary !== false,
+    progressBarSemantics: uiPrefs.progressBarSemantics === 'remaining' ? 'remaining' : 'used',
     showInLeftSidebar: (() => {
       const sp = readPluginsSidebarPrefs({ targetDir });
       const entry = sp?.plugins?.['antigravity-context-viewer'];
@@ -5026,6 +5027,7 @@ function savePluginSettings(payload = {}, options = {}) {
       const validQuotaWindowModes = new Set(['auto', '5h', 'weekly', 'both']);
       const validQuickMenuStyles = new Set(['floating', 'topbar', 'bottombar', 'classic']);
       const validComposerBarPositions = new Set(['inline', 'below']);
+      const validProgressBarSemantics = new Set(['used', 'remaining']);
       if (typeof payload.themeMode === 'string' && validThemeModes.has(payload.themeMode)) {
         topLevelUiPrefs.themeMode = payload.themeMode;
       }
@@ -5248,6 +5250,9 @@ function savePluginSettings(payload = {}, options = {}) {
       if (typeof payload.composerBarPosition === 'string' && validComposerBarPositions.has(payload.composerBarPosition)) {
         topLevelUiPrefs.composerBarPosition = payload.composerBarPosition;
       }
+      if (typeof payload.progressBarSemantics === 'string' && validProgressBarSemantics.has(payload.progressBarSemantics)) {
+        topLevelUiPrefs.progressBarSemantics = payload.progressBarSemantics;
+      }
       if (payload.composerBarFontSize !== undefined) {
         topLevelUiPrefs.composerBarFontSize = payload.composerBarFontSize === null
           ? COMPOSER_BAR_FONT_SIZE_DEFAULT
@@ -5331,6 +5336,9 @@ function savePluginSettings(payload = {}, options = {}) {
         }
         if (incomingUiPrefs.composerBarPosition !== undefined && !validComposerBarPositions.has(incomingUiPrefs.composerBarPosition)) {
           delete incomingUiPrefs.composerBarPosition;
+        }
+        if (incomingUiPrefs.progressBarSemantics !== undefined && !validProgressBarSemantics.has(incomingUiPrefs.progressBarSemantics)) {
+          delete incomingUiPrefs.progressBarSemantics;
         }
         if (incomingUiPrefs.defaultViewPrefs && !topLevelUiPrefs.defaultViewPrefs) {
           incomingUiPrefs.defaultViewPrefs = sanitizeDefaultViewPrefs(incomingUiPrefs.defaultViewPrefs, incomingUiPrefs.savedHeatView || settings.uiPreferences?.savedHeatView);

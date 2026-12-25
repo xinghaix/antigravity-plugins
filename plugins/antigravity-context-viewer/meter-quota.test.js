@@ -160,7 +160,11 @@ function createQuotaRendererHarness(opts = {}) {
   const scheduledTimeouts = [];
   const clearedTimeouts = [];
   const intervals = [];
-  const storageMap = new Map();
+  const storageMap = new Map(
+    opts.progressBarSemantics === null
+      ? []
+      : [['ag_progress_bar_semantics', opts.progressBarSemantics || 'remaining']]
+  );
   const rafQueue = [];
   const canceledRafs = new Set();
   let nextTimeoutId = 1;

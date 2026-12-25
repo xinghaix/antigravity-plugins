@@ -6448,7 +6448,7 @@ test('v0.8.9 UI 精简 4 项实装: 标题栏/卡片瘦身、ELV-94 五态停靠
         }]
       }
     }, nowQuotaTs);
-    assert.equal(h.elements.get('quota-badge-val').textContent, '64%', 'auto 模式默认显示更紧缩的 7d 64%');
+    assert.equal(h.elements.get('quota-badge-val').textContent, '36%', 'auto 模式默认按已使用语义显示更紧缩的 7d 36%');
 
     // 逐一点按 4 个 DOM 按钮断言顶栏文本即时变化
     const segQuota = h.elements.get('quota-mode-segmented');
@@ -6461,21 +6461,21 @@ test('v0.8.9 UI 精简 4 项实装: 标题栏/卡片瘦身、ELV-94 五态停靠
     };
 
     clickQuotaMode('5h');
-    assert.equal(h.elements.get('quota-badge-val').textContent, '92%', '点按 5h 按钮立即刷新为 92%');
+    assert.equal(h.elements.get('quota-badge-val').textContent, '8%', '点按 5h 按钮立即刷新为已用 8%');
     assert.equal(h.elements.get('quota-badge-tag').textContent, '5h');
 
     clickQuotaMode('weekly');
-    assert.equal(h.elements.get('quota-badge-val').textContent, '64%', '点按周额度按钮立即刷新为 64%');
+    assert.equal(h.elements.get('quota-badge-val').textContent, '36%', '点按周额度按钮立即刷新为已用 36%');
     assert.equal(h.elements.get('quota-badge-tag').textContent, '7d');
 
     clickQuotaMode('both');
     assert.equal(h.elements.get('quota-badge-dual').hidden, false, '点按双显按钮立即展示双行额度');
-    assert.equal(h.elements.get('quota-badge-dual').children[0].textContent, '5h 92%');
-    assert.equal(h.elements.get('quota-badge-dual').children[1].textContent, '7d 64%');
+    assert.equal(h.elements.get('quota-badge-dual').children[0].textContent, '5h 8%');
+    assert.equal(h.elements.get('quota-badge-dual').children[1].textContent, '7d 36%');
 
     clickQuotaMode('auto');
     assert.equal(h.elements.get('quota-badge-dual').hidden, true, '点按自动按钮双显隐藏并恢复单显');
-    assert.equal(h.elements.get('quota-badge-val').textContent, '64%');
+    assert.equal(h.elements.get('quota-badge-val').textContent, '36%');
 
     const quotaBadge = h.elements.get('badge-quota');
     const quotaPanel = h.elements.get('panel-quota');
@@ -6489,7 +6489,7 @@ test('v0.8.9 UI 精简 4 项实装: 标题栏/卡片瘦身、ELV-94 五态停靠
     });
     assert.ok(prevented && stopped);
     assert.equal(api.getQuotaBadgeWindowMode(), '5h');
-    assert.equal(h.elements.get('quota-badge-val').textContent, '92%');
+    assert.equal(h.elements.get('quota-badge-val').textContent, '8%');
     assert.equal(quotaPanel.hidden, true);
 
     // 左键直接打开/关闭下拉额度面板，不改变当前窗口模式。
@@ -6888,26 +6888,26 @@ test('Issue #54 & Issue #59: 顶栏内联锚定打开 IDE 左侧、右侧辅助�
     });
   };
 
-  // a) 点按 5h 窗口
+  // a) 点按 5h 窗口（默认按已使用语义：1 - 0.85 = 15%）
   clickQuotaMode('5h');
-  assert.equal(h.elements.get('quota-badge-val').textContent, '85%', '点按 5h 按钮后 #badge-quota 文本即时变化为 85%');
+  assert.equal(h.elements.get('quota-badge-val').textContent, '15%', '点按 5h 按钮后 #badge-quota 文本即时变化为 15%');
   assert.equal(h.elements.get('quota-badge-tag').textContent, '5h');
 
-  // b) 点按周额度
+  // b) 点按周额度（1 - 0.42 = 58%）
   clickQuotaMode('weekly');
-  assert.equal(h.elements.get('quota-badge-val').textContent, '42%', '点按周额度按钮后 #badge-quota 文本即时变化为 42%');
+  assert.equal(h.elements.get('quota-badge-val').textContent, '58%', '点按周额度按钮后 #badge-quota 文本即时变化为 58%');
   assert.equal(h.elements.get('quota-badge-tag').textContent, '7d');
 
   // c) 点按 5h+周双显
   clickQuotaMode('both');
   assert.equal(h.elements.get('quota-badge-dual').hidden, false, '点按双显按钮后双显行立即展示');
-  assert.equal(h.elements.get('quota-badge-dual').children[0].textContent, '5h 85%');
-  assert.equal(h.elements.get('quota-badge-dual').children[1].textContent, '7d 42%');
+  assert.equal(h.elements.get('quota-badge-dual').children[0].textContent, '5h 15%');
+  assert.equal(h.elements.get('quota-badge-dual').children[1].textContent, '7d 58%');
 
   // d) 点按自动（最紧缩）
   clickQuotaMode('auto');
   assert.equal(h.elements.get('quota-badge-dual').hidden, true);
-  assert.equal(h.elements.get('quota-badge-val').textContent, '42%', '点按自动按钮立即根据 buckets 选出最紧缩 42%');
+  assert.equal(h.elements.get('quota-badge-val').textContent, '58%', '点按自动按钮立即根据 buckets 选出最紧缩 58%');
 });
 
 test('桌面端四种停靠形态与隐藏顶栏开关: 常态、缩略、右侧辅助面板、独立页面，旧偏好安全兼容', async () => {

@@ -1905,6 +1905,22 @@
                 </div>
               </div>
 
+              <div class="ctx-prefs-row" id="row-progress-semantics">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="settings.progressSemantics.label">进度条显示语义</div>
+                  <div class="ctx-prefs-row-sub" id="progress-semantics-desc" data-i18n="settings.progressSemantics.usedDesc">
+                    统一按已使用比例展示上下文与模型额度圆环、进度条和百分比.</div>
+                </div>
+                <div class="ctx-prefs-row-ctl">
+                  <div id="progress-semantics-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="进度条显示语义">
+                    <button id="btn-psem-used" class="ctx-seg-btn active" type="button" data-progress-semantics="used"
+                      data-i18n="settings.progressSemantics.used">已使用</button>
+                    <button id="btn-psem-remaining" class="ctx-seg-btn" type="button" data-progress-semantics="remaining"
+                      data-i18n="settings.progressSemantics.remaining">剩余</button>
+                  </div>
+                </div>
+              </div>
+
               <div class="ctx-prefs-row" id="row-composer-quota">
                 <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-composer-quota"
                   for="chk-show-composer-quota">

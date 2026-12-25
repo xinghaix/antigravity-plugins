@@ -2346,6 +2346,19 @@ const {
 
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.progressSemantics.title">进度条显示语义</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.progressSemantics.desc">统一控制上下文与模型额度圆环、进度条及百分比的展示口径</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="progressBarSemantics">
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="used" data-i18n="ns.progressSemantics.used">已使用</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="remaining" data-i18n="ns.progressSemantics.remaining">剩余</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入栏状态摘要条</div>
           <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要</div>
         </div>

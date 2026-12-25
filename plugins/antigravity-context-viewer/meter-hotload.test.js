@@ -585,7 +585,7 @@ test('热加载 1：旧 electron-ipc(v0.8.5) 存在时优先切换至新版 live
     assert.equal(verifyOut.quotaActiveStatus, 'available');
     assert.equal(verifyOut.pendingUpdateRestart, false, '前后端版本对齐后必须自动取消多余重启提示');
     assert.equal(h.shadowElements.get('quota-banner').hidden, true);
-    assert.equal(h.shadowElements.get('quota-badge-val').textContent, '88%');
+    assert.equal(h.shadowElements.get('quota-badge-val').textContent, '12%');
 
     // 验证上下文模型列表已同步新版 cascadeModelConfigs 且状态与看板一致
     h.sandbox.__AGContextMeter.switchContextTabForTest('models');
@@ -597,7 +597,7 @@ test('热加载 1：旧 electron-ipc(v0.8.5) 存在时优先切换至新版 live
       return out;
     };
     const listText = collectTexts(h.shadowElements.get('ctx-model-list')).join(' | ');
-    assert.match(listText, /88%/);
+    assert.match(listText, /12%/);
     assert.match(listText, /无权限/);
 
     // 验证重启入口仍精确走 Electron 主进程 restartHost，而非被 live-host 吞掉

@@ -258,6 +258,48 @@
     } catch { return true; }
   })();
   const VALID_COMPOSER_BAR_POSITIONS = ['inline', 'below'];
+  const VALID_PROGRESS_BAR_SEMANTICS = ['used', 'remaining'];
+  let progressBarSemantics = (() => {
+    try {
+      const pre = typeof window !== 'undefined' ? window.__AGContextMeterSettings : null;
+      const preVal = pre?.progressBarSemantics ?? pre?.uiPreferences?.progressBarSemantics;
+      if (typeof preVal === 'string' && VALID_PROGRESS_BAR_SEMANTICS.includes(preVal)) return preVal;
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_progress_bar_semantics') : null;
+      return VALID_PROGRESS_BAR_SEMANTICS.includes(saved) ? saved : 'used';
+    } catch { return 'used'; }
+  })();
+  function resolveContextProgressPct(usedPct) {
+    if (usedPct == null || !Number.isFinite(Number(usedPct))) return null;
+    const clamped = Math.max(0, Math.min(100, Number(usedPct)));
+    return progressBarSemantics === 'remaining' ? Math.max(0, 100 - clamped) : clamped;
+  }
+  function resolveQuotaDisplayFraction(remainingFrac) {
+    if (remainingFrac == null || !Number.isFinite(Number(remainingFrac))) return null;
+    const clamped = Math.max(0, Math.min(1, Number(remainingFrac)));
+    return progressBarSemantics === 'used' ? Math.max(0, 1 - clamped) : clamped;
+  }
+  function resolveQuotaTimeDisplayFraction(timeRemaining) {
+    if (timeRemaining == null || !Number.isFinite(Number(timeRemaining))) return null;
+    const clamped = Math.max(0, Math.min(1, Number(timeRemaining)));
+    return progressBarSemantics === 'used' ? Math.max(0, 1 - clamped) : clamped;
+  }
+  function formatQuotaSemanticPercentText(remainingFrac, coreLib = null) {
+    if (remainingFrac === null || remainingFrac === undefined || !Number.isFinite(Number(remainingFrac))) {
+      return t('quota.time.unknown');
+    }
+    const rem = Math.max(0, Math.min(1, Number(remainingFrac)));
+    if (progressBarSemantics === 'remaining') {
+      const c = coreLib || (typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : (globalThis.__AGContextMeterCore || null));
+      return c?.formatQuotaPercentText ? c.formatQuotaPercentText(rem) : `${Math.round(rem * 100)}%`;
+    }
+    if (rem === 0) return '100%';
+    if (rem === 1) return '0%';
+    const usedPct = (1 - rem) * 100;
+    if (usedPct < 0.1) return '<0.1%';
+    if (usedPct < 1) return `${usedPct.toFixed(1)}%`;
+    if (usedPct > 99.9 || Math.round(usedPct) >= 100) return '99.9%';
+    return `${Math.round(usedPct)}%`;
+  }
   let showComposerQuotaSummary = (() => {
     try {
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('ag_show_composer_quota') : null;
@@ -19104,6 +19146,22 @@
                 </div>
               </div>
 
+              <div class="ctx-prefs-row" id="row-progress-semantics">
+                <div class="ctx-prefs-row-main">
+                  <div class="ctx-prefs-row-title" data-i18n="settings.progressSemantics.label">进度条显示语义</div>
+                  <div class="ctx-prefs-row-sub" id="progress-semantics-desc" data-i18n="settings.progressSemantics.usedDesc">
+                    统一按已使用比例展示上下文与模型额度圆环、进度条和百分比.</div>
+                </div>
+                <div class="ctx-prefs-row-ctl">
+                  <div id="progress-semantics-segmented" class="ctx-segmented ctx-seg-pill" role="group" aria-label="进度条显示语义">
+                    <button id="btn-psem-used" class="ctx-seg-btn active" type="button" data-progress-semantics="used"
+                      data-i18n="settings.progressSemantics.used">已使用</button>
+                    <button id="btn-psem-remaining" class="ctx-seg-btn" type="button" data-progress-semantics="remaining"
+                      data-i18n="settings.progressSemantics.remaining">剩余</button>
+                  </div>
+                </div>
+              </div>
+
               <div class="ctx-prefs-row" id="row-composer-quota">
                 <label class="ctx-prefs-row-main ctx-prefs-row-label" id="lbl-composer-quota"
                   for="chk-show-composer-quota">
@@ -22459,6 +22517,11 @@ const PANEL_I18N = {
   'settings.turnFooter.desc': { 'zh-CN': '在助手回复操作栏末尾显示本轮模型、用量与耗时微标.', 'zh-TW': '在助手回覆操作列末尾顯示本輪模型、用量與耗時微標.', en: 'Show this turn model, usage and duration chip at the end of the assistant action bar.' },
   'settings.leftSidebar.label': { 'zh-CN': '左侧侧边栏入口', 'zh-TW': '左側側邊欄入口', en: 'Left sidebar shortcut' },
   'settings.leftSidebar.desc': { 'zh-CN': '在左侧导航栏插件下方显示 Context Viewer 快捷入口.', 'zh-TW': '在左側導航欄外掛下方顯示 Context Viewer 快捷入口.', en: 'Show Context Viewer shortcut below Plugins in the left sidebar.' },
+  'settings.progressSemantics.label': { 'zh-CN': '进度条显示语义', 'zh-TW': '進度列顯示語義', en: 'Progress bar display mode' },
+  'settings.progressSemantics.used': { 'zh-CN': '已使用', 'zh-TW': '已使用', en: 'Used' },
+  'settings.progressSemantics.remaining': { 'zh-CN': '剩余', 'zh-TW': '剩餘', en: 'Remaining' },
+  'settings.progressSemantics.usedDesc': { 'zh-CN': '统一按已使用比例展示上下文与模型额度圆环、进度条和百分比.', 'zh-TW': '統一依已使用比例顯示上下文與模型額度圓環、進度列和百分比.', en: 'Show context and quota rings, progress bars, and percentages by used ratio.' },
+  'settings.progressSemantics.remainingDesc': { 'zh-CN': '统一按剩余比例展示上下文与模型额度圆环、进度条和百分比.', 'zh-TW': '統一依剩餘比例顯示上下文與模型額度圓環、進度列和百分比.', en: 'Show context and quota rings, progress bars, and percentages by remaining ratio.' },
   'settings.composerQuota.label': { 'zh-CN': '输入栏状态条', 'zh-TW': '輸入列狀態列', en: 'Composer status bar' },
   'settings.composerQuota.desc': { 'zh-CN': '在聊天输入框工具栏内或下方显示速度、Token、上下文与额度摘要.', 'zh-TW': '在聊天輸入框工具列內或下方顯示速度、Token、上下文與額度摘要.', en: 'Show speed, tokens, context and quota summary inside or below the chat composer.' },
   'settings.composerBarPos.label': { 'zh-CN': '输入栏状态条位置', 'zh-TW': '輸入列狀態列位置', en: 'Composer status bar position' },
@@ -24163,6 +24226,10 @@ const PANEL_I18N = {
   'ns.radialBottombar.desc': { 'zh-CN': '点击输入框下方上下文入口原地收缩为正圆并向上展开 180° 扇形', 'zh-TW': '點擊輸入框下方上下文入口原地收縮為正圓並向上展開 180° 扇形', en: 'Click the composer ring to expand an upward 180° radial menu' },
   'ns.showInLeftSidebar.title': { 'zh-CN': '左侧侧边栏快捷入口', 'zh-TW': '左側側邊欄快捷入口', en: 'Show shortcut in left sidebar' },
   'ns.showInLeftSidebar.desc': { 'zh-CN': '在客户端左侧导航栏插件下方显示 Context Viewer 快捷入口', 'zh-TW': '在用戶端左側導航欄外掛下方顯示 Context Viewer 快捷入口', en: 'Display a Context Viewer shortcut below Plugins in the left sidebar' },
+  'ns.progressSemantics.title': { 'zh-CN': '进度条显示语义', 'zh-TW': '進度列顯示語義', en: 'Progress bar display mode' },
+  'ns.progressSemantics.desc': { 'zh-CN': '统一控制上下文与模型额度圆环、进度条及百分比的展示口径', 'zh-TW': '統一控制上下文與模型額度圓環、進度列及百分比的顯示口徑', en: 'Unify context and quota rings, bars, and percentages under Used or Remaining' },
+  'ns.progressSemantics.used': { 'zh-CN': '已使用', 'zh-TW': '已使用', en: 'Used' },
+  'ns.progressSemantics.remaining': { 'zh-CN': '剩余', 'zh-TW': '剩餘', en: 'Remaining' },
   'ns.showComposerBar.title': { 'zh-CN': '输入栏状态摘要条', 'zh-TW': '輸入列狀態摘要列', en: 'Show composer status bar' },
   'ns.showComposerBar.desc': { 'zh-CN': '在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要', 'zh-TW': '在輸入框工具列內或下方展示目前上下文、速率、快取命中與額度摘要', en: 'Shows context, speed, cache hit rate, and quota inside or below the composer' },
   'ns.composerBarPos.title': { 'zh-CN': '输入栏状态条位置', 'zh-TW': '輸入列狀態列位置', en: 'Composer status bar position' },
@@ -34101,6 +34168,53 @@ try {
     }
   });
 
+  function syncProgressSemanticsUi() {
+    if (host?.setAttribute) host.setAttribute('data-progress-semantics', progressBarSemantics);
+    const seg = el('progress-semantics-segmented');
+    if (seg) {
+      for (const btn of Array.from(seg.children || [])) {
+        const mode = btn.getAttribute?.('data-progress-semantics');
+        const active = mode === progressBarSemantics;
+        btn.classList?.toggle?.('active', active);
+        btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+    const descEl = el('progress-semantics-desc');
+    if (descEl) {
+      descEl.textContent = progressBarSemantics === 'remaining'
+        ? t('settings.progressSemantics.remainingDesc')
+        : t('settings.progressSemantics.usedDesc');
+    }
+  }
+
+  function setProgressBarSemantics(mode, opts = {}) {
+    const next = VALID_PROGRESS_BAR_SEMANTICS.includes(mode) ? mode : 'used';
+    progressBarSemantics = next;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem('ag_progress_bar_semantics', next);
+    } catch { }
+    syncProgressSemanticsUi();
+    try { render(); } catch { }
+    try { renderComposerStatusBar(); } catch { }
+    try { renderQuotaBoard(Date.now(), { animate: false, consumeAnim: false }); } catch { }
+    try { syncModelListQuotaIndicators(lastComputedQuotaView, Date.now(), true); } catch { }
+    if (opts.persist !== false && (typeof window?.contextMeterAPI?.saveSettings === 'function' || hasLiveHttpBridge())) {
+      userActionSeq++;
+      void saveSettingsPayloadBridge({ progressBarSemantics: next });
+    }
+    if (opts.syncHostSettings !== false) syncHostSettingsUi();
+    return progressBarSemantics;
+  }
+
+  el('progress-semantics-segmented')?.addEventListener('click', (e) => {
+    const btn = e?.target?.closest?.('[data-progress-semantics]');
+    if (!btn) return;
+    const mode = btn.getAttribute?.('data-progress-semantics');
+    if (VALID_PROGRESS_BAR_SEMANTICS.includes(mode)) {
+      setProgressBarSemantics(mode, { persist: true });
+    }
+  });
+
   function applyComposerBarFontSize() {
     const fs = normalizeComposerBarFontSize(composerBarFontSize);
     composerBarFontSize = fs;
@@ -38416,13 +38530,14 @@ let activeCnyTimerId = null;
     const limitTok = rawLimit !== null && rawLimit !== undefined && Number.isFinite(Number(rawLimit)) && Number(rawLimit) > 0 ? Number(rawLimit) : null;
     const limitSource = state.customContextLimit ? '用户设置' : (limitTok !== null ? '设置' : '—');
     const pct = usedTok !== null && limitTok !== null ? Math.min(100, Math.max(0, Math.round((usedTok / limitTok) * 100))) : null;
+    const dispCtxPct = resolveContextProgressPct(pct);
 
     if (ctxTextEl) {
-      ctxTextEl.textContent = pct !== null ? `${pct}%` : '--%';
+      ctxTextEl.textContent = dispCtxPct !== null ? `${Math.round(dispCtxPct)}%` : '--%';
     }
     if (ctxCircleEl) {
       const circumference = 53.4;
-      const offset = pct !== null ? circumference * (1 - (pct / 100)) : circumference;
+      const offset = dispCtxPct !== null ? circumference * (1 - (dispCtxPct / 100)) : circumference;
       ctxCircleEl.style.strokeDashoffset = String(Math.max(0, Number(offset.toFixed(1))));
     }
     if (ctxBtn) {
@@ -39784,7 +39899,7 @@ let activeCnyTimerId = null;
       const qOthersEl = el('csb-card-quota-others');
       const view = lastComputedQuotaView;
       const coreLib = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : (globalThis.__AGContextMeterCore || null);
-      const fmtPct = f => (coreLib?.formatQuotaPercentText ? coreLib.formatQuotaPercentText(f) : `${Math.round(Number(f) * 100)}%`);
+      const fmtPct = f => formatQuotaSemanticPercentText(f, coreLib);
       const pairFn = typeof resolveQuotaWindowBucketPair === 'function' ? resolveQuotaWindowBucketPair : coreLib?.resolveQuotaWindowBucketPair;
       const pools = Array.isArray(view?.pools) ? view.pools : [];
       // 与底栏 #csb-group-quota 完全复用同一套已解析池与窗口配对，杜绝取数分裂
@@ -42677,9 +42792,7 @@ let activeCnyTimerId = null;
         shortText = t('quota.short.exhausted');
       } else {
         status = syncState === 'stale' ? 'stale' : (fraction <= 0.2 ? 'low' : 'available');
-        shortText = core?.formatQuotaPercentText
-          ? core.formatQuotaPercentText(fraction)
-          : (matchedPool.percentText || `${Math.round(fraction * 100)}%`);
+        shortText = formatQuotaSemanticPercentText(fraction, core);
       }
     } else if (product.isHistorical || !product.inAccountCatalog) {
       status = 'unknown';
@@ -42746,14 +42859,17 @@ let activeCnyTimerId = null;
       setQuotaAttrIfChanged(fill, 'stroke-dashoffset', '0');
     } else if (
       summary.fraction == null ||
-      summary.status === 'exhausted' ||
       summary.status === 'no_permission' ||
-      summary.status === 'error'
+      summary.status === 'error' ||
+      (summary.status === 'exhausted' && progressBarSemantics === 'remaining')
     ) {
       setQuotaAttrIfChanged(fill, 'stroke-dasharray', `0 ${MINI_QUOTA_RING_CIRC.toFixed(2)}`);
       setQuotaAttrIfChanged(fill, 'stroke-dashoffset', '0');
     } else {
-      const clamped = Math.max(0, Math.min(1, Number(summary.fraction) || 0));
+      const dispFrac = summary.status === 'exhausted'
+        ? 1
+        : (resolveQuotaDisplayFraction(summary.fraction) ?? 0);
+      const clamped = Math.max(0, Math.min(1, Number(dispFrac) || 0));
       const arcLen = clamped > 0 ? Math.max(1.6, clamped * MINI_QUOTA_RING_CIRC) : 0;
       const dashStr = `${MINI_QUOTA_RING_CIRC.toFixed(2)} ${MINI_QUOTA_RING_CIRC.toFixed(2)}`;
       const offsetStr = (MINI_QUOTA_RING_CIRC - arcLen).toFixed(2);
@@ -42818,7 +42934,7 @@ let activeCnyTimerId = null;
     const poolSig = (view.pools || [])
       .map(p => `${p.poolKey}:${p.remainingFraction ?? 'n'}:${p.noPermission ? 1 : 0}:${p.hasResetTime ? Math.floor(((p.resetAtMs || 0) - nowMs) / 60000) : 'x'}`)
       .join('|');
-    const sig = `${view.syncState || ''}|${currentPanelLanguage}|${selectedProductKey || ''}|${poolSig}`;
+    const sig = `${view.syncState || ''}|${currentPanelLanguage}|${progressBarSemantics}|${selectedProductKey || ''}|${poolSig}`;
     if (!force && sig === lastModelQuotaSyncSig) return;
     lastModelQuotaSyncSig = sig;
 
@@ -50240,6 +50356,16 @@ speedPkSelection = speedPkSelection.filter(v => v !== id);
           }
         } else {
           syncComposerBarPositionUi();
+        }
+        const savedProgressSem = settingsRes.progressBarSemantics ?? settingsRes.uiPreferences?.progressBarSemantics;
+        if (typeof savedProgressSem === 'string' && VALID_PROGRESS_BAR_SEMANTICS.includes(savedProgressSem)) {
+          if (savedProgressSem !== progressBarSemantics) {
+            setProgressBarSemantics(savedProgressSem, { persist: false, syncHostSettings: false });
+          } else {
+            syncProgressSemanticsUi();
+          }
+        } else {
+          syncProgressSemanticsUi();
         }
         const savedComposerFontSize = settingsRes.composerBarFontSize ?? settingsRes.uiPreferences?.composerBarFontSize;
         if (savedComposerFontSize !== undefined && savedComposerFontSize !== null && Number.isFinite(Number(savedComposerFontSize))) {
@@ -57747,6 +57873,19 @@ const {
 
       <div class="ag-ns-row">
         <div class="ag-ns-row-text">
+          <div class="ag-ns-row-title" data-i18n="ns.progressSemantics.title">进度条显示语义</div>
+          <div class="ag-ns-row-desc" data-i18n="ns.progressSemantics.desc">统一控制上下文与模型额度圆环、进度条及百分比的展示口径</div>
+        </div>
+        <div class="ag-ns-control">
+          <div class="ag-ns-seg" role="radiogroup" data-ag-ns-seg="progressBarSemantics">
+            <button type="button" class="ag-ns-seg-btn is-active" role="radio" aria-checked="true" data-val="used" data-i18n="ns.progressSemantics.used">已使用</button>
+            <button type="button" class="ag-ns-seg-btn" role="radio" aria-checked="false" data-val="remaining" data-i18n="ns.progressSemantics.remaining">剩余</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ag-ns-row">
+        <div class="ag-ns-row-text">
           <div class="ag-ns-row-title" data-i18n="ns.showComposerBar.title">输入栏状态摘要条</div>
           <div class="ag-ns-row-desc" data-i18n="ns.showComposerBar.desc">在输入框工具栏内或下方展示当前上下文、速率、缓存命中与额度摘要</div>
         </div>
@@ -60845,6 +60984,7 @@ function createHostSettingsController(deps = {}) {
             quotaWindowMode: quotaBadgeWindowMode,
             autoHideTopbarOnDock: Boolean(autoHideTopbarOnDockedPanel),
             showInLeftSidebar: Boolean(showInLeftSidebar),
+            progressBarSemantics,
             showComposerBar: Boolean(showComposerQuotaSummary),
             composerBarPosition,
             composerBarFontSize,
@@ -60972,6 +61112,7 @@ function createHostSettingsController(deps = {}) {
           return;
         }
         if (key === 'showInLeftSidebar') { onShowInLeftSidebarToggle({ target: { checked: Boolean(value) } }); return; }
+        if (key === 'progressBarSemantics') { setProgressBarSemantics(value, { persist: true }); return; }
         if (key === 'showComposerBar') { onShowComposerQuotaToggle({ target: { checked: Boolean(value) } }); return; }
         if (key === 'composerBarPosition') { setComposerBarPosition(value, { persist: true }); return; }
         if (key === 'composerBarFontSize') { setComposerBarFontSize(value, { persist: true }); return; }
@@ -63856,18 +63997,24 @@ function initCrossSessionInsightsControls() {
     host.setAttribute('data-occupancy', occupancy);
 
     // 1. 圆环进度与未知容量状态表达（未知容量绝不画成 0% 或 100%）
+    const dispRingPct = resolveContextProgressPct(pct);
     if (ringFill) {
       if (d?.exceeded) {
         ringFill.setAttribute('data-ring-state', 'exceeded');
-        ringFill.setAttribute('stroke-dasharray', `${RING_CIRCUMFERENCE.toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`);
-        ringFill.style.opacity = '1';
-      } else if (pct != null) {
-        ringFill.setAttribute('data-ring-state', 'determinate');
-        if (pct <= 0) {
+        if (progressBarSemantics === 'remaining') {
           ringFill.setAttribute('stroke-dasharray', `0 ${RING_CIRCUMFERENCE.toFixed(2)}`);
           ringFill.style.opacity = '0';
         } else {
-          const arcLen = Math.max(1.8, (Math.min(100, pct) / 100) * RING_CIRCUMFERENCE);
+          ringFill.setAttribute('stroke-dasharray', `${RING_CIRCUMFERENCE.toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`);
+          ringFill.style.opacity = '1';
+        }
+      } else if (dispRingPct != null) {
+        ringFill.setAttribute('data-ring-state', 'determinate');
+        if (dispRingPct <= 0) {
+          ringFill.setAttribute('stroke-dasharray', `0 ${RING_CIRCUMFERENCE.toFixed(2)}`);
+          ringFill.style.opacity = '0';
+        } else {
+          const arcLen = Math.max(1.8, (Math.min(100, dispRingPct) / 100) * RING_CIRCUMFERENCE);
           ringFill.setAttribute('stroke-dasharray', `${arcLen.toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`);
           ringFill.style.opacity = '1';
         }
@@ -66172,22 +66319,24 @@ function initCrossSessionInsightsControls() {
       limitValid: limitVal > 0
     });
 
+    const dispRatioPct = resolveContextProgressPct(usedPctForBar);
     const ovPctSummaryEl = el('ctx-ov-pct-summary');
     if (ovPctSummaryEl) {
       ovPctSummaryEl.setAttribute('data-usage-tier', usageTier);
       if (usedPctRaw != null && Number.isFinite(usedPctRaw) && limitVal > 0) {
         const remPct = Math.max(0, 100 - usedPctRaw);
         const tierKey = `session.ov.tier.${usageTier}`;
+        const headPct = dispRatioPct != null ? dispRatioPct : usedPctRaw;
         ovPctSummaryEl.textContent = usageTier === 'full'
-          ? `${usedPctRaw.toFixed(1)}% · ${t(tierKey)}`
-          : `${usedPctRaw.toFixed(1)}% · ${t(tierKey, { pct: remPct.toFixed(1) })}`;
+          ? `${headPct.toFixed(1)}% · ${t(tierKey)}`
+          : `${headPct.toFixed(1)}% · ${t(tierKey, { pct: remPct.toFixed(1) })}`;
       } else {
         ovPctSummaryEl.textContent = '—';
       }
     }
 
     if (ratioPill) {
-      ratioPill.textContent = usedPctForBar != null ? `${usedPctForBar.toFixed(1)}%` : '—';
+      ratioPill.textContent = dispRatioPct != null ? `${dispRatioPct.toFixed(1)}%` : '—';
     }
 
     const estMid = breakdown?.estimatedTotalMedian || 0;
@@ -67407,8 +67556,13 @@ function initCrossSessionInsightsControls() {
     host.style.setProperty('--tone', tone);
     host.style.setProperty('--bar-color', barColor);
 
+    const dispPct = resolveContextProgressPct(pct);
     const barFill = el('bar-fill');
-    if (barFill) barFill.style.width = pct != null ? `${pct}%` : (d?.exceeded ? '100%' : '0%');
+    if (barFill) {
+      barFill.style.width = dispPct != null
+        ? `${dispPct}%`
+        : (d?.exceeded ? (progressBarSemantics === 'remaining' ? '0%' : '100%') : '0%');
+    }
     const isCompactingNow = Boolean(state.compacting && state.compacting.cascadeId === state.route && !disp.isError);
 
     updateRingAndBubble(d, session, pct, danger, stale, incomplete, disp, isCompactingNow);
@@ -67451,24 +67605,24 @@ function initCrossSessionInsightsControls() {
       setHoverExtra(`${budgetStr} · ${corpus}`);
     } else if (stale) {
       el('amount').textContent = t('badge.delayed');
-      if (d?.actual != null || pct != null) {
-        const parts = formatContextBadgeParts(d?.actual, pct);
+      if (d?.actual != null || dispPct != null) {
+        const parts = formatContextBadgeParts(d?.actual, dispPct);
         setContextBadgeDisplay(parts.mainText, parts.subText);
       } else {
         setContextBadgeDisplay('--%', '');
       }
       setHoverExtra(` · ${corpus}`);
     } else if (d?.compacted && d?.postCompactEstimate != null) {
-      const pctRound = pct != null ? (pct > 0 && pct < 1 ? 1 : Math.round(pct)) : null;
+      const pctRound = dispPct != null ? (dispPct > 0 && dispPct < 1 ? 1 : Math.round(dispPct)) : null;
       const pctStr = pctRound != null ? ` (${pctRound}%)` : '';
       el('amount').textContent = `~${short(d.postCompactEstimate)}${pctStr}`;
       setContextBadgeDisplay(`~${fmtPillToken(d.postCompactEstimate)}`, pctRound != null ? ` · ${pctRound}%` : '');
       const budgetStr = d?.budget ? ` / ${short(d.budget)}` : '';
       setHoverExtra(`${budgetStr} · ${corpus}`);
     } else if (d?.actual != null) {
-      const pctStr = pct != null ? ` (${pct.toFixed(0)}%)` : '';
+      const pctStr = dispPct != null ? ` (${dispPct.toFixed(0)}%)` : '';
       el('amount').textContent = `${short(d.actual)}${pctStr}`;
-      const parts = formatContextBadgeParts(d.actual, pct);
+      const parts = formatContextBadgeParts(d.actual, dispPct);
       setContextBadgeDisplay(parts.mainText, parts.subText);
       const budgetStr = d?.budget ? ` / ${short(d.budget)}` : '';
       setHoverExtra(`${budgetStr} · ${corpus}`);
@@ -67511,7 +67665,11 @@ function initCrossSessionInsightsControls() {
       const keyRemaining = el('key-remaining');
       const keyTakeaway = el('key-takeaway');
 
-      if (keyBar) keyBar.style.width = pct != null ? `${pct}%` : (d?.exceeded ? '100%' : '0%');
+      if (keyBar) {
+        keyBar.style.width = dispPct != null
+          ? `${dispPct}%`
+          : (d?.exceeded ? (progressBarSemantics === 'remaining' ? '0%' : '100%') : '0%');
+      }
 
       if (disp.isError || disp.kind === 'canceled') {
         if (keyBadge) {
@@ -69057,6 +69215,7 @@ function initCrossSessionInsightsControls() {
     if (!view || !Array.isArray(view.pools)) return 'empty';
     const parts = [
       quotaBadgeWindowMode || 'auto',
+      progressBarSemantics || 'used',
       view.currentModel?.productKey || '',
       view.activeStatus || '',
       view.badge?.fraction == null ? 'null' : view.badge.fraction.toFixed(4)
@@ -69068,16 +69227,17 @@ function initCrossSessionInsightsControls() {
     return parts.join('|');
   }
 
-  function formatQuotaNumPctValue(pctVal) {
+  function formatQuotaNumPctValue(pctVal, opts = {}) {
     if (!Number.isFinite(pctVal)) return '';
     const clamped = Math.max(0, Math.min(100, pctVal));
     if (clamped === 0) return '0%';
     if (clamped > 0 && clamped < 0.1) return '<0.1%';
     if (clamped < 1) return `${clamped.toFixed(1)}%`;
+    if (opts?.strictUnder100 && (clamped > 99.9 || Math.round(clamped) >= 100)) return '99.9%';
     return `${Math.round(clamped)}%`;
   }
 
-  function animateQuotaPercentNode(node, targetFrac, animate, fallbackText = '') {
+  function animateQuotaPercentNode(node, targetFrac, animate, fallbackText = '', opts = {}) {
     if (!node) return;
     const prevState = quotaNumAnimState.get(node) || { rafId: 0, currentPct: null, targetPct: null };
     if (targetFrac == null || !Number.isFinite(Number(targetFrac))) {
@@ -69091,6 +69251,7 @@ function initCrossSessionInsightsControls() {
     }
 
     const targetPct = Math.max(0, Math.min(100, Number(targetFrac) * 100));
+    const strictUnder100 = Boolean(opts?.strictUnder100 && Number(targetFrac) < 1);
     const canAnimate = Boolean(
       animate &&
       !isQuotaReducedMotion() &&
@@ -69108,7 +69269,7 @@ function initCrossSessionInsightsControls() {
         quotaAnimRafs.delete(prevState.rafId);
       }
       quotaNumAnimState.set(node, { rafId: 0, currentPct: targetPct, targetPct });
-      setQuotaTextIfChanged(node, formatQuotaNumPctValue(targetPct));
+      setQuotaTextIfChanged(node, formatQuotaNumPctValue(targetPct, { strictUnder100 }));
       return;
     }
 
@@ -69137,7 +69298,7 @@ function initCrossSessionInsightsControls() {
       const eased = 1 - Math.pow(1 - rawT, 3);
       const val = startPct + (targetPct - startPct) * eased;
       animObj.currentPct = val;
-      setQuotaTextIfChanged(node, formatQuotaNumPctValue(val));
+      setQuotaTextIfChanged(node, formatQuotaNumPctValue(val, { strictUnder100 }));
       if (rawT < 1) {
         animObj.rafId = requestAnimationFrame(step);
         quotaAnimRafs.add(animObj.rafId);
@@ -69145,7 +69306,7 @@ function initCrossSessionInsightsControls() {
         quotaAnimRafs.delete(animObj.rafId);
         animObj.rafId = 0;
         animObj.currentPct = targetPct;
-        setQuotaTextIfChanged(node, formatQuotaNumPctValue(targetPct));
+        setQuotaTextIfChanged(node, formatQuotaNumPctValue(targetPct, { strictUnder100 }));
       }
     };
     animObj.rafId = requestAnimationFrame(step);
@@ -69420,7 +69581,7 @@ function initCrossSessionInsightsControls() {
       targetPool.selectionReason = sel?.selectionReason || targetPool.selectionReason;
     }
 
-    const fmtPct = f => (core?.formatQuotaPercentText ? core.formatQuotaPercentText(f) : `${Math.round(Number(f) * 100)}%`);
+    const fmtPct = f => formatQuotaSemanticPercentText(f, core);
     let dualBuckets = null;
     const pairFn = typeof resolveQuotaWindowBucketPair === 'function' ? resolveQuotaWindowBucketPair : core?.resolveQuotaWindowBucketPair;
     if (mode === 'both' && pairFn && view.activeStatus !== 'error' && view.activeStatus !== 'no_permission') {
@@ -69790,7 +69951,7 @@ function initCrossSessionInsightsControls() {
         badgeTag = matchedPool.primaryBucket?.windowShort || '';
       } else {
         activeStatus = syncState === 'stale' ? 'stale' : (matchedPool.remainingFraction <= 0.2 ? 'low' : 'available');
-        badgeText = core?.formatQuotaPercentText ? core.formatQuotaPercentText(matchedPool.remainingFraction) : matchedPool.percentText;
+        badgeText = formatQuotaSemanticPercentText(matchedPool.remainingFraction, core);
         badgeTag = syncState === 'stale' ? t('quota.short.stale') : (matchedPool.primaryBucket?.windowShort || '');
       }
     } else if (!currentModelInput?.isUnknownModel && syncState === 'stale') {
@@ -70156,13 +70317,27 @@ function initCrossSessionInsightsControls() {
         removeQuotaAttrIfPresent(row, 'data-pace-tier');
       }
 
+      const bStatus = statusOverride || (b.remainingFraction == null
+        ? 'unknown'
+        : (b.isExhausted || b.remainingFraction === 0 ? 'exhausted' : (b.remainingFraction <= 0.2 ? 'low' : 'available')));
+      const hasValidFrac = b.remainingFraction != null && Number.isFinite(Number(b.remainingFraction)) && statusOverride !== 'no_permission';
+      const scaleVal = hasValidFrac ? (resolveQuotaDisplayFraction(b.remainingFraction) ?? 0) : 0;
+      const scaleStr = scaleVal.toFixed(4);
+      const stageWidthStr = `${(scaleVal * 100).toFixed(2)}%`;
+
       if (pctEl) {
         if (statusOverride === 'no_permission') {
           animateQuotaPercentNode(pctEl, null, false, t('quota.short.no_permission'));
         } else if (b.remainingFraction == null) {
           animateQuotaPercentNode(pctEl, null, false, t('quota.time.unknown'));
         } else {
-          animateQuotaPercentNode(pctEl, b.remainingFraction, animate, b.percentText);
+          animateQuotaPercentNode(
+            pctEl,
+            scaleVal,
+            animate,
+            formatQuotaSemanticPercentText(b.remainingFraction),
+            { strictUnder100: progressBarSemantics === 'used' && Number(b.remainingFraction) > 0 }
+          );
         }
       }
 
@@ -70173,14 +70348,6 @@ function initCrossSessionInsightsControls() {
         setQuotaTextIfChanged(resetEl, resetSuffix);
       }
 
-      const bStatus = statusOverride || (b.remainingFraction == null
-        ? 'unknown'
-        : (b.isExhausted || b.remainingFraction === 0 ? 'exhausted' : (b.remainingFraction <= 0.2 ? 'low' : 'available')));
-      const hasValidFrac = b.remainingFraction != null && Number.isFinite(Number(b.remainingFraction)) && statusOverride !== 'no_permission';
-      const scaleVal = b.remainingFraction == null ? 0 : Math.max(0, Math.min(1, b.remainingFraction));
-      const scaleStr = scaleVal.toFixed(4);
-      const stageWidthStr = `${(scaleVal * 100).toFixed(2)}%`;
-
       if (miniSvg && miniFill) {
         if (!hasValidFrac) {
           setQuotaAttrIfChanged(miniFill, 'stroke-dashoffset', MINI_RING_C.toFixed(2));
@@ -70190,7 +70357,8 @@ function initCrossSessionInsightsControls() {
           setQuotaAttrIfChanged(miniFill, 'stroke-dashoffset', offsetStr);
           if (miniDot) {
             if (pace) {
-              const pos = computePaceRingDotCoords(8, 8, 5.5, pace.timeRemaining);
+              const dotTime = resolveQuotaTimeDisplayFraction(pace.timeRemaining);
+              const pos = computePaceRingDotCoords(8, 8, 5.5, dotTime);
               setQuotaAttrIfChanged(miniDot, 'cx', String(pos.x));
               setQuotaAttrIfChanged(miniDot, 'cy', String(pos.y));
               setQuotaHiddenIfChanged(miniDot, false);
@@ -70218,17 +70386,18 @@ function initCrossSessionInsightsControls() {
           if (hasValidFrac) {
             setQuotaHiddenIfChanged(segsWrap, false);
             const EPS = 1e-9;
-            const fullBlocks = pace
+            const usePaceBlocks = Boolean(pace && progressBarSemantics === 'remaining');
+            const fullBlocks = usePaceBlocks
               ? pace.fullBlocks
               : Math.min(20, Math.floor(scaleVal * 20 + EPS));
-            const partialRaw = pace
+            const partialRaw = usePaceBlocks
               ? pace.partialBlockFrac
               : (fullBlocks >= 20 ? 0 : Math.max(0, scaleVal * 20 - fullBlocks));
             const partialFrac = partialRaw < EPS ? 0 : partialRaw;
-            const minVis = pace
+            const minVis = usePaceBlocks
               ? pace.hasMinVisibleBlock
               : (scaleVal > 0 && fullBlocks === 0 && partialFrac > 0);
-            const minOpacity = pace
+            const minOpacity = usePaceBlocks
               ? pace.partialVisualOpacity
               : (minVis && partialFrac < 0.25 ? 0.25 : partialFrac);
             activeCells = Math.min(20, fullBlocks + (partialFrac > 0 ? 1 : 0));
@@ -70305,7 +70474,8 @@ function initCrossSessionInsightsControls() {
         if (pace) {
           setQuotaHiddenIfChanged(paceWrap, false);
           setQuotaAttrIfChanged(paceWrap, 'data-pace-tier', String(pace.tier));
-          const timeLeftPctStr = `${(pace.timeRemaining * 100).toFixed(2)}%`;
+          const timeDispFrac = resolveQuotaTimeDisplayFraction(pace.timeRemaining) ?? pace.timeRemaining;
+          const timeLeftPctStr = `${(timeDispFrac * 100).toFixed(2)}%`;
           if (paceTimeFill?.style && paceTimeFill.style.width !== timeLeftPctStr) {
             paceTimeFill.style.width = timeLeftPctStr;
           }
@@ -70313,12 +70483,14 @@ function initCrossSessionInsightsControls() {
             paceTick.style.left = timeLeftPctStr;
           }
           if (paceGap) {
-            if (pace.hasGap && pace.gapWidthPct > 0) {
+            const gapLeft = progressBarSemantics === 'used' ? (Math.min(scaleVal, timeDispFrac) * 100) : pace.gapLeftPct;
+            const gapWidth = progressBarSemantics === 'used' ? (Math.abs(scaleVal - timeDispFrac) * 100) : pace.gapWidthPct;
+            if (pace.hasGap && gapWidth > 0) {
               setQuotaHiddenIfChanged(paceGap, false);
               setQuotaAttrIfChanged(paceGap, 'data-pace-tier', String(pace.tier));
               if (paceGap.style) {
-                const lStr = `${pace.gapLeftPct.toFixed(2)}%`;
-                const wStr = `${pace.gapWidthPct.toFixed(2)}%`;
+                const lStr = `${gapLeft.toFixed(2)}%`;
+                const wStr = `${gapWidth.toFixed(2)}%`;
                 if (paceGap.style.left !== lStr) paceGap.style.left = lStr;
                 if (paceGap.style.width !== wStr) paceGap.style.width = wStr;
               }
@@ -70440,6 +70612,7 @@ function initCrossSessionInsightsControls() {
 
       const pace = !paceSuppressed && b.pace && b.pace.available ? b.pace : null;
       const frac = b.remainingFraction == null ? null : Math.max(0, Math.min(1, Number(b.remainingFraction)));
+      const dispFrac = frac == null ? null : resolveQuotaDisplayFraction(frac);
       const bStatus = frac == null
         ? 'unknown'
         : (b.isExhausted || frac === 0 ? 'exhausted' : (frac <= 0.2 ? 'low' : 'available'));
@@ -70452,23 +70625,26 @@ function initCrossSessionInsightsControls() {
 
       if (cFill) {
         setQuotaAttrIfChanged(cFill, 'data-status', bStatus);
-        const isZeroFill = frac == null || frac === 0 || b.isExhausted === true;
+        const isZeroFill = dispFrac == null || dispFrac === 0;
         if (isZeroFill) {
           setQuotaAttrIfChanged(cFill, 'data-empty', 'true');
           if (cFill.style && cFill.style.width !== '0%') cFill.style.width = '0%';
         } else {
           removeQuotaAttrIfPresent(cFill, 'data-empty');
-          const wPct = `${(frac * 100).toFixed(1)}%`;
+          const wPct = `${(dispFrac * 100).toFixed(1)}%`;
           if (cFill.style && cFill.style.width !== wPct) cFill.style.width = wPct;
         }
       }
       if (cGap) {
-        if (pace && pace.hasGap && pace.gapWidthPct > 0) {
+        const timeDispFrac = pace ? (resolveQuotaTimeDisplayFraction(pace.timeRemaining) ?? pace.timeRemaining) : 0;
+        const cGapLeft = (pace && progressBarSemantics === 'used' && dispFrac != null) ? (Math.min(dispFrac, timeDispFrac) * 100) : (pace?.gapLeftPct || 0);
+        const cGapWidth = (pace && progressBarSemantics === 'used' && dispFrac != null) ? (Math.abs(dispFrac - timeDispFrac) * 100) : (pace?.gapWidthPct || 0);
+        if (pace && pace.hasGap && cGapWidth > 0) {
           setQuotaHiddenIfChanged(cGap, false);
           setQuotaAttrIfChanged(cGap, 'data-pace-tier', String(pace.tier));
           if (cGap.style) {
-            const lStr = `${pace.gapLeftPct.toFixed(2)}%`;
-            const wStr = `${pace.gapWidthPct.toFixed(2)}%`;
+            const lStr = `${cGapLeft.toFixed(2)}%`;
+            const wStr = `${cGapWidth.toFixed(2)}%`;
             if (cGap.style.left !== lStr) cGap.style.left = lStr;
             if (cGap.style.width !== wStr) cGap.style.width = wStr;
           }
@@ -70479,14 +70655,15 @@ function initCrossSessionInsightsControls() {
       if (cTick) {
         if (pace) {
           setQuotaHiddenIfChanged(cTick, false);
-          const tStr = `${(pace.timeRemaining * 100).toFixed(2)}%`;
+          const timeDispFrac = resolveQuotaTimeDisplayFraction(pace.timeRemaining) ?? pace.timeRemaining;
+          const tStr = `${(timeDispFrac * 100).toFixed(2)}%`;
           if (cTick.style && cTick.style.left !== tStr) cTick.style.left = tStr;
         } else {
           setQuotaHiddenIfChanged(cTick, true);
         }
       }
       if (cVal) {
-        setQuotaTextIfChanged(cVal, frac == null ? t('quota.time.unknown') : (b.percentText || `${Math.round(frac * 100)}%`));
+        setQuotaTextIfChanged(cVal, frac == null ? t('quota.time.unknown') : formatQuotaSemanticPercentText(frac));
       }
       if (cTier) {
         if (pace) {
@@ -70572,7 +70749,7 @@ function initCrossSessionInsightsControls() {
     }
 
     const core = typeof __AGContextMeterCore !== 'undefined' ? __AGContextMeterCore : (globalThis.__AGContextMeterCore || null);
-    const fmtPct = f => (core?.formatQuotaPercentText ? core.formatQuotaPercentText(f) : `${Math.round(Number(f) * 100)}%`);
+    const fmtPct = f => formatQuotaSemanticPercentText(f, core);
     const CSB_RING_C = 2 * Math.PI * 5.5;
     const paceSuppressed = Boolean(pool.noPermission || view.syncState === 'stale' || view.syncState === 'error' || view.activeStatus === 'stale' || view.activeStatus === 'error');
 
@@ -70591,6 +70768,7 @@ function initCrossSessionInsightsControls() {
 
       const frac = bucket?.remainingFraction ?? null;
       const validFrac = statusOverride !== 'no_permission' && frac != null && Number.isFinite(Number(frac));
+      const dispFrac = validFrac ? (resolveQuotaDisplayFraction(frac) ?? 0) : 0;
       const bStatus = statusOverride || (!validFrac
         ? 'unknown'
         : (bucket.isExhausted || frac === 0 ? 'exhausted' : (frac <= 0.2 ? 'low' : 'available')));
@@ -70604,12 +70782,13 @@ function initCrossSessionInsightsControls() {
       }
 
       if (ringEl) {
-        const dashOffset = validFrac ? (CSB_RING_C * (1 - Math.max(0, Math.min(1, Number(frac))))).toFixed(2) : CSB_RING_C.toFixed(2);
+        const dashOffset = validFrac ? (CSB_RING_C * (1 - Math.max(0, Math.min(1, Number(dispFrac))))).toFixed(2) : CSB_RING_C.toFixed(2);
         setQuotaAttrIfChanged(ringEl, 'stroke-dashoffset', dashOffset);
       }
       if (dotEl) {
         if (pace && validFrac) {
-          const pos = computePaceRingDotCoords(8, 8, 5.5, pace.timeRemaining);
+          const dotTime = resolveQuotaTimeDisplayFraction(pace.timeRemaining);
+          const pos = computePaceRingDotCoords(8, 8, 5.5, dotTime);
           setQuotaAttrIfChanged(dotEl, 'cx', String(pos.x));
           setQuotaAttrIfChanged(dotEl, 'cy', String(pos.y));
           setQuotaHiddenIfChanged(dotEl, false);
@@ -70848,7 +71027,8 @@ function initCrossSessionInsightsControls() {
     }
     if (qPaceDot) {
       if (topPace) {
-        const dotPos = computePaceRingDotCoords(9, 9, RING_RADIUS, topPace.timeRemaining);
+        const dotTime = resolveQuotaTimeDisplayFraction(topPace.timeRemaining);
+        const dotPos = computePaceRingDotCoords(9, 9, RING_RADIUS, dotTime);
         setQuotaAttrIfChanged(qPaceDot, 'cx', String(dotPos.x));
         setQuotaAttrIfChanged(qPaceDot, 'cy', String(dotPos.y));
         setQuotaHiddenIfChanged(qPaceDot, false);
@@ -70856,14 +71036,15 @@ function initCrossSessionInsightsControls() {
         setQuotaHiddenIfChanged(qPaceDot, true);
       }
     }
+    const dispBadgeFrac = view.badge.fraction == null ? null : resolveQuotaDisplayFraction(view.badge.fraction);
     if (qFill) {
-      if (view.badge.fraction == null) {
+      if (dispBadgeFrac == null) {
         const nextDash = view.activeStatus === 'unknown' ? '10 30.84' : `0 ${RING_CIRCUMFERENCE.toFixed(2)}`;
         setQuotaAttrIfChanged(qFill, 'stroke-dasharray', nextDash);
         setQuotaAttrIfChanged(qFill, 'stroke-dashoffset', '0');
         quotaBadgeLastHasFraction = false;
       } else {
-        const clampedFrac = Math.max(0, Math.min(1, view.badge.fraction));
+        const clampedFrac = Math.max(0, Math.min(1, dispBadgeFrac));
         const offsetStr = (RING_CIRCUMFERENCE * (1 - clampedFrac)).toFixed(2);
         const dashStr = `${RING_CIRCUMFERENCE.toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`;
         if (!quotaBadgeLastHasFraction && qFill.style && typeof qFill.getBoundingClientRect === 'function') {
@@ -70906,9 +71087,11 @@ function initCrossSessionInsightsControls() {
       if (qDual) setQuotaHiddenIfChanged(qDual, true);
       if (qVal) {
         setQuotaHiddenIfChanged(qVal, false);
-        const hasNumericPct = view.activeStatus !== 'exhausted' && view.activeStatus !== 'no_permission' && view.activeStatus !== 'error' && view.badge.fraction != null;
+        const hasNumericPct = view.activeStatus !== 'exhausted' && view.activeStatus !== 'no_permission' && view.activeStatus !== 'error' && dispBadgeFrac != null;
         if (hasNumericPct) {
-          animateQuotaPercentNode(qVal, view.badge.fraction, shouldAnimate, view.badge.text);
+          animateQuotaPercentNode(qVal, dispBadgeFrac, shouldAnimate, view.badge.text, {
+            strictUnder100: progressBarSemantics === 'used' && Number(view.badge.fraction) > 0
+          });
           if (!shouldAnimate) {
             setQuotaTextIfChanged(qVal, view.badge.text);
           }
@@ -71335,7 +71518,9 @@ function initCrossSessionInsightsControls() {
           if (stPill) {
             const pStatus = pool.noPermission ? 'no_permission' : (pool.status || 'unknown');
             setQuotaClassIfChanged(stPill, `key-pill quota-pool-status-pill ${getQuotaPillClass(pStatus)}`);
-            const pctStr = !pool.noPermission && pool.percentText && pool.percentText !== '未知' ? ` · ${pool.percentText}` : '';
+            const pctStr = !pool.noPermission && pool.remainingFraction != null
+              ? ` · ${formatQuotaSemanticPercentText(pool.remainingFraction)}`
+              : (!pool.noPermission && pool.percentText && pool.percentText !== '未知' ? ` · ${pool.percentText}` : '');
             setQuotaTextIfChanged(stPill, `${getQuotaStatusLabelText(pStatus)}${pctStr}`);
           }
 
@@ -71444,10 +71629,10 @@ function initCrossSessionInsightsControls() {
       const resolvedFrac = b.remainingFraction != null
         ? Number(b.remainingFraction)
         : (Number.isFinite(Number(b.remainingPct)) ? Number(b.remainingPct) / 100 : null);
-      if (b.percentText && b.percentText !== '未知') {
+      if (resolvedFrac != null && Number.isFinite(resolvedFrac)) {
+        pctEl.textContent = formatQuotaSemanticPercentText(resolvedFrac);
+      } else if (b.percentText && b.percentText !== '未知') {
         pctEl.textContent = b.percentText;
-      } else if (resolvedFrac != null && Number.isFinite(resolvedFrac)) {
-        pctEl.textContent = `${Math.round(resolvedFrac * 100)}%`;
       } else {
         pctEl.textContent = t('quota.time.unknown');
       }
@@ -74152,7 +74337,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
   const injectedBundleStamp = typeof globalThis !== 'undefined' ? (globalThis.__AGContextMeterPendingStamp || null) : null;
   try { delete globalThis.__AGContextMeterPendingStamp; } catch { }
   globalThis.__AGContextMeter = {
-    buildId: '5da49ae5bd0e0525',
+    buildId: '58687ad3a2708680',
     version: METER_RENDERER_VERSION,
     injectedStamp: injectedBundleStamp,
     ensureAlive: () => {
@@ -74462,6 +74647,9 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     },
     getComposerBarPositionForTest: () => composerBarPosition,
     setComposerBarPositionForTest: (pos, opts = { persist: false }) => setComposerBarPosition(pos, opts),
+    setProgressBarSemantics: (mode, opts = {}) => setProgressBarSemantics(mode, opts),
+    getProgressBarSemanticsForTest: () => progressBarSemantics,
+    setProgressBarSemanticsForTest: (mode, opts = { persist: false }) => setProgressBarSemantics(mode, opts),
     getComposerBarFontSizeForTest: () => composerBarFontSize,
     setComposerBarFontSizeForTest: (size, opts = { persist: false }) => setComposerBarFontSize(size, opts),
     getTopbarItemsConfigForTest: () => ({ order: topbarItemsConfig.order.slice(), hidden: topbarItemsConfig.hidden.slice() }),
@@ -75200,6 +75388,7 @@ if (typeof dismissNextPromptSuggestion === 'function') dismissNextPromptSuggesti
     void refreshLeftSidebarPlugins(true);
   }
   syncComposerBarPositionUi();
+  syncProgressSemanticsUi();
   applyComposerBarFontSize();
   syncComposerBarFontSizeUi();
   try {

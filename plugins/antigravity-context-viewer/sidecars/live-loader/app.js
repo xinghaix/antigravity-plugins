@@ -44,6 +44,9 @@
       optAutoSync: '每 25 秒自动同步会话与连接状态',
       optTopbarBar: '显示顶栏状态条',
       optLeftSidebar: '在左侧侧边栏显示快捷入口',
+      optProgressSemantics: '进度条显示语义',
+      optProgressSemanticsUsed: '已使用',
+      optProgressSemanticsRemaining: '剩余',
       optComposerBar: '显示输入栏上下文与配额状态条',
       optComposerBarPos: '输入栏状态条位置',
       optComposerBarPosInline: '工具栏内',
@@ -114,6 +117,9 @@
       optAutoSync: '每 25 秒自動同步會話與連線狀態',
       optTopbarBar: '顯示頂欄狀態列',
       optLeftSidebar: '在左側側邊欄顯示快捷入口',
+      optProgressSemantics: '進度列顯示語義',
+      optProgressSemanticsUsed: '已使用',
+      optProgressSemanticsRemaining: '剩餘',
       optComposerBar: '顯示輸入列上下文與配額狀態列',
       optComposerBarPos: '輸入列狀態列位置',
       optComposerBarPosInline: '工具列內',
@@ -184,6 +190,9 @@
       optAutoSync: 'Auto-sync session status every 25s',
       optTopbarBar: 'Show topbar status strip',
       optLeftSidebar: 'Show shortcut in left sidebar',
+      optProgressSemantics: 'Progress bar display mode',
+      optProgressSemanticsUsed: 'Used',
+      optProgressSemanticsRemaining: 'Remaining',
       optComposerBar: 'Show composer context and quota strip',
       optComposerBarPos: 'Composer bar position',
       optComposerBarPosInline: 'Inside toolbar',
@@ -744,6 +753,14 @@
         </div>
 
         <div class="setting-row">
+          <span class="setting-label">${esc(t('optProgressSemantics'))}</span>
+          <div class="seg-control" id="seg-progress-semantics" role="group">
+            <button type="button" class="seg-btn${settings.progressBarSemantics !== 'remaining' ? ' is-active' : ''}" data-sc-psem="used">${esc(t('optProgressSemanticsUsed'))}</button>
+            <button type="button" class="seg-btn${settings.progressBarSemantics === 'remaining' ? ' is-active' : ''}" data-sc-psem="remaining">${esc(t('optProgressSemanticsRemaining'))}</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
           <span class="setting-label">${esc(t('optTopbarBar'))}</span>
           <label class="switch">
             <input id="chk-show-topbar" type="checkbox"${settings.topbarMode !== 'hidden' ? ' checked' : ''}>
@@ -932,6 +949,23 @@
       });
     });
 
+    $('seg-progress-semantics')?.addEventListener('click', (ev) => {
+      const btn = ev.target?.closest?.('[data-sc-psem]');
+      if (!btn) return;
+      const nextSem = btn.getAttribute('data-sc-psem') === 'remaining' ? 'remaining' : 'used';
+      const prevSem = settings.progressBarSemantics === 'remaining' ? 'remaining' : 'used';
+      if (state.data?.settings) state.data.settings.progressBarSemantics = nextSem;
+      try { window.__AGContextMeter?.setProgressBarSemantics?.(nextSem, { persist: false }); } catch { }
+      renderSettingsTab();
+      void saveSetting({ progressBarSemantics: nextSem }, {
+        revertFn: () => {
+          if (state.data?.settings) state.data.settings.progressBarSemantics = prevSem;
+          try { window.__AGContextMeter?.setProgressBarSemantics?.(prevSem, { persist: false }); } catch { }
+          renderSettingsTab();
+        }
+      });
+    });
+
     $('seg-composer-pos')?.addEventListener('click', (ev) => {
       const btn = ev.target?.closest?.('[data-sc-cpos]');
       if (!btn) return;
@@ -1036,6 +1070,10 @@
     bindSettingsCheckbox('chk-direct-google-api', 'directBackupAccountQuotaQueryEnabled');
     bindSettingsCheckbox('chk-next-prompt', 'nextPromptEnabled');
 
+    const isRemSem = settings.progressBarSemantics === 'remaining';
+    const q5Sample = isRemSem ? '84%' : '16%';
+    const q7Sample = isRemSem ? '87%' : '13%';
+    const ctxPctSample = isRemSem ? '48%' : '52%';
     const SIDECAR_BAR_SPECS = {
       topbar: {
         settingKey: 'topbarItemsConfig',
@@ -1043,8 +1081,8 @@
         defaultOrder: ['quota', 'context', 'speed', 'tokens', 'cli'],
         defaultHidden: ['cli'],
         labels: {
-          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% · 7d 87%' },
-          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '133K · 52%' },
+          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: `5h ${q5Sample} · 7d ${q7Sample}` },
+          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: `133K · ${ctxPctSample}` },
           speed: { 'zh-CN': '生成速度', 'zh-TW': '生成速度', en: 'Speed', sample: '173 tok/s' },
           tokens: { 'zh-CN': '累计用量', 'zh-TW': '累計用量', en: 'Tokens', sample: '857K' },
           cli: { 'zh-CN': 'CLI 入口', 'zh-TW': 'CLI 入口', en: 'CLI', sample: 'CLI' }
@@ -1060,8 +1098,8 @@
           status: { 'zh-CN': '运行状态', 'zh-TW': '執行狀態', en: 'Status', sample: '就绪' },
           speed: { 'zh-CN': '轮步与速度', 'zh-TW': '輪步與速度', en: 'Speed', sample: '6轮77步 · 173 tok/s', compactSample: '173 tok/s' },
           tokens: { 'zh-CN': '用量与缓存', 'zh-TW': '用量與快取', en: 'Tokens', sample: '857K · 缓存 84%' },
-          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: '52%' },
-          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: '5h 84% · 7d 87% · 正常', compactSample: '5h 84% · 7d 87%' }
+          context: { 'zh-CN': '上下文占比', 'zh-TW': '上下文佔比', en: 'Context', sample: ctxPctSample },
+          quota: { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Quota', sample: `5h ${q5Sample} · 7d ${q7Sample} · 正常`, compactSample: `5h ${q5Sample} · 7d ${q7Sample}` }
         }
       }
     };
@@ -1101,9 +1139,9 @@
       const langKey = state.lang === 'zh' ? 'zh-CN' : state.lang;
       const sampleFor = (k) => {
         if (kind === 'topbar' && k === 'quota') {
-          if (quotaMode === 'both') return '5h 84% · 7d 87%';
-          if (quotaMode === 'weekly') return '7d 87%';
-          return '5h 84%';
+          if (quotaMode === 'both') return `5h ${q5Sample} · 7d ${q7Sample}`;
+          if (quotaMode === 'weekly') return `7d ${q7Sample}`;
+          return `5h ${q5Sample}`;
         }
         if (kind === 'composer' && cur.modes?.[k] === 'compact' && spec.labels[k].compactSample) {
           return spec.labels[k].compactSample;

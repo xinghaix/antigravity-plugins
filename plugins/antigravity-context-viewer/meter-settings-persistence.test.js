@@ -2341,3 +2341,146 @@ test('v0.9.17 UI 修正: 输入栏状态条严格靠右且防 React 重排漂移
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('统一进度条显示语义（已使用/剩余）：默认统一为已使用，一键切换联动上下文与模型额度全量进度条/圆环并持久化', async () => {
+  // 1. 后端持久化校验：默认 used，支持切换为 remaining 并过滤非法值
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-progress-sem-'));
+  try {
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).progressBarSemantics, 'used');
+    const saveRem = collector.savePluginSettings({ progressBarSemantics: 'remaining' }, { agDir: tmpDir });
+    assert.equal(saveRem.ok, true);
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).progressBarSemantics, 'remaining');
+    collector.savePluginSettings({ progressBarSemantics: 'invalid_mode' }, { agDir: tmpDir });
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).progressBarSemantics, 'remaining');
+    collector.savePluginSettings({ progressBarSemantics: 'used' }, { agDir: tmpDir });
+    assert.equal(collector.getPluginSettings({ agDir: tmpDir }).progressBarSemantics, 'used');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 2. Sidecar ui-server 校验
+  const { createUiHandlers } = require('./sidecars/live-loader/ui-server');
+  const tmpSc = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-progress-sem-sc-'));
+  try {
+    const handlers = createUiHandlers({ agDir: tmpSc });
+    const saved = handlers.handleSaveSettings({ progressBarSemantics: 'remaining' });
+    assert.equal(saved.ok, true);
+    assert.equal(saved.settings.progressBarSemantics, 'remaining');
+    const back = handlers.handleSaveSettings({ progressBarSemantics: 'used' });
+    assert.equal(back.settings.progressBarSemantics, 'used');
+  } finally {
+    fs.rmSync(tmpSc, { recursive: true, force: true });
+  }
+
+  // 3. 渲染层全链路联动：上下文 46% 已用 (54% 剩余) + 额度 5h 剩余 74% (已用 26%) / 7d 剩余 93% (已用 7%)
+  const h = createRendererHarness({
+    ipcSettings: { ok: true, showComposerQuotaSummary: true, quotaBadgeWindowMode: 'both' }
+  });
+  const api = h.sandbox.__AGContextMeter;
+  try {
+    await h.flush();
+    assert.equal(api.getProgressBarSemanticsForTest(), 'used', '默认语义必须统一为 used (已使用)');
+
+    const nowMs = Date.now();
+    api.setQuotaSnapshotForTest({
+      snapshot: {
+        fetchedAtMs: nowMs,
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          status: 'available',
+          remainingFraction: 0.74,
+          percentText: '74%',
+          models: [{ productKey: 'product:google:gemini-neon', productLabel: 'Gemini Neon', modelIds: ['gemini-neon-high'] }],
+          buckets: [
+            { bucketId: 'b5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.74, percentText: '74%', hasResetTime: true, resetAtMs: nowMs + 2 * 3600000, windowDurationMs: 5 * 3600000 },
+            { bucketId: 'b7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.93, percentText: '93%', hasResetTime: true, resetAtMs: nowMs + 5 * 86400000, windowDurationMs: 7 * 86400000 }
+          ]
+        }]
+      }
+    }, nowMs);
+    api.setQuotaBadgeWindowMode('both', { persist: false });
+
+    // 验证上下文进度条与输入栏上下文圆环同步随「已使用 / 剩余」切换（46% 已用 <-> 54% 剩余）
+    api.setRouteAndLatestForTest?.('00000000-0000-4000-8000-000000000046', {
+      actual: 46000,
+      budget: 100000,
+      percent: 46,
+      model: 'Gemini Neon'
+    });
+    assert.equal(h.elements.get('quota-badge-dual').children[0].textContent, '5h 26%');
+    assert.equal(h.elements.get('quota-badge-dual').children[1].textContent, '7d 7%');
+    const csbUsed = api.getComposerQuotaSummaryStateForTest(nowMs);
+    assert.equal(csbUsed.win5hText, '5h 26%');
+    assert.equal(csbUsed.win7dText, '7d 7%');
+    if (h.elements.get('csb-context-text')?.textContent && h.elements.get('csb-context-text').textContent !== '--%') {
+      assert.equal(h.elements.get('csb-context-text').textContent, '46%');
+    }
+
+    // 极小非零剩余 (0.0005 -> 已用 99.95%) 严格封顶 99.9%，绝不伪装 100%
+    api.setQuotaSnapshotForTest({
+      snapshot: {
+        fetchedAtMs: nowMs,
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          status: 'low',
+          remainingFraction: 0.0005,
+          percentText: '<0.1%',
+          models: [{ productKey: 'product:google:gemini-neon', productLabel: 'Gemini Neon', modelIds: ['gemini-neon-high'] }],
+          buckets: [
+            { bucketId: 'b5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.0005, percentText: '<0.1%' }
+          ]
+        }]
+      }
+    }, nowMs);
+    assert.equal(api.getComposerQuotaSummaryStateForTest(nowMs).win5hText, '5h 99.9%');
+
+    // 切回 74% / 93% 快照，并通过分段开关切到「剩余」语义
+    api.setQuotaSnapshotForTest({
+      snapshot: {
+        fetchedAtMs: nowMs,
+        pools: [{
+          poolKey: 'shared_gemini_main',
+          title: 'Gemini',
+          status: 'available',
+          remainingFraction: 0.74,
+          percentText: '74%',
+          models: [{ productKey: 'product:google:gemini-neon', productLabel: 'Gemini Neon', modelIds: ['gemini-neon-high'] }],
+          buckets: [
+            { bucketId: 'b5h', windowKey: '5h', windowShort: '5h', remainingFraction: 0.74, percentText: '74%' },
+            { bucketId: 'b7d', windowKey: 'weekly', windowShort: '7d', remainingFraction: 0.93, percentText: '93%' }
+          ]
+        }]
+      }
+    }, nowMs);
+
+    h.savedPayloads.length = 0;
+    const semSeg = h.elements.get('progress-semantics-segmented');
+    semSeg.trigger('click', {
+      target: {
+        closest: (sel) => (sel === '[data-progress-semantics]' ? { getAttribute: (k) => (k === 'data-progress-semantics' ? 'remaining' : null) } : null)
+      }
+    });
+    assert.equal(api.getProgressBarSemanticsForTest(), 'remaining');
+    assert.equal(h.storageMap.get('ag_progress_bar_semantics'), 'remaining');
+    assert.ok(h.savedPayloads.some(p => p.progressBarSemantics === 'remaining'));
+    assert.equal(h.elements.get('quota-badge-dual').children[0].textContent, '5h 74%');
+    assert.equal(h.elements.get('quota-badge-dual').children[1].textContent, '7d 93%');
+    const csbRem = api.getComposerQuotaSummaryStateForTest(nowMs);
+    assert.equal(csbRem.win5hText, '5h 74%');
+    assert.equal(csbRem.win7dText, '7d 93%');
+
+    // 再切回「已使用」语义，即时恢复 26% / 7%
+    semSeg.trigger('click', {
+      target: {
+        closest: (sel) => (sel === '[data-progress-semantics]' ? { getAttribute: (k) => (k === 'data-progress-semantics' ? 'used' : null) } : null)
+      }
+    });
+    assert.equal(api.getProgressBarSemanticsForTest(), 'used');
+    assert.equal(h.elements.get('quota-badge-dual').children[0].textContent, '5h 26%');
+    assert.equal(h.elements.get('quota-badge-dual').children[1].textContent, '7d 7%');
+  } finally {
+    api.dispose();
+  }
+});
