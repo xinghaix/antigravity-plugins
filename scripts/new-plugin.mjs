@@ -84,16 +84,8 @@ export function scaffoldPlugin({
   writeFileSync(
     join(pluginDir, 'assets', 'logo.svg'),
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128" fill="none">
-  <style>
-    .s { stroke: #1F2328; }
-    .f { fill: #1F2328; }
-    @media (prefers-color-scheme: dark) {
-      .s { stroke: #E5E7EB; }
-      .f { fill: #E5E7EB; }
-    }
-  </style>
-  <circle class="s" cx="12" cy="12" r="7.5" stroke-width="1.65"/>
-  <circle class="f" cx="12" cy="12" r="2"/>
+  <circle cx="12" cy="12" r="9" stroke="#888888" stroke-width="1.65"/>
+  <circle cx="12" cy="12" r="2.2" fill="#888888"/>
 </svg>
 `,
     'utf-8',
