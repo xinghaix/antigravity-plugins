@@ -427,11 +427,69 @@
     setTimeout(() => el.remove(), 3200);
   }
 
-  async function copyText(text) {
+  function execCommandCopy(str) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return false;
+    }
+    const host = document.body || document.documentElement;
+    if (!host) return false;
+    const prevActive = document.activeElement;
+    const ta = document.createElement('textarea');
+    ta.value = str;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;outline:0;opacity:0;pointer-events:none;';
+    host.appendChild(ta);
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(text);
-      toast(t('copiedToast', { text: text.length > 42 ? `${text.slice(0, 42)}…` : text }), 'ok');
+      try { ta.focus({ preventScroll: true }); } catch { try { ta.focus(); } catch { /* ignore */ } }
+      ta.select();
+      if (typeof ta.setSelectionRange === 'function') {
+        ta.setSelectionRange(0, str.length);
+      }
+      ok = typeof document.execCommand === 'function' && Boolean(document.execCommand('copy'));
     } catch {
+      ok = false;
+    } finally {
+      ta.remove();
+      if (prevActive && typeof prevActive.focus === 'function' && prevActive !== document.body) {
+        try { prevActive.focus({ preventScroll: true }); } catch { /* ignore */ }
+      }
+    }
+    return ok;
+  }
+
+  async function writeClipboardText(text) {
+    const str = String(text ?? '');
+    if (!str) return false;
+    if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(str);
+        return true;
+      } catch {
+        // Async Clipboard API is often blocked in cross-origin/sandboxed sidecar iframes.
+      }
+    }
+    if (execCommandCopy(str)) {
+      return true;
+    }
+    const isRemoteHost = Boolean(window.__ANTIGRAVITY_SIDECAR_CONFIG__?.remoteHost);
+    if (!isRemoteHost) {
+      try {
+        const res = await api('/api/clipboard', { text: str });
+        if (res?.ok !== false) return true;
+      } catch {
+        // Local system clipboard unavailable
+      }
+    }
+    return false;
+  }
+
+  async function copyText(text) {
+    const str = String(text ?? '');
+    const copied = await writeClipboardText(str);
+    if (copied) {
+      toast(t('copiedToast', { text: str.length > 42 ? `${str.slice(0, 42)}…` : str }), 'ok');
+    } else {
       toast('Clipboard unavailable', 'warn');
     }
   }
@@ -445,9 +503,7 @@
         return;
       } catch { /* fallback below */ }
     }
-    try {
-      await navigator.clipboard.writeText(prompt);
-    } catch { /* ignore */ }
+    await writeClipboardText(prompt);
     toast(t('sidecarAgentFallback'), 'warn');
   }
 
@@ -484,9 +540,7 @@
         return;
       } catch { /* fallback below */ }
     }
-    try {
-      await navigator.clipboard.writeText(prompt);
-    } catch { /* ignore */ }
+    await writeClipboardText(prompt);
     toast(t('sidecarAgentFallback'), 'warn');
   }
 
@@ -505,9 +559,7 @@
         return;
       } catch { /* fallback below */ }
     }
-    try {
-      await navigator.clipboard.writeText(absPath);
-    } catch { /* ignore */ }
+    await writeClipboardText(absPath);
     toast(t('filePaneFallback', { path: absPath }), 'warn');
   }
 

@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getStatus, installPlugin, uninstallPlugin } from '../scripts/cli.mjs';
+import { getClipboardCommands, writeSystemClipboard } from '../sidecars/mp_studio/clipboard.mjs';
 import {
   CONVERSATION_MODEL_TIERS,
   createConversationClient,
@@ -550,6 +551,29 @@ Also call the Skill tool with "codebase-design".
   sbStore.setSidebarSetting({ showInLeftSidebar: false });
   assert.equal(sbStore.getSidebarSetting().showInLeftSidebar, false);
   assert.equal(JSON.parse(readFileSync(mpSidebarPrefs, 'utf-8')).plugins['mattpocock-skills'].showInLeftSidebar, false);
+
+  // 5h. Multi-layer clipboard fallback (execCommand + /api/clipboard)
+  const mpMacCmds = getClipboardCommands('darwin', { LC_ALL: 'C' });
+  assert.equal(mpMacCmds[0].cmd, 'pbcopy');
+  assert.equal(mpMacCmds[0].env.LC_ALL, undefined);
+  assert.equal(mpMacCmds[0].env.LANG, 'en_US.UTF-8');
+  const mpWinCmds = getClipboardCommands('win32', {});
+  assert.deepEqual(mpWinCmds.map((c) => c.cmd), ['powershell.exe', 'clip.exe']);
+  const mpClipRes = writeSystemClipboard('/grill-me 中文测试', {
+    platform: 'darwin',
+    env: {},
+    spawnSyncImpl: (cmd, args, opts) => {
+      assert.equal(cmd, 'pbcopy');
+      assert.equal(opts.input, '/grill-me 中文测试');
+      assert.deepEqual(opts.stdio, ['pipe', 'ignore', 'ignore']);
+      return { status: 0, error: null };
+    },
+  });
+  assert.deepEqual(mpClipRes, { ok: true, method: 'pbcopy' });
+  assert.throws(() => writeSystemClipboard(null), /must be a string/);
+  assert.ok(mpMainSrc.includes("'/api/clipboard'"), 'mp_studio main.mjs must expose /api/clipboard');
+  assert.ok(appJsSrc.includes("document.execCommand('copy')"), 'mp_studio app.js must fall back to execCommand copy');
+  assert.ok(appJsSrc.includes("api('/api/clipboard'"), 'mp_studio app.js must fall back to /api/clipboard');
 
   // 6. Uninstall cleanup
   const unRes = uninstallPlugin({ target: pluginTarget });

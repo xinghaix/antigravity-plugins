@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Response, SidecarApp } from 'sidecar_sdk';
+import { writeSystemClipboard } from './clipboard.mjs';
 import { CONVERSATION_MODEL_TIERS, createConversationClient } from './conversations_client.mjs';
 import { createStore, WORKFLOW_MODEL_TIERS } from './studio_store.mjs';
 
@@ -102,6 +103,7 @@ app.api('/api/preset/apply', handle((data) => store.applyPreset(data)));
 app.api('/api/install/mode', handle((data) => store.switchInstallMode(data)));
 app.api('/api/sidebar-setting', handle(() => ({ ok: true, ...store.getSidebarSetting() })), 'GET');
 app.api('/api/sidebar-setting', handle((data) => store.setSidebarSetting(data)), 'POST');
+app.api('/api/clipboard', handle((data) => writeSystemClipboard(data?.text)), 'POST');
 
 app.api('/api/workspaces/add', handle((data) => {
   const added = store.addWorkspace(data.path);
